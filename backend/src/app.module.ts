@@ -22,6 +22,7 @@ import { MaintenanceDeviationsModule } from './maintenance-deviations/maintenanc
 import { BackupsModule } from './backups/backups.module';
 import { AppNotificationsModule } from './app-notifications/app-notifications.module';
 import { UnifiModule } from './unifi/unifi.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { UnifiModule } from './unifi/unifi.module';
     BackupsModule,
     AppNotificationsModule,
     UnifiModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}
