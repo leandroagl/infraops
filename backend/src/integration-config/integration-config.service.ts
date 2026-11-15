@@ -82,6 +82,7 @@ export class IntegrationConfigService {
     return {
       url: row.url ?? '', db: row.db ?? '', username: row.username ?? '',
       apiKey: MASK, helpdeskTeamId: row.helpdeskTeamId ?? 0,
+      supportHelpdeskTeamId: row.supportHelpdeskTeamId ?? null,
       expirationsHelpdeskTeamId: row.expirationsHelpdeskTeamId ?? 0,
       expirationsTicketDaysAhead: row.expirationsTicketDaysAhead ?? 30,
       expirationsTagIds: row.expirationsTagIds ?? [],
@@ -104,7 +105,8 @@ export class IntegrationConfigService {
     if (dto.url !== undefined)            existing.url            = dto.url.trim();
     if (dto.db !== undefined)             existing.db             = dto.db.trim();
     if (dto.username !== undefined)       existing.username       = dto.username.trim();
-    if (dto.helpdeskTeamId !== undefined)     existing.helpdeskTeamId     = dto.helpdeskTeamId;
+    if (dto.helpdeskTeamId !== undefined)         existing.helpdeskTeamId         = dto.helpdeskTeamId;
+    if (dto.supportHelpdeskTeamId !== undefined)  existing.supportHelpdeskTeamId  = dto.supportHelpdeskTeamId;
     if (dto.expirationsHelpdeskTeamId !== undefined) existing.expirationsHelpdeskTeamId = dto.expirationsHelpdeskTeamId;
     if (dto.expirationsTicketDaysAhead !== undefined) existing.expirationsTicketDaysAhead = dto.expirationsTicketDaysAhead;
     if (dto.expirationsTagIds !== undefined) existing.expirationsTagIds = dto.expirationsTagIds;
@@ -162,6 +164,7 @@ export class IntegrationConfigService {
 
   async getOdooConfigDecrypted(): Promise<{
     url: string; db: string; username: string; apiKey: string; helpdeskTeamId: number;
+    supportHelpdeskTeamId: number | null;
     expirationsHelpdeskTeamId: number; expirationsTicketDaysAhead: number; expirationsTagIds: number[];
     expirationsTypeConfigs: Record<string, {
       enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
@@ -178,6 +181,7 @@ export class IntegrationConfigService {
         username:       this.configService.get('ODOO_USERNAME', ''),
         apiKey:         this.configService.get('ODOO_API_KEY', ''),
         helpdeskTeamId: parseInt(this.configService.get('ODOO_HELPDESK_TEAM_ID', '0'), 10),
+        supportHelpdeskTeamId: null,
         expirationsHelpdeskTeamId: parseInt(this.configService.get('ODOO_EXPIRATIONS_HELPDESK_TEAM_ID', '0'), 10),
         expirationsTicketDaysAhead: 30,
         expirationsTagIds: [],
@@ -193,6 +197,7 @@ export class IntegrationConfigService {
       username:       row.username ?? '',
       apiKey:         row.apiKey   ? decrypt(row.apiKey, this.encryptKey) : '',
       helpdeskTeamId: row.helpdeskTeamId ?? 0,
+      supportHelpdeskTeamId: row.supportHelpdeskTeamId ?? null,
       expirationsHelpdeskTeamId: row.expirationsHelpdeskTeamId ?? 0,
       expirationsTicketDaysAhead: row.expirationsTicketDaysAhead ?? 30,
       expirationsTagIds: row.expirationsTagIds ?? [],

@@ -62,6 +62,11 @@ export class PatchOdooConfigDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  supportHelpdeskTeamId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
   expirationsHelpdeskTeamId?: number;
 
   @IsOptional()
@@ -101,6 +106,7 @@ export class OdooConfigResponseDto {
   username: string;
   apiKey: string;
   helpdeskTeamId: number;
+  supportHelpdeskTeamId: number | null;
   expirationsHelpdeskTeamId: number;
   expirationsTicketDaysAhead: number;
   expirationsTagIds: number[];

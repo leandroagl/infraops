@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 export interface OdooConfigDto {
   url: string; db: string; username: string; apiKey: string;
   helpdeskTeamId: number;
+  supportHelpdeskTeamId: number | null;
   expirationsHelpdeskTeamId: number;
   expirationsTicketDaysAhead: number;
   expirationsTagIds: number[];

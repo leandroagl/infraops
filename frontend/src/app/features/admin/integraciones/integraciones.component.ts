@@ -76,6 +76,7 @@ export class IntegracionesComponent implements OnInit {
   ) {
     this.odooForm     = this.fb.group({
       url: [''], db: [''], username: [''], apiKey: [MASK],
+      helpdeskTeamId: [null], supportHelpdeskTeamId: [null],
     });
     this.infradocForm = this.fb.group({ url: [''], apiKey: [MASK] });
     this.vmwareForm   = this.fb.group({ username: [''], password: [MASK] });
@@ -154,9 +155,11 @@ export class IntegracionesComponent implements OnInit {
   }
 
   buildOdooPatchDto(): Partial<OdooConfigDto> {
-    const v = this.odooForm.value as { url: string; db: string; username: string; apiKey: string };
+    const v = this.odooForm.value as { url: string; db: string; username: string; apiKey: string; helpdeskTeamId: number | null; supportHelpdeskTeamId: number | null };
     const dto: Partial<OdooConfigDto> = { url: v.url, db: v.db, username: v.username };
     if (v.apiKey && v.apiKey !== MASK) dto.apiKey = v.apiKey;
+    if (v.helpdeskTeamId != null) dto.helpdeskTeamId = v.helpdeskTeamId;
+    if (v.supportHelpdeskTeamId != null) dto.supportHelpdeskTeamId = v.supportHelpdeskTeamId;
     return dto;
   }
 
