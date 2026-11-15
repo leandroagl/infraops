@@ -48,7 +48,7 @@ describe('NotificationsComponent', () => {
     mockAuth.getCurrentUser.and.returnValue({ id: '1', name: 'Admin', email: 'a@a.com', role: 'ADMIN', avatarUrl: null });
     mockIntegrationConfig.getOdoo.and.returnValue(of({
       expirationsTicketDaysAhead: 20, expirationsTagIds: [],
-      helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
+      helpdeskTeamId: 7, supportHelpdeskTeamId: null, expirationsHelpdeskTeamId: 9,
       expirationsTypeConfigs: null,
       url: '', db: '', username: '', apiKey: '',
       stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
