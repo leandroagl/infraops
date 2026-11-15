@@ -6,6 +6,7 @@ import { TaskConfigModule } from '../../task-config/task-config.module';
 import { IntegrationConfigModule } from '../../integration-config/integration-config.module';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 import { OdooService } from './odoo.service';
+import { OdooDashboardService } from './odoo-dashboard.service';
 import { OdooController } from './odoo.controller';
 import { SubscriptionHoursController } from './subscription-hours.controller';
 import { ClientServicesController } from './client-services.controller';
@@ -13,7 +14,7 @@ import { ClientServicesController } from './client-services.controller';
 @Module({
   imports: [ClientsModule, UsersModule, TechniciansModule, TaskConfigModule, IntegrationConfigModule],
   controllers: [OdooController, SubscriptionHoursController, ClientServicesController],
-  providers: [OdooSystemRpcService, OdooService],
-  exports: [OdooService],
+  providers: [OdooSystemRpcService, OdooService, OdooDashboardService],
+  exports: [OdooService, OdooDashboardService],
 })
 export class OdooIntegrationModule {}
