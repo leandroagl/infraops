@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 
@@ -97,7 +97,8 @@ export class OdooDashboardService {
     let closedOnTime = 0;
     let closedOverdue = 0;
     for (const t of closedThisMonthRaw) {
-      if (!t.sla_deadline || t.sla_deadline >= t.write_date) {
+      if (!t.sla_deadline) continue;
+      if (t.sla_deadline >= t.write_date) {
         closedOnTime++;
       } else {
         closedOverdue++;
@@ -154,6 +155,9 @@ export class OdooDashboardService {
     const ids: number[] = [];
     if (cfg.helpdeskTeamId) ids.push(cfg.helpdeskTeamId);
     if (cfg.supportHelpdeskTeamId) ids.push(cfg.supportHelpdeskTeamId);
+    if (ids.length === 0) {
+      throw new ServiceUnavailableException('Odoo: helpdeskTeamId no configurado');
+    }
     return ids;
   }
 

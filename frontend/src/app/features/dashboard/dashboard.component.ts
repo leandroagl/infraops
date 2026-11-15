@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats, DashboardHoursClient } from './dashboard.models';
 
@@ -15,6 +16,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private refreshIntervalId?: ReturnType<typeof setInterval>;
   private clockIntervalId?: ReturnType<typeof setInterval>;
+  private loadSubscription?: Subscription;
 
   constructor(private readonly dashboardService: DashboardService) {}
 
@@ -26,12 +28,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.loadSubscription?.unsubscribe();
     clearInterval(this.refreshIntervalId);
     clearInterval(this.clockIntervalId);
   }
 
   loadStats(): void {
-    this.dashboardService.getStats().subscribe({
+    this.loadSubscription?.unsubscribe();
+    this.loadSubscription = this.dashboardService.getStats().subscribe({
       next: data => { this.stats = data; this.error = false; },
       error: () => { this.error = true; this.stats = null; },
     });

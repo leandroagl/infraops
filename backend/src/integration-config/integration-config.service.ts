@@ -68,6 +68,7 @@ export class IntegrationConfigService {
         username: this.configService.get('ODOO_USERNAME', ''),
         apiKey: MASK,
         helpdeskTeamId: parseInt(this.configService.get('ODOO_HELPDESK_TEAM_ID', '0'), 10),
+        supportHelpdeskTeamId: null,
         expirationsHelpdeskTeamId: parseInt(this.configService.get('ODOO_EXPIRATIONS_HELPDESK_TEAM_ID', '0'), 10),
         expirationsTicketDaysAhead: 30,
         expirationsTagIds: [],

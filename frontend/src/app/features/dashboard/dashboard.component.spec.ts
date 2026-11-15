@@ -75,4 +75,12 @@ describe('DashboardComponent', () => {
     const iso = new Date().toISOString();
     expect(component.getLastRefreshedLabel(iso)).toBe('justo ahora');
   });
+
+  it('cancels in-flight subscription before making a new request', () => {
+    const sub1 = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    (component as unknown as { loadSubscription?: { unsubscribe: () => void } }).loadSubscription = sub1;
+    svc.getStats.and.returnValue(of(mockStats));
+    component.loadStats();
+    expect(sub1.unsubscribe).toHaveBeenCalledTimes(1);
+  });
 });

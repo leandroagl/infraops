@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DashboardService } from './dashboard.service';
 import { OdooDashboardService, OdooTicketStats } from '../integrations/odoo/odoo-dashboard.service';
@@ -89,6 +90,11 @@ describe('DashboardService', () => {
     const result = await svc.getStats();
     expect(result.refreshedAt).toBeTruthy();
     expect(new Date(result.refreshedAt).toISOString()).toBe(result.refreshedAt);
+  });
+
+  it('propagates ServiceUnavailableException when Odoo is unavailable', async () => {
+    odooDashSvc.getTicketStats.mockRejectedValue(new ServiceUnavailableException('Odoo down'));
+    await expect(svc.getStats()).rejects.toThrow(ServiceUnavailableException);
   });
 
   it('maps kpi fields from ticket stats', async () => {

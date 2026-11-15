@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { OdooDashboardService } from './odoo-dashboard.service';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
@@ -129,6 +130,36 @@ describe('OdooDashboardService', () => {
     // Should contain both team IDs
     expect(domainStr).toContain('7');
     expect(domainStr).toContain('2');
+  });
+
+  it('throws ServiceUnavailableException when helpdeskTeamId is null/0', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), helpdeskTeamId: 0 as unknown as number, supportHelpdeskTeamId: null });
+    rpc.callKw.mockResolvedValue([{ id: 100 }]);
+
+    await expect(svc.getTicketStats()).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('skips tickets without sla_deadline in SLA compliance calculation', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+    rpc.callKw.mockImplementation(async (model: string, method: string) => {
+      if (model === 'helpdesk.stage' && method === 'search_read') return [{ id: 100 }];
+      if (model === 'helpdesk.ticket' && method === 'search_read') {
+        // closedThisMonth: return one ticket with sla_deadline = false (no SLA) and one with real SLA, closed on time
+        return [
+          { id: 1, sla_deadline: false, write_date: '2026-11-10 10:00:00' },
+          { id: 2, sla_deadline: '2026-11-15 12:00:00', write_date: '2026-11-14 11:00:00' },
+        ];
+      }
+      if (method === 'search_count') return 0;
+      return [];
+    });
+
+    const result = await svc.getTicketStats();
+
+    // Only ticket #2 is eligible (has sla_deadline); it was closed before deadline → closedOnTime=1, closedOverdue=0
+    expect(result.sla.closedOnTime).toBe(1);
+    expect(result.sla.closedOverdue).toBe(0);
+    expect(result.sla.compliancePct).toBe(100);
   });
 
   it('computes satisfaction avg correctly from ratings', async () => {
