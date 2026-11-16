@@ -21,10 +21,11 @@ export class DashboardService {
       this.odooService.getClientSubscriptionHours(now.getMonth() + 1, now.getFullYear()),
     ]);
 
-    const consumed = hoursRaw.reduce((sum, h) => sum + h.delivered, 0);
-    const contracted = hoursRaw.reduce((sum, h) => sum + h.contracted, 0);
+    const withContract = hoursRaw.filter(h => h.contracted > 0);
+    const consumed = withContract.reduce((sum, h) => sum + h.delivered, 0);
+    const contracted = withContract.reduce((sum, h) => sum + h.contracted, 0);
 
-    const sorted = [...hoursRaw].sort((a, b) => b.delivered - a.delivered).slice(0, 5);
+    const sorted = [...withContract].sort((a, b) => b.delivered - a.delivered).slice(0, 5);
     const topIds = sorted.map(h => h.clientId);
     const clients = await this.clientRepo.findBy({ id: In(topIds) });
     const clientMap = new Map(clients.map(c => [c.id, c.name]));

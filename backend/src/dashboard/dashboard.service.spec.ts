@@ -93,6 +93,22 @@ describe('DashboardService', () => {
     expect(new Date(result.refreshedAt).toISOString()).toBe(result.refreshedAt);
   });
 
+  it('excludes clients with contracted=0 from hours totals and topClients', async () => {
+    const hoursWithZero = [
+      ...mockHours,
+      { clientId: 'cx', contracted: 0, delivered: 50, available: 0 }, // sin contrato, no cuenta
+    ];
+    odooSvc.getClientSubscriptionHours.mockResolvedValue(hoursWithZero);
+
+    const result = await svc.getStats();
+
+    // consumed y contracted deben ignorar clientId='cx'
+    expect(result.hours.consumed).toBe(34 + 18 + 22);
+    expect(result.hours.contracted).toBe(40 + 30 + 48);
+    // topClients no debe incluir al cliente sin contrato
+    expect(result.hours.topClients.every(c => c.clientId !== 'cx')).toBe(true);
+  });
+
   it('propagates ServiceUnavailableException when Odoo is unavailable', async () => {
     odooDashSvc.getTicketStats.mockRejectedValue(new ServiceUnavailableException('Odoo down'));
     await expect(svc.getStats()).rejects.toThrow(ServiceUnavailableException);
