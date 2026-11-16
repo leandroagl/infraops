@@ -5,12 +5,19 @@ export class DashboardHoursClientDto {
   consumed: number;
 }
 
+export class SlaMetricDto {
+  compliancePct: number;
+  onTime: number;
+  closedOverdue: number;
+  openOverdue: number;
+}
+
 export class DashboardStatsDto {
   kpi: {
     createdToday: number;
     closedToday: number;
     unassigned: number;
-    slaOpenOverduePct: number;
+    slaResolutionPct: number;
   };
 
   hours: {
@@ -26,12 +33,9 @@ export class DashboardStatsDto {
     prevMonthAvg: number | null;
   };
 
-  sla: {
-    compliancePct: number;
-    closedOnTime: number;
-    closedOverdue: number;
-    openOverdue: number;
-  };
+  slaFirstResponse: SlaMetricDto;
+
+  slaResolution: SlaMetricDto;
 
   unassignedOverdue: Array<{
     odooId: number;

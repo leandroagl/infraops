@@ -2,17 +2,19 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 
+export interface SlaMetricStats {
+  compliancePct: number;
+  onTime: number;
+  closedOverdue: number;
+  openOverdue: number;
+}
+
 export interface OdooTicketStats {
   createdToday: number;
   closedToday: number;
   openUnassigned: number;
-  slaOpenOverduePct: number;
-  sla: {
-    compliancePct: number;
-    closedOnTime: number;
-    closedOverdue: number;
-    openOverdue: number;
-  };
+  slaFirstResponse: SlaMetricStats;
+  slaResolution: SlaMetricStats;
   satisfaction: {
     avg: number | null;
     total: number;
@@ -43,7 +45,16 @@ export class OdooDashboardService {
   async getTicketStats(): Promise<OdooTicketStats> {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
-    const doneStageIds = await this.resolveClosedStageIds(teamIds, cfg.stageDoneName);
+
+    const [doneStageIds, foldedStageIds, firstResponseSlaIds, resolutionSlaIds] = await Promise.all([
+      this.resolveClosedStageIds(teamIds, cfg.stageDoneName),
+      this.resolveFoldedStageIds(teamIds),
+      this.resolveSlaIds(teamIds, cfg.stageInProgressName),
+      this.resolveSlaIds(teamIds, cfg.stageDoneName),
+    ]);
+
+    // Folded stages are excluded everywhere, done stages only from open-ticket queries
+    const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
 
     const { start, end } = this.todayRange();
     const nowStr = this.nowStr();
@@ -57,18 +68,14 @@ export class OdooDashboardService {
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['write_date', '>=', start]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
-        [[['team_id', 'in', teamIds], ['user_id', '=', false], ['stage_id', 'not in', doneStageIds]]], {}),
+        [[['team_id', 'in', teamIds], ['user_id', '=', false], ['stage_id', 'not in', excludedFromOpen]]], {}),
     ]);
 
-    const [openWithSlaRaw, closedThisMonthRaw, ratingsNowRaw, ratingsPrevRaw, unassignedOverdueRaw, overdueOpenRaw] = await Promise.all([
-      this.systemRpc.callKw<Array<{ id: number; sla_deadline: string | false }>>(
-        'helpdesk.ticket', 'search_read',
-        [[['team_id', 'in', teamIds], ['stage_id', 'not in', doneStageIds], ['sla_deadline', '!=', false]]],
-        { fields: ['id', 'sla_deadline'] }),
-      this.systemRpc.callKw<Array<{ id: number; sla_deadline: string | false; write_date: string }>>(
-        'helpdesk.ticket', 'search_read',
-        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['write_date', '>=', monthStart]]],
-        { fields: ['id', 'sla_deadline', 'write_date'] }),
+    const [
+      ratingsNowRaw, ratingsPrevRaw,
+      unassignedOverdueRaw, overdueOpenRaw,
+      firstResponseSlaStatusRaw, resolutionSlaStatusRaw,
+    ] = await Promise.all([
       this.systemRpc.callKw<Array<{ rating: number }>>(
         'rating.rating', 'search_read',
         [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]],
@@ -79,38 +86,28 @@ export class OdooDashboardService {
         { fields: ['rating'] }),
       this.systemRpc.callKw<Array<{ id: number; name: string; partner_id: [number, string] | false; sla_deadline: string }>>(
         'helpdesk.ticket', 'search_read',
-        [[['team_id', 'in', teamIds], ['user_id', '=', false], ['sla_deadline', '<', nowStr], ['stage_id', 'not in', doneStageIds]]],
+        [[['team_id', 'in', teamIds], ['user_id', '=', false], ['sla_deadline', '<', nowStr], ['stage_id', 'not in', excludedFromOpen]]],
         { fields: ['id', 'name', 'partner_id', 'sla_deadline'], limit: 10, order: 'sla_deadline asc' }),
       this.systemRpc.callKw<Array<{ id: number; user_id: [number, string] }>>(
         'helpdesk.ticket', 'search_read',
-        [[['team_id', 'in', teamIds], ['sla_deadline', '<', nowStr], ['stage_id', 'not in', doneStageIds], ['user_id', '!=', false]]],
+        [[['team_id', 'in', teamIds], ['sla_deadline', '<', nowStr], ['stage_id', 'not in', excludedFromOpen], ['user_id', '!=', false]]],
         { fields: ['id', 'user_id'] }),
+      firstResponseSlaIds.length > 0
+        ? this.systemRpc.callKw<Array<{ deadline: string | false; reached_datetime: string | false }>>(
+            'helpdesk.sla.status', 'search_read',
+            [[['sla_id', 'in', firstResponseSlaIds], ['ticket_id.create_date', '>=', monthStart]]],
+            { fields: ['deadline', 'reached_datetime'] })
+        : Promise.resolve([]),
+      resolutionSlaIds.length > 0
+        ? this.systemRpc.callKw<Array<{ deadline: string | false; reached_datetime: string | false }>>(
+            'helpdesk.sla.status', 'search_read',
+            [[['sla_id', 'in', resolutionSlaIds], ['ticket_id.create_date', '>=', monthStart]]],
+            { fields: ['deadline', 'reached_datetime'] })
+        : Promise.resolve([]),
     ]);
 
-    // SLA open overdue
-    const openOverdue = openWithSlaRaw.filter(t => t.sla_deadline && t.sla_deadline < nowStr).length;
-    const slaOpenOverduePct = openWithSlaRaw.length > 0
-      ? Math.round((openOverdue / openWithSlaRaw.length) * 100)
-      : 0;
-
-    // SLA compliance for closed tickets this month
-    let closedOnTime = 0;
-    let closedOverdue = 0;
-    for (const t of closedThisMonthRaw) {
-      if (!t.sla_deadline) continue;
-      if (t.sla_deadline >= t.write_date) {
-        closedOnTime++;
-      } else {
-        closedOverdue++;
-      }
-    }
-    const totalClosed = closedOnTime + closedOverdue;
-    const compliancePct = totalClosed > 0 ? Math.round((closedOnTime / totalClosed) * 100) : 100;
-
-    // Satisfaction
     const satisfaction = this.computeSatisfaction(ratingsNowRaw, ratingsPrevRaw);
 
-    // Unassigned overdue list
     const unassignedOverdue = unassignedOverdueRaw.map(t => ({
       odooId: t.id,
       name: t.name,
@@ -118,7 +115,6 @@ export class OdooDashboardService {
       hoursOverdue: Math.max(0, Math.round((Date.now() - new Date(t.sla_deadline).getTime()) / 3_600_000)),
     }));
 
-    // Overdue by technician
     const techMap = new Map<number, { name: string; count: number }>();
     for (const t of overdueOpenRaw) {
       if (!Array.isArray(t.user_id)) continue;
@@ -143,8 +139,8 @@ export class OdooDashboardService {
       createdToday,
       closedToday,
       openUnassigned,
-      slaOpenOverduePct,
-      sla: { compliancePct, closedOnTime, closedOverdue, openOverdue },
+      slaFirstResponse: this.computeSlaMetric(firstResponseSlaStatusRaw, nowStr),
+      slaResolution: this.computeSlaMetric(resolutionSlaStatusRaw, nowStr),
       satisfaction,
       unassignedOverdue,
       overdueByTechnician,
@@ -168,6 +164,52 @@ export class OdooDashboardService {
       { fields: ['id'] },
     );
     return stages.map(s => s.id);
+  }
+
+  private async resolveFoldedStageIds(teamIds: number[]): Promise<number[]> {
+    const stages = await this.systemRpc.callKw<Array<{ id: number }>>(
+      'helpdesk.stage', 'search_read',
+      [[['team_ids', 'in', teamIds], ['fold', '=', true]]],
+      { fields: ['id'] },
+    );
+    return stages.map(s => s.id);
+  }
+
+  private async resolveSlaIds(teamIds: number[], stageName: string): Promise<number[]> {
+    const policies = await this.systemRpc.callKw<Array<{ id: number }>>(
+      'helpdesk.sla', 'search_read',
+      [[['team_id', 'in', teamIds], ['stage_id.name', '=', stageName]]],
+      { fields: ['id'] },
+    );
+    return policies.map(p => p.id);
+  }
+
+  private computeSlaMetric(
+    records: Array<{ deadline: string | false; reached_datetime: string | false }>,
+    nowStr: string,
+  ): SlaMetricStats {
+    let onTime = 0;
+    let closedOverdue = 0;
+    let openOverdue = 0;
+
+    for (const r of records) {
+      if (!r.deadline) continue;
+      if (r.reached_datetime) {
+        if (r.reached_datetime <= r.deadline) {
+          onTime++;
+        } else {
+          closedOverdue++;
+        }
+      } else {
+        if (r.deadline < nowStr) {
+          openOverdue++;
+        }
+      }
+    }
+
+    const total = onTime + closedOverdue;
+    const compliancePct = total > 0 ? Math.round((onTime / total) * 100) : 100;
+    return { compliancePct, onTime, closedOverdue, openOverdue };
   }
 
   private todayRange(): { start: string; end: string } {

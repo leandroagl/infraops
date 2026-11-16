@@ -46,9 +46,9 @@
         <div class="kpi-sub">esperando técnico</div>
       </div>
       <div class="kpi-block">
-        <div class="kpi-label">SLA vencidas</div>
-        <div class="kpi-value" [ngClass]="stats.kpi.slaOpenOverduePct > 10 ? 'crit' : stats.kpi.slaOpenOverduePct > 5 ? 'warn' : 'ok'">{{ stats.kpi.slaOpenOverduePct }}%</div>
-        <div class="kpi-sub">del total abierto</div>
+        <div class="kpi-label">SLA Resolución</div>
+        <div class="kpi-value" [ngClass]="getSlaColor(stats.kpi.slaResolutionPct)">{{ stats.kpi.slaResolutionPct }}%</div>
+        <div class="kpi-sub">cumplimiento este mes</div>
       </div>
     </div>
 
@@ -133,37 +133,72 @@
         </div>
       </div>
 
-      <!-- CELDA 3: SLA cumplimiento -->
+      <!-- CELDA 3: SLA — Primera Respuesta + Resolución -->
       <div class="grid-cell">
         <div class="cell-hdr">
           <span class="cell-title">SLA — cumplimiento</span>
-          <span class="cell-badge" [ngClass]="'badge--' + getSlaColor(stats.sla.compliancePct)">{{ stats.sla.compliancePct >= 90 ? 'dentro de plazo' : stats.sla.compliancePct >= 75 ? 'atención' : 'crítico' }}</span>
+          <span class="cell-badge badge--accent">mes actual</span>
         </div>
-        <div class="sla-wrap">
-          <div>
-            <div class="sla-main">
-              <span class="sla-pct" [ngClass]="getSlaColor(stats.sla.compliancePct)">{{ stats.sla.compliancePct }}</span>
+
+        <!-- Primera Respuesta -->
+        <div class="sla-section">
+          <div class="sla-section__label">Primera Respuesta</div>
+          <div class="sla-row">
+            <div class="sla-pct-wrap">
+              <span class="sla-pct" [ngClass]="getSlaColor(stats.slaFirstResponse.compliancePct)">{{ stats.slaFirstResponse.compliancePct }}</span>
               <span class="sla-sym">%</span>
             </div>
-            <div class="sla-desc">tickets resueltos dentro del SLA · mes actual</div>
-          </div>
-          <div class="sla-bar-track">
-            <div class="sla-bar-fill"
-                 [style.width.%]="stats.sla.compliancePct"
-                 [ngStyle]="{'background': 'var(--' + getSlaColor(stats.sla.compliancePct) + ')'}">
+            <div class="sla-bar-track">
+              <div class="sla-bar-fill"
+                   [style.width.%]="stats.slaFirstResponse.compliancePct"
+                   [ngStyle]="{'background': 'var(--' + getSlaColor(stats.slaFirstResponse.compliancePct) + ')'}">
+              </div>
             </div>
           </div>
           <div class="sla-breakdown">
             <div class="sla-stat">
-              <span class="sla-stat__n ok">{{ stats.sla.closedOnTime }}</span>
-              <span class="sla-stat__l">cerrados en plazo</span>
+              <span class="sla-stat__n ok">{{ stats.slaFirstResponse.onTime }}</span>
+              <span class="sla-stat__l">en plazo</span>
             </div>
             <div class="sla-stat">
-              <span class="sla-stat__n crit">{{ stats.sla.closedOverdue }}</span>
+              <span class="sla-stat__n crit">{{ stats.slaFirstResponse.closedOverdue }}</span>
               <span class="sla-stat__l">vencidos</span>
             </div>
             <div class="sla-stat">
-              <span class="sla-stat__n warn">{{ stats.sla.openOverdue }}</span>
+              <span class="sla-stat__n warn">{{ stats.slaFirstResponse.openOverdue }}</span>
+              <span class="sla-stat__l">abiertos vencidos</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sla-divider"></div>
+
+        <!-- Resolución -->
+        <div class="sla-section">
+          <div class="sla-section__label">Resolución</div>
+          <div class="sla-row">
+            <div class="sla-pct-wrap">
+              <span class="sla-pct" [ngClass]="getSlaColor(stats.slaResolution.compliancePct)">{{ stats.slaResolution.compliancePct }}</span>
+              <span class="sla-sym">%</span>
+            </div>
+            <div class="sla-bar-track">
+              <div class="sla-bar-fill"
+                   [style.width.%]="stats.slaResolution.compliancePct"
+                   [ngStyle]="{'background': 'var(--' + getSlaColor(stats.slaResolution.compliancePct) + ')'}">
+              </div>
+            </div>
+          </div>
+          <div class="sla-breakdown">
+            <div class="sla-stat">
+              <span class="sla-stat__n ok">{{ stats.slaResolution.onTime }}</span>
+              <span class="sla-stat__l">en plazo</span>
+            </div>
+            <div class="sla-stat">
+              <span class="sla-stat__n crit">{{ stats.slaResolution.closedOverdue }}</span>
+              <span class="sla-stat__l">vencidos</span>
+            </div>
+            <div class="sla-stat">
+              <span class="sla-stat__n warn">{{ stats.slaResolution.openOverdue }}</span>
               <span class="sla-stat__l">abiertos vencidos</span>
             </div>
           </div>

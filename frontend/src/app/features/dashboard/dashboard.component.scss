@@ -160,6 +160,19 @@
 .sla-stat__n  { font-size: 22px; font-weight: 600; font-family: var(--font-mono); &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
 .sla-stat__l  { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--tx-lo); font-family: var(--font-mono); }
 
+/* ── SLA sections (dos métricas en una celda) */
+.sla-section     { display: flex; flex-direction: column; gap: 8px; }
+.sla-section__label { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--tx-lo); font-family: var(--font-mono); }
+.sla-row         { display: flex; align-items: center; gap: 12px; }
+.sla-pct-wrap    { display: flex; align-items: baseline; gap: 3px; flex-shrink: 0; min-width: 72px; }
+.sla-pct         { font-size: 38px; font-weight: 700; font-family: var(--font-mono); line-height: 1; letter-spacing: -2px;
+  &.ok   { color: var(--ok); }
+  &.warn { color: var(--warn); }
+  &.crit { color: var(--crit); }
+}
+.sla-sym         { font-size: 18px; color: var(--tx-md); font-family: var(--font-mono); }
+.sla-divider     { height: 1px; background: var(--border-lo); flex-shrink: 0; }
+
 /* ── Sin asignar vencidas ─────────────────── */
 .unassigned-main { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
 .unassigned-num  { font-size: 64px; font-weight: 700; font-family: var(--font-mono); line-height: 1; letter-spacing: -3px;

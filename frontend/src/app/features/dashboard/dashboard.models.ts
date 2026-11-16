@@ -5,12 +5,19 @@ export interface DashboardHoursClient {
   consumed: number;
 }
 
+export interface SlaMetric {
+  compliancePct: number;
+  onTime: number;
+  closedOverdue: number;
+  openOverdue: number;
+}
+
 export interface DashboardStats {
   kpi: {
     createdToday: number;
     closedToday: number;
     unassigned: number;
-    slaOpenOverduePct: number;
+    slaResolutionPct: number;
   };
   hours: {
     consumed: number;
@@ -23,12 +30,8 @@ export interface DashboardStats {
     distribution: Array<{ stars: number; count: number; pct: number }>;
     prevMonthAvg: number | null;
   };
-  sla: {
-    compliancePct: number;
-    closedOnTime: number;
-    closedOverdue: number;
-    openOverdue: number;
-  };
+  slaFirstResponse: SlaMetric;
+  slaResolution: SlaMetric;
   unassignedOverdue: Array<{
     odooId: number;
     name: string;

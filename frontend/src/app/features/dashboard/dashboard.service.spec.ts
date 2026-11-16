@@ -3,11 +3,14 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { DashboardService } from './dashboard.service';
 import { DashboardStats } from './dashboard.models';
 
+const mockSlaMetric = { compliancePct: 93, onTime: 28, closedOverdue: 2, openOverdue: 1 };
+
 const mockStats: DashboardStats = {
-  kpi: { createdToday: 3, closedToday: 2, unassigned: 1, slaOpenOverduePct: 8 },
+  kpi: { createdToday: 3, closedToday: 2, unassigned: 1, slaResolutionPct: 93 },
   hours: { consumed: 60, contracted: 100, topClients: [] },
   satisfaction: { avg: 4.3, total: 15, distribution: [], prevMonthAvg: 4.0 },
-  sla: { compliancePct: 93, closedOnTime: 28, closedOverdue: 2, openOverdue: 1 },
+  slaFirstResponse: mockSlaMetric,
+  slaResolution: { compliancePct: 90, onTime: 27, closedOverdue: 3, openOverdue: 1 },
   unassignedOverdue: [],
   overdueByTechnician: [],
   refreshedAt: new Date().toISOString(),

@@ -6,12 +6,14 @@ import { OdooDashboardService, OdooTicketStats } from '../integrations/odoo/odoo
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { Client } from '../clients/client.entity';
 
+const mockSlaMetric = { compliancePct: 92, onTime: 46, closedOverdue: 4, openOverdue: 3 };
+
 const mockTicketStats: OdooTicketStats = {
   createdToday: 5,
   closedToday: 3,
   openUnassigned: 2,
-  slaOpenOverduePct: 10,
-  sla: { compliancePct: 92, closedOnTime: 46, closedOverdue: 4, openOverdue: 3 },
+  slaFirstResponse: mockSlaMetric,
+  slaResolution: { compliancePct: 85, onTime: 34, closedOverdue: 6, openOverdue: 2 },
   satisfaction: {
     avg: 4.2, total: 38,
     distribution: [
@@ -76,7 +78,6 @@ describe('DashboardService', () => {
     for (let i = 1; i < result.hours.topClients.length; i++) {
       expect(result.hours.topClients[i - 1].consumed).toBeGreaterThanOrEqual(result.hours.topClients[i].consumed);
     }
-    // Top should be c1 (34h consumed)
     expect(result.hours.topClients[0].consumed).toBe(34);
   });
 
@@ -102,6 +103,14 @@ describe('DashboardService', () => {
     expect(result.kpi.createdToday).toBe(5);
     expect(result.kpi.closedToday).toBe(3);
     expect(result.kpi.unassigned).toBe(2);
-    expect(result.kpi.slaOpenOverduePct).toBe(10);
+    expect(result.kpi.slaResolutionPct).toBe(85);
+  });
+
+  it('maps slaFirstResponse and slaResolution from ticket stats', async () => {
+    const result = await svc.getStats();
+    expect(result.slaFirstResponse.compliancePct).toBe(92);
+    expect(result.slaFirstResponse.onTime).toBe(46);
+    expect(result.slaResolution.compliancePct).toBe(85);
+    expect(result.slaResolution.closedOverdue).toBe(6);
   });
 });

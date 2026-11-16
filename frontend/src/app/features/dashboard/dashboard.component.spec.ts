@@ -5,11 +5,14 @@ import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats } from './dashboard.models';
 
+const mockSlaMetric = { compliancePct: 88, onTime: 44, closedOverdue: 6, openOverdue: 3 };
+
 const mockStats: DashboardStats = {
-  kpi: { createdToday: 7, closedToday: 5, unassigned: 2, slaOpenOverduePct: 12 },
+  kpi: { createdToday: 7, closedToday: 5, unassigned: 2, slaResolutionPct: 88 },
   hours: { consumed: 80, contracted: 160, topClients: [] },
   satisfaction: { avg: 4.1, total: 20, distribution: [], prevMonthAvg: 3.8 },
-  sla: { compliancePct: 88, closedOnTime: 44, closedOverdue: 6, openOverdue: 3 },
+  slaFirstResponse: mockSlaMetric,
+  slaResolution: { compliancePct: 85, onTime: 34, closedOverdue: 6, openOverdue: 2 },
   unassignedOverdue: [],
   overdueByTechnician: [],
   refreshedAt: new Date().toISOString(),
