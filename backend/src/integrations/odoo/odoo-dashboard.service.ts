@@ -49,19 +49,16 @@ export class OdooDashboardService {
     const teamIds = this.resolveTeamIds(cfg);
 
     // resolveClosedStageIds runs first to ensure auth is cached before parallel calls
-    const doneStageIds = await this.resolveClosedStageIds(teamIds, cfg.stageDoneName);
+    const doneStageIds = await this.resolveClosedStageIds(teamIds);
     const [foldedStageIds, slaPolicies] = await Promise.all([
       this.resolveFoldedStageIdsSafe(teamIds),
       this.resolveSlaPoliciesSafe(teamIds),
     ]);
 
-    // Categorize SLA policies by target stage name (stage_id returns [id, name] from Odoo)
-    const firstResponseSlaIds = slaPolicies
-      .filter(p => p.stageName === cfg.stageInProgressName)
-      .map(p => p.id);
-    const resolutionSlaIds = slaPolicies
-      .filter(p => p.stageName === cfg.stageDoneName)
-      .map(p => p.id);
+    // Classify SLA policies by their target stage ID vs is_close stages — name-agnostic
+    const doneStageIdSet = new Set(doneStageIds);
+    const resolutionSlaIds = slaPolicies.filter(p => doneStageIdSet.has(p.stageId)).map(p => p.id);
+    const firstResponseSlaIds = slaPolicies.filter(p => !doneStageIdSet.has(p.stageId)).map(p => p.id);
 
     // Folded stages are excluded everywhere, done stages only from open-ticket queries
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
@@ -167,10 +164,10 @@ export class OdooDashboardService {
     return ids;
   }
 
-  private async resolveClosedStageIds(teamIds: number[], stageDoneName: string): Promise<number[]> {
+  private async resolveClosedStageIds(teamIds: number[]): Promise<number[]> {
     const stages = await this.systemRpc.callKw<Array<{ id: number }>>(
       'helpdesk.stage', 'search_read',
-      [[['team_ids', 'in', teamIds], ['name', '=', stageDoneName]]],
+      [[['team_ids', 'in', teamIds], ['is_close', '=', true]]],
       { fields: ['id'] },
     );
     return stages.map(s => s.id);
@@ -194,7 +191,7 @@ export class OdooDashboardService {
     }
   }
 
-  private async resolveSlaPolicies(teamIds: number[]): Promise<Array<{ id: number; stageName: string }>> {
+  private async resolveSlaPolicies(teamIds: number[]): Promise<Array<{ id: number; stageId: number; stageName: string }>> {
     const policies = await this.systemRpc.callKw<Array<{ id: number; stage_id: [number, string] | false }>>(
       'helpdesk.sla', 'search_read',
       [[['team_id', 'in', teamIds]]],
@@ -202,10 +199,14 @@ export class OdooDashboardService {
     );
     return policies
       .filter(p => Array.isArray(p.stage_id))
-      .map(p => ({ id: p.id, stageName: (p.stage_id as [number, string])[1] }));
+      .map(p => ({
+        id: p.id,
+        stageId: (p.stage_id as [number, string])[0],
+        stageName: (p.stage_id as [number, string])[1],
+      }));
   }
 
-  private async resolveSlaPoliciesSafe(teamIds: number[]): Promise<Array<{ id: number; stageName: string }>> {
+  private async resolveSlaPoliciesSafe(teamIds: number[]): Promise<Array<{ id: number; stageId: number; stageName: string }>> {
     try {
       return await this.resolveSlaPolicies(teamIds);
     } catch (err) {

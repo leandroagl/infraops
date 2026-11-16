@@ -18,9 +18,11 @@ const baseCfg = () => ({
 });
 
 // helpdesk.sla devuelve [id, stage_id: [stageId, stageName]] — un policy por stage
+// stageId=5: stage de primera respuesta (no es is_close)
+// stageId=100: stage de resolución (es is_close, mismo id que devuelve el mock de helpdesk.stage)
 const BASE_SLA_POLICIES = [
-  { id: 11, stage_id: [5, 'En curso'] }, // primera respuesta
-  { id: 22, stage_id: [6, 'Hecho']    }, // resolución
+  { id: 11, stage_id: [5, 'In Progress'] }, // primera respuesta (stageId=5, no es close)
+  { id: 22, stage_id: [100, 'Hecho']     }, // resolución (stageId=100, es close)
 ];
 
 function baseMockDispatch(model: string, method: string, args: unknown[]): unknown {
@@ -28,7 +30,8 @@ function baseMockDispatch(model: string, method: string, args: unknown[]): unkno
 
   if (model === 'helpdesk.stage') {
     if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [{ id: 200 }];
-    return [{ id: 100 }];
+    if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
+    return [];
   }
   if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
   if (model === 'helpdesk.sla.status') return [];
@@ -108,7 +111,8 @@ describe('OdooDashboardService', () => {
       if (model === 'helpdesk.stage') {
         const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        return [{ id: 100 }];
+        if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
+        return [];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
@@ -144,7 +148,8 @@ describe('OdooDashboardService', () => {
       const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
       if (model === 'helpdesk.stage') {
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        return [{ id: 100 }];
+        if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
+        return [];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
@@ -268,7 +273,8 @@ describe('OdooDashboardService', () => {
       if (model === 'helpdesk.stage') {
         const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        return [{ id: 100 }];
+        if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
+        return [];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') return [];
