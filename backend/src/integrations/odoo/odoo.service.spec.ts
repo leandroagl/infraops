@@ -1221,6 +1221,40 @@ describe('OdooService', () => {
       expect(result).toEqual([]);
       expect(odooRpc.callKw).toHaveBeenCalledTimes(1);
     });
+
+    it('excluye órdenes con subscription_state Churned (6_churn) y solo cuenta la activa (3_progress)', async () => {
+      // Mismo partner tiene dos órdenes: una activa y una dada de baja (Churned)
+      odooRpc.callKw
+        .mockResolvedValueOnce([
+          { id: 1, product_uom_qty: 20, qty_delivered: 10, order_id: [101, 'SO-ACTIVA'] },
+          { id: 2, product_uom_qty: 15, qty_delivered: 8,  order_id: [102, 'SO-BAJA']   },
+        ])
+        .mockResolvedValueOnce([
+          { id: 101, partner_id: [201, 'SD Distribuciones'], subscription_state: '3_progress' },
+          { id: 102, partner_id: [201, 'SD Distribuciones'], subscription_state: '6_churn'    },
+        ]);
+
+      const result = await service.getSubscriptionHours([201]);
+
+      // Solo cuenta la orden activa (101): contracted=20, delivered=10
+      expect(result).toEqual([{ partnerId: 201, contracted: 20, delivered: 10 }]);
+    });
+
+    it('excluye órdenes con subscription_state 5_renewed', async () => {
+      odooRpc.callKw
+        .mockResolvedValueOnce([
+          { id: 1, product_uom_qty: 20, qty_delivered: 10, order_id: [101, 'SO-NUEVA'] },
+          { id: 2, product_uom_qty: 10, qty_delivered: 5,  order_id: [102, 'SO-VIEJA'] },
+        ])
+        .mockResolvedValueOnce([
+          { id: 101, partner_id: [201, 'ACME'], subscription_state: '3_progress' },
+          { id: 102, partner_id: [201, 'ACME'], subscription_state: '5_renewed'  },
+        ]);
+
+      const result = await service.getSubscriptionHours([201]);
+
+      expect(result).toEqual([{ partnerId: 201, contracted: 20, delivered: 10 }]);
+    });
   });
 
   describe('getClientSubscriptionHours', () => {

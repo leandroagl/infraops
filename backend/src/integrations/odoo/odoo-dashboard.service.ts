@@ -50,11 +50,18 @@ export class OdooDashboardService {
 
     // resolveClosedStageIds runs first to ensure auth is cached before parallel calls
     const doneStageIds = await this.resolveClosedStageIds(teamIds, cfg.stageDoneName);
-    const [foldedStageIds, firstResponseSlaIds, resolutionSlaIds] = await Promise.all([
+    const [foldedStageIds, slaPolicies] = await Promise.all([
       this.resolveFoldedStageIdsSafe(teamIds),
-      this.resolveSlaIdsSafe(teamIds, cfg.stageInProgressName),
-      this.resolveSlaIdsSafe(teamIds, cfg.stageDoneName),
+      this.resolveSlaPoliciesSafe(teamIds),
     ]);
+
+    // Categorize SLA policies by target stage name (stage_id returns [id, name] from Odoo)
+    const firstResponseSlaIds = slaPolicies
+      .filter(p => p.stageName === cfg.stageInProgressName)
+      .map(p => p.id);
+    const resolutionSlaIds = slaPolicies
+      .filter(p => p.stageName === cfg.stageDoneName)
+      .map(p => p.id);
 
     // Folded stages are excluded everywhere, done stages only from open-ticket queries
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
@@ -187,20 +194,22 @@ export class OdooDashboardService {
     }
   }
 
-  private async resolveSlaIds(teamIds: number[], stageName: string): Promise<number[]> {
-    const policies = await this.systemRpc.callKw<Array<{ id: number }>>(
+  private async resolveSlaPolicies(teamIds: number[]): Promise<Array<{ id: number; stageName: string }>> {
+    const policies = await this.systemRpc.callKw<Array<{ id: number; stage_id: [number, string] | false }>>(
       'helpdesk.sla', 'search_read',
-      [[['team_id', 'in', teamIds], ['stage_id.name', '=', stageName]]],
-      { fields: ['id'] },
+      [[['team_id', 'in', teamIds]]],
+      { fields: ['id', 'stage_id'] },
     );
-    return policies.map(p => p.id);
+    return policies
+      .filter(p => Array.isArray(p.stage_id))
+      .map(p => ({ id: p.id, stageName: (p.stage_id as [number, string])[1] }));
   }
 
-  private async resolveSlaIdsSafe(teamIds: number[], stageName: string): Promise<number[]> {
+  private async resolveSlaPoliciesSafe(teamIds: number[]): Promise<Array<{ id: number; stageName: string }>> {
     try {
-      return await this.resolveSlaIds(teamIds, stageName);
+      return await this.resolveSlaPolicies(teamIds);
     } catch (err) {
-      this.logger.warn(`No se pudieron obtener políticas SLA para "${stageName}", se omiten: ${(err as Error).message}`);
+      this.logger.warn(`No se pudieron obtener políticas SLA, se omiten: ${(err as Error).message}`);
       return [];
     }
   }

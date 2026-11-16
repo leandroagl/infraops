@@ -17,16 +17,21 @@ const baseCfg = () => ({
   stageDoneName: 'Hecho',
 });
 
-// Dispatch helper for the base mock: returns sensible defaults for each model/method
+// helpdesk.sla devuelve [id, stage_id: [stageId, stageName]] — un policy por stage
+const BASE_SLA_POLICIES = [
+  { id: 11, stage_id: [5, 'En curso'] }, // primera respuesta
+  { id: 22, stage_id: [6, 'Hecho']    }, // resolución
+];
+
 function baseMockDispatch(model: string, method: string, args: unknown[]): unknown {
   const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
 
   if (model === 'helpdesk.stage') {
-    if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [{ id: 200 }]; // folded stage
-    return [{ id: 100 }]; // done stage
+    if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [{ id: 200 }];
+    return [{ id: 100 }];
   }
-  if (model === 'helpdesk.sla') return [{ id: 1 }]; // SLA policy for any stage name
-  if (model === 'helpdesk.sla.status') return []; // no SLA records by default
+  if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
+  if (model === 'helpdesk.sla.status') return [];
   if (method === 'search_count') return 0;
   if (method === 'search_read') return [];
   return 0;
@@ -73,27 +78,52 @@ describe('OdooDashboardService', () => {
     expect(result.slaResolution.compliancePct).toBe(100);
   });
 
+  it('categoriza políticas SLA por nombre del stage devuelto por Odoo', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    const capturedSlaStatusDomains: unknown[][] = [];
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.sla.status') {
+        capturedSlaStatusDomains.push((args as unknown[][])[0]);
+        return [];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    // Debe haber exactamente 2 queries a helpdesk.sla.status (primera respuesta + resolución)
+    expect(capturedSlaStatusDomains).toHaveLength(2);
+    const domainStrs = capturedSlaStatusDomains.map(d => JSON.stringify(d));
+    // Primera respuesta usa id=11
+    expect(domainStrs.some(s => s.includes('"in",[11]'))).toBe(true);
+    // Resolución usa id=22
+    expect(domainStrs.some(s => s.includes('"in",[22]'))).toBe(true);
+  });
+
   it('computes slaFirstResponse correctly from helpdesk.sla.status records', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
 
     rpc.callKw.mockImplementation(async (model, method, args) => {
-      const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
       if (model === 'helpdesk.stage') {
+        const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
         return [{ id: 100 }];
       }
-      if (model === 'helpdesk.sla') return [{ id: 10 }]; // SLA policy id=10
+      if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
-        const hasSlaId10 = domainStr.includes('10');
-        if (!hasSlaId10) return [];
-        // 3 on-time, 1 closed-overdue, 1 open-overdue (no reached_datetime + deadline passed)
-        return [
-          { deadline: '2026-11-01 10:00:00', reached_datetime: '2026-11-01 09:00:00' }, // on time
-          { deadline: '2026-11-02 10:00:00', reached_datetime: '2026-11-02 09:30:00' }, // on time
-          { deadline: '2026-11-03 10:00:00', reached_datetime: '2026-11-03 09:00:00' }, // on time
-          { deadline: '2026-11-04 10:00:00', reached_datetime: '2026-11-04 11:00:00' }, // closed overdue
-          { deadline: '2026-11-05 10:00:00', reached_datetime: false },                  // open overdue (past deadline)
-        ];
+        const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
+        if (domainStr.includes('"in",[11]')) {
+          // Primera respuesta: 3 on-time, 1 closed-overdue, 1 open-overdue
+          return [
+            { deadline: '2026-11-01 10:00:00', reached_datetime: '2026-11-01 09:00:00' }, // on time
+            { deadline: '2026-11-02 10:00:00', reached_datetime: '2026-11-02 09:30:00' }, // on time
+            { deadline: '2026-11-03 10:00:00', reached_datetime: '2026-11-03 09:00:00' }, // on time
+            { deadline: '2026-11-04 10:00:00', reached_datetime: '2026-11-04 11:00:00' }, // closed overdue
+            { deadline: '2026-11-05 10:00:00', reached_datetime: false },                  // open overdue
+          ];
+        }
+        return [];
       }
       if (method === 'search_count') return 0;
       return [];
@@ -103,41 +133,31 @@ describe('OdooDashboardService', () => {
 
     expect(result.slaFirstResponse.onTime).toBe(3);
     expect(result.slaFirstResponse.closedOverdue).toBe(1);
-    // compliancePct = round(3 / (3+1) * 100) = 75
-    expect(result.slaFirstResponse.compliancePct).toBe(75);
-    // The 5th record has no reached_datetime and deadline < now → openOverdue
+    expect(result.slaFirstResponse.compliancePct).toBe(75); // round(3/4 * 100)
     expect(result.slaFirstResponse.openOverdue).toBeGreaterThanOrEqual(1);
   });
 
   it('computes slaResolution separately from slaFirstResponse', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
 
-    // Two different SLA policies: id=20 for first response, id=30 for resolution
     rpc.callKw.mockImplementation(async (model, method, args) => {
       const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
       if (model === 'helpdesk.stage') {
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
         return [{ id: 100 }];
       }
-      if (model === 'helpdesk.sla') {
-        // First call: stageInProgressName → id 20; second call: stageDoneName → id 30
-        if (domainStr.includes('En curso')) return [{ id: 20 }];
-        return [{ id: 30 }];
-      }
+      if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
-        // Match on the exact JSON pattern for sla_id to avoid collisions with date substrings
-        if (domainStr.includes('"in",[20]')) {
-          // First response: 2 on-time
+        if (domainStr.includes('"in",[11]')) {
           return [
             { deadline: '2026-11-01 10:00:00', reached_datetime: '2026-11-01 09:00:00' },
             { deadline: '2026-11-02 10:00:00', reached_datetime: '2026-11-02 09:00:00' },
           ];
         }
-        if (domainStr.includes('"in",[30]')) {
-          // Resolution: 1 on-time, 1 closed-overdue
+        if (domainStr.includes('"in",[22]')) {
           return [
-            { deadline: '2026-11-10 10:00:00', reached_datetime: '2026-11-09 10:00:00' },
-            { deadline: '2026-11-10 10:00:00', reached_datetime: '2026-11-11 10:00:00' },
+            { deadline: '2026-11-10 10:00:00', reached_datetime: '2026-11-09 10:00:00' }, // on time
+            { deadline: '2026-11-10 10:00:00', reached_datetime: '2026-11-11 10:00:00' }, // closed overdue
           ];
         }
         return [];
@@ -166,7 +186,6 @@ describe('OdooDashboardService', () => {
 
     await svc.getTicketStats();
 
-    // The openUnassigned query should exclude both done stage (100) and folded stage (200)
     const unassignedQuery = capturedDomains.find(d => {
       const s = JSON.stringify(d);
       return s.includes('"user_id"') && s.includes('false') && s.includes('not in');
@@ -177,7 +196,7 @@ describe('OdooDashboardService', () => {
     expect(queryStr).toContain('200'); // folded stage excluded
   });
 
-  it('returns empty SLA metrics gracefully when no SLA policies are configured for a type', async () => {
+  it('returns empty SLA metrics gracefully when no SLA policies are configured', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
     rpc.callKw.mockImplementation(async (model, method, args) => {
       if (model === 'helpdesk.stage') return [{ id: 100 }];
@@ -197,8 +216,7 @@ describe('OdooDashboardService', () => {
   });
 
   it('builds teamIds with only maintenance team when supportHelpdeskTeamId is null', async () => {
-    const cfg = { ...baseCfg(), supportHelpdeskTeamId: null };
-    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(cfg);
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), supportHelpdeskTeamId: null });
 
     const capturedDomains: unknown[][] = [];
     rpc.callKw.mockImplementation(async (model, method, args) => {
@@ -222,8 +240,7 @@ describe('OdooDashboardService', () => {
   });
 
   it('includes both team IDs when supportHelpdeskTeamId is set', async () => {
-    const cfg = { ...baseCfg(), supportHelpdeskTeamId: 2 };
-    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(cfg);
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), supportHelpdeskTeamId: 2 });
 
     const capturedDomains: unknown[][] = [];
     rpc.callKw.mockImplementation(async (model, method, args) => {
@@ -253,7 +270,7 @@ describe('OdooDashboardService', () => {
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
         return [{ id: 100 }];
       }
-      if (model === 'helpdesk.sla') return [{ id: 1 }];
+      if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') return [];
       if (model === 'rating.rating' && method === 'search_read') return [
         { rating: 5 }, { rating: 5 }, { rating: 4 }, { rating: 3 }, { rating: 1 },
@@ -266,7 +283,7 @@ describe('OdooDashboardService', () => {
     const result = await svc.getTicketStats();
 
     expect(result.satisfaction.total).toBe(5);
-    expect(result.satisfaction.avg).toBe(3.6); // (5+5+4+3+1)/5
+    expect(result.satisfaction.avg).toBe(3.6);
     const fiveStars = result.satisfaction.distribution.find(d => d.stars === 5);
     expect(fiveStars?.count).toBe(2);
     expect(fiveStars?.pct).toBe(40);
