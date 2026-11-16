@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 
@@ -37,6 +37,8 @@ export interface OdooTicketStats {
 
 @Injectable()
 export class OdooDashboardService {
+  private readonly logger = new Logger(OdooDashboardService.name);
+
   constructor(
     private readonly systemRpc: OdooSystemRpcService,
     private readonly integrationConfigService: IntegrationConfigService,
@@ -46,11 +48,12 @@ export class OdooDashboardService {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
 
-    const [doneStageIds, foldedStageIds, firstResponseSlaIds, resolutionSlaIds] = await Promise.all([
-      this.resolveClosedStageIds(teamIds, cfg.stageDoneName),
-      this.resolveFoldedStageIds(teamIds),
-      this.resolveSlaIds(teamIds, cfg.stageInProgressName),
-      this.resolveSlaIds(teamIds, cfg.stageDoneName),
+    // resolveClosedStageIds runs first to ensure auth is cached before parallel calls
+    const doneStageIds = await this.resolveClosedStageIds(teamIds, cfg.stageDoneName);
+    const [foldedStageIds, firstResponseSlaIds, resolutionSlaIds] = await Promise.all([
+      this.resolveFoldedStageIdsSafe(teamIds),
+      this.resolveSlaIdsSafe(teamIds, cfg.stageInProgressName),
+      this.resolveSlaIdsSafe(teamIds, cfg.stageDoneName),
     ]);
 
     // Folded stages are excluded everywhere, done stages only from open-ticket queries
@@ -175,6 +178,15 @@ export class OdooDashboardService {
     return stages.map(s => s.id);
   }
 
+  private async resolveFoldedStageIdsSafe(teamIds: number[]): Promise<number[]> {
+    try {
+      return await this.resolveFoldedStageIds(teamIds);
+    } catch (err) {
+      this.logger.warn(`No se pudieron obtener stages plegados, se omiten: ${(err as Error).message}`);
+      return [];
+    }
+  }
+
   private async resolveSlaIds(teamIds: number[], stageName: string): Promise<number[]> {
     const policies = await this.systemRpc.callKw<Array<{ id: number }>>(
       'helpdesk.sla', 'search_read',
@@ -182,6 +194,15 @@ export class OdooDashboardService {
       { fields: ['id'] },
     );
     return policies.map(p => p.id);
+  }
+
+  private async resolveSlaIdsSafe(teamIds: number[], stageName: string): Promise<number[]> {
+    try {
+      return await this.resolveSlaIds(teamIds, stageName);
+    } catch (err) {
+      this.logger.warn(`No se pudieron obtener políticas SLA para "${stageName}", se omiten: ${(err as Error).message}`);
+      return [];
+    }
   }
 
   private computeSlaMetric(
