@@ -29,9 +29,10 @@ function baseMockDispatch(model: string, method: string, args: unknown[]): unkno
   const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
 
   if (model === 'helpdesk.stage') {
-    if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [{ id: 200 }];
-    if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
-    return [];
+    if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [{ id: 200, sequence: 99 }]; // fold=true stages
+    if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];                                  // done stages by name
+    // All-stages query (for sequence mapping): stageId=5 is in-progress (seq 5), stageId=100 is done (seq 20)
+    return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
   }
   if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
   if (model === 'helpdesk.sla.status') return [];
@@ -111,8 +112,8 @@ describe('OdooDashboardService', () => {
       if (model === 'helpdesk.stage') {
         const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
-        return [];
+        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
+        return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
@@ -148,8 +149,8 @@ describe('OdooDashboardService', () => {
       const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
       if (model === 'helpdesk.stage') {
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
-        return [];
+        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
+        return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
@@ -273,8 +274,8 @@ describe('OdooDashboardService', () => {
       if (model === 'helpdesk.stage') {
         const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
         if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        if (domainStr.includes('"is_close"') || domainStr.includes("'is_close'")) return [{ id: 100 }];
-        return [];
+        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
+        return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') return [];

@@ -49,16 +49,15 @@ export class OdooDashboardService {
     const teamIds = this.resolveTeamIds(cfg);
 
     // resolveClosedStageIds runs first to ensure auth is cached before parallel calls
-    const doneStageIds = await this.resolveClosedStageIds(teamIds);
-    const [foldedStageIds, slaPolicies] = await Promise.all([
+    const doneStageIds = await this.resolveClosedStageIds(teamIds, cfg.stageDoneName);
+    const [foldedStageIds, slaPolicies, stageSequences] = await Promise.all([
       this.resolveFoldedStageIdsSafe(teamIds),
       this.resolveSlaPoliciesSafe(teamIds),
+      this.resolveStageSequencesSafe(teamIds),
     ]);
 
-    // Classify SLA policies by their target stage ID vs is_close stages — name-agnostic
-    const doneStageIdSet = new Set(doneStageIds);
-    const resolutionSlaIds = slaPolicies.filter(p => doneStageIdSet.has(p.stageId)).map(p => p.id);
-    const firstResponseSlaIds = slaPolicies.filter(p => !doneStageIdSet.has(p.stageId)).map(p => p.id);
+    // Classify SLA by stage sequence: lowest-sequence stage in policies = first response, rest = resolution
+    const { firstResponseSlaIds, resolutionSlaIds } = this.classifySlaIds(slaPolicies, stageSequences);
 
     // Folded stages are excluded everywhere, done stages only from open-ticket queries
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
@@ -164,13 +163,53 @@ export class OdooDashboardService {
     return ids;
   }
 
-  private async resolveClosedStageIds(teamIds: number[]): Promise<number[]> {
+  private async resolveClosedStageIds(teamIds: number[], stageDoneName: string): Promise<number[]> {
     const stages = await this.systemRpc.callKw<Array<{ id: number }>>(
       'helpdesk.stage', 'search_read',
-      [[['team_ids', 'in', teamIds], ['is_close', '=', true]]],
+      [[['team_ids', 'in', teamIds], ['name', '=', stageDoneName]]],
       { fields: ['id'] },
     );
     return stages.map(s => s.id);
+  }
+
+  private async resolveStageSequences(teamIds: number[]): Promise<Map<number, number>> {
+    const stages = await this.systemRpc.callKw<Array<{ id: number; sequence: number }>>(
+      'helpdesk.stage', 'search_read',
+      [[['team_ids', 'in', teamIds]]],
+      { fields: ['id', 'sequence'] },
+    );
+    return new Map(stages.map(s => [s.id, s.sequence]));
+  }
+
+  private async resolveStageSequencesSafe(teamIds: number[]): Promise<Map<number, number>> {
+    try {
+      return await this.resolveStageSequences(teamIds);
+    } catch (err) {
+      this.logger.warn(`No se pudieron obtener secuencias de stages: ${(err as Error).message}`);
+      return new Map();
+    }
+  }
+
+  private classifySlaIds(
+    policies: Array<{ id: number; stageId: number }>,
+    stageSequences: Map<number, number>,
+  ): { firstResponseSlaIds: number[]; resolutionSlaIds: number[] } {
+    if (policies.length === 0) return { firstResponseSlaIds: [], resolutionSlaIds: [] };
+
+    const minSeq = Math.min(
+      ...policies.map(p => stageSequences.get(p.stageId) ?? Number.MAX_SAFE_INTEGER),
+    );
+
+    const firstResponseSlaIds: number[] = [];
+    const resolutionSlaIds: number[] = [];
+    for (const p of policies) {
+      if ((stageSequences.get(p.stageId) ?? Number.MAX_SAFE_INTEGER) === minSeq) {
+        firstResponseSlaIds.push(p.id);
+      } else {
+        resolutionSlaIds.push(p.id);
+      }
+    }
+    return { firstResponseSlaIds, resolutionSlaIds };
   }
 
   private async resolveFoldedStageIds(teamIds: number[]): Promise<number[]> {
