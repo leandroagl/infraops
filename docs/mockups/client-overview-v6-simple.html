@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overview cliente · v6 — Estado actual + histórico expandible</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#0f1117;--surface:#161b22;--card:#1e2530;--elevated:#252e3f;--hover:#2a3447;
+  --border:#2d3748;--border-lo:#1e2737;--border-md:#3a4a62;
+  --tx-hi:#f0f4f8;--tx-md:#8b95a6;--tx-lo:#4a5568;
+  --crit:#f87171;--crit-bg:rgba(248,113,113,.10);--crit-bd:rgba(248,113,113,.25);
+  --warn:#fb923c;--warn-bg:rgba(251,146,60,.10);--warn-bd:rgba(251,146,60,.25);
+  --ok:#4ade80;--ok-bg:rgba(74,222,128,.10);--ok-bd:rgba(74,222,128,.25);
+  --neutral:#64748b;--neutral-bg:rgba(100,116,139,.10);--neutral-bd:rgba(100,116,139,.25);
+  --accent:#22d3ee;--accent-bg:rgba(34,211,238,.10);--accent-bd:rgba(34,211,238,.25);
+  --srv:#60a5fa;--srv-bg:rgba(96,165,250,.10);--srv-bd:rgba(96,165,250,.25);
+  --win:#818cf8;--win-bg:rgba(129,140,248,.12);--win-bd:rgba(129,140,248,.25);
+  --bkp:#a3e635;--bkp-bg:rgba(163,230,53,.12);--bkp-bd:rgba(163,230,53,.25);
+  --purple:#c084fc;--purple-bg:rgba(192,132,252,.10);--purple-bd:rgba(192,132,252,.25);
+  --font-mono:'IBM Plex Mono',monospace;
+  --font-ui:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --radius:10px;--radius-sm:7px;--radius-xs:5px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.4);
+  --transition:.12s ease;
+}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── Shell ─────────────────────────────────────────── */
+.topbar{height:50px;background:var(--surface);border-bottom:1px solid var(--border-lo);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.topbar__logo{font-size:13px;font-weight:700;font-family:var(--font-mono);color:var(--tx-hi);letter-spacing:-.5px;display:flex;align-items:center;gap:7px}
+.topbar__logo svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.topbar__sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar__crumbs{font-size:12px;color:var(--tx-lo);display:flex;align-items:center;gap:6px}
+.topbar__crumbs b{color:var(--tx-md);font-weight:500}
+.topbar__spacer{flex:1}
+.topbar__variant{font-size:10px;font-family:var(--font-mono);color:var(--tx-lo);background:var(--card);border:1px solid var(--border);padding:3px 9px;border-radius:100px}
+
+.shell{display:flex;flex:1;overflow:hidden}
+.sidebar{width:170px;background:var(--surface);border-right:1px solid var(--border-lo);display:flex;flex-direction:column;padding:12px 10px;gap:2px;flex-shrink:0}
+.client-nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--radius-sm);color:var(--tx-md);text-decoration:none;font-size:12px}
+.client-nav-item svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.client-nav-item:hover{background:var(--hover);color:var(--tx-hi)}
+.client-nav-item.active{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.client-nav-item--back{color:var(--tx-lo);margin-bottom:4px}
+.sidebar__divider{height:1px;background:var(--border-lo);margin:6px 4px 8px}
+
+.page{flex:1;overflow-y:auto;padding:20px 28px 40px;display:flex;flex-direction:column;gap:16px}
+
+/* ── Client header ─────────────────────────────────── */
+.client-hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.client-hdr__title{font-size:18px;font-weight:600;color:var(--tx-hi);display:flex;align-items:center;gap:10px}
+.client-hdr__meta{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
+.meta-item{display:flex;flex-direction:column;gap:2px}
+.meta-item__label{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.meta-item__value{font-size:12px;color:var(--tx-md)}
+.meta-item__value b{color:var(--tx-hi);font-weight:500}
+.cycle-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--tx-md);background:var(--card);border:1px solid var(--border);border-radius:100px;padding:5px 12px;flex-shrink:0}
+.cycle-chip svg{width:12px;height:12px;stroke:var(--accent);fill:none;stroke-width:1.8}
+
+/* ── Badges (shared) ──────────────────────────────── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono)}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd)}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.badge--ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.badge--accent{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.badge--neutral{background:var(--neutral-bg);color:var(--neutral);border:1px solid var(--neutral-bd)}
+.badge--type{font-family:var(--font-ui);text-transform:none;letter-spacing:0;font-size:10px;font-weight:500}
+.badge--srv{background:var(--srv-bg);color:var(--srv);border:1px solid var(--srv-bd)}
+.badge--bkp{background:var(--bkp-bg);color:var(--bkp);border:1px solid var(--bkp-bd)}
+
+/* ── Alert banners ─────────────────────────────────── */
+.alert-stack{display:flex;flex-direction:column;gap:8px}
+.alert-banner{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:var(--radius-sm);font-size:12px;line-height:1.5}
+.alert-banner svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:1px}
+.alert-banner--crit{background:var(--crit-bg);border:1px solid var(--crit-bd);color:var(--tx-hi)}
+.alert-banner--crit svg{color:var(--crit)}
+.alert-banner--crit b{color:var(--crit)}
+.alert-banner a{color:inherit;text-decoration:underline;cursor:pointer;opacity:.85}
+
+/* ── Hero meter — horas contratadas, arriba de todo ─── */
+.kpi-hero-row{display:grid;grid-template-columns:1.6fr 1fr;gap:10px}
+.hero-meter{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);padding:14px 18px;box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:9px;justify-content:center}
+.hero-meter__top{display:flex;align-items:baseline;justify-content:space-between}
+.hero-meter__label{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.hero-meter__value{font-family:var(--font-mono);font-size:24px;color:var(--tx-hi)}
+.hero-meter__sub{font-size:11px;color:var(--tx-md)}
+.hero-meter__track{height:8px;border-radius:4px;background:var(--warn-bg);overflow:hidden}
+.hero-meter__fill{height:100%;border-radius:4px;background:var(--warn)}
+.kpi-side{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow-card);display:flex;flex-direction:column;justify-content:center;gap:4px}
+.kpi-side__label{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.kpi-side__value{font-family:var(--font-mono);font-size:22px;color:var(--ok)}
+.kpi-side__sub{font-size:10.5px;color:var(--tx-lo)}
+
+/* ── Section label ─────────────────────────────────── */
+.section-hdr{display:flex;align-items:baseline;justify-content:space-between;margin-top:2px}
+.section-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono);font-weight:600}
+.section-lbl--major{font-size:11px;color:var(--tx-hi);letter-spacing:.6px;font-weight:600}
+.section-sub{font-size:11px;color:var(--tx-lo);margin-top:2px}
+.section-link{font-size:11px;color:var(--accent);cursor:pointer;text-decoration:none}
+.major-hdr{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+
+/* ── Panels ─────────────────────────────────────────── */
+.panel{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:hidden}
+.panel__hdr{padding:11px 16px;border-bottom:1px solid var(--border-lo);display:flex;justify-content:space-between;align-items:baseline}
+.panel__body{display:flex;flex-direction:column}
+.split-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+
+/* ── Expand/collapse mechanics (native <details>) ──── */
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::marker{display:none}
+.chevron{width:11px;height:11px;stroke:var(--tx-lo);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;transition:transform .15s ease}
+details[open] > summary .chevron{transform:rotate(90deg)}
+.exp-row{border-bottom:1px solid var(--border-lo)}
+.exp-row:last-child{border-bottom:none}
+.exp-row[open]{background:var(--elevated)}
+.history{padding:8px 16px 12px 54px;display:flex;flex-direction:column;gap:5px;background:var(--card)}
+.history__hdr{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.history__row{display:flex;align-items:center;gap:10px}
+.history__note{font-size:10.5px;color:var(--tx-md);font-family:var(--font-mono)}
+
+/* ── Sparkline mechanics ─────────────────────────────── */
+.spark{display:block;overflow:visible;flex-shrink:0}
+.spark .ln{fill:none;stroke:var(--border-md);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.spark .ring{fill:var(--card)}
+.spark .dot{stroke:none}
+.spark .dot--ok{fill:var(--ok)}
+.spark .dot--warn{fill:var(--warn)}
+.spark .dot--crit{fill:var(--crit)}
+
+/* ── Barra de estado genérica (CPU/Mem/etc.) ─────────── */
+.mbar{display:flex;align-items:center;gap:7px}
+.mbar__label{font-size:9px;text-transform:uppercase;color:var(--tx-lo);letter-spacing:.5px;width:26px;flex-shrink:0}
+.mbar__track{width:60px;height:5px;border-radius:3px;background:var(--elevated);overflow:hidden;flex-shrink:0}
+.mbar__fill{height:100%;border-radius:3px}
+.mbar__value{font-family:var(--font-mono);font-size:11px;color:var(--tx-hi);width:28px;flex-shrink:0}
+
+/* ── Almacenamiento (storage bar list) ─────────────── */
+.storage-row{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.storage-row__icon{width:26px;height:26px;border-radius:var(--radius-xs);display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--srv-bg);color:var(--srv)}
+.storage-row__icon svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.storage-row__name{width:180px;flex-shrink:0}
+.storage-row__title{font-size:12px;color:var(--tx-hi)}
+.storage-row__sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.storage-row__bar-wrap{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.storage-row__bar-track{flex:1;height:6px;border-radius:3px;background:var(--elevated);overflow:hidden}
+.storage-row__bar-fill{height:100%;border-radius:3px}
+.storage-row__pct{font-family:var(--font-mono);font-size:11px;color:var(--tx-md);width:32px;text-align:right;flex-shrink:0}
+.storage-row__badge{width:66px;flex-shrink:0;display:flex;justify-content:flex-end}
+
+/* ── Host cards (VMware) ───────────────────────────── */
+.host-card{border-bottom:1px solid var(--border-lo)}
+.host-card:last-child{border-bottom:none}
+.host-card[open]{background:var(--elevated)}
+.host-card__summary{padding:10px 16px;display:flex;flex-direction:column;gap:8px}
+.host-card__hdr{display:flex;align-items:center;gap:8px}
+.host-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.host-dot.ok{background:var(--ok)}
+.host-name-block{display:flex;flex-direction:column;flex:1;min-width:0}
+.host-name{font-size:12.5px;font-weight:500;color:var(--tx-hi)}
+.host-ip{font-size:10.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.host-metrics-row{display:flex;gap:16px;flex-wrap:wrap;padding-left:16px}
+.host-foot-row{display:flex;align-items:center;gap:16px;font-size:11px;color:var(--tx-md);padding-left:16px}
+.host-foot-row--warn{color:var(--warn)}
+
+/* ── DC / identidad card ────────────────────────────── */
+.dc-card{padding:10px 16px 12px}
+.dc-card__hdr{display:flex;align-items:center;gap:8px}
+.dc-name-block{display:flex;flex-direction:column;flex:1;min-width:0}
+.dc-name{font-size:12.5px;font-weight:500;color:var(--tx-hi);display:flex;align-items:center;gap:6px}
+.dc-sub{font-size:10.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.dc-note{font-size:11px;color:var(--tx-lo);font-style:italic;margin-top:6px;padding-left:0}
+.hist-row{display:flex;align-items:center;gap:10px}
+.hist-row__label{font-size:10.5px;color:var(--tx-md);width:112px;flex-shrink:0}
+.hist-strip{display:flex;gap:3px;flex:1}
+.hist-strip__dot{flex:1;height:14px;border-radius:3px;background:var(--ok)}
+
+/* ── Stat + expand (Veeam / Windows patch headline) ── */
+.stat-exp{border-bottom:1px solid var(--border-lo)}
+.stat-exp[open]{background:var(--elevated)}
+.stat-exp__summary{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.stat-exp__main{display:flex;flex-direction:column;gap:3px}
+.stat-exp__label{font-size:9px;color:var(--tx-lo);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono)}
+.stat-exp__value{font-family:var(--font-mono);font-size:19px;color:var(--tx-hi)}
+.stat-exp__right{display:flex;align-items:center;gap:10px}
+
+/* ── Windows server table / Veeam job rows (estado actual) ── */
+.wtable{width:100%;border-collapse:collapse;font-size:11.5px}
+.wtable th{font-size:9px;font-weight:600;color:var(--tx-lo);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono);padding:7px 16px;text-align:left;background:var(--card)}
+.wtable td{padding:7px 16px;border-top:1px solid var(--border-lo);vertical-align:middle}
+.wtable td:first-child{font-weight:500;color:var(--tx-hi)}
+.wtable td.mono{font-family:var(--font-mono);font-size:10.5px;color:var(--tx-md)}
+.job-row{display:flex;align-items:center;gap:10px;padding:7px 16px;border-top:1px solid var(--border-lo);font-size:11.5px}
+.job-row__name{flex:1;color:var(--tx-hi)}
+.job-row__mono{font-family:var(--font-mono);font-size:10.5px;color:var(--tx-md)}
+
+/* ── Red — grilla de dispositivos, pensada para crecer ── */
+.device-grid{display:flex;flex-wrap:wrap;gap:10px;padding:14px 16px}
+.device-tile{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;width:220px;flex-shrink:0;display:flex;flex-direction:column;gap:5px}
+.device-tile__top{display:flex;align-items:center;justify-content:space-between}
+.device-tile__name{font-size:12px;color:var(--tx-hi);font-weight:500}
+.device-tile__mono{font-size:10.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.device-grid__note{font-size:10.5px;color:var(--tx-lo);font-style:italic;display:flex;align-items:center}
+
+/* Vencimientos */
+.venc-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.venc-row:last-child{border-bottom:none}
+.venc-row__name{flex:1;min-width:0}
+.venc-row__title{font-size:12px;color:var(--tx-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.venc-row__sub{font-size:10.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+
+/* ── Footer "próximamente" ──────────────────────────── */
+.soon-strip{display:flex;align-items:center;gap:8px;padding:10px 16px;border:1px dashed var(--border-lo);border-radius:var(--radius);color:var(--tx-lo);font-size:11px}
+.soon-strip b{color:var(--tx-md);font-weight:500}
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <span class="topbar__logo">
+    <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    InfraOps
+  </span>
+  <div class="topbar__sep"></div>
+  <span class="topbar__crumbs">Clientes / <b>Acuaverde SA</b> / Overview</span>
+  <div class="topbar__spacer"></div>
+  <span class="topbar__variant">mockup · v6 estado actual + histórico expandible</span>
+</div>
+
+<div class="shell">
+
+  <!-- Sidebar modo cliente -->
+  <nav class="sidebar">
+    <a class="client-nav-item client-nav-item--back">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      Clientes
+    </a>
+    <div class="sidebar__divider"></div>
+    <a class="client-nav-item active">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Overview
+    </a>
+    <a class="client-nav-item">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      Mantenimientos
+    </a>
+  </nav>
+
+  <!-- Main -->
+  <main class="page">
+
+    <!-- Client header — sin dirección -->
+    <div class="client-hdr">
+      <div>
+        <div class="client-hdr__title">
+          Acuaverde SA
+          <span class="badge badge--ok">Activo</span>
+        </div>
+        <div class="client-hdr__meta">
+          <div class="meta-item">
+            <span class="meta-item__label">Técnico asignado</span>
+            <span class="meta-item__value"><b>Valen</b> · SSR</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-item__label">Cliente desde</span>
+            <span class="meta-item__value">Mar 2022</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-item__label">Cadencia</span>
+            <span class="meta-item__value">Bimestral (par)</span>
+          </div>
+        </div>
+      </div>
+      <span class="cycle-chip">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Ciclo en curso · Ago 2026
+      </span>
+    </div>
+
+    <!-- Banners de alerta — sin lenguaje de "escalado" -->
+    <div class="alert-stack">
+      <div class="alert-banner alert-banner--crit">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div><b>RAID degradado</b> en NAS-02 (disco 3) — ticket abierto en Odoo <a>#4821</a>, asignado a Pana. En curso desde el 10/08.</div>
+      </div>
+      <div class="alert-banner alert-banner--crit">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div><b>Dominio acuaverde.com.ar vence en 4 días</b> (29/08/2026). Verificar renovación con el registrador.</div>
+      </div>
+    </div>
+
+    <!-- KPI arriba de todo: horas contratadas primero -->
+    <div class="kpi-hero-row">
+      <div class="hero-meter">
+        <div class="hero-meter__top">
+          <span class="hero-meter__label">Horas del ciclo · contratadas</span>
+          <span class="hero-meter__value">14 <span style="font-size:14px;color:var(--tx-lo)">/ 20 hs</span></span>
+        </div>
+        <div class="hero-meter__track"><div class="hero-meter__fill" style="width:70%"></div></div>
+        <div class="hero-meter__sub">6 hs disponibles · 70% consumido en lo que va del ciclo</div>
+      </div>
+      <div class="kpi-side">
+        <span class="kpi-side__label">Cumplimiento histórico</span>
+        <span class="kpi-side__value">93%</span>
+        <span class="kpi-side__sub">28/30 controles sin novedades · 6 ciclos</span>
+      </div>
+    </div>
+
+    <!-- ══════════ SALUD TÉCNICA — estado actual, con histórico opcional ══════════ -->
+    <div class="major-hdr">
+      <div>
+        <div class="section-lbl--major">Salud técnica · estado actual</div>
+        <div class="section-sub">Última recolección: 12/08/2026 · tocá una fila para ver su histórico de 6 ciclos</div>
+      </div>
+    </div>
+
+    <!-- Almacenamiento -->
+    <div>
+      <div class="section-hdr">
+        <span class="section-lbl">Almacenamiento</span>
+        <span class="section-sub" style="margin:0">4 volúmenes</span>
+      </div>
+      <div class="panel" style="margin-top:8px">
+        <div class="panel__body">
+
+          <details class="exp-row" open>
+            <summary class="storage-row">
+              <div class="storage-row__icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg></div>
+              <div class="storage-row__name">
+                <div class="storage-row__title">NAS-02 (QNAP)</div>
+                <div class="storage-row__sub">780 GB / 1 TB</div>
+              </div>
+              <div class="storage-row__bar-wrap">
+                <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:78%;background:var(--crit)"></div></div>
+                <span class="storage-row__pct">78%</span>
+              </div>
+              <div class="storage-row__badge"><span class="badge badge--crit">Crítico</span></div>
+              <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico · 6 ciclos (Oct 25 → Ago 26)</div>
+              <div class="history__row">
+                <svg class="spark" width="80" height="26" viewBox="0 0 80 26">
+                  <polyline class="ln" points="3,20 18,17.4 33,15.4 48,12 63,8.7 78,4"/>
+                  <circle class="ring" cx="78" cy="4" r="6"/>
+                  <circle class="dot dot--crit" cx="78" cy="4" r="4"/>
+                </svg>
+                <span class="history__note">55% · 58% · 61% · 66% · 71% · 78% — creció 23pp, 17 en los últimos 3 ciclos</span>
+              </div>
+            </div>
+          </details>
+
+          <details class="exp-row">
+            <summary class="storage-row">
+              <div class="storage-row__icon"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></div>
+              <div class="storage-row__name">
+                <div class="storage-row__title">esxi02 · datastore-01</div>
+                <div class="storage-row__sub">1.7 TB / 2 TB</div>
+              </div>
+              <div class="storage-row__bar-wrap">
+                <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:85%;background:var(--warn)"></div></div>
+                <span class="storage-row__pct">85%</span>
+              </div>
+              <div class="storage-row__badge"><span class="badge badge--warn">Atención</span></div>
+              <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico · 6 ciclos (Oct 25 → Ago 26)</div>
+              <div class="history__row">
+                <svg class="spark" width="80" height="26" viewBox="0 0 80 26">
+                  <polyline class="ln" points="3,19 18,14.9 33,11.5 48,8.2 63,5.9 78,4"/>
+                  <circle class="ring" cx="78" cy="4" r="6"/>
+                  <circle class="dot dot--warn" cx="78" cy="4" r="4"/>
+                </svg>
+                <span class="history__note">70% · 74% · 77% · 80% · 82% · 85% — sube de forma sostenida</span>
+              </div>
+            </div>
+          </details>
+
+          <details class="exp-row">
+            <summary class="storage-row">
+              <div class="storage-row__icon"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></div>
+              <div class="storage-row__name">
+                <div class="storage-row__title">esxi01 · datastore-01</div>
+                <div class="storage-row__sub">1.2 TB / 2 TB</div>
+              </div>
+              <div class="storage-row__bar-wrap">
+                <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:60%;background:var(--ok)"></div></div>
+                <span class="storage-row__pct">60%</span>
+              </div>
+              <div class="storage-row__badge"><span class="badge badge--ok">OK</span></div>
+              <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico · 6 ciclos (Oct 25 → Ago 26)</div>
+              <div class="history__row">
+                <svg class="spark" width="80" height="26" viewBox="0 0 80 26">
+                  <polyline class="ln" points="3,10 18,13 33,14.6 48,13 63,11 78,13"/>
+                  <circle class="ring" cx="78" cy="13" r="6"/>
+                  <circle class="dot dot--ok" cx="78" cy="13" r="4"/>
+                </svg>
+                <span class="history__note">58% · 60% · 61% · 60% · 59% · 60% — estable</span>
+              </div>
+            </div>
+          </details>
+
+          <details class="exp-row">
+            <summary class="storage-row">
+              <div class="storage-row__icon"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></div>
+              <div class="storage-row__name">
+                <div class="storage-row__title">esxi01 · datastore-02</div>
+                <div class="storage-row__sub">480 GB / 1 TB</div>
+              </div>
+              <div class="storage-row__bar-wrap">
+                <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:48%;background:var(--ok)"></div></div>
+                <span class="storage-row__pct">48%</span>
+              </div>
+              <div class="storage-row__badge"><span class="badge badge--ok">OK</span></div>
+              <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico · 6 ciclos (Oct 25 → Ago 26)</div>
+              <div class="history__row">
+                <svg class="spark" width="80" height="26" viewBox="0 0 80 26">
+                  <polyline class="ln" points="3,17.5 18,14.7 33,12 48,9.3 63,9.3 78,9.3"/>
+                  <circle class="ring" cx="78" cy="9.3" r="6"/>
+                  <circle class="dot dot--ok" cx="78" cy="9.3" r="4"/>
+                </svg>
+                <span class="history__note">45% · 46% · 47% · 48% · 48% · 48% — estable</span>
+              </div>
+            </div>
+          </details>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Cómputo (VMware) + Identidad (Dominio) -->
+    <div class="split-row">
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Cómputo · hosts VMware</span>
+          <span class="section-sub" style="margin:0">2 hosts · 15 VMs</span>
+        </div>
+        <div class="panel__body">
+
+          <details class="host-card">
+            <summary class="host-card__summary">
+              <div class="host-card__hdr">
+                <div class="host-dot ok"></div>
+                <div class="host-name-block">
+                  <span class="host-name">esxi01</span>
+                  <span class="host-ip">192.168.1.10 · ESXi 8.0.1</span>
+                </div>
+                <span class="badge badge--ok">HW OK</span>
+                <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+              </div>
+              <div class="host-metrics-row">
+                <div class="mbar"><span class="mbar__label">CPU</span><div class="mbar__track"><div class="mbar__fill" style="width:34%;background:var(--ok)"></div></div><span class="mbar__value">34%</span></div>
+                <div class="mbar"><span class="mbar__label">Mem</span><div class="mbar__track"><div class="mbar__fill" style="width:61%;background:var(--ok)"></div></div><span class="mbar__value">61%</span></div>
+              </div>
+              <div class="host-foot-row">
+                <span>9 VMs encendidas · 1 apagada</span>
+                <span>2 snapshots · más antiguo 3 días</span>
+              </div>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico · 6 ciclos</div>
+              <div class="history__row">
+                <span style="font-size:9px;color:var(--tx-lo);width:32px">CPU</span>
+                <svg class="spark" width="70" height="18" viewBox="0 0 70 18">
+                  <polyline class="ln" points="3,13.5 16,11.7 29,10.9 42,9.7 55,9.1 68,9.1"/>
+                  <circle class="ring" cx="68" cy="9.1" r="5"/>
+                  <circle class="dot dot--ok" cx="68" cy="9.1" r="3.5"/>
+                </svg>
+                <span class="history__note">28% → 34%</span>
+              </div>
+              <div class="history__row">
+                <span style="font-size:9px;color:var(--tx-lo);width:32px">Mem</span>
+                <svg class="spark" width="70" height="18" viewBox="0 0 70 18">
+                  <polyline class="ln" points="3,12.5 16,10.5 29,9.5 42,8.5 55,7.5 68,7"/>
+                  <circle class="ring" cx="68" cy="7" r="5"/>
+                  <circle class="dot dot--ok" cx="68" cy="7" r="3.5"/>
+                </svg>
+                <span class="history__note">50% → 61%</span>
+              </div>
+            </div>
+          </details>
+
+          <details class="host-card">
+            <summary class="host-card__summary">
+              <div class="host-card__hdr">
+                <div class="host-dot ok"></div>
+                <div class="host-name-block">
+                  <span class="host-name">esxi02</span>
+                  <span class="host-ip">192.168.1.11 · ESXi 8.0.1</span>
+                </div>
+                <span class="badge badge--ok">HW OK</span>
+                <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+              </div>
+              <div class="host-metrics-row">
+                <div class="mbar"><span class="mbar__label">CPU</span><div class="mbar__track"><div class="mbar__fill" style="width:52%;background:var(--ok)"></div></div><span class="mbar__value">52%</span></div>
+                <div class="mbar"><span class="mbar__label">Mem</span><div class="mbar__track"><div class="mbar__fill" style="width:74%;background:var(--warn)"></div></div><span class="mbar__value">74%</span></div>
+              </div>
+              <div class="host-foot-row host-foot-row--warn">
+                <span style="color:var(--tx-md)">6 VMs encendidas</span>
+                <span>Snapshot más viejo — 21 días (revisar)</span>
+              </div>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico · 6 ciclos</div>
+              <div class="history__row">
+                <span style="font-size:9px;color:var(--tx-lo);width:32px">Mem</span>
+                <svg class="spark" width="70" height="18" viewBox="0 0 70 18">
+                  <polyline class="ln" points="3,12.9 16,11 29,9.8 42,8.5 55,7.3 68,5.9"/>
+                  <circle class="ring" cx="68" cy="5.9" r="5"/>
+                  <circle class="dot dot--warn" cx="68" cy="5.9" r="3.5"/>
+                </svg>
+                <span class="history__note">58% → 74%, en aumento</span>
+              </div>
+              <div class="history__row">
+                <span style="font-size:9px;color:var(--tx-lo);width:32px">Snap.</span>
+                <svg class="spark" width="70" height="18" viewBox="0 0 70 18">
+                  <polyline class="ln" points="3,16.7 16,14.9 29,12.6 42,9.7 55,7 68,5.2"/>
+                  <circle class="ring" cx="68" cy="5.2" r="5"/>
+                  <circle class="dot dot--warn" cx="68" cy="5.2" r="3.5"/>
+                </svg>
+                <span class="history__note">2 → 21 días, acercándose a 30d</span>
+              </div>
+            </div>
+          </details>
+
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Identidad · dominio</span>
+          <span class="section-sub" style="margin:0">1 controlador</span>
+        </div>
+        <div class="panel__body">
+          <details class="host-card">
+            <summary class="dc-card">
+              <div class="dc-card__hdr">
+                <div class="dc-name-block">
+                  <span class="dc-name">DC-01 <span class="badge badge--accent">DC</span></span>
+                  <span class="dc-sub">acuaverde.local · 192.168.1.5</span>
+                </div>
+                <span class="badge badge--ok">DNS OK</span>
+                <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+              </div>
+              <div class="dc-note">Replicación / SYSVOL: N/A — DC único, sin partners para comparar.</div>
+            </summary>
+            <div class="history">
+              <div class="history__hdr">Histórico DNS · 6 ciclos</div>
+              <div class="hist-row">
+                <span class="hist-row__label">Resolución</span>
+                <div class="hist-strip"><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div></div>
+              </div>
+              <div class="hist-row">
+                <span class="hist-row__label">Servicio</span>
+                <div class="hist-strip"><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div></div>
+              </div>
+              <div class="hist-row">
+                <span class="hist-row__label">Registros SRV</span>
+                <div class="hist-strip"><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div><div class="hist-strip__dot"></div></div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Backups Veeam + Servidores Windows -->
+    <div class="split-row">
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Backups Veeam</span>
+          <span class="section-sub" style="margin:0">3 jobs</span>
+        </div>
+        <details class="stat-exp">
+          <summary class="stat-exp__summary">
+            <div class="stat-exp__main">
+              <span class="stat-exp__label">Cobertura de VMs</span>
+              <span class="stat-exp__value">12/12 <span style="font-size:11px;color:var(--tx-lo)">100%</span></span>
+            </div>
+            <div class="stat-exp__right">
+              <div class="mbar__track" style="width:80px"><div class="mbar__fill" style="width:100%;background:var(--ok)"></div></div>
+              <span class="badge badge--ok">Estable</span>
+              <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+            </div>
+          </summary>
+          <div class="history">
+            <div class="history__hdr">Histórico · 6 ciclos</div>
+            <div class="history__row">
+              <svg class="spark" width="80" height="20" viewBox="0 0 80 20">
+                <polyline class="ln" points="3,4 18,4 33,4 48,4 63,4 78,4"/>
+                <circle class="ring" cx="78" cy="4" r="6"/>
+                <circle class="dot dot--ok" cx="78" cy="4" r="4"/>
+              </svg>
+              <span class="history__note">100% en los 6 ciclos — sin VMs sin backup</span>
+            </div>
+          </div>
+        </details>
+        <div class="panel__body">
+          <div class="job-row"><span class="job-row__name">Job-Diario-VMs</span><span class="job-row__mono">17 puntos · fulls OK</span></div>
+          <div class="job-row"><span class="job-row__name">Job-SQL-Transac</span><span class="job-row__mono">14 puntos · fulls OK</span></div>
+          <div class="job-row"><span class="job-row__name">Job-Semanal-Full</span><span class="job-row__mono">4 puntos · fulls OK</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Servidores Windows</span>
+          <span class="section-sub" style="margin:0">3 servidores</span>
+        </div>
+        <details class="stat-exp">
+          <summary class="stat-exp__summary">
+            <div class="stat-exp__main">
+              <span class="stat-exp__label">Cumplimiento de parches</span>
+              <span class="stat-exp__value">2/3 <span style="font-size:11px;color:var(--tx-lo)">al día</span></span>
+            </div>
+            <div class="stat-exp__right">
+              <div class="mbar__track" style="width:80px"><div class="mbar__fill" style="width:67%;background:var(--warn)"></div></div>
+              <span class="badge badge--warn">Atención</span>
+              <svg class="chevron" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+            </div>
+          </summary>
+          <div class="history">
+            <div class="history__hdr">Histórico · 6 ciclos</div>
+            <div class="history__row">
+              <svg class="spark" width="80" height="20" viewBox="0 0 80 20">
+                <polyline class="ln" points="3,4 18,4 33,16 48,4 63,4 78,16"/>
+                <circle class="ring" cx="78" cy="16" r="6"/>
+                <circle class="dot dot--warn" cx="78" cy="16" r="4"/>
+              </svg>
+              <span class="history__note">pendientes en 2/6 ciclos (Feb 26 y el actual, ambos en DC-01)</span>
+            </div>
+          </div>
+        </details>
+        <table class="wtable">
+          <thead>
+            <tr><th>Servidor</th><th>Rol</th><th>Updates</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>DC-01</td><td class="mono">Controlador de dominio</td><td><span class="badge badge--warn">3 pend.</span></td></tr>
+            <tr><td>SRV-FILE01</td><td class="mono">File server</td><td><span class="badge badge--ok">OK</span></td></tr>
+            <tr><td>SRV-APP01</td><td class="mono">App server</td><td><span class="badge badge--ok">OK</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- Red — grilla de dispositivos (hoy 1, pensada para más) -->
+    <div class="panel">
+      <div class="panel__hdr">
+        <span class="section-lbl">Red</span>
+        <span class="section-sub" style="margin:0">1 dispositivo</span>
+      </div>
+      <div class="device-grid">
+        <div class="device-tile">
+          <div class="device-tile__top">
+            <span class="device-tile__name">FW-EDGE-01</span>
+            <span class="badge badge--neutral">Pendiente</span>
+          </div>
+          <span class="device-tile__mono">firmware 7.4.1</span>
+        </div>
+        <span class="device-grid__note">más equipos de red se suman acá a medida que se relevan</span>
+      </div>
+    </div>
+
+    <!-- Vencimientos -->
+    <div class="panel">
+      <div class="panel__hdr">
+        <span class="section-lbl">Vencimientos</span>
+        <a class="section-link">Ver todos →</a>
+      </div>
+      <div class="panel__body">
+        <div class="venc-row">
+          <span class="badge badge--type badge--accent">Dominio</span>
+          <div class="venc-row__name">
+            <div class="venc-row__title">acuaverde.com.ar</div>
+            <div class="venc-row__sub">vence 2026-08-29</div>
+          </div>
+          <span class="badge badge--crit">4 días</span>
+        </div>
+        <div class="venc-row">
+          <span class="badge badge--type badge--bkp">Certificado</span>
+          <div class="venc-row__name">
+            <div class="venc-row__title">mail.acuaverde.com.ar · SSL</div>
+            <div class="venc-row__sub">vence 2026-09-12</div>
+          </div>
+          <span class="badge badge--warn">18 días</span>
+        </div>
+        <div class="venc-row">
+          <span class="badge badge--type badge--srv">Garantía</span>
+          <div class="venc-row__name">
+            <div class="venc-row__title">Server Dell PowerEdge R540</div>
+            <div class="venc-row__sub">vence 2026-10-19</div>
+          </div>
+          <span class="badge badge--neutral">55 días</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Próximamente -->
+    <div class="soon-strip">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Próximamente en este cliente: <b>Visitas a sitio</b> · <b>Control UPS</b> · <b>Control Antivirus</b> · <b>Inventario de equipos</b>
+    </div>
+
+  </main>
+</div>
+
+</body>
+</html>

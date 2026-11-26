@@ -52,6 +52,22 @@
         </mat-form-field>
         <span class="field-hint">Clave generada en Odoo → Config → Técnico → API Keys. Dejar vacío para no modificar.</span>
       </div>
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label">ID Equipo Mantenimientos (Odoo)</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput type="number" formControlName="helpdeskTeamId" placeholder="7" />
+          </mat-form-field>
+          <span class="field-hint">ID del equipo helpdesk de mantenimientos en Odoo.</span>
+        </div>
+        <div class="field">
+          <label class="field-label">ID Equipo Soporte (Odoo)</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput type="number" formControlName="supportHelpdeskTeamId" placeholder="2" />
+          </mat-form-field>
+          <span class="field-hint">ID del equipo helpdesk de soporte en Odoo. El dashboard agrega ambos equipos.</span>
+        </div>
+      </div>
     </div>
     <div class="card-actions">
       <button mat-stroked-button [disabled]="odoo.testing || odoo.saving" (click)="testOdoo()">

@@ -307,18 +307,25 @@ export class OdooService {
 
     const orderIds = [...new Set(lines.map((l) => l.order_id[0]))];
     const orders = await this.systemRpc.callKw<
-      Array<{ id: number; partner_id: [number, string] }>
+      Array<{ id: number; partner_id: [number, string]; subscription_state: string | false }>
     >(
       'sale.order',
       'read',
       [orderIds],
-      { fields: ['partner_id'] },
+      { fields: ['partner_id', 'subscription_state'] },
     );
 
+    // Exclude churned or renewed subscriptions; keep active (3_progress) and non-subscription orders
+    const activeOrders = new Set(
+      orders
+        .filter(o => !o.subscription_state || o.subscription_state === '3_progress')
+        .map(o => o.id),
+    );
     const partnerByOrderId = new Map(orders.map((o) => [o.id, o.partner_id[0]]));
 
     const totals = new Map<number, { contracted: number; delivered: number }>();
     for (const line of lines) {
+      if (!activeOrders.has(line.order_id[0])) continue;
       const partnerId = partnerByOrderId.get(line.order_id[0]);
       if (partnerId === undefined) continue;
       const existing = totals.get(partnerId) ?? { contracted: 0, delivered: 0 };

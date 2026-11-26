@@ -1,0 +1,260 @@
+<div class="dashboard-shell">
+
+  <!-- Topbar TV -->
+  <div class="topbar">
+    <div class="topbar__left">
+      <span class="topbar__logo">infraops</span>
+      <div class="topbar__sep"></div>
+      <span class="topbar__title">Dashboard Operativo · Odoo</span>
+    </div>
+    <div class="topbar__right">
+      <div class="topbar__refresh" *ngIf="stats">
+        <div class="refresh-dot"></div>
+        {{ getLastRefreshedLabel(stats.refreshedAt) }}
+      </div>
+      <div class="topbar__sep"></div>
+      <div>
+        <div class="topbar__clock">{{ clockTime }}</div>
+        <div class="topbar__date">{{ clockDate }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error state -->
+  <div class="dashboard-error" *ngIf="error">
+    <span class="error-icon">⚠</span>
+    <span>No se pudo cargar el dashboard. Reintentando cada 2 minutos.</span>
+  </div>
+
+  <ng-container *ngIf="stats">
+
+    <!-- KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi-block">
+        <div class="kpi-label">Creadas hoy</div>
+        <div class="kpi-value accent">{{ stats.kpi.createdToday }}</div>
+        <div class="kpi-sub">solicitudes nuevas</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-label">Cerradas hoy</div>
+        <div class="kpi-value ok">{{ stats.kpi.closedToday }}</div>
+        <div class="kpi-sub">resueltas</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-label">Sin asignar</div>
+        <div class="kpi-value" [ngClass]="getOverdueCountColor(stats.kpi.unassigned)">{{ stats.kpi.unassigned }}</div>
+        <div class="kpi-sub">esperando técnico</div>
+      </div>
+      <div class="kpi-block">
+        <div class="kpi-label">SLA Resolución</div>
+        <div class="kpi-value" [ngClass]="getSlaColor(stats.kpi.slaResolutionPct)">{{ stats.kpi.slaResolutionPct }}%</div>
+        <div class="kpi-sub">cumplimiento este mes</div>
+      </div>
+    </div>
+
+    <!-- Grid 3×2 (5 celdas) -->
+    <div class="grid">
+
+      <!-- CELDA 1: Horas mes actual -->
+      <div class="grid-cell">
+        <div class="cell-hdr">
+          <span class="cell-title">Horas mes actual</span>
+          <span class="cell-badge badge--accent">{{ getCurrentMonthLabel() }}</span>
+        </div>
+        <div class="hours-main">
+          <span class="hours-consumed">{{ stats.hours.consumed }}</span>
+          <span class="hours-unit">h</span>
+          <span class="hours-of">de</span>
+          <span class="hours-contracted">{{ stats.hours.contracted }}</span>
+          <span class="hours-unit">h</span>
+        </div>
+        <div class="hours-bar-wrap">
+          <div class="hours-bar-track">
+            <div class="hours-bar-fill"
+                 [style.width.%]="getHoursPct(stats.hours.consumed, stats.hours.contracted)"
+                 [style.background]="getHoursBarColor(getHoursPct(stats.hours.consumed, stats.hours.contracted))">
+            </div>
+          </div>
+          <div class="hours-pct">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
+        </div>
+        <div class="hours-clients">
+          <div class="client-row" *ngFor="let c of stats.hours.topClients">
+            <span class="client-name">{{ c.name }}</span>
+            <div class="client-bar-wrap">
+              <div class="client-bar-track">
+                <div class="client-bar-fill"
+                     [style.width.%]="getClientPct(c)"
+                     [style.background]="getHoursBarColor(getClientPct(c))">
+                </div>
+              </div>
+            </div>
+            <span class="client-hrs">{{ c.consumed }} / {{ c.contracted }}h</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CELDA 2: Satisfacción clientes -->
+      <div class="grid-cell">
+        <div class="cell-hdr">
+          <span class="cell-title">Satisfacción clientes</span>
+          <span class="cell-badge badge--ok">mes actual</span>
+        </div>
+        <div class="score-wrap">
+          <div class="score-gauge">
+            <svg viewBox="0 0 120 120" width="120" height="120">
+              <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="10"
+                      [attr.stroke-dasharray]="'289 289'" stroke-dashoffset="-72" stroke-linecap="round"/>
+              <circle cx="60" cy="60" r="46" fill="none" stroke="var(--ok)" stroke-width="10"
+                      [attr.stroke-dasharray]="(stats.satisfaction.avg ? (stats.satisfaction.avg / 5 * 289).toFixed(0) : '0') + ' 289'"
+                      stroke-dashoffset="-72" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+            </svg>
+            <div class="score-gauge__label">
+              <div class="score-num">{{ stats.satisfaction.avg ?? '—' }}</div>
+              <div class="score-max">/ 5</div>
+            </div>
+          </div>
+          <div class="score-detail">
+            <div class="score-row" *ngFor="let d of stats.satisfaction.distribution">
+              <div class="score-star">
+                <span class="star-label">{{ d.stars }}★</span>
+              </div>
+              <span class="score-count">{{ d.count }}</span>
+              <span class="score-pct" [style.color]="d.stars >= 4 ? 'var(--ok)' : d.stars === 3 ? 'var(--warn)' : 'var(--crit)'">{{ d.pct }}%</span>
+            </div>
+            <div class="score-trend" *ngIf="stats.satisfaction.prevMonthAvg !== null">
+              <span>vs mes anterior:</span>
+              <span [ngClass]="(stats.satisfaction.avg ?? 0) >= stats.satisfaction.prevMonthAvg ? 'up' : 'dn'">
+                {{ (stats.satisfaction.avg ?? 0) >= stats.satisfaction.prevMonthAvg ? '↑' : '↓' }}
+                {{ ((stats.satisfaction.avg ?? 0) - stats.satisfaction.prevMonthAvg).toFixed(1) }}
+              </span>
+              <span>· {{ stats.satisfaction.total }} valoraciones</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CELDA 3: SLA — Primera Respuesta + Resolución -->
+      <div class="grid-cell">
+        <div class="cell-hdr">
+          <span class="cell-title">SLA — cumplimiento</span>
+          <span class="cell-badge badge--accent">mes actual</span>
+        </div>
+
+        <!-- Primera Respuesta -->
+        <div class="sla-section">
+          <div class="sla-section__label">Primera Respuesta</div>
+          <div class="sla-row">
+            <div class="sla-pct-wrap">
+              <span class="sla-pct" [ngClass]="getSlaColor(stats.slaFirstResponse.compliancePct)">{{ stats.slaFirstResponse.compliancePct }}</span>
+              <span class="sla-sym">%</span>
+            </div>
+            <div class="sla-bar-track">
+              <div class="sla-bar-fill"
+                   [style.width.%]="stats.slaFirstResponse.compliancePct"
+                   [ngStyle]="{'background': 'var(--' + getSlaColor(stats.slaFirstResponse.compliancePct) + ')'}">
+              </div>
+            </div>
+          </div>
+          <div class="sla-breakdown">
+            <div class="sla-stat">
+              <span class="sla-stat__n ok">{{ stats.slaFirstResponse.onTime }}</span>
+              <span class="sla-stat__l">en plazo</span>
+            </div>
+            <div class="sla-stat">
+              <span class="sla-stat__n crit">{{ stats.slaFirstResponse.closedOverdue }}</span>
+              <span class="sla-stat__l">vencidos</span>
+            </div>
+            <div class="sla-stat">
+              <span class="sla-stat__n warn">{{ stats.slaFirstResponse.openOverdue }}</span>
+              <span class="sla-stat__l">abiertos vencidos</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sla-divider"></div>
+
+        <!-- Resolución -->
+        <div class="sla-section">
+          <div class="sla-section__label">Resolución</div>
+          <div class="sla-row">
+            <div class="sla-pct-wrap">
+              <span class="sla-pct" [ngClass]="getSlaColor(stats.slaResolution.compliancePct)">{{ stats.slaResolution.compliancePct }}</span>
+              <span class="sla-sym">%</span>
+            </div>
+            <div class="sla-bar-track">
+              <div class="sla-bar-fill"
+                   [style.width.%]="stats.slaResolution.compliancePct"
+                   [ngStyle]="{'background': 'var(--' + getSlaColor(stats.slaResolution.compliancePct) + ')'}">
+              </div>
+            </div>
+          </div>
+          <div class="sla-breakdown">
+            <div class="sla-stat">
+              <span class="sla-stat__n ok">{{ stats.slaResolution.onTime }}</span>
+              <span class="sla-stat__l">en plazo</span>
+            </div>
+            <div class="sla-stat">
+              <span class="sla-stat__n crit">{{ stats.slaResolution.closedOverdue }}</span>
+              <span class="sla-stat__l">vencidos</span>
+            </div>
+            <div class="sla-stat">
+              <span class="sla-stat__n warn">{{ stats.slaResolution.openOverdue }}</span>
+              <span class="sla-stat__l">abiertos vencidos</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CELDA 4: Sin asignar vencidas -->
+      <div class="grid-cell">
+        <div class="cell-hdr">
+          <span class="cell-title">Sin asignar · vencidas</span>
+          <span class="cell-badge badge--crit">requieren acción</span>
+        </div>
+        <div class="unassigned-main">
+          <span class="unassigned-num" [ngClass]="getOverdueCountColor(stats.unassignedOverdue.length)">{{ stats.unassignedOverdue.length }}</span>
+          <span class="unassigned-label">tickets sin técnico<br>y con SLA vencido</span>
+        </div>
+        <div class="unassigned-list">
+          <div class="ua-ticket" *ngFor="let t of stats.unassignedOverdue.slice(0, 5)"
+               [ngClass]="t.hoursOverdue > 12 ? '' : 'warn'">
+            <span class="ua-id">#{{ t.odooId }}</span>
+            <span class="ua-name">{{ t.name }}</span>
+            <span class="ua-age">+{{ t.hoursOverdue }}h</span>
+          </div>
+          <div class="ua-empty" *ngIf="stats.unassignedOverdue.length === 0">
+            <span class="ok">Sin tickets vencidos sin asignar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CELDA 5: Vencidas por técnico -->
+      <div class="grid-cell">
+        <div class="cell-hdr">
+          <span class="cell-title">Abiertas vencidas por técnico</span>
+          <span class="cell-badge badge--warn">SLA excedido</span>
+        </div>
+        <div class="tech-list">
+          <div class="tech-row" *ngFor="let t of stats.overdueByTechnician">
+            <div class="tech-avatar">{{ t.initials }}</div>
+            <span class="tech-name">{{ t.name }}</span>
+            <div class="tech-bar-wrap">
+              <div class="tech-bar-track">
+                <div class="tech-bar-fill"
+                     [style.width.%]="getMaxOverdueCount() > 0 ? (t.count / getMaxOverdueCount() * 100) : 0"
+                     [ngStyle]="{'background': 'var(--' + getOverdueCountColor(t.count) + ')'}">
+                </div>
+              </div>
+            </div>
+            <span class="tech-count" [ngClass]="getOverdueCountColor(t.count)">{{ t.count }}</span>
+          </div>
+          <div class="tech-empty" *ngIf="stats.overdueByTechnician.length === 0">
+            <span class="ok">Sin vencidos por técnico</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </ng-container>
+
+</div>

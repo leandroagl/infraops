@@ -17,7 +17,7 @@ const MOCK_TEAMS = [{ id: 9, name: 'Vencimientos' }, { id: 7, name: 'Mantenimien
 function mockConfig(expirationsTypeConfigs: object | null = null) {
   return {
     url: 'u', db: 'd', username: 'u', apiKey: '••••••••',
-    helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
+    helpdeskTeamId: 7, supportHelpdeskTeamId: null, expirationsHelpdeskTeamId: 9,
     expirationsTicketDaysAhead: 30, expirationsTagIds: [],
     expirationsTypeConfigs,
     stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',

@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mantis · Ficha de cliente</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#080c12;
+  --surface:#0d1117;
+  --card:#111820;
+  --elevated:#16202b;
+  --hover:#1a2535;
+  --border:#1e2d3d;
+  --border-md:#243447;
+  --tx-hi:#e2e8f0;
+  --tx-md:#7c8fa6;
+  --tx-lo:#3d5166;
+  --accent:#0ea5e9;
+  --accent-bg:#071a29;
+  --accent-bd:#0c3454;
+  --crit:#f87171;--crit-bg:#1a0707;--crit-bd:#5c1b1b;
+  --warn:#fbbf24;--warn-bg:#1a1307;--warn-bd:#5c3d07;
+  --ok:#34d399;--ok-bg:#071a12;--ok-bd:#0d4a2d;
+  --purple:#a78bfa;--purple-bg:#12091a;--purple-bd:#3d1a6b;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+  --radius:8px;--radius-lg:12px;
+}
+html,body{height:100%;background:var(--base)}
+body{font-family:var(--sans);color:var(--tx-hi);font-size:13px;line-height:1.5;display:flex;min-height:100vh}
+
+/* ── Sidebar ── */
+.sidebar{width:52px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;flex-shrink:0;position:sticky;top:0;height:100vh;z-index:20}
+.logo{width:30px;height:30px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.logo svg{width:15px;height:15px;fill:#fff}
+.ni{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s}
+.ni:hover{background:var(--elevated)}.ni.active{background:var(--accent-bg);border:1px solid var(--accent-bd)}
+.ni svg{width:14px;height:14px;stroke:var(--tx-lo);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ni.active svg{stroke:var(--accent)}
+.grow{flex:1}
+.av-sm{width:28px;height:28px;border-radius:50%;background:var(--purple-bg);border:1px solid var(--purple-bd);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--purple);font-family:var(--mono)}
+
+/* ── Main ── */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+/* ── Topbar ── */
+.topbar{height:48px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px;position:sticky;top:0;z-index:10;flex-shrink:0}
+.topbar-breadcrumb{display:flex;align-items:center;gap:8px;font-size:12px}
+.bc-sep{color:var(--tx-lo)}.bc-item{color:var(--tx-md);cursor:pointer}.bc-item:hover{color:var(--tx-hi)}.bc-current{color:var(--tx-hi);font-weight:500}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.tb-btn{height:28px;padding:0 12px;border-radius:5px;font-size:11px;font-family:var(--sans);cursor:pointer;border:1px solid var(--border-md);background:var(--card);color:var(--tx-md);transition:all .12s;display:flex;align-items:center;gap:5px}
+.tb-btn:hover{background:var(--elevated);color:var(--tx-hi)}
+.tb-btn svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+.tb-sync{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+.tb-sync:hover{background:#0c2940}
+
+/* ── Client header ── */
+.client-header{background:var(--surface);border-bottom:1px solid var(--border);padding:20px 24px;display:flex;align-items:flex-start;gap:18px;flex-shrink:0}
+.client-avatar{width:48px;height:48px;border-radius:10px;background:var(--accent-bg);border:1px solid var(--accent-bd);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--accent);font-family:var(--mono);flex-shrink:0;letter-spacing:1px}
+.client-name{font-size:20px;font-weight:600;color:var(--tx-hi);letter-spacing:-.3px}
+.client-meta{font-size:11px;color:var(--tx-md);margin-top:4px;display:flex;align-items:center;gap:10px}
+.client-meta-sep{color:var(--tx-lo)}
+.client-pills{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.cpill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:500;border:1px solid var(--border-md);background:var(--card);color:var(--tx-md);font-family:var(--mono)}
+.cpill svg{width:9px;height:9px;stroke:currentColor;fill:none;stroke-width:1.8}
+.cp-srv{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+.cp-warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.cp-crit{background:var(--crit-bg);border-color:var(--crit-bd);color:var(--crit)}
+.cp-ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok)}
+.cp-purple{background:var(--purple-bg);border-color:var(--purple-bd);color:var(--purple)}
+.client-header-right{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.health-score{font-family:var(--mono);font-size:11px;color:var(--tx-md);text-align:right}
+.health-val{font-size:28px;font-weight:600;color:var(--warn);line-height:1}
+
+/* ── Tab nav ── */
+.tabs{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;gap:0;flex-shrink:0;position:sticky;top:48px;z-index:9}
+.tab{padding:0 16px;height:40px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--tx-lo);cursor:pointer;border-bottom:2px solid transparent;transition:all .12s;white-space:nowrap}
+.tab:hover{color:var(--tx-md)}.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
+.tab-count{font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:4px;background:var(--card);color:var(--tx-lo)}
+.tab.active .tab-count{background:var(--accent-bg);color:var(--accent)}
+
+/* ── Content ── */
+.content{padding:20px 24px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.tab-panel{display:none}.tab-panel.active{display:contents}
+
+/* ── Section ── */
+.section{display:flex;flex-direction:column;gap:10px}
+.section-title{font-size:10px;font-weight:600;color:var(--tx-lo);letter-spacing:.8px;text-transform:uppercase;font-family:var(--mono);display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── Cards grid ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:border-color .12s}
+.card:hover{border-color:var(--border-md)}
+.card-hdr{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;background:var(--elevated)}
+.card-ico{width:22px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-ico svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.card-title{font-size:11px;font-weight:600;color:var(--tx-hi);flex:1;font-family:var(--mono)}
+.card-subtitle{font-size:10px;color:var(--tx-lo)}
+.card-body{padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+.kv{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.kv-key{color:var(--tx-md)}.kv-val{font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-hi)}
+.kv-val.ok{color:var(--ok)}.kv-val.warn{color:var(--warn)}.kv-val.crit{color:var(--crit)}.kv-val.dim{color:var(--tx-lo)}
+
+/* ── Badges ── */
+.b{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:500;white-space:nowrap;font-family:var(--mono)}
+.bok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.bwn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.bcr{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd)}
+.bna{background:var(--card);color:var(--tx-lo);border:1px solid var(--border)}
+.bacc{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.bpur{background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-bd)}
+
+/* ── Expiry bar ── */
+.expiry-bar{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.eb-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:4px 0;border-bottom:1px solid var(--border)}
+.eb-row:last-child{border-bottom:none}
+.eb-icon{width:18px;height:18px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.eb-icon svg{width:9px;height:9px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.eb-name{flex:1;color:var(--tx-hi);font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eb-date{font-family:var(--mono);font-size:10px;white-space:nowrap}
+.eb-days{font-family:var(--mono);font-size:10px;white-space:nowrap;font-weight:500}
+
+/* ── Asset type groups ── */
+.asset-group{display:flex;flex-direction:column;gap:4px}
+.asset-group-title{font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.5px;text-transform:uppercase;font-family:var(--mono);padding:6px 0 3px;border-bottom:1px solid var(--border);margin-bottom:2px}
+.asset-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:11px}
+.asset-row:last-child{border-bottom:none}
+.asset-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.asset-name{font-weight:500;color:var(--tx-hi);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.asset-make{font-size:10px;color:var(--tx-lo);white-space:nowrap}
+.asset-model{font-size:10px;color:var(--tx-md);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.asset-os{font-size:9px;font-family:var(--mono);padding:1px 6px;border-radius:4px;background:var(--elevated);color:var(--tx-md);white-space:nowrap;flex-shrink:0}
+.asset-location{font-size:9px;color:var(--tx-lo);white-space:nowrap;flex-shrink:0}
+
+/* ── Network table ── */
+.net-table{width:100%;border-collapse:collapse;font-size:11px}
+.net-table th{font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.5px;text-transform:uppercase;font-family:var(--mono);padding:5px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+.net-table td{padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.net-table tr:last-child td{border-bottom:none}
+.net-table td:first-child{font-weight:500;color:var(--tx-hi);font-family:var(--mono);font-size:10px}
+.net-mono{font-family:var(--mono);font-size:10px;color:var(--accent)}
+.net-tag{display:inline-flex;padding:1px 5px;border-radius:3px;font-family:var(--mono);font-size:9px;background:var(--elevated);color:var(--tx-md);border:1px solid var(--border)}
+
+/* ── Cred table ── */
+.cred-row{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border);font-size:11px;cursor:pointer;transition:background .1s}
+.cred-row:last-child{border-bottom:none}
+.cred-row:hover{background:var(--elevated)}
+.cred-name{font-weight:500;color:var(--tx-hi);flex:1}
+.cred-user{font-family:var(--mono);font-size:10px;color:var(--tx-md)}
+.cred-pass{font-family:var(--mono);font-size:10px;color:var(--tx-lo);cursor:pointer;padding:1px 6px;border-radius:4px;border:1px solid var(--border);background:var(--card);transition:all .12s;user-select:none}
+.cred-pass:hover{border-color:var(--border-md);color:var(--tx-md)}
+.cred-pass.revealed{color:var(--warn);border-color:var(--warn-bd);background:var(--warn-bg)}
+
+/* ── Contact card ── */
+.contact-card{display:flex;align-items:flex-start;gap:12px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.contact-av{width:36px;height:36px;border-radius:50%;background:var(--accent-bg);border:1px solid var(--accent-bd);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--accent);font-family:var(--mono);flex-shrink:0}
+.contact-name{font-size:13px;font-weight:500;color:var(--tx-hi)}
+.contact-meta{font-size:10px;color:var(--tx-md);margin-top:3px}
+.contact-links{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.contact-link{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;font-size:10px;font-family:var(--mono);background:var(--elevated);border:1px solid var(--border);color:var(--tx-md);cursor:pointer;transition:all .12s}
+.contact-link:hover{border-color:var(--border-md);color:var(--tx-hi)}
+.contact-link svg{width:9px;height:9px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ── Expiry countdown chip ── */
+.countdown{font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 7px;border-radius:5px}
+.cd-crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd)}
+.cd-warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.cd-ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.cd-na{background:var(--card);color:var(--tx-lo);border:1px solid var(--border)}
+
+/* ── Vm bar mini ── */
+.vm-bars{display:flex;flex-direction:column;gap:4px}
+.vmb-row{display:flex;align-items:center;gap:7px;font-size:10px}
+.vmb-lbl{width:28px;color:var(--tx-lo);font-family:var(--mono)}
+.vmb-track{flex:1;height:2px;background:var(--border);border-radius:1px}
+.vmb-fill{height:100%;border-radius:1px}
+.vmb-val{width:30px;text-align:right;font-family:var(--mono);font-weight:500}
+
+/* ── Domain row ── */
+.domain-full{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.domain-row{display:grid;grid-template-columns:1fr 110px 110px 100px 110px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--border);gap:10px;font-size:11px;transition:background .1s}
+.domain-row:last-child{border-bottom:none}
+.domain-row:hover{background:var(--elevated)}
+.domain-row.header{background:var(--elevated);font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.5px;text-transform:uppercase;font-family:var(--mono)}
+.domain-name{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--accent)}
+.domain-desc{font-size:10px;color:var(--tx-lo)}
+
+/* Alert strip */
+.alert-strip{background:var(--crit-bg);border:1px solid var(--crit-bd);border-radius:var(--radius);padding:10px 14px;display:flex;align-items:flex-start;gap:10px;font-size:11px;line-height:1.5}
+.alert-strip svg{width:14px;height:14px;stroke:var(--crit);fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:1px}
+.alert-strip-text{color:var(--tx-hi)}.alert-strip-text b{color:var(--crit);font-weight:600}
+.warn-strip{background:var(--warn-bg);border-color:var(--warn-bd)}
+.warn-strip svg{stroke:var(--warn)}
+.warn-strip .alert-strip-text b{color:var(--warn)}
+
+/* ── Clients dropdown flyout ── */
+.clients-menu{position:fixed;left:52px;top:0;width:240px;height:100vh;background:var(--surface);border-right:1px solid var(--border-md);z-index:100;display:flex;flex-direction:column;transform:translateX(-100%);opacity:0;transition:transform .18s cubic-bezier(.4,0,.2,1),opacity .18s;pointer-events:none}
+.clients-menu.open{transform:translateX(0);opacity:1;pointer-events:all}
+.cm-backdrop{position:fixed;inset:0;left:292px;z-index:99;display:none}
+.cm-backdrop.open{display:block}
+.cm-header{padding:14px 14px 10px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);flex-shrink:0}
+.cm-title{font-size:12px;font-weight:600;color:var(--tx-hi);flex:1;font-family:var(--mono)}
+.cm-count{font-size:10px;font-family:var(--mono);padding:1px 6px;border-radius:4px;background:var(--card);border:1px solid var(--border);color:var(--tx-lo)}
+.cm-search-wrap{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);flex-shrink:0}
+.cm-search-ico{width:13px;height:13px;stroke:var(--tx-lo);fill:none;stroke-width:1.7;stroke-linecap:round;flex-shrink:0}
+.cm-search{background:transparent;border:none;outline:none;font-family:var(--mono);font-size:11px;color:var(--tx-hi);flex:1;min-width:0}
+.cm-search::placeholder{color:var(--tx-lo)}
+.cm-list{flex:1;overflow-y:auto;padding:4px 0}
+.cm-list::-webkit-scrollbar{width:3px}
+.cm-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.cl-item{padding:7px 14px;font-size:11px;color:var(--tx-md);cursor:pointer;transition:background .08s,color .08s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid transparent}
+.cl-item:hover{background:var(--elevated);color:var(--tx-hi)}
+.cl-item.active{background:var(--accent-bg);color:var(--accent);border-left-color:var(--accent);font-weight:500}
+.cl-item.hidden{display:none}
+.cm-empty{padding:16px 14px;font-size:11px;color:var(--tx-lo);font-family:var(--mono);display:none}
+.ni-clients.open{background:var(--accent-bg)!important}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+  <!-- Dashboard -->
+  <div class="ni" title="Dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+  <!-- Clientes — dropdown -->
+  <div class="ni active ni-clients" id="ni-clients" onclick="toggleClientsMenu()" title="Clientes">
+    <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+  </div>
+  <!-- Tareas -->
+  <div class="ni" title="Tareas"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg></div>
+  <!-- Configuración -->
+  <div class="ni" title="Configuración"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>
+  <div class="grow"></div>
+  <div class="av-sm">TL</div>
+</div>
+
+<!-- Clients dropdown flyout -->
+<div class="clients-menu" id="clients-menu">
+  <div class="cm-header">
+    <div class="cm-title">Clientes</div>
+    <div class="cm-count" id="cm-count">35</div>
+  </div>
+  <div class="cm-search-wrap">
+    <svg viewBox="0 0 24 24" class="cm-search-ico"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+    <input class="cm-search" id="cm-search" type="text" placeholder="Buscar cliente..." oninput="filterClients()">
+  </div>
+  <div class="cm-list" id="cm-list">
+              <div class="cl-item" onclick="selectClient(this)">47Street</div>
+              <div class="cl-item" onclick="selectClient(this)">Alfaro Abogados</div>
+              <div class="cl-item active" onclick="selectClient(this)">Atalaya</div>
+              <div class="cl-item" onclick="selectClient(this)">Button Company</div>
+              <div class="cl-item" onclick="selectClient(this)">Compañía de Montajes</div>
+              <div class="cl-item" onclick="selectClient(this)">Consejo Arg. Oftalmología</div>
+              <div class="cl-item" onclick="selectClient(this)">Covema</div>
+              <div class="cl-item" onclick="selectClient(this)">Crosmed (OP + Cloud)</div>
+              <div class="cl-item" onclick="selectClient(this)">Cryobank</div>
+              <div class="cl-item" onclick="selectClient(this)">DF Entertainment</div>
+              <div class="cl-item" onclick="selectClient(this)">Electromedik</div>
+              <div class="cl-item" onclick="selectClient(this)">Escribanía Ayerza</div>
+              <div class="cl-item" onclick="selectClient(this)">Estudio Parysow</div>
+              <div class="cl-item" onclick="selectClient(this)">Estudio Perez Romero</div>
+              <div class="cl-item" onclick="selectClient(this)">Estudio Salaberren</div>
+              <div class="cl-item" onclick="selectClient(this)">Fondation Forge</div>
+              <div class="cl-item" onclick="selectClient(this)">Hotel Algodón Mansion</div>
+              <div class="cl-item" onclick="selectClient(this)">Int. Ricky Sarkany</div>
+              <div class="cl-item" onclick="selectClient(this)">Jose Facundo Morda</div>
+              <div class="cl-item" onclick="selectClient(this)">Just Latinoamerica</div>
+              <div class="cl-item" onclick="selectClient(this)">La nouvelle Pharmacie</div>
+              <div class="cl-item" onclick="selectClient(this)">Linkolan</div>
+              <div class="cl-item" onclick="selectClient(this)">Mecanotécnica</div>
+              <div class="cl-item" onclick="selectClient(this)">Natan Gesang</div>
+              <div class="cl-item" onclick="selectClient(this)">Ondra (OP + Cloud)</div>
+              <div class="cl-item" onclick="selectClient(this)">Pampamed SRL</div>
+              <div class="cl-item" onclick="selectClient(this)">Prefinex</div>
+              <div class="cl-item" onclick="selectClient(this)">PSQ Argentina</div>
+              <div class="cl-item" onclick="selectClient(this)">Radiaciones San Martin</div>
+              <div class="cl-item" onclick="selectClient(this)">SD Distribuciones</div>
+              <div class="cl-item" onclick="selectClient(this)">Sengar</div>
+              <div class="cl-item" onclick="selectClient(this)">SIYE S.A.</div>
+              <div class="cl-item" onclick="selectClient(this)">TSYA</div>
+              <div class="cl-item" onclick="selectClient(this)">VCR</div>
+              <div class="cl-item" onclick="selectClient(this)">Visión Médica 2000</div>
+  </div>
+</div>
+<div class="cm-backdrop" id="cm-backdrop" onclick="closeClientsMenu()"></div>
+
+<div class="main">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-breadcrumb">
+      <span class="bc-item">Clientes</span>
+      <span class="bc-sep">/</span>
+      <span class="bc-current">Atalaya</span>
+    </div>
+    <div class="topbar-right">
+      <button class="tb-btn">
+        <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+        Sincronizar ITFlow
+      </button>
+      <button class="tb-btn tb-sync">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        Última sync: hace 4 min
+      </button>
+    </div>
+  </div>
+
+  <!-- Client header -->
+  <div class="client-header">
+    <div class="client-avatar">AT</div>
+    <div>
+      <div class="client-name">Atalaya</div>
+      <div class="client-meta">
+        <span>2 ubicaciones</span>
+        <span class="client-meta-sep">·</span>
+        <span>Ruta 2 Km. 113, Chascomús</span>
+        <span class="client-meta-sep">·</span>
+        <span style="color:var(--ok)">Contrato activo</span>
+      </div>
+      <div class="client-pills">
+        <span class="cpill cp-srv"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>8 VMs</span>
+        <span class="cpill cp-srv"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>2 hosts ESXi</span>
+        <span class="cpill cp-ok"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><path d="M12 20h.01"/></svg>MikroTik HA</span>
+        <span class="cpill"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>QNAP TS-431K</span>
+        <span class="cpill cp-warn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>3 dominios por vencer</span>
+        <span class="cpill cp-warn"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>2 certs próximos</span>
+      </div>
+    </div>
+    <div class="client-header-right">
+      <div class="health-score">
+        <div class="health-val">74</div>
+        <div style="margin-top:3px">health score</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('overview')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Resumen
+    </div>
+    <div class="tab" onclick="showTab('assets')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      Assets
+      <span class="tab-count">28</span>
+    </div>
+    <div class="tab" onclick="showTab('network')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v3m0 0L5 16m7-5l7 5"/></svg>
+      Redes
+      <span class="tab-count">5</span>
+    </div><div class="tab" onclick="showTab('credentials')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+      Credenciales
+      <span class="tab-count">11</span>
+    </div>
+    <div class="tab" onclick="showTab('contacts')">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      Contactos
+      <span class="tab-count">1</span>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- ── TAB: RESUMEN ── -->
+    <div class="tab-panel active" id="tab-overview">
+
+      <div class="section">
+        <div class="section-title">Alertas activas</div>
+        <div class="alert-strip">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:var(--crit);fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <div class="alert-strip-text"><b>Dominio vencido</b> — ondra.com.ar venció el <b>30/08/2025</b>. Verificar renovación con NIC.</div>
+        </div>
+        <div class="alert-strip warn-strip">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:var(--warn);fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:1px"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div class="alert-strip-text"><b>SSL vence en 29 días</b> — paradoratalaya.com.ar (Let's Encrypt) · 14/04/2026. Requiere renovación.</div>
+        </div>
+        <div class="alert-strip warn-strip">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:var(--warn);fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:1px"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div class="alert-strip-text"><b>SSL vence en 42 días</b> — atalaya.com.ar (Let's Encrypt) · 27/04/2026. Requiere renovación.</div>
+        </div>
+        <div class="alert-strip warn-strip">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:var(--warn);fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:1px"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div class="alert-strip-text"><b>VM con OS en fin de vida</b> — ATALAYASIS corre Windows Server 2012 R2. Sin soporte desde 2023.</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Estado del cliente · ITFlow + último mantenimiento</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">
+
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--elevated)">
+              <div style="width:24px;height:24px;border-radius:6px;background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg></div>
+              <div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--tx-hi)">VMware ESXi</div><div style="font-size:10px;color:var(--tx-lo);margin-top:1px">2 hosts · 7 VMs</div></div>
+              <span class="b bwn" style="font-size:9px;flex-shrink:0">Mantto hace 34d</span>
+            </div>
+            <div style="padding:11px 13px;display:flex;flex-direction:column">
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">host1 · ThinkSystem SR650 V4</div>
+              <div style="display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px"><span style="color:var(--tx-lo);font-family:var(--mono);width:26px">CPU</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:57%;height:100%;background:#fb923c;border-radius:2px"></div></div><span style="font-family:var(--mono);font-size:10px;color:#fb923c;width:28px;text-align:right">57%</span></div>
+              <div style="display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px"><span style="color:var(--tx-lo);font-family:var(--mono);width:26px">Mem</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:92%;height:100%;background:#f87171;border-radius:2px"></div></div><span style="font-family:var(--mono);font-size:10px;color:#f87171;width:28px;text-align:right">92%</span></div>
+              <div style="display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px"><span style="color:var(--tx-lo);font-family:var(--mono);width:26px">Stor</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:36%;height:100%;background:#34d399;border-radius:2px"></div></div><span style="font-family:var(--mono);font-size:10px;color:#34d399;width:28px;text-align:right">36%</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">OS</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--accent)">ESXi 8.0.3</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">VMs</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-hi)">DC · DC2 · VM001 · ATALAYASIS</span></div>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">host2 · ThinkServer SR530</div>
+              <div style="display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px"><span style="color:var(--tx-lo);font-family:var(--mono);width:26px">CPU</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:22%;height:100%;background:#34d399;border-radius:2px"></div></div><span style="font-family:var(--mono);font-size:10px;color:#34d399;width:28px;text-align:right">22%</span></div>
+              <div style="display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px"><span style="color:var(--tx-lo);font-family:var(--mono);width:26px">Mem</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:68%;height:100%;background:#34d399;border-radius:2px"></div></div><span style="font-family:var(--mono);font-size:10px;color:#34d399;width:28px;text-align:right">68%</span></div>
+              <div style="display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px"><span style="color:var(--tx-lo);font-family:var(--mono);width:26px">Stor</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:45%;height:100%;background:#34d399;border-radius:2px"></div></div><span style="font-family:var(--mono);font-size:10px;color:#34d399;width:28px;text-align:right">45%</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">OS</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--accent)">ESXi 7.0 U2</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">VMs</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-hi)">TS · VM002 · BACKUPS</span></div>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="background:var(--crit-bg);border:1px solid var(--crit-bd);border-radius:5px;padding:5px 8px;font-size:10px;color:var(--crit);font-family:var(--mono)">⚠ ATALAYASIS · Win Server 2012 R2 · EOL</div>
+            </div>
+          </div>
+
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--elevated)">
+              <div style="width:24px;height:24px;border-radius:6px;background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+              <div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--tx-hi)">Windows Server</div><div style="font-size:10px;color:var(--tx-lo);margin-top:1px">2 DCs · 1 TS · 2 VMs gen.</div></div>
+              <span class="b bok" style="font-size:9px;flex-shrink:0">Mantto hace 29d</span>
+            </div>
+            <div style="padding:11px 13px;display:flex;flex-direction:column">
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Último mantenimiento registrado</div>
+              <table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:6px"><thead><tr style="border-bottom:1px solid var(--border)"><th style="text-align:left;padding:3px 6px;font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.4px;text-transform:uppercase;font-family:var(--mono)">Servidor</th><th style="text-align:center;padding:3px 6px;font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.4px;text-transform:uppercase;font-family:var(--mono)">Reinicio</th><th style="text-align:center;padding:3px 6px;font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.4px;text-transform:uppercase;font-family:var(--mono)">Updates</th><th style="text-align:center;padding:3px 6px;font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.4px;text-transform:uppercase;font-family:var(--mono)">DCDIAG</th></tr></thead><tbody><tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 6px;font-family:var(--mono);color:var(--tx-hi);font-weight:500">DC</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">OK</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">Aplicado</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">OK</td></tr><tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 6px;font-family:var(--mono);color:var(--tx-hi);font-weight:500">DC2</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">OK</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">Aplicado</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">OK</td></tr><tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 6px;font-family:var(--mono);color:var(--tx-hi);font-weight:500">TS</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">OK</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--ok)">Aplicado</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--tx-lo)">—</td></tr><tr><td style="padding:5px 6px;font-family:var(--mono);color:var(--crit);font-weight:500">ATALAYASIS</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--warn)">Pend.</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--crit)">Sin datos</td><td style="text-align:center;padding:5px 6px;font-family:var(--mono);font-size:10px;color:var(--crit)">—</td></tr></tbody></table>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">RDP CALs</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">200 user licenses · hasta 2099</span></div>
+            </div>
+          </div>
+
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--elevated)">
+              <div style="width:24px;height:24px;border-radius:6px;background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><path d="M12 20h.01"/></svg></div>
+              <div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--tx-hi)">Red y firewall</div><div style="font-size:10px;color:var(--tx-lo);margin-top:1px">MikroTik CCR2116 HA · 5 VLANs</div></div>
+              <span class="b bok" style="font-size:9px;flex-shrink:0">Firmware OK</span>
+            </div>
+            <div style="padding:11px 13px;display:flex;flex-direction:column">
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">MASTER</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">CCR2116-12G-4S+</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">BACKUP</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">CCR2116-12G-4S+</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">HA status</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">Activo</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Red principal</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--accent)">192.168.16.0/22</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">VLANs activas</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-hi)">vlan2 · 3 · 4 · 5</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Enlace inalámbrico</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-hi)">Unifi PowerBeam × 2</span></div>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Último mantenimiento</div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Firmware</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">Aplicado hace 29d</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Backup config</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">Realizado hace 29d</span></div>
+            </div>
+          </div>
+
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--elevated)">
+              <div style="width:24px;height:24px;border-radius:6px;background:var(--purple-bg);border:1px solid var(--purple-bd);color:var(--purple);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
+              <div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--tx-hi)">QNAP + Veeam</div><div style="font-size:10px;color:var(--tx-lo);margin-top:1px">TS-431K · almacenamiento + backup</div></div>
+              <span class="b bwn" style="font-size:9px;flex-shrink:0">Control hace 34d</span>
+            </div>
+            <div style="padding:11px 13px;display:flex;flex-direction:column">
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">QNAP NAS TS-431K</div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Espacio utilizado</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:#fb923c">58%</span></div>
+              <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin:2px 0 6px"><div style="width:58%;height:100%;background:#fb923c;border-radius:2px"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Discos RAID</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">OK — sin degradación</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Updates firmware</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--warn)">Pendiente revisar</span></div>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Veeam Backup</div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Estado</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">OK — jobs completados</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Último control</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:#fb923c">hace 34 días</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">VMs cubiertas</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-hi)">DC · DC2 · TS · VM001 · VM002</span></div>
+              <div style="background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:5px;padding:5px 8px;font-size:10px;color:var(--warn);font-family:var(--mono);margin-top:6px">⚠ ATALAYASIS excluida del backup — revisar</div>
+            </div>
+          </div>
+
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--elevated)">
+              <div style="width:24px;height:24px;border-radius:6px;background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg></div>
+              <div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--tx-hi)">Dominios y SSL</div><div style="font-size:10px;color:var(--tx-lo);margin-top:1px">4 dominios · 3 certificados</div></div>
+              <span class="b bcr" style="font-size:9px;flex-shrink:0">1 vencido · 2 próximos</span>
+            </div>
+            <div style="padding:11px 13px;display:flex;flex-direction:column">
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Dominios</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--crit-bg);border:1px solid var(--crit-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--crit);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">ondra.com.ar</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">30/08/2025</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--crit)">VENCIDO</span></div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--ok-bg);border:1px solid var(--ok-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--ok);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">paradoratalaya.com.ar · Plan Platino</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">31/05/2026</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--ok)">76 días</span></div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--ok-bg);border:1px solid var(--ok-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--ok);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">atalaya.com.ar · Plan Oro</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">30/08/2026</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--ok)">167 días</span></div></div>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Certificados SSL</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--warn);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">paradoratalaya.com.ar · Let's Encrypt</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">14/04/2026</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--warn)">29 días</span></div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--warn);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">atalaya.com.ar · Let's Encrypt</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">27/04/2026</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--warn)">42 días</span></div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--ok-bg);border:1px solid var(--ok-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--ok);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">ondra.com.ar · Certera LLC</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">06/11/2026</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--ok)">235 días</span></div></div>
+            </div>
+          </div>
+
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="padding:10px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--elevated)">
+              <div style="width:24px;height:24px;border-radius:6px;background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+              <div style="flex:1;min-width:0"><div style="font-family:var(--mono);font-size:11px;font-weight:600;color:var(--tx-hi)">Garantías y licencias</div><div style="font-size:10px;color:var(--tx-lo);margin-top:1px">Hardware + software contratado</div></div>
+              <span class="b bok" style="font-size:9px;flex-shrink:0">Todo vigente</span>
+            </div>
+            <div style="padding:11px 13px;display:flex;flex-direction:column">
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Garantías de hardware</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--ok-bg);border:1px solid var(--ok-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--ok);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">Lenovo SR530 (host2)</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">29/12/2027</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--ok)">~21 meses</span></div></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 9px;background:var(--ok-bg);border:1px solid var(--ok-bd);border-radius:6px;margin-bottom:4px"><span style="font-size:10px;color:var(--ok);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">Lenovo SR650 V4 (host1)</span><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><span style="font-size:9px;color:var(--tx-lo)">09/02/2029</span><span style="font-family:var(--mono);font-size:10px;font-weight:600;color:var(--ok)">~35 meses</span></div></div>
+              <div style="height:1px;background:var(--border);margin:8px 0"></div>
+              <div style="font-size:9px;font-weight:600;color:var(--tx-lo);font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px">Licencias de software</div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Windows Server RDP</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">200 user CALs</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Vencimiento RDP</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-lo)">25/11/2099 — Perpetua</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">Microsoft 365</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--ok)">Plan activo</span></div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--tx-md)">HostGator</span><span style="font-family:var(--mono);font-size:10px;font-weight:500;color:var(--tx-md)">Plan Oro + Plan Platino</span></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /overview -->
+
+    <!-- ── TAB: ASSETS ── -->
+    <div class="tab-panel" id="tab-assets">
+      <div class="section">
+        <div class="section-title">Servidores físicos</div>
+        <div class="card" style="max-width:100%">
+          <div class="card-body" style="padding:0">
+            <div class="asset-group" style="padding:10px 14px">
+              <div class="asset-row">
+                <div class="asset-dot" style="background:var(--accent)"></div>
+                <span class="asset-name">host1.atalaya.local</span>
+                <span class="asset-make">Lenovo</span>
+                <span class="asset-model">ThinkSystem SR650 V4</span>
+                <span class="asset-os">ESXi 8.0.3</span>
+                <span class="b bok" style="font-size:9px">Garantía hasta 02/2029</span>
+                <span class="asset-location">Parador costa</span>
+              </div>
+              <div class="asset-row">
+                <div class="asset-dot" style="background:var(--accent)"></div>
+                <span class="asset-name">host2.atalaya.local</span>
+                <span class="asset-make">Lenovo</span>
+                <span class="asset-model">ThinkServer SR530</span>
+                <span class="asset-os">ESXi 7.0 U2</span>
+                <span class="b bwn" style="font-size:9px">Garantía hasta 12/2027</span>
+                <span class="asset-location">Parador costa</span>
+              </div>
+              <div class="asset-row" style="border-bottom:none">
+                <div class="asset-dot" style="background:var(--tx-lo)"></div>
+                <span class="asset-name">Lenovo TS140</span>
+                <span class="asset-make">Lenovo</span>
+                <span class="asset-model">ThinkServer TS140</span>
+                <span class="asset-os" style="background:var(--card);color:var(--tx-lo)">Sin OS</span>
+                <span class="b bna" style="font-size:9px">Sin garantía</span>
+                <span class="asset-location">Parador costa</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Virtualización · 2 hosts · 7 VMs</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+
+          <!-- ─── HOST 1 ─── -->
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+
+            <!-- Host header -->
+            <div style="padding:11px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--elevated)">
+              <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:26px;height:26px;border-radius:6px;flex-shrink:0"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent)">host1.atalaya.local</div>
+                <div style="font-size:10px;color:var(--tx-lo);margin-top:2px">Lenovo ThinkSystem SR650 V4 · ESXi 8.0.3</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+                <span class="b bok" style="font-size:9px">4 VMs</span>
+                <span style="font-family:var(--mono);font-size:9px;color:var(--warn)">Mem 92%</span>
+              </div>
+            </div>
+
+            <!-- Recursos mini -->
+            <div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;gap:14px;background:var(--card)">
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">CPU</div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:57%;height:100%;background:#fb923c;border-radius:2px"></div></div>
+                <div style="font-size:9px;color:#fb923c;font-family:var(--mono);margin-top:2px">57%</div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">Mem</div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:92%;height:100%;background:#f87171;border-radius:2px"></div></div>
+                <div style="font-size:9px;color:#f87171;font-family:var(--mono);margin-top:2px">92%</div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">Stor</div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:36%;height:100%;background:#34d399;border-radius:2px"></div></div>
+                <div style="font-size:9px;color:#34d399;font-family:var(--mono);margin-top:2px">36%</div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">Garantía</div>
+                <div style="font-size:9px;color:var(--ok);font-family:var(--mono);margin-top:5px">09/02/2029</div>
+              </div>
+            </div>
+
+            <!-- VMs del host1 -->
+            <div style="padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px">DC</div><div class="card-subtitle" style="font-size:9px">Domain Controller</div></div>
+                  <span class="b bok" style="font-size:9px">OK</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2022</span></div>
+                  
+                </div>
+              </div>
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px">DC2</div><div class="card-subtitle" style="font-size:9px">Domain Controller</div></div>
+                  <span class="b bok" style="font-size:9px">OK</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2022</span></div>
+                  
+                </div>
+              </div>
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px">VM001</div><div class="card-subtitle" style="font-size:9px">Virtual Machine</div></div>
+                  <span class="b bok" style="font-size:9px">OK</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2022</span></div>
+                  
+                </div>
+              </div>
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm);border-color:var(--crit-bd)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--crit-bg);border:1px solid var(--crit-bd);color:var(--crit);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px;color:var(--crit)">ATALAYASIS</div><div class="card-subtitle" style="font-size:9px">Virtual Machine</div></div>
+                  <span class="b bcr" style="font-size:9px">EOL</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2012 R2</span></div>
+                  <div class="kv" style="font-size:10px"><span class="kv-key">Soporte</span><span class="kv-val crit" style="font-size:10px">Fin de vida</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ─── HOST 2 ─── -->
+          <div style="background:var(--card);border:1px solid var(--border-md);border-radius:var(--radius-lg);overflow:hidden">
+
+            <!-- Host header -->
+            <div style="padding:11px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--elevated)">
+              <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:26px;height:26px;border-radius:6px;flex-shrink:0"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent)">host2.atalaya.local</div>
+                <div style="font-size:10px;color:var(--tx-lo);margin-top:2px">Lenovo ThinkServer SR530 · ESXi 7.0 U2</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+                <span class="b bok" style="font-size:9px">3 VMs</span>
+                <span style="font-family:var(--mono);font-size:9px;color:var(--ok)">Recursos OK</span>
+              </div>
+            </div>
+
+            <!-- Recursos mini -->
+            <div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;gap:14px;background:var(--card)">
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">CPU</div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:22%;height:100%;background:#34d399;border-radius:2px"></div></div>
+                <div style="font-size:9px;color:#34d399;font-family:var(--mono);margin-top:2px">22%</div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">Mem</div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:68%;height:100%;background:#34d399;border-radius:2px"></div></div>
+                <div style="font-size:9px;color:#34d399;font-family:var(--mono);margin-top:2px">68%</div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">Stor</div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div style="width:45%;height:100%;background:#34d399;border-radius:2px"></div></div>
+                <div style="font-size:9px;color:#34d399;font-family:var(--mono);margin-top:2px">45%</div>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:9px;color:var(--tx-lo);font-family:var(--mono);margin-bottom:3px">Garantía</div>
+                <div style="font-size:9px;color:var(--warn);font-family:var(--mono);margin-top:5px">29/12/2027</div>
+              </div>
+            </div>
+
+            <!-- VMs del host2 -->
+            <div style="padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px">TS</div><div class="card-subtitle" style="font-size:9px">Terminal Server</div></div>
+                  <span class="b bok" style="font-size:9px">OK</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2022</span></div>
+                  
+                </div>
+              </div>
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--accent-bg);border:1px solid var(--accent-bd);color:var(--accent);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px">VM002</div><div class="card-subtitle" style="font-size:9px">Virtual Machine</div></div>
+                  <span class="b bok" style="font-size:9px">OK</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2022</span></div>
+                  
+                </div>
+              </div>
+              <div class="card" style="background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm)">
+                <div class="card-hdr" style="background:var(--card);padding:7px 10px">
+                  <div class="card-ico" style="background:var(--purple-bg);border:1px solid var(--purple-bd);color:var(--purple);width:18px;height:18px;border-radius:4px"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+                  <div style="flex:1;min-width:0;margin-left:6px"><div class="card-title" style="font-size:11px">BACKUPS</div><div class="card-subtitle" style="font-size:9px">Backup Server</div></div>
+                  <span class="b bok" style="font-size:9px">OK</span>
+                </div>
+                <div class="card-body" style="padding:7px 10px;gap:4px">
+                  <div class="kv" style="font-size:10px"><span class="kv-key">OS</span><span class="kv-val" style="color:var(--accent);font-size:10px">Win Server 2019</span></div>
+                  
+                </div>
+              </div>
+
+              <!-- Slot vacío (estético) -->
+              <div style="border:1px dashed var(--border);border-radius:var(--radius-sm);opacity:.3;min-height:72px;display:flex;align-items:center;justify-content:center">
+                <span style="font-size:9px;font-family:var(--mono);color:var(--tx-lo)">slot libre</span>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Red y conectividad</div>
+        <div class="cards">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-ico" style="background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok)"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><path d="M12 20h.01"/></svg></div>
+              <div><div class="card-title">MikroTik MASTER HA</div><div class="card-subtitle">CCR2116-12G-4S+</div></div>
+              <span class="b bok" style="margin-left:auto;font-size:9px">MASTER</span>
+            </div>
+            <div class="card-body">
+              <div class="kv"><span class="kv-key">Rol</span><span class="kv-val ok">Primary (HA)</span></div>
+              <div class="kv"><span class="kv-key">Ubicación</span><span class="kv-val">Parador costa</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-ico" style="background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn)"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><path d="M12 20h.01"/></svg></div>
+              <div><div class="card-title">MikroTik BACKUP HA</div><div class="card-subtitle">CCR2116-12G-4S+</div></div>
+              <span class="b bwn" style="margin-left:auto;font-size:9px">BACKUP</span>
+            </div>
+            <div class="card-body">
+              <div class="kv"><span class="kv-key">Rol</span><span class="kv-val warn">Secondary (HA)</span></div>
+              <div class="kv"><span class="kv-key">Ubicación</span><span class="kv-val">Parador costa</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-ico" style="background:var(--card);border:1px solid var(--border);color:var(--tx-md)"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+              <div><div class="card-title">Switches Huawei</div><div class="card-subtitle">7 unidades · PoE + No PoE</div></div>
+            </div>
+            <div class="card-body">
+              <div class="kv"><span class="kv-key">Switches PoE</span><span class="kv-val">3 unidades</span></div>
+              <div class="kv"><span class="kv-key">Switches No PoE</span><span class="kv-val">4 unidades</span></div>
+              <div class="kv"><span class="kv-key">Ubicaciones</span><span class="kv-val">Costa + Bs.As</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /assets -->
+
+    <!-- ── TAB: REDES ── -->
+    <div class="tab-panel" id="tab-network">
+      <div class="section">
+        <div class="section-title">Redes configuradas</div>
+        <div class="card" style="max-width:100%;overflow-x:auto">
+          <table class="net-table">
+            <thead>
+              <tr>
+                <th>Nombre</th><th>VLAN</th><th>Red / Máscara</th><th>Gateway</th><th>DNS Primario</th><th>DNS Secundario</th><th>DHCP Range</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>atalaya.local <span class="net-tag">Domain</span></td>
+                <td><span class="net-tag">0</span></td>
+                <td><span class="net-mono">192.168.16.0/22</span></td>
+                <td><span class="net-mono">192.168.16.1</span></td>
+                <td><span class="net-mono">192.168.16.230</span></td>
+                <td><span class="net-mono">192.168.16.232</span></td>
+                <td><span class="net-mono" style="font-size:9px">16.50–19.199</span></td>
+              </tr>
+              <tr>
+                <td>vlan2</td>
+                <td><span class="net-tag">2</span></td>
+                <td><span class="net-mono">192.168.2.0/24</span></td>
+                <td><span class="net-mono">192.168.2.1</span></td>
+                <td><span class="net-mono">8.8.8.8</span></td>
+                <td><span class="net-mono">8.8.4.4</span></td>
+                <td><span class="net-mono" style="font-size:9px">2.31–2.230</span></td>
+              </tr>
+              <tr><td>vlan3</td><td><span class="net-tag">3</span></td><td><span class="net-mono">192.168.3.0/24</span></td><td><span class="net-mono">192.168.3.1</span></td><td><span class="net-mono">8.8.8.8</span></td><td><span class="net-mono">8.8.4.4</span></td><td><span class="net-mono" style="font-size:9px">3.3–3.253</span></td></tr>
+              <tr><td>vlan4</td><td><span class="net-tag">4</span></td><td><span class="net-mono">192.168.4.0/24</span></td><td><span class="net-mono">192.168.4.1</span></td><td><span class="net-mono">8.8.8.8</span></td><td><span class="net-mono">8.8.4.4</span></td><td><span class="net-mono" style="font-size:9px">4.31–4.230</span></td></tr>
+              <tr><td>vlan5</td><td><span class="net-tag">5</span></td><td><span class="net-mono">192.168.5.0/24</span></td><td><span class="net-mono">192.168.5.1</span></td><td><span class="net-mono">8.8.8.8</span></td><td><span class="net-mono">8.8.4.4</span></td><td><span class="net-mono" style="font-size:9px">5.31–5.230</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div><!-- /network -->
+
+    <!-- ── TAB: LICENCIAS ── -->
+
+    </div><!-- /software -->
+
+    <!-- ── TAB: DOMINIOS Y CERTS ── -->
+
+    </div><!-- /domains -->
+
+    <!-- ── TAB: CREDENCIALES ── -->
+    <div class="tab-panel" id="tab-credentials">
+      <div class="section">
+        <div class="section-title">Credenciales — hacer clic en la contraseña para revelar</div>
+        <div class="card" style="max-width:680px">
+          <div class="card-body" style="padding:0">
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">Cámaras IP</span>
+              <span class="cred-user">admin</span>
+              <span class="cred-pass" onclick="togglePass(this,'Kiko2023**')">••••••••</span>
+              <span style="width:50px"></span>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">cPanel</span>
+              <span class="cred-user">parador4t4l4y4</span>
+              <span class="cred-pass" onclick="togglePass(this,'RESETEAR')">••••••••</span>
+              <a href="https://5470086.ondra.com.ar:2087/" style="font-size:9px;font-family:var(--mono);color:var(--accent);text-decoration:none;padding:1px 6px;border-radius:4px;border:1px solid var(--accent-bd);background:var(--accent-bg);margin-left:4px" target="_blank">Abrir</a>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">DC Admin</span>
+              <span class="cred-user">Administrator</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <span style="width:50px"></span>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">ESXi host1</span>
+              <span class="cred-user">root</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <a href="https://host1.atalaya.local" style="font-size:9px;font-family:var(--mono);color:var(--accent);text-decoration:none;padding:1px 6px;border-radius:4px;border:1px solid var(--accent-bd);background:var(--accent-bg);margin-left:4px" target="_blank">Abrir</a>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">ESXi host2</span>
+              <span class="cred-user">root</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <a href="https://host2.atalaya.local" style="font-size:9px;font-family:var(--mono);color:var(--accent);text-decoration:none;padding:1px 6px;border-radius:4px;border:1px solid var(--accent-bd);background:var(--accent-bg);margin-left:4px" target="_blank">Abrir</a>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">MikroTik MASTER</span>
+              <span class="cred-user">admin</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <a href="https://192.168.16.1" style="font-size:9px;font-family:var(--mono);color:var(--accent);text-decoration:none;padding:1px 6px;border-radius:4px;border:1px solid var(--accent-bd);background:var(--accent-bg);margin-left:4px" target="_blank">Abrir</a>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">MikroTik BACKUP</span>
+              <span class="cred-user">admin</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <a href="https://192.168.16.2" style="font-size:9px;font-family:var(--mono);color:var(--accent);text-decoration:none;padding:1px 6px;border-radius:4px;border:1px solid var(--accent-bd);background:var(--accent-bg);margin-left:4px" target="_blank">Abrir</a>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">QNAP NAS</span>
+              <span class="cred-user">admin</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <a href="https://192.168.16.x:8080" style="font-size:9px;font-family:var(--mono);color:var(--accent);text-decoration:none;padding:1px 6px;border-radius:4px;border:1px solid var(--accent-bd);background:var(--accent-bg);margin-left:4px" target="_blank">Abrir</a>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">Switch PoE 1</span>
+              <span class="cred-user">adminondra</span>
+              <span class="cred-pass" onclick="togglePass(this,'asadito')">••••••••</span>
+              <span style="width:50px"></span>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">Switch No PoE</span>
+              <span class="cred-user">admin</span>
+              <span class="cred-pass" onclick="togglePass(this,'telefono')">••••••••</span>
+              <span style="width:50px"></span>
+            </div>
+            <div class="cred-row">
+              <div style="width:18px;height:18px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" style="width:9px;height:9px;stroke:var(--tx-lo);fill:none;stroke-width:1.8;stroke-linecap:round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div>
+              <span class="cred-name">vCenter / vSphere</span>
+              <span class="cred-user">admin</span>
+              <span class="cred-pass" onclick="togglePass(this,'••••••••')">••••••••</span>
+              <span style="width:50px"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /credentials -->
+
+    <!-- ── TAB: CONTACTOS ── -->
+    <div class="tab-panel" id="tab-contacts">
+      <div class="section">
+        <div class="section-title">Contactos del cliente</div>
+        <div class="contact-card" style="max-width:420px">
+          <div class="contact-av">AG</div>
+          <div>
+            <div class="contact-name">Ariel Grinkraut</div>
+            <div class="contact-meta">Referente técnico · Parador sentido costa</div>
+            <div class="contact-links">
+              <span class="contact-link"><svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="b3d29dd4c1daddd8c1d2c6c7f3d2c7d2dfd2cad29dd0dcde9dd2c1">[email&#160;protected]</a></span>
+              <span class="contact-link"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 014.69 9.5a19.79 19.79 0 01-3.07-8.67A2 2 0 013.62 0h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 7.91a16 16 0 006 6l.81-.81a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>2241491159</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="section" style="margin-top:8px">
+        <div class="section-title">Proveedores</div>
+        <div class="cards" style="max-width:600px">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-ico" style="background:var(--elevated);border:1px solid var(--border);color:var(--tx-md)"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+              <div><div class="card-title">HostGator</div></div>
+            </div>
+            <div class="card-body"><div class="kv"><span class="kv-key">Cuenta</span><span class="kv-val dim">Sin datos</span></div></div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-ico" style="background:var(--elevated);border:1px solid var(--border);color:var(--tx-md)"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+              <div><div class="card-title">Microsoft 365</div></div>
+            </div>
+            <div class="card-body"><div class="kv"><span class="kv-key">Cuenta</span><span class="kv-val dim">Sin datos</span></div></div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-ico" style="background:var(--elevated);border:1px solid var(--border);color:var(--tx-md)"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+              <div><div class="card-title">NIC</div></div>
+            </div>
+            <div class="card-body"><div class="kv"><span class="kv-key">Cuenta</span><span class="kv-val dim">Sin datos</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /contacts -->
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js">
+function toggleClientsMenu() {
+  const menu = document.getElementById('clients-menu');
+  const bd   = document.getElementById('cm-backdrop');
+  const ni   = document.getElementById('ni-clients');
+  const isOpen = menu.classList.contains('open');
+  if (isOpen) {
+    menu.classList.remove('open');
+    bd.classList.remove('open');
+    ni.classList.remove('open');
+  } else {
+    menu.classList.add('open');
+    bd.classList.add('open');
+    ni.classList.add('open');
+    setTimeout(() => document.getElementById('cm-search')?.focus(), 180);
+  }
+}
+function closeClientsMenu() {
+  document.getElementById('clients-menu').classList.remove('open');
+  document.getElementById('cm-backdrop').classList.remove('open');
+  document.getElementById('ni-clients').classList.remove('open');
+}
+function filterClients() {
+  const q = document.getElementById('cm-search').value.toLowerCase();
+  const items = document.querySelectorAll('.cl-item');
+  let visible = 0;
+  items.forEach(el => {
+    const match = el.textContent.toLowerCase().includes(q);
+    el.classList.toggle('hidden', !match);
+    if (match) visible++;
+  });
+  document.getElementById('cm-count').textContent = visible;
+  let empty = document.getElementById('cm-empty');
+  if (!empty) {
+    empty = document.createElement('div');
+    empty.id = 'cm-empty';
+    empty.className = 'cm-empty';
+    empty.textContent = 'Sin resultados';
+    document.getElementById('cm-list').appendChild(empty);
+  }
+  empty.style.display = visible === 0 ? 'block' : 'none';
+}
+function selectClient(el) {
+  document.querySelectorAll('.cl-item').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  // Update breadcrumb
+  const bc = document.querySelector('.bc-current');
+  if (bc) bc.textContent = el.textContent;
+  // Update header
+  const cn = document.querySelector('.client-name');
+  if (cn) cn.textContent = el.textContent;
+  closeClientsMenu();
+}
+
+</script><script>
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  // Match tab button
+  const tabs = document.querySelectorAll('.tab');
+  const map = {overview:0,assets:1,network:2,software:3,domains:4,credentials:5,contacts:6};
+  tabs[map[id]]?.classList.add('active');
+}
+
+function togglePass(el, realPass) {
+  if (el.classList.contains('revealed')) {
+    el.textContent = '••••••••';
+    el.classList.remove('revealed')

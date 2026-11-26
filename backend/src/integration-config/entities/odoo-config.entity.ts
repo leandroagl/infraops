@@ -20,6 +20,9 @@ export class OdooConfig {
   @Column({ name: 'helpdesk_team_id', type: 'int', nullable: true })
   helpdeskTeamId: number | null = null;
 
+  @Column({ name: 'support_helpdesk_team_id', type: 'int', nullable: true })
+  supportHelpdeskTeamId: number | null = null;
+
   @Column({ name: 'expirations_helpdesk_team_id', type: 'int', nullable: true })
   expirationsHelpdeskTeamId: number | null = null;
 
