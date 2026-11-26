@@ -10,6 +10,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
 import { UserRole } from '../../../core/models/auth.models';
@@ -68,6 +69,7 @@ export class TaskDrawerComponent implements OnChanges {
   @Output() deviationsChanged = new EventEmitter<MaintenanceDeviationDto[]>();
 
   @ViewChild(MaintenanceFormComponent) maintenanceForm?: MaintenanceFormComponent;
+  @ViewChild('techSelect') techSelect?: MatSelect;
   @ViewChild(QnapFormComponent) qnapForm?: QnapFormComponent;
   @ViewChild(VeeamFormComponent) veeamForm?: VeeamFormComponent;
   @ViewChild(ServerHostFormComponent) serverHostForm?: ServerHostFormComponent;
@@ -85,6 +87,7 @@ export class TaskDrawerComponent implements OnChanges {
   taskConfig: TaskTypeConfigDto | null = null;
   expirationDetail: ExpirationDetail | null = null;
   loadingExpirationDetail = false;
+  expirationDetailError = false;
   pendingDeviations: MaintenanceDeviationDto[] = [];
   resolvedDeviations: MaintenanceDeviationDto[] = [];
   processingDeviationIds = new Set<string>();
@@ -147,9 +150,20 @@ export class TaskDrawerComponent implements OnChanges {
   }
 
   assignTechnician(technicianId: string): void {
-    this.tasksService.assignTechnician(this.task.id, technicianId).subscribe(updated => {
-      this._technicianOverride = { technicianId: updated.technicianId, technician: updated.technician };
-      this.technicianAssigned.emit({ ...this.task, technicianId: updated.technicianId, technician: updated.technician });
+    this.tasksService.assignTechnician(this.task.id, technicianId).subscribe({
+      next: updated => {
+        this._technicianOverride = { technicianId: updated.technicianId, technician: updated.technician };
+        this.technicianAssigned.emit({ ...this.task, technicianId: updated.technicianId, technician: updated.technician });
+      },
+      error: (err: HttpErrorResponse) => {
+        // El select ya muestra la opción elegida: lo devolvemos al técnico real.
+        if (this.techSelect) this.techSelect.value = this.effectiveTechnicianId;
+        this.snackBar?.open(
+          err.error?.message ?? 'No se pudo reasignar la tarea.',
+          '',
+          { duration: 4000, panelClass: 'snack-error' },
+        );
+      },
     });
   }
 
@@ -159,6 +173,7 @@ export class TaskDrawerComponent implements OnChanges {
     this.expirationDetail = null;
     this.taskConfig = null;
     this.loadingExpirationDetail = true;
+    this.expirationDetailError = false;
     this.notificationsService?.getExpirationByTaskId(this.task.id).subscribe({
       next: detail => {
         this.expirationDetail = detail;
@@ -174,7 +189,10 @@ export class TaskDrawerComponent implements OnChanges {
         } : null;
         this.loadingExpirationDetail = false;
       },
-      error: () => { this.loadingExpirationDetail = false; },
+      error: () => {
+        this.loadingExpirationDetail = false;
+        this.expirationDetailError = true;
+      },
     });
   }
 
@@ -376,6 +394,9 @@ export class TaskDrawerComponent implements OnChanges {
   get configWarningMessage(): string {
     if (this.isUnassigned) return 'Asigná un técnico antes de continuar.';
     if (this.task.type === 'EXPIRATION_CONTROL') {
+      if (this.expirationDetailError) {
+        return 'No se pudo cargar el detalle del vencimiento. Cerrá y volvé a abrir la tarea para reintentar; si persiste, avisá al administrador (puede ser la conexión con InfraDoc).';
+      }
       return 'El administrador debe configurar el tiempo estimado para este tipo de tarea antes de poder trabajarla.';
     }
     return 'El administrador debe configurar el tiempo estimado y los tags de Odoo para este tipo de tarea antes de poder trabajarla.';
