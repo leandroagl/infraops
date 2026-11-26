@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overview cliente · v3 — Cumplimiento + infraestructura</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#0f1117;--surface:#161b22;--card:#1e2530;--elevated:#252e3f;--hover:#2a3447;
+  --border:#2d3748;--border-lo:#1e2737;--border-md:#3a4a62;
+  --tx-hi:#f0f4f8;--tx-md:#8b95a6;--tx-lo:#4a5568;
+  --crit:#f87171;--crit-bg:rgba(248,113,113,.10);--crit-bd:rgba(248,113,113,.25);
+  --warn:#fb923c;--warn-bg:rgba(251,146,60,.10);--warn-bd:rgba(251,146,60,.25);
+  --ok:#4ade80;--ok-bg:rgba(74,222,128,.10);--ok-bd:rgba(74,222,128,.25);
+  --neutral:#64748b;--neutral-bg:rgba(100,116,139,.10);--neutral-bd:rgba(100,116,139,.25);
+  --accent:#22d3ee;--accent-bg:rgba(34,211,238,.10);--accent-bd:rgba(34,211,238,.25);
+  --srv:#60a5fa;--srv-bg:rgba(96,165,250,.10);--srv-bd:rgba(96,165,250,.25);
+  --win:#818cf8;--win-bg:rgba(129,140,248,.12);--win-bd:rgba(129,140,248,.25);
+  --bkp:#a3e635;--bkp-bg:rgba(163,230,53,.12);--bkp-bd:rgba(163,230,53,.25);
+  --purple:#c084fc;--purple-bg:rgba(192,132,252,.10);--purple-bd:rgba(192,132,252,.25);
+  --font-mono:'IBM Plex Mono',monospace;
+  --font-ui:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --radius:10px;--radius-sm:7px;--radius-xs:5px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.4);
+  --transition:.12s ease;
+}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+
+/* ── Shell ─────────────────────────────────────────── */
+.topbar{height:50px;background:var(--surface);border-bottom:1px solid var(--border-lo);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.topbar__logo{font-size:13px;font-weight:700;font-family:var(--font-mono);color:var(--tx-hi);letter-spacing:-.5px;display:flex;align-items:center;gap:7px}
+.topbar__logo svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.topbar__sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar__crumbs{font-size:12px;color:var(--tx-lo);display:flex;align-items:center;gap:6px}
+.topbar__crumbs b{color:var(--tx-md);font-weight:500}
+.topbar__spacer{flex:1}
+.topbar__variant{font-size:10px;font-family:var(--font-mono);color:var(--tx-lo);background:var(--card);border:1px solid var(--border);padding:3px 9px;border-radius:100px}
+
+.shell{display:flex;flex:1;overflow:hidden}
+.sidebar{width:170px;background:var(--surface);border-right:1px solid var(--border-lo);display:flex;flex-direction:column;padding:12px 10px;gap:2px;flex-shrink:0}
+.client-nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--radius-sm);color:var(--tx-md);text-decoration:none;font-size:12px}
+.client-nav-item svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.client-nav-item:hover{background:var(--hover);color:var(--tx-hi)}
+.client-nav-item.active{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.client-nav-item--back{color:var(--tx-lo);margin-bottom:4px}
+.sidebar__divider{height:1px;background:var(--border-lo);margin:6px 4px 8px}
+
+.page{flex:1;overflow-y:auto;padding:20px 28px 40px;display:flex;flex-direction:column;gap:20px}
+
+/* ── Client header ─────────────────────────────────── */
+.client-hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.client-hdr__title{font-size:18px;font-weight:600;color:var(--tx-hi);display:flex;align-items:center;gap:10px}
+.client-hdr__addr{font-size:11px;color:var(--tx-lo);margin-top:4px}
+.client-hdr__meta{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap}
+.meta-item{display:flex;flex-direction:column;gap:2px}
+.meta-item__label{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.meta-item__value{font-size:12px;color:var(--tx-md)}
+.meta-item__value b{color:var(--tx-hi);font-weight:500}
+.cycle-chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--tx-md);background:var(--card);border:1px solid var(--border);border-radius:100px;padding:5px 12px;flex-shrink:0}
+.cycle-chip svg{width:12px;height:12px;stroke:var(--accent);fill:none;stroke-width:1.8}
+
+/* ── Badges (shared) ──────────────────────────────── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono)}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd)}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.badge--ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.badge--accent{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.badge--neutral{background:var(--neutral-bg);color:var(--neutral);border:1px solid var(--neutral-bd)}
+.badge--type{font-family:var(--font-ui);text-transform:none;letter-spacing:0;font-size:10px;font-weight:500}
+.badge--srv{background:var(--srv-bg);color:var(--srv);border:1px solid var(--srv-bd)}
+.badge--bkp{background:var(--bkp-bg);color:var(--bkp);border:1px solid var(--bkp-bd)}
+
+/* ── Section label ─────────────────────────────────── */
+.section-hdr{display:flex;align-items:baseline;justify-content:space-between;margin-top:4px}
+.section-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono);font-weight:600}
+.section-lbl--major{font-size:10px;color:var(--tx-md);letter-spacing:1px}
+.section-sub{font-size:11px;color:var(--tx-lo);margin-top:2px}
+.section-link{font-size:11px;color:var(--accent);cursor:pointer;text-decoration:none}
+.section-divider{height:1px;background:var(--border-lo);margin:4px 0 2px}
+
+/* ── Historical cycle strip ─────────────────────────── */
+.cycle-strip-panel{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:12px}
+.cycle-strip{display:flex;gap:8px}
+.cycle-cell{flex:1;display:flex;flex-direction:column;gap:6px;align-items:center}
+.cycle-cell__bar{width:100%;height:32px;border-radius:6px;border:1px solid var(--border);background:var(--elevated);display:flex;align-items:center;justify-content:center}
+.cycle-cell__bar svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cycle-cell__bar.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok)}
+.cycle-cell__bar.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.cycle-cell__bar.crit{background:var(--crit-bg);border-color:var(--crit-bd);color:var(--crit)}
+.cycle-cell__bar.current{border-style:dashed;border-width:1.5px}
+.cycle-cell__label{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.cycle-cell__label.current{color:var(--tx-md);font-weight:600}
+.strip-legend{display:flex;gap:16px;border-top:1px solid var(--border-lo);padding-top:10px}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--tx-md)}
+.legend-dot{width:7px;height:7px;border-radius:50%}
+.legend-dot.ok{background:var(--ok)}
+.legend-dot.warn{background:var(--warn)}
+.legend-dot.crit{background:var(--crit)}
+
+/* ── KPI strip ─────────────────────────────────────── */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);padding:12px 16px;box-shadow:var(--shadow-card)}
+.kpi__label{font-size:9px;color:var(--tx-lo);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono);margin-bottom:6px}
+.kpi__value{font-size:26px;font-weight:500;line-height:1;font-family:var(--font-mono)}
+.kpi__sub{font-size:10px;color:var(--tx-lo);margin-top:4px}
+.kpi--warn .kpi__value{color:var(--warn)}
+.kpi--crit .kpi__value{color:var(--crit)}
+.kpi--ok .kpi__value{color:var(--ok)}
+.kpi__bar{height:3px;border-radius:2px;background:var(--elevated);margin-top:8px;overflow:hidden}
+.kpi__bar-fill{height:100%;border-radius:2px}
+
+/* ── Panels (shared container) ─────────────────────── */
+.panel{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:hidden}
+.panel__hdr{padding:12px 16px;border-bottom:1px solid var(--border-lo);display:flex;justify-content:space-between;align-items:baseline}
+.panel__body{display:flex;flex-direction:column}
+.split-row{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;align-items:start}
+
+/* ── Almacenamiento (storage bar list) ─────────────── */
+.storage-row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.storage-row:last-child{border-bottom:none}
+.storage-row__icon{width:26px;height:26px;border-radius:var(--radius-xs);display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--srv-bg);color:var(--srv)}
+.storage-row__icon svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.storage-row__name{width:190px;flex-shrink:0}
+.storage-row__title{font-size:12px;color:var(--tx-hi)}
+.storage-row__sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.storage-row__bar-wrap{flex:1;display:flex;align-items:center;gap:10px}
+.storage-row__bar-track{flex:1;height:6px;border-radius:3px;background:var(--elevated);overflow:hidden}
+.storage-row__bar-fill{height:100%;border-radius:3px}
+.storage-row__pct{font-family:var(--font-mono);font-size:11px;color:var(--tx-md);width:34px;text-align:right;flex-shrink:0}
+.storage-row__trend{font-size:10px;font-family:var(--font-mono);display:flex;align-items:center;gap:3px;width:100px;justify-content:flex-end;flex-shrink:0}
+.trend--up-crit{color:var(--crit)}
+.trend--up-warn{color:var(--warn)}
+.trend--flat{color:var(--tx-lo)}
+.storage-row__badge{width:70px;flex-shrink:0;display:flex;justify-content:flex-end}
+
+/* ── Host cards (VMware) ───────────────────────────── */
+.host-card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.host-card + .host-card{margin-top:10px}
+.host-card__hdr{display:flex;align-items:center;gap:8px}
+.host-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.host-dot.ok{background:var(--ok)}
+.host-dot.warn{background:var(--warn)}
+.host-name-block{display:flex;flex-direction:column;flex:1;min-width:0}
+.host-name{font-size:12.5px;font-weight:500;color:var(--tx-hi)}
+.host-ip{font-size:10.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.host-metrics-row{display:flex;gap:16px;flex-wrap:wrap}
+.host-metric{display:flex;flex-direction:column;gap:2px}
+.host-metric__label{font-size:9px;text-transform:uppercase;color:var(--tx-lo);letter-spacing:.5px}
+.host-metric__value{font-family:var(--font-mono);font-size:12px;color:var(--tx-hi)}
+.host-foot-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--tx-md);padding-top:8px;border-top:1px solid var(--border-lo)}
+
+/* ── Windows server rows ───────────────────────────── */
+.wsrv-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.wsrv-row:last-child{border-bottom:none}
+.wsrv-row__name{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.wsrv-row__title{font-size:12px;color:var(--tx-hi);display:flex;align-items:center;gap:6px}
+.wsrv-row__sub{font-size:10px;color:var(--tx-lo)}
+.wsrv-row__badges{display:flex;gap:6px;flex-shrink:0}
+
+/* ── Compact summary panels (Veeam / Router) ──────── */
+.summary-body{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.summary-headline{display:flex;align-items:baseline;gap:8px}
+.summary-headline__value{font-family:var(--font-mono);font-size:20px;color:var(--tx-hi)}
+.summary-headline__label{font-size:11px;color:var(--tx-lo)}
+.summary-note{font-size:11.5px;color:var(--tx-md);line-height:1.5}
+.router-row{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border-lo);font-size:12px}
+.router-row:last-child{border-bottom:none}
+.router-row__name{flex:1;color:var(--tx-hi)}
+
+/* Vencimientos + Hitos (reused) */
+.venc-row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.venc-row:last-child{border-bottom:none}
+.venc-row__name{flex:1;min-width:0}
+.venc-row__title{font-size:12px;color:var(--tx-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.venc-row__sub{font-size:10.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.hito-row{display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.hito-row:last-child{border-bottom:none}
+.hito-dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.hito-dot--ok{background:var(--ok)}
+.hito-dot--crit{background:var(--crit)}
+.hito-dot--warn{background:var(--warn)}
+.hito-row__body{flex:1;min-width:0}
+.hito-row__text{font-size:12px;color:var(--tx-md)}
+.hito-row__text b{color:var(--tx-hi);font-weight:500}
+.hito-row__time{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);margin-top:2px}
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <span class="topbar__logo">
+    <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    InfraOps
+  </span>
+  <div class="topbar__sep"></div>
+  <span class="topbar__crumbs">Clientes / <b>Acuaverde SA</b> / Overview</span>
+  <div class="topbar__spacer"></div>
+  <span class="topbar__variant">mockup · v3 cumplimiento + infraestructura</span>
+</div>
+
+<div class="shell">
+
+  <!-- Sidebar modo cliente -->
+  <nav class="sidebar">
+    <a class="client-nav-item client-nav-item--back">
+      <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      Clientes
+    </a>
+    <div class="sidebar__divider"></div>
+    <a class="client-nav-item active">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Overview
+    </a>
+    <a class="client-nav-item">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      Mantenimientos
+    </a>
+  </nav>
+
+  <!-- Main -->
+  <main class="page">
+
+    <!-- Client header -->
+    <div class="client-hdr">
+      <div>
+        <div class="client-hdr__title">
+          Acuaverde SA
+          <span class="badge badge--ok">Activo</span>
+        </div>
+        <div class="client-hdr__addr">Av. Libertador 1450, Córdoba</div>
+        <div class="client-hdr__meta">
+          <div class="meta-item">
+            <span class="meta-item__label">Técnico asignado</span>
+            <span class="meta-item__value"><b>Valen</b> · SSR</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-item__label">Cliente desde</span>
+            <span class="meta-item__value">Mar 2022</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-item__label">Cadencia</span>
+            <span class="meta-item__value">Bimestral (par)</span>
+          </div>
+        </div>
+      </div>
+      <span class="cycle-chip">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Ciclo en curso · Ago 2026
+      </span>
+    </div>
+
+    <!-- ══ 1. Cumplimiento de ciclos ══ -->
+    <div class="cycle-strip-panel">
+      <div class="section-hdr">
+        <div>
+          <span class="section-lbl">Cumplimiento · últimos 6 ciclos</span>
+          <div class="section-sub">¿Se ejecutaron los mantenimientos y quedaron sin novedades?</div>
+        </div>
+      </div>
+      <div class="cycle-strip">
+        <div class="cycle-cell">
+          <div class="cycle-cell__bar ok"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <span class="cycle-cell__label">Oct 25</span>
+        </div>
+        <div class="cycle-cell">
+          <div class="cycle-cell__bar ok"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <span class="cycle-cell__label">Dic 25</span>
+        </div>
+        <div class="cycle-cell">
+          <div class="cycle-cell__bar warn"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+          <span class="cycle-cell__label">Feb 26</span>
+        </div>
+        <div class="cycle-cell">
+          <div class="cycle-cell__bar crit"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+          <span class="cycle-cell__label">Abr 26</span>
+        </div>
+        <div class="cycle-cell">
+          <div class="cycle-cell__bar ok"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+          <span class="cycle-cell__label">Jun 26</span>
+        </div>
+        <div class="cycle-cell">
+          <div class="cycle-cell__bar crit current"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+          <span class="cycle-cell__label current">Ago 26 · en curso</span>
+        </div>
+      </div>
+      <div class="strip-legend">
+        <span class="legend-item"><span class="legend-dot ok"></span>Sin novedades</span>
+        <span class="legend-item"><span class="legend-dot warn"></span>Con observaciones</span>
+        <span class="legend-item"><span class="legend-dot crit"></span>Con escalado</span>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi kpi--ok">
+        <div class="kpi__label">Cumplimiento histórico</div>
+        <div class="kpi__value">93%</div>
+        <div class="kpi__sub">28/30 controles sin escalar · 6 ciclos</div>
+      </div>
+      <div class="kpi kpi--crit">
+        <div class="kpi__label">Incidentes escalados</div>
+        <div class="kpi__value">2</div>
+        <div class="kpi__sub">últimos 6 ciclos · ambos en QNAP/NAS</div>
+      </div>
+      <div class="kpi kpi--crit">
+        <div class="kpi__label">Racha sin incidentes</div>
+        <div class="kpi__value">0</div>
+        <div class="kpi__sub">incidente en curso desde Ago 26</div>
+      </div>
+      <div class="kpi kpi--warn">
+        <div class="kpi__label">Horas del ciclo</div>
+        <div class="kpi__value">14/20</div>
+        <div class="kpi__sub">70% consumido · 6 hs disponibles</div>
+        <div class="kpi__bar"><div class="kpi__bar-fill" style="width:70%;background:var(--warn)"></div></div>
+      </div>
+    </div>
+
+    <!-- ══ 2. Infraestructura ══ -->
+    <div>
+      <span class="section-lbl section-lbl--major">Infraestructura · estado actual</span>
+      <div class="section-divider"></div>
+    </div>
+
+    <!-- Almacenamiento -->
+    <div>
+      <div class="section-hdr">
+        <span class="section-lbl">Almacenamiento</span>
+        <span class="section-sub" style="margin:0">4 dispositivos · ordenado por % de uso</span>
+      </div>
+      <div class="panel" style="margin-top:10px">
+        <div class="panel__body">
+
+          <div class="storage-row">
+            <div class="storage-row__icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg></div>
+            <div class="storage-row__name">
+              <div class="storage-row__title">NAS-02 (QNAP)</div>
+              <div class="storage-row__sub">780 GB / 1 TB</div>
+            </div>
+            <div class="storage-row__bar-wrap">
+              <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:78%;background:var(--crit)"></div></div>
+              <span class="storage-row__pct">78%</span>
+            </div>
+            <span class="storage-row__trend trend--up-crit">▲ +17pp / 3 ciclos</span>
+            <div class="storage-row__badge"><span class="badge badge--crit">Crítico</span></div>
+          </div>
+
+          <div class="storage-row">
+            <div class="storage-row__icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg></div>
+            <div class="storage-row__name">
+              <div class="storage-row__title">esxi02 · datastore-01</div>
+              <div class="storage-row__sub">1.7 TB / 2 TB</div>
+            </div>
+            <div class="storage-row__bar-wrap">
+              <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:85%;background:var(--warn)"></div></div>
+              <span class="storage-row__pct">85%</span>
+            </div>
+            <span class="storage-row__trend trend--up-warn">▲ +6pp / 3 ciclos</span>
+            <div class="storage-row__badge"><span class="badge badge--warn">Atención</span></div>
+          </div>
+
+          <div class="storage-row">
+            <div class="storage-row__icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg></div>
+            <div class="storage-row__name">
+              <div class="storage-row__title">esxi01 · datastore-01</div>
+              <div class="storage-row__sub">1.2 TB / 2 TB</div>
+            </div>
+            <div class="storage-row__bar-wrap">
+              <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:60%;background:var(--ok)"></div></div>
+              <span class="storage-row__pct">60%</span>
+            </div>
+            <span class="storage-row__trend trend--flat">▬ estable</span>
+            <div class="storage-row__badge"><span class="badge badge--ok">OK</span></div>
+          </div>
+
+          <div class="storage-row">
+            <div class="storage-row__icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg></div>
+            <div class="storage-row__name">
+              <div class="storage-row__title">esxi01 · datastore-02</div>
+              <div class="storage-row__sub">480 GB / 1 TB</div>
+            </div>
+            <div class="storage-row__bar-wrap">
+              <div class="storage-row__bar-track"><div class="storage-row__bar-fill" style="width:48%;background:var(--ok)"></div></div>
+              <span class="storage-row__pct">48%</span>
+            </div>
+            <span class="storage-row__trend trend--flat">▬ estable</span>
+            <div class="storage-row__badge"><span class="badge badge--ok">OK</span></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Hosts VMware + Servidores Windows -->
+    <div class="split-row">
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Hosts VMware</span>
+          <span class="section-sub" style="margin:0">2 hosts</span>
+        </div>
+        <div class="panel__body" style="padding:12px 14px">
+
+          <div class="host-card">
+            <div class="host-card__hdr">
+              <div class="host-dot ok"></div>
+              <div class="host-name-block">
+                <span class="host-name">esxi01</span>
+                <span class="host-ip">192.168.1.10 · ESXi 8.0.1</span>
+              </div>
+              <span class="badge badge--ok">HW OK</span>
+            </div>
+            <div class="host-metrics-row">
+              <div class="host-metric"><span class="host-metric__label">CPU</span><span class="host-metric__value">34%</span></div>
+              <div class="host-metric"><span class="host-metric__label">Mem</span><span class="host-metric__value">61%</span></div>
+              <div class="host-metric"><span class="host-metric__label">Uptime</span><span class="host-metric__value">218 h</span></div>
+            </div>
+            <div class="host-foot-row">
+              <span>9 VMs encendidas · 1 apagada</span>
+              <span>2 snapshots · más antiguo 3 días</span>
+            </div>
+          </div>
+
+          <div class="host-card">
+            <div class="host-card__hdr">
+              <div class="host-dot ok"></div>
+              <div class="host-name-block">
+                <span class="host-name">esxi02</span>
+                <span class="host-ip">192.168.1.11 · ESXi 8.0.1</span>
+              </div>
+              <span class="badge badge--ok">HW OK</span>
+            </div>
+            <div class="host-metrics-row">
+              <div class="host-metric"><span class="host-metric__label">CPU</span><span class="host-metric__value">52%</span></div>
+              <div class="host-metric"><span class="host-metric__label">Mem</span><span class="host-metric__value">74%</span></div>
+              <div class="host-metric"><span class="host-metric__label">Uptime</span><span class="host-metric__value">402 h</span></div>
+            </div>
+            <div class="host-foot-row">
+              <span>6 VMs encendidas</span>
+              <span style="color:var(--warn)">1 snapshot · 21 días (revisar)</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Servidores Windows</span>
+          <span class="section-sub" style="margin:0">3 servidores</span>
+        </div>
+        <div class="panel__body">
+          <div class="wsrv-row">
+            <div class="wsrv-row__name">
+              <span class="wsrv-row__title">DC-01 <span class="badge badge--accent">DC</span></span>
+              <span class="wsrv-row__sub">Repl OK · DNS OK · SYSVOL OK</span>
+            </div>
+            <div class="wsrv-row__badges">
+              <span class="badge badge--warn">3 updates</span>
+            </div>
+          </div>
+          <div class="wsrv-row">
+            <div class="wsrv-row__name">
+              <span class="wsrv-row__title">SRV-FILE01</span>
+              <span class="wsrv-row__sub">Reinicio programado OK</span>
+            </div>
+            <div class="wsrv-row__badges">
+              <span class="badge badge--ok">Al día</span>
+            </div>
+          </div>
+          <div class="wsrv-row">
+            <div class="wsrv-row__name">
+              <span class="wsrv-row__title">SRV-APP01</span>
+              <span class="wsrv-row__sub">Reinicio programado OK</span>
+            </div>
+            <div class="wsrv-row__badges">
+              <span class="badge badge--ok">Al día</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Backups Veeam + Router/Firewall -->
+    <div class="split-row">
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Backups Veeam</span>
+        </div>
+        <div class="summary-body">
+          <div class="summary-headline">
+            <span class="summary-headline__value">12/12</span>
+            <span class="summary-headline__label">VMs cubiertas este ciclo</span>
+            <span class="badge badge--ok" style="margin-left:auto">Estable</span>
+          </div>
+          <div class="summary-note">Cobertura completa en los 6 ciclos del período · 0 VMs sin backup completo reciente.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Router / Firewall</span>
+        </div>
+        <div class="panel__body">
+          <div class="router-row">
+            <span class="router-row__name">FW-EDGE-01</span>
+            <span class="badge badge--neutral">Pendiente este ciclo</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Vencimientos + Hitos -->
+    <div class="split-row">
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Vencimientos</span>
+          <a class="section-link">Ver todos →</a>
+        </div>
+        <div class="panel__body">
+          <div class="venc-row">
+            <span class="badge badge--type badge--accent">Dominio</span>
+            <div class="venc-row__name">
+              <div class="venc-row__title">acuaverde.com.ar</div>
+              <div class="venc-row__sub">vence 2026-08-29</div>
+            </div>
+            <span class="badge badge--crit">4 días</span>
+          </div>
+          <div class="venc-row">
+            <span class="badge badge--type badge--bkp">Certificado</span>
+            <div class="venc-row__name">
+              <div class="venc-row__title">mail.acuaverde.com.ar · SSL</div>
+              <div class="venc-row__sub">vence 2026-09-12</div>
+            </div>
+            <span class="badge badge--warn">18 días</span>
+          </div>
+          <div class="venc-row">
+            <span class="badge badge--type badge--srv">Garantía</span>
+            <div class="venc-row__name">
+              <div class="venc-row__title">Server Dell PowerEdge R540</div>
+              <div class="venc-row__sub">vence 2026-10-19</div>
+            </div>
+            <span class="badge badge--neutral">55 días</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__hdr">
+          <span class="section-lbl">Hitos · últimos 6 ciclos</span>
+        </div>
+        <div class="panel__body">
+          <div class="hito-row">
+            <div class="hito-dot hito-dot--crit"></div>
+            <div class="hito-row__body">
+              <div class="hito-row__text">Escalado <b>QNAP/NAS</b> — RAID degradado (disco 3) · Odoo #4821 → Pana</div>
+              <div class="hito-row__time">Ago 2026 · en curso</div>
+            </div>
+          </div>
+          <div class="hito-row">
+            <div class="hito-dot hito-dot--crit"></div>
+            <div class="hito-row__body">
+              <div class="hito-row__text">Escalado <b>QNAP/NAS</b> — RAID degradado · resuelto en 5 días (Odoo #4390)</div>
+              <div class="hito-row__time">Abr 2026</div>
+            </div>
+          </div>
+          <div class="hito-row">
+            <div class="hito-dot hito-dot--warn"></div>
+            <div class="hito-row__body">
+              <div class="hito-row__text"><b>Dominio Windows</b> — 4 actualizaciones pendientes, resueltas el ciclo siguiente</div>
+              <div class="hito-row__time">Feb 2026</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+</div>
+
+</body>
+</html>

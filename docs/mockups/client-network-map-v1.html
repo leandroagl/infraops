@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa de infraestructura animado · v1 — datos reales de InfraDoc</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#0f1117;--surface:#161b22;--card:#1e2530;--elevated:#252e3f;--hover:#2a3447;
+  --border:#2d3748;--border-lo:#1e2737;--border-md:#3a4a62;
+  --tx-hi:#f0f4f8;--tx-md:#8b95a6;--tx-lo:#4a5568;
+  --crit:#f87171;--crit-bg:rgba(248,113,113,.12);--crit-bd:rgba(248,113,113,.30);
+  --warn:#fb923c;--warn-bg:rgba(251,146,60,.12);--warn-bd:rgba(251,146,60,.30);
+  --ok:#4ade80;--ok-bg:rgba(74,222,128,.10);--ok-bd:rgba(74,222,128,.25);
+  --neutral:#64748b;--neutral-bg:rgba(100,116,139,.10);--neutral-bd:rgba(100,116,139,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --srv:#60a5fa;--srv-bg:rgba(96,165,250,.12);--srv-bd:rgba(96,165,250,.25);
+  --purple:#a78bfa;--purple-bg:rgba(167,139,250,.12);--purple-bd:rgba(167,139,250,.25);
+  --font-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --font-ui:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --radius:10px;--radius-sm:7px;--radius-xs:5px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.4);
+}
+html,body{height:100%}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.5;display:flex;flex-direction:column;overflow:hidden}
+button{font-family:inherit;color:inherit}
+
+/* ── Shell ── */
+.topbar{height:50px;background:var(--surface);border-bottom:1px solid var(--border-lo);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.topbar__logo{font-size:13px;font-weight:700;font-family:var(--font-mono);letter-spacing:-.5px;display:flex;align-items:center;gap:7px}
+.topbar__logo svg{width:16px;height:16px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.topbar__sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar__crumbs{font-size:12px;color:var(--tx-lo);display:flex;gap:6px}
+.topbar__crumbs b{color:var(--tx-md);font-weight:500}
+.topbar__spacer{flex:1}
+.topbar__variant{font-size:10px;font-family:var(--font-mono);color:var(--tx-lo);background:var(--card);border:1px solid var(--border);padding:3px 9px;border-radius:100px}
+.shell{display:flex;flex:1;min-height:0}
+.sidebar{width:208px;background:var(--surface);border-right:1px solid var(--border-lo);display:flex;flex-direction:column;padding:12px 10px;gap:2px;flex-shrink:0;min-height:0}
+.sb-search{height:32px;width:100%;background:var(--base);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--tx-hi);font-size:12px;padding:0 10px;outline:none;margin-bottom:8px;font-family:var(--font-ui)}
+.sb-search:focus{border-color:var(--accent)}
+.sb-search::placeholder{color:var(--tx-lo)}
+.sb-list{overflow-y:auto;display:flex;flex-direction:column;gap:1px;flex:1;margin:0 -4px;padding:0 4px}
+.sb-list::-webkit-scrollbar,.drawer::-webkit-scrollbar{width:6px}
+.sb-list::-webkit-scrollbar-thumb,.drawer::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.nav{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:var(--radius-sm);color:var(--tx-md);font-size:12px;cursor:pointer;border:1px solid transparent;background:none;text-align:left;width:100%}
+.nav svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.nav:hover{background:var(--hover);color:var(--tx-hi)}
+.nav.active{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-bd)}
+.nav__name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav__n{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo)}
+.dot-s{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--ok)}
+.dot-s--crit{background:var(--crit)}.dot-s--warn{background:var(--warn)}.dot-s--none{background:transparent;border:1px solid var(--tx-lo)}
+.sb-div{height:1px;background:var(--border-lo);margin:8px 4px}
+.sb-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono);font-weight:600;padding:2px 9px 4px}
+
+.page{flex:1;min-width:0;overflow-y:auto;padding:18px 24px 24px;display:flex;flex-direction:column;gap:14px}
+.provenance{display:flex;gap:8px;padding:9px 14px;border:1px solid var(--accent-bd);background:var(--accent-bg);border-radius:var(--radius-sm);font-size:11px;color:var(--tx-md);line-height:1.55}
+.provenance svg{width:13px;height:13px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;flex-shrink:0;margin-top:2px}
+.provenance b{color:var(--tx-hi);font-weight:500}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.hdr__title{font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}
+.hdr__sub{font-size:11px;color:var(--tx-lo);margin-top:1px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.btn{height:30px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--tx-md)}
+.btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn:hover{background:var(--hover);color:var(--tx-hi)}
+.btn--on{border-color:var(--accent-bd);background:var(--accent-bg);color:var(--accent)}
+.btn--warn{border-color:var(--warn-bd);color:var(--warn)}.btn--warn:hover{background:var(--warn-bg);color:var(--warn)}
+.btn--crit{border-color:var(--crit-bd);background:var(--crit-bg);color:var(--crit)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono);white-space:nowrap}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd)}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.badge--ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.badge--accent{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.badge--neutral{background:var(--neutral-bg);color:var(--neutral);border:1px solid var(--neutral-bd)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow-card)}
+.kpi__l{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);font-family:var(--font-mono)}
+.kpi__v{font-family:var(--font-mono);font-size:20px;line-height:1.25}
+.kpi__v--crit{color:var(--crit)}.kpi__v--warn{color:var(--warn)}.kpi__v--srv{color:var(--srv)}.kpi__v--acc{color:var(--accent)}
+.kpi__s{font-size:10px;color:var(--tx-lo)}
+
+.stage{display:flex;gap:12px;min-height:0;align-items:flex-start}
+.canvas{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);box-shadow:var(--shadow-card);position:relative;overflow:hidden;
+  background-image:radial-gradient(circle at 1px 1px,rgba(139,149,166,.10) 1px,transparent 0);background-size:22px 22px}
+.canvas svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:9px 16px;border-top:1px solid var(--border-lo);background:var(--surface);font-size:10.5px;color:var(--tx-md);position:relative}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.drawer{width:292px;flex-shrink:0;background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);box-shadow:var(--shadow-card);padding:14px 14px 16px;overflow-y:auto;max-height:calc(100vh - 150px);display:flex;flex-direction:column;gap:10px}
+.drawer h3{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;word-break:break-word}
+.sec{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono);font-weight:600;margin-top:4px}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:5px 10px;font-size:11.5px}
+.kv dt{color:var(--tx-lo);font-size:10.5px}.kv dd{color:var(--tx-hi);word-break:break-word}.kv dd.mono{font-family:var(--font-mono);font-size:11px}
+.risk-row{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:7px 9px;cursor:pointer;font-size:11px}
+.risk-row:hover{background:var(--hover);border-color:var(--border-md)}
+.risk-row b{display:block;font-weight:500;font-size:11.5px}
+.risk-row span{color:var(--tx-md)}
+.soon{display:flex;flex-wrap:wrap;gap:5px}
+.soon .badge{opacity:.65;border-style:dashed}
+.empty{padding:70px 30px;text-align:center;color:var(--tx-lo);font-size:12px}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--elevated);border:1px solid var(--border-md);border-radius:var(--radius-sm);padding:7px 10px;font-size:11px;box-shadow:0 6px 20px rgba(0,0,0,.5);max-width:260px;opacity:0;transition:opacity .12s}
+.tip b{font-weight:600;font-size:12px}.tip span{display:block;color:var(--tx-md);font-size:10.5px;font-family:var(--font-mono)}
+
+/* simulación */
+.sim{display:none;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--crit-bd);background:var(--crit-bg);border-radius:var(--radius-sm);font-size:12px}
+.sim.show{display:flex}
+.steps{display:flex;gap:6px;list-style:none;flex-wrap:wrap;flex:1}
+.steps li{font-size:10.5px;font-family:var(--font-mono);padding:3px 9px;border-radius:100px;border:1px solid var(--border-md);color:var(--tx-lo);opacity:.35;animation:stepOn .5s forwards}
+.steps li:nth-child(1){animation-delay:.2s}.steps li:nth-child(2){animation-delay:1.6s}.steps li:nth-child(3){animation-delay:3s}.steps li:nth-child(4){animation-delay:4.4s}
+@keyframes stepOn{to{opacity:1;color:var(--tx-hi);border-color:var(--crit-bd);background:rgba(0,0,0,.18)}}
+
+/* ── SVG ── */
+.nd{opacity:0;animation:rise .55s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:var(--d,0ms);cursor:pointer;transform-box:fill-box;transform-origin:center}
+@keyframes rise{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+.nd__bg{fill:var(--card);stroke:var(--c,var(--border-md));stroke-opacity:.55;stroke-width:1.2;transition:stroke-opacity .15s,fill .15s}
+.nd:hover .nd__bg,.nd.sel .nd__bg{stroke-opacity:1;fill:var(--elevated)}
+.nd.sel .nd__bg{stroke-width:1.8}
+.nd__ic{stroke:var(--c);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nd__t{fill:var(--tx-hi);font-size:11.5px;font-weight:500;font-family:var(--font-ui)}
+.nd__s{fill:var(--tx-md);font-size:9px;font-family:var(--font-mono)}
+.nd__tag{fill:var(--purple);font-size:8px;font-family:var(--font-mono);font-weight:600}
+.nd__st{fill:var(--ok)}
+.chip .nd__t{font-size:10.5px;font-weight:400;font-family:var(--font-mono)}
+.dotn .dot{fill:var(--elevated);stroke:var(--c);stroke-width:1.4;transition:r .15s}
+.dotn:hover .dot,.dotn.sel .dot{fill:var(--c);r:9}
+.ripple{fill:none;stroke:var(--c);stroke-width:1;transform-box:fill-box;transform-origin:center;animation:ripple 3s ease-out infinite;animation-delay:var(--rd,0s);opacity:0}
+@keyframes ripple{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
+.blk{fill:rgba(15,17,23,.55);stroke:var(--border);stroke-width:1}
+.blk__t{fill:var(--tx-lo);font-size:9px;font-family:var(--font-mono);font-weight:600;letter-spacing:.8px;text-transform:uppercase}
+.blk__s{fill:var(--tx-lo);font-size:9.5px;font-family:var(--font-ui);font-style:italic}
+.edge{opacity:0;animation:fade .8s forwards;animation-delay:var(--d,0ms)}
+@keyframes fade{to{opacity:1}}
+.e-base{fill:none;stroke:var(--border-md);stroke-width:1.6;stroke-linecap:round}
+.e-flow{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:2 11;animation:flow 1.1s linear infinite;opacity:.85}
+@keyframes flow{to{stroke-dashoffset:-13}}
+.edge--dash .e-base{stroke-dasharray:4 5;stroke:var(--tx-lo)}.edge--dash .e-flow{display:none}
+.pkt{fill:var(--accent)}.pkt.dn{fill:var(--srv)}
+.no-traffic .pkts,.no-traffic .e-flow{display:none}
+.e-crit .e-base{stroke:var(--crit)}.e-crit .e-flow{stroke:var(--crit);animation-duration:.45s}.e-crit .pkt{fill:var(--crit)}
+.paused *{animation-play-state:paused!important}
+.lyr-risk .r-crit .nd__bg{stroke:var(--crit);stroke-opacity:1;fill:var(--crit-bg)}
+.lyr-risk .r-warn .nd__bg{stroke:var(--warn);stroke-opacity:1;fill:var(--warn-bg)}
+.lyr-risk .r-crit .dot{stroke:var(--crit);fill:var(--crit-bg)}.lyr-risk .r-warn .dot{stroke:var(--warn);fill:var(--warn-bg)}
+.lyr-risk .r-crit{filter:drop-shadow(0 0 5px rgba(248,113,113,.45))}
+.lyr-risk .r-warn{filter:drop-shadow(0 0 4px rgba(251,146,60,.30))}
+.inc .nd__bg,.inc .dot{stroke:var(--crit)!important;stroke-opacity:1!important;fill:var(--crit-bg)!important}
+.inc{animation:rise .55s forwards,blink .9s ease-in-out .6s infinite!important}
+@keyframes blink{50%{filter:drop-shadow(0 0 12px rgba(248,113,113,.9))}}
+.gn{opacity:0;animation:pop .6s cubic-bezier(.2,.9,.3,1.2) forwards;animation-delay:var(--d,0ms);cursor:pointer;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.gn circle.body{fill:var(--card);stroke-width:1.6;transition:fill .15s}
+.gn:hover circle.body{fill:var(--elevated)}
+.gn text.cnt{fill:var(--tx-hi);font-family:var(--font-mono);font-size:10px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.gn text.lab{fill:var(--tx-md);font-size:9.5px;text-anchor:middle;pointer-events:none}
+.gn:hover text.lab{fill:var(--tx-hi)}
+.pulse{fill:none;stroke:var(--crit);stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:ripple 2.4s ease-out infinite}
+.gl{fill:none;stroke-width:1;stroke-linecap:round;stroke-dasharray:2 9;animation:flow 1.4s linear infinite;opacity:.55}
+.ring{fill:none;stroke:var(--border-lo);stroke-width:1;stroke-dasharray:3 6}
+.sweep{transform-origin:620px 390px;animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.core-p{fill:none;stroke:var(--accent);stroke-width:1.2;transform-box:fill-box;transform-origin:center;animation:ripple 3.2s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.sweep,.e-flow,.ripple,.core-p,.pulse,.gl{animation:none}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar__logo">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+    InfraOps
+  </div>
+  <div class="topbar__sep"></div>
+  <div class="topbar__crumbs"><span>Clientes</span><span>›</span><b id="crumb">Mapa de infraestructura</b></div>
+  <div class="topbar__spacer"></div>
+  <div class="topbar__variant">mockup · mapa animado v1</div>
+</div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <button class="nav active" id="navGlobal">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6.5" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="10" stroke-dasharray="2 3"/></svg>
+      <span class="nav__name">Mapa ONDRA</span>
+    </button>
+    <div class="sb-div"></div>
+    <div class="sb-lbl" id="sbCount">Clientes</div>
+    <input class="sb-search" id="q" placeholder="Buscar cliente…" autocomplete="off">
+    <div class="sb-list" id="list"></div>
+  </aside>
+
+  <main class="page">
+    <div class="provenance">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      <div><b>Datos reales</b> leídos de InfraDoc el 13/10/2026 (<span id="pvStats"></span>; sin IPs ni credenciales).
+      <b>Inferido:</b> InfraDoc no documenta topología, así que las conexiones se dibujan por rol (Internet → Firewall → Switch → servicios) y, si un cliente tiene varios hosts, las VMs van en el pool del cluster.
+      <b>Simulado:</b> el tráfico animado y el botón «Simular incidente». Riesgos calculados con SO y garantía reales.</div>
+    </div>
+
+    <div class="hdr">
+      <div>
+        <div class="hdr__title" id="title"></div>
+        <div class="hdr__sub" id="subtitle"></div>
+      </div>
+      <div class="tools">
+        <button class="btn" id="bBack" style="display:none"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Mapa ONDRA</button>
+        <button class="btn btn--on" id="bTraffic"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Tráfico</button>
+        <button class="btn btn--on" id="bRisk"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>Riesgos</button>
+        <button class="btn" id="bPause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span>Pausar</span></button>
+        <button class="btn btn--warn" id="bSim" style="display:none"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Simular incidente</button>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="sim" id="sim"></div>
+
+    <div class="stage">
+      <div class="canvas">
+        <svg id="svg" viewBox="0 0 1240 760" class="lyr-risk"></svg>
+        <div class="legend" id="legend"></div>
+      </div>
+      <aside class="drawer" id="drawer"></aside>
+    </div>
+  </main>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = [{"name":"Atalaya","abbr":"AYA","a":[{"n":"Mikrotik Main","t":"fw","mk":"Mikrotik","md":"CCR2116-12G-4S+","d":"MASTER HA","s":"Deployed"},{"n":"Mikrotik Backup","t":"fw","mk":"Mikrotik","md":"CCR2116-12G-4S+","d":"BACKUP HA","s":"Deployed"},{"n":"host2.atalaya.local","t":"host","mk":"Lenovo","md":"ThinkServer SR530","os":"VMware ESXi 7.0 U2","w":"2027-12-29","s":"Deployed"},{"n":"Lenovo TS140","t":"host","mk":"Lenovo","md":"ThinkServer TS140","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-431K","s":"Deployed"},{"n":"Unifi PowerBeam 1","t":"ap","mk":"Unifi","md":"PBE-5AC-GEN2","d":"Enlace inalambrico entre paradores, sentido costa","s":"Deployed"},{"n":"Unifi PowerBeam 2","t":"ap","mk":"Unifi","md":"PBE-5AC-GEN2","d":"Enlace inalambrico entre paradores, sentido BS.AS","s":"Deployed"},{"n":"SW 16.240 PoE","t":"sw","mk":"Huawei","md":"CloudEngine S5735-L-V2","s":"Deployed"},{"n":"SW 16.241 PoE","t":"sw","mk":"Huawei","md":"CloudEngine S5735-L-V2","s":"Deployed"},{"n":"SW 16.246 no PoE","t":"sw","mk":"Huawei","md":"S5735-L24T4S-A","s":"Deployed"},{"n":"SW 16.247 no PoE","t":"sw","mk":"Huawei","md":"S5735-L24T4S-A","s":"Deployed"},{"n":"SW 16.248 PoE","t":"sw","mk":"Huawei","md":"S5735-L24P4S-A","s":"Deployed"},{"n":"SW 16.249 PoE","t":"sw","mk":"Huawei","md":"S5735-L24P4X-A1","s":"Deployed"},{"n":"SW 16.250 no PoE","t":"sw","mk":"Huawei","md":"S5731-S48T4X-A","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"VM002","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"VM001","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"Cámara IP","t":"cam","mk":"Hikvision","d":"puerto 8000","s":"Deployed"},{"n":"Camara IP","t":"cam","mk":"Hikvision","d":"Puerto 8002","s":"Deployed"},{"n":"Camara IP","t":"cam","mk":"Hikvision","d":"Puerto 8004","s":"Deployed"},{"n":"Camara IP","t":"cam","mk":"Hikvision","d":"Puerto 8005","s":"Deployed"},{"n":"Camara IP","t":"cam","mk":"Hikvision","d":"Puerto 8006","s":"Deployed"},{"n":"Camara IP","t":"cam","mk":"Hikvision","d":"Puerto 8007","s":"Deployed"},{"n":"host1.atalaya.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR650 V4","os":"VMware ESXi 8.0.3","w":"2029-02-09","s":"Deployed"},{"n":"VM004","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"ONLINE EAS SRV 3000VA7230V RACK","s":"Deployed"},{"n":"Fabrica Rack Principal","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"Fabrica Camaras y Staff","t":"sw","mk":"Unifi","md":"USW Pro 24 PoE","s":"Deployed"},{"n":"Fabrica Camaras","t":"sw","mk":"Unifi","md":"USW Pro 24 PoE","s":"Deployed"},{"n":"Parador 2 a BSAS","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"Admin 2","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Directorio","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Gerencia","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Mantenimiento","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Nano HD","t":"ap","mk":"Unifi","md":"Nano HD","s":"Deployed"},{"n":"P.A - COWORKING","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"P.A - SISTEMAS","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"P.B - COMPRAS","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"P.B - RRHH","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"P1 - OFICINA","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"P1 - PATIO LATERAL","t":"ap","mk":"Unifi","md":"AC Lite","s":"Deployed"},{"n":"P1 - SIBERIA","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"P1 COMEDOR","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"P1 DELIMARKET","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"P2 - ENTRADA","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"P2 - HELADERAS","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"P2 -Sala de Capacitaciones","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"P2 -Sala de Capacitaciones 2","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"PATELERIA SENSORES","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Sensores 1","t":"ap","mk":"Unifi","md":"U7 Outdoor","s":"Deployed"},{"n":"Sensores 2","t":"ap","mk":"Unifi","md":"U7 Outdoor","s":"Deployed"},{"n":"U6 Lite","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","d":"NO SE SABE DONDE ESTA","s":"Deployed"},{"n":"U7 Outdoor","t":"ap","mk":"Unifi","md":"U7 Outdoor","s":"Deployed"},{"n":"U7 Outdoor","t":"ap","mk":"Unifi","md":"U7 Outdoor","s":"Deployed"},{"n":"Veeam_Proxy","t":"vm","os":"Windows Server 2022","d":"VM encargada de mover los datos de los backups","s":"Deployed"},{"n":"PRTG_Monitor","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TS2","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"VM005","t":"vm","os":"Ubuntu 26.04.01 LTS","d":"AtalayaSIS","s":"Deployed"}]},{"name":"Crosmed","abbr":"CED","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011UiAS","s":"Deployed"},{"n":"host1.biomedica.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR530","os":"VMware ESXi 7.0 U2","w":"2028-04-08","s":"Deployed"},{"n":"srv1-cloud.ondravirtual.com.ar","t":"host","os":"VMware ESXi 8.0","d":"Velia Cloud Server","s":"Deployed"},{"n":"DC-CLOUD","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TANGO","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","d":"Velia Cloud Server","s":"Deployed"},{"n":"Servidor","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2012R2","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2016","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"TACTICASQL","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"PowerChute","t":"vm","os":"Linux CentOS","s":"Deployed"},{"n":"Token","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-219P II","s":"Deployed"},{"n":"UPS","t":"oth"},{"n":"EPSON","t":"prt","mk":"Epson","md":"L455"},{"n":"Kyocera ECOSYS","t":"prt","mk":"Kyocera","md":"FS-2035dn/L","d":"CR002","s":"Deployed"},{"n":"Kyocera ECOSYS","t":"prt","mk":"Kyocera","md":"FS-1035MFP/L","d":"CR005","s":"Deployed"},{"n":"Kyocera ECOSYS","t":"prt","mk":"Kyocera","md":"FS-1035MFP","d":"CR-002","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet 107w","d":"CRImp-0101 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet P1006","d":"CRImp-0102 USB","s":"Deployed"},{"n":"Samsung","t":"prt","mk":"Samsung","md":"M2020","d":"CRImp-0103 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet 1102","d":"CRImp-0104 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet 1102","d":"CRImp-0105 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet 107a","d":"CRImp-0201 USB","s":"Deployed"},{"n":"Samsung","t":"prt","mk":"Samsung","md":"M2020","d":"CRImp-0202 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","d":"CRImp-0203 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet P1102w","d":"CRImp-0205","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet P1006","d":"CRImp-0206 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet 1022","d":"CRImp-0207 USB","s":"Deployed"},{"n":"Brother","t":"prt","mk":"Brother","md":"DCP-L2540DW","d":"CRImp-0208","s":"Deployed"},{"n":"Kyocera ECOSYS","t":"prt","mk":"Kyocera","md":"ECOSYS M2135dn","d":"CR-003","s":"Deployed"},{"n":"Samsung","t":"prt","mk":"Samsung","md":"M2020w","d":"CRImp-0301 USB","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet 1006","d":"CRImp-0401 USB","s":"Deployed"},{"n":"Kyocera ECOSYS","t":"prt","mk":"Kyocera","md":"ECOSYS FS-2035dn/L","d":"CR003","s":"Deployed"},{"n":"Kyocera","t":"prt","mk":"Kyocera","md":"m2035dn","d":"CR001","s":"Deployed"},{"n":"Kyocera Ecosys m2135dn","t":"prt","mk":"Kyocera","md":"Ecosys M2135DN","d":"CR-001","s":"Ready to Deploy"},{"n":"Kyocera (CR07)","t":"prt","mk":"Kyocera","md":"Ecosys MA400(x)"},{"n":"SW PB","t":"sw","md":"USW Lite 8 PoE","s":"Deployed"},{"n":"Kyocera ECOSYS (PB)","t":"prt","mk":"Kyocera","md":"ECOSYS M2035dn","s":"Ready to Deploy"},{"n":"AP PB Recepcion","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Switch Rack Abajo","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"Switch Rack Arriba","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"AP 1 PISO","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 1 PISO Frente","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 1 PISO REFUERZO","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 2 PISO","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"AP 2 PISO AGUIRRE","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 3 PISO","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 3 PISO Sala de reuniones","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 4 PISO","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"AP 4 PISO REFUERZO","t":"ap","mk":"Unifi","md":"78:45:58:65:09:04","s":"Deployed"},{"n":"AP 5 Piso","t":"ap","mk":"Unifi","md":"AC Pro"},{"n":"AP 5 PISO AUDITORIO","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"}]},{"name":"Ricky Sarkany","abbr":"SARKA","a":[{"n":"BACKUPS","t":"vm","d":"Replicas"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-219P+","d":"Dispositivo para los backups de las VM","s":"Ready to Deploy"},{"n":"NAS  (LNC)","t":"nas","mk":"QNAP","md":"TS-219P+ (LNC)","s":"Deployed"},{"n":"NAS (NVR2)","t":"nas","mk":"QNAP","md":"VS-8148UPro+","d":"(NVR2)","s":"Ready to Deploy"},{"n":"Switch HP A5120-24G EI","t":"sw","mk":"HP","md":"A5120-24G EI","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"APC-3000"},{"n":"3Com Baseline Switch 2928-SFP Plus","t":"sw","mk":"3com","md":"Baseline Switch 2928-SFP Plus","s":"Deployed"},{"n":"HP 1920-24G Switch JG924A","t":"sw","mk":"HP","md":"1920-24G Switch JG924A","s":"Deployed"},{"n":"HPE 1620-24G Switch JG913A","t":"sw","mk":"HPE","md":"1620-24G Switch JG913A","s":"Deployed"},{"n":"NAS - Cramer","t":"nas","mk":"QNAP","d":"Ubicado en Cramer.","s":"Ready to Deploy"},{"n":"NAS","t":"nas","mk":"QNAP","md":"VS-8140-Pro+","s":"Deployed"},{"n":"NAS REDES","t":"nas","mk":"QNAP","s":"Deployed"},{"n":"host1.sarkany.deheza","t":"host","mk":"Lenovo","md":"ThinkSystem SR590","os":"VMware ESXi 7.0 U2","w":"2026-06-18","s":"Deployed"},{"n":"host2.sarkany.deheza","t":"host","mk":"HP","md":"Proliant DL360 Gen9","os":"VMware ESXi 7.0 U2","d":"REPLICAS","w":"2027-02-23","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"Auditar","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"NEO_DB","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"NEO_TS","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"PowerChute","t":"vm","os":"Linux CentOS","s":"Deployed"},{"n":"PowerChute","t":"vm","os":"Linux CentOS","s":"Deployed"},{"n":"RS-FS","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"Terminal Lince","t":"vm","os":"Windows 7"},{"n":"Tango","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"Consultas PowerBI","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"NEO_APP","t":"vm","os":"Windows Server 2012","s":"Deployed"},{"n":"Bejerman","t":"vm","os":"Windows Server 2012","s":"Deployed"},{"n":"NEO CLIENT","t":"vm","os":"Windows 10"},{"n":"Gestion","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"Neoretail","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"Bejerman_TS","t":"vm","os":"Windows Server 2022"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"NEO22TEST","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"MecaluxDB","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Testing Intranet","t":"vm","os":"Linux Ubuntu","s":"Deployed"},{"n":"AUTOMATIZACION","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"PRTG_Monitor","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"CCR2004-16G-2S+","d":"MASTER","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"CCR2004-16G-2S+","d":"BACKUP","s":"Deployed"},{"n":"HPE StoreEver LTO-7 Ultrium 15000 External Tape Drive","t":"ups","d":"Lectora de cinta de backups","s":"Ready to Deploy"},{"n":"AP Piso 1","t":"ap","d":"Casa Ricky","s":"Ready to Deploy"},{"n":"AP Piso 2","t":"ap","d":"Casa Ricky"},{"n":"AP Cocina","t":"ap","d":"Casa Ricky"},{"n":"Camaras","t":"cam"},{"n":"Camaras","t":"cam"},{"n":"Camaras","t":"cam"},{"n":"Camara","t":"cam"},{"n":"Camara","t":"cam"},{"n":"Camara","t":"cam"}]},{"name":"Vision Médica","abbr":"VMD","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011 UiAS","s":"Deployed"},{"n":"Mikrotik LMC","t":"fw","mk":"Mikrotik","md":"RB2011 UiAS","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231P","s":"Deployed"},{"n":"Impresora Administracion","t":"prt","mk":"Ricoh","md":"430","s":"Deployed"},{"n":"Impresora PB1","t":"prt","s":"Deployed"},{"n":"Impresora PB2","t":"prt","s":"Deployed"},{"n":"Biometrico LMC","t":"oth","s":"Ready to Deploy"},{"n":"Biometrico Corrientes","t":"oth"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart-UPS SMT1500I-AR","s":"Ready to Deploy"},{"n":"host1.gammavision.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR530","os":"VMware ESXi 7.0 U2","s":"Deployed"},{"n":"BASVR02","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2019"},{"n":"PowerChute","t":"vm","os":"Linux CentOS","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"APP-SERVER","t":"vm","os":"Windwos Server 2022","s":"Deployed"},{"n":"Ricoh Aficio MP401spf","t":"prt","mk":"Ricoh","md":"Aficio MP401spf","s":"Deployed"},{"n":"HP Laserjet P4015TN","t":"prt","mk":"HP","md":"Laserjet P4015TN","s":"Deployed"},{"n":"Ricoh P 502","t":"prt","mk":"Ricoh","md":"P502","s":"Deployed"},{"n":"Ricoh IM 430","t":"prt","mk":"Ricoh","md":"IM430"},{"n":"RICOH MP 301","t":"prt","mk":"Ricoh","md":"MP301","s":"Deployed"},{"n":"Epson L4260 Adm","t":"prt","mk":"Epson","md":"L4260 Adm","s":"Deployed"},{"n":"Epson L4260 Direccion","t":"prt","mk":"Epson","md":"L4260","s":"Deployed"},{"n":"Brother HL-1210w","t":"prt","mk":"Brother","md":"HL-1210w","s":"Deployed"},{"n":"RICOH IM 550 (PUBLICO)","t":"prt","mk":"Ricoh","md":"IM 550","s":"Deployed"},{"n":"RICOH IM 550 (REMITOS)","t":"prt","mk":"Ricoh","md":"IM 550","s":"Deployed"},{"n":"BIOMETRICO","t":"oth","d":"Luis Maria Campos","s":"Deployed"},{"n":"Biometrico","t":"oth","d":"Av. Corrientes","s":"Deployed"},{"n":"SharePoint","t":"oth"},{"n":"USW-24-PoE ARRIBA","t":"sw","mk":"Unifi","md":"USW 24 PoE","s":"Deployed"},{"n":"USW-24-PoE ABAJO","t":"sw","mk":"Unifi","md":"USW 24 PoE","s":"Deployed"},{"n":"U6-Lite SANTA FE","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"U6-Lite LUIS MARIA CAMPOS","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"U6-Lite CENTRAL","t":"ap","mk":"Unifi","md":"U6 LIte","s":"Deployed"},{"n":"Switch 1","t":"sw","mk":"Unifi","md":"USW 24 PoE","s":"Deployed"},{"n":"Switch 2","t":"sw","mk":"Unifi","md":"USW 24 PoE","s":"Deployed"},{"n":"Switch Expedición","t":"sw","mk":"Unifi","md":"USW LIte 16 PoE","s":"Deployed"},{"n":"Servicio Tecnico","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"Rack","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"Expedicion","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"Depositos","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"Comedor","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2022","s":"Ready to Deploy"}]},{"name":"Natan Gesang","abbr":"NGE","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Brother CDP-8080DN","t":"prt","mk":"Brother","md":"CDP-8080DN"},{"n":"Ricoh SP377DNwX","t":"prt","mk":"Ricoh","md":"SP377DNwX","s":"Deployed"},{"n":"Ricoh Aficio MP 301","t":"prt","mk":"Ricoh","md":"Aficio MP 301","s":"Deployed"},{"n":"HP LaserJet 400 M401dne","t":"prt","mk":"HP","md":"LaserJet 400 M401dne","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"AP","t":"ap","md":"AC Lite","d":"PB - Boca D49","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"1er Piso Hall - Boca D8","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"1er Piso I - Boca D7","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"1er Piso II - Boca D6","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"1er Piso IV - Boca D4","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"1er Piso V - Boca D3","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"2do Piso Hall - Boca D20","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"2do Piso II - Boca D17","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"2do Piso III - Boca D16","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"2do Piso IV - Boca D15","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"3er Piso Hall - D30","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"3er Piso I - Boca D28","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"3er Piso II - Boca D27","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"3er Piso III - Boca D26","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"3er Piso IV - Boca D25","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"4to Piso Hall - Boca D37","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"4to Piso I - Boca D36","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"4to Piso II - Boca D35","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"4to Piso V - Boca D32","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"5to Boca D40","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"5to Piso Hall - Boca D41","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"PB - Boca D45","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"PB - D51","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Lite","d":"Sala de profesores","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"SS Admin Pasillo - Boca D62","s":"Deployed"},{"n":"AP","t":"ap","md":"SS Intendencia - D65","d":"SS Intendencia - D65","s":"Deployed"},{"n":"AP","t":"ap","md":"AC SHD","d":"SS Templo","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"TECNOLAB","s":"Deployed"},{"n":"AP","t":"ap","md":"UAP","d":"UAP","s":"Deployed"},{"n":"SWITCH","t":"sw","md":"USW Pro 48 PoE","d":"USW Pro 48 PoE","s":"Deployed"}]},{"name":"Covema","abbr":"CMA","a":[{"n":"hpGL360Gen11.covema.local","t":"host","mk":"HP","md":"ProLiant DL360 Gen11","os":"VMware ESXi 8.0 U1","w":"2028-06-12","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"CS-FS","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"TangoSrv","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"CS-TS","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"SBC","t":"vm","os":"Debian9","s":"Deployed"},{"n":"Troncal de Cotelcam","t":"vm","os":"Debian9","s":"Deployed"},{"n":"HP LaserJet M2727nf","t":"prt","mk":"HP","md":"LaserJet M2727nf","s":"Deployed"},{"n":"OKI c3400","t":"prt","mk":"OKI","md":"c3400","s":"Deployed"},{"n":"OKI C711","t":"prt","mk":"OKI","md":"C711","s":"Deployed"},{"n":"TOSHIBA e-STUDIO282","t":"prt","mk":"TOSHIBA","md":"e-STUDIO282","d":"1er Piso","s":"Deployed"},{"n":"TOSHIBA e-STUDIO352","t":"prt","mk":"TOSHIBA","md":"e-STUDIO352","s":"Deployed"},{"n":"Canon iR-ADV C3525 III","t":"prt","mk":"Canon","md":"iR-ADV C3525 III","s":"Deployed"},{"n":"OKI ES5112","t":"prt","mk":"OKI","md":"ES5112","s":"Deployed"},{"n":"UDM Pro","t":"fw","mk":"Unifi","md":"UDM Pro","s":"Deployed"},{"n":"QNAP","t":"nas","mk":"QNAP (Lenovo)","md":"PX2-300D","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart-ups 1000"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart-ups 1000"},{"n":"PB Deposito Estanco - USW Lite 16 PoE","t":"sw","mk":"Unifi","md":"USW Lite","s":"Deployed"},{"n":"RACK 1Arriba - USW Pro 24 PoE","t":"sw","mk":"Unifi","md":"USW Pro 24 PoE","s":"Deployed"},{"n":"Rack 3Abajo - USW Pro 24 PoE","t":"sw","mk":"Unifi","md":"USW Pro 24 Poe","s":"Deployed"},{"n":"Rack 2Medio - USW Pro 24 PoE","t":"sw","mk":"Unifi","md":"USW Pro 24 PoE","s":"Deployed"},{"n":"PB Deposito - AC LR","t":"ap","mk":"Unifi","md":"AC LR","s":"Deployed"},{"n":"1er piso Sala de Directorio - AC LR","t":"ap","mk":"Unifi","md":"AC LR","s":"Deployed"},{"n":"Taller entrada U6 Mesh","t":"ap","mk":"Unifi","md":"U6 Mesh","s":"Deployed"},{"n":"Taller interno U6 Mesh","t":"ap","mk":"Unifi","md":"U6 Mesh","s":"Deployed"},{"n":"Entrada Seguridad - U7 Lite","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"PB Repuestos - U7 Pro","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"1er piso COMEDOR - U7 Pro","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"1er piso Administracion - U7 Pro","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"PB Ventas - U7 Pro","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"1er piso Importaciones - U7 Pro","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"1er piso Electronica - U7 Pro","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"NVR","t":"cam","mk":"Dahua","s":"Deployed"}]},{"name":"Consultorio privado de radiaciones","abbr":"CPR","a":[{"n":"HP LaserJet MFP M180nw","t":"prt"},{"n":"NVR DH-XVR4116HS-X","t":"cam","s":"Deployed"},{"n":"NVR DH-XVR1B16","t":"cam","s":"Deployed"},{"n":"UDM","t":"fw","mk":"Unifi","md":"UDM Prox Max","s":"Deployed"},{"n":"Lenovo SR630","t":"host","mk":"Lenovo","md":"SR630","os":"VMware ESXi 8.0.3","d":"Active Directory Server","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"HP Tower","t":"host","mk":"HP","md":"ProLiant ML110 Gen10","os":"Windows Server 2016","d":"Viejo server AD sin virtualización","s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"UPS","t":"ups","mk":"Eaton","md":"9PX 6KI RTN G2","s":"Deployed"},{"n":"Portero Puerta calle","t":"oth","d":"Nro de interno: 301","s":"Deployed"},{"n":"Portero interior puerta de vidrio","t":"oth","d":"Nro de interno: 302","s":"Deployed"},{"n":"Parlante 2 Lado nuevo","t":"oth","d":"Nro de interno: 202","s":"Deployed"},{"n":"Parlante 1 Lado viejo","t":"oth","d":"Nro de interno: 201","s":"Deployed"},{"n":"VARIAN-DB","t":"host","mk":"Dell","os":"Windows Server 2022","s":"Deployed"},{"n":"VARIAN-FS","t":"host","mk":"Dell","os":"Windows Server 2022","s":"Deployed"},{"n":"VARIAN-TEST","t":"host","mk":"Dell","os":"Windows Server 2022","s":"Deployed"},{"n":"VARIAN-BACKUP","t":"host","mk":"Dell","os":"Windows Server 2022","s":"Deployed"},{"n":"RSM UDM Pro Max","t":"fw","mk":"Unifi","md":"UDM Pro Max","s":"Deployed"},{"n":"Rack Secundario - USW-24-PoE","t":"sw","mk":"Unifi","md":"USW 24 PoE","s":"Deployed"},{"n":"Rack Secundario 2 - USW Pro 24 PoE","t":"sw","mk":"Unifi","md":"USW Pro 24 PoE","s":"Deployed"},{"n":"Rack Principal - Switch Core - USW Pro 48 PoE","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"Rack Principal 2- Switch Servers - USW Pro 48 PoE","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"Old Fondo - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"New PB Vitalbim - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"New PA Fisica - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"New PA Administracion - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"Old Centro - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"New PA Mantenimiento - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"Old Frente - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"New PA Gerencia - U6 Pro","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"New PB Sala Espera - U7 PRO","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"}]},{"name":"Button Company","abbr":"BTC","a":[{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231P","s":"Ready to Deploy"},{"n":"Konica Minolta","t":"prt","mk":"Konica","md":"Minolta 8650 PLC"},{"n":"Brother","t":"prt","mk":"Brother","md":"HL-5450DN"},{"n":"DC","t":"vm","os":"Windows Server 2016","d":"Domain Controller","dc":1,"s":"Ready to Deploy"},{"n":"DC2","t":"vm","os":"Windows Server 2016","d":"Domain Controller","dc":1,"s":"Ready to Deploy"},{"n":"FILESERVER","t":"vm","os":"Windows Server 2012","s":"Ready to Deploy"},{"n":"TangoServer","t":"vm","os":"Windows 10"},{"n":"Database","t":"vm","os":"Windows Server 2012"},{"n":"Database2","t":"vm","os":"Windows Server 2022"},{"n":"IIS","t":"vm","os":"Windows Server 2012"},{"n":"IIS2","t":"vm","os":"Windows Server 2022"},{"n":"Backups","t":"vm","os":"Windows Server 2016"},{"n":"FichadorSRV","t":"vm","os":"Windows Server 2016"},{"n":"Qlik2","t":"vm","os":"Windows Server 2022"},{"n":"host1.buttoncompany.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR550","os":"VMware ESXi 6.7","s":"Ready to Deploy"},{"n":"host2.buttoncompany.local","t":"host","mk":"Lenovo","md":"SR630 V2","os":"VMware ESXi 8.0.3","w":"2027-07-18","s":"Ready to Deploy"},{"n":"PB","t":"sw","mk":"Unifi","md":"USW Pro 48","s":"Deployed"},{"n":"1° Piso","t":"sw","mk":"Unifi","md":"USW Pro 48","s":"Deployed"},{"n":"2° Piso","t":"sw","mk":"Unifi","md":"USW Pro 48","s":"Deployed"},{"n":"3° Piso core","t":"sw","mk":"Unifi","md":"USW Pro 48","s":"Deployed"},{"n":"Administracion","t":"ap","mk":"Unifi","md":"AC LR","s":"Deployed"},{"n":"AtencionAlCliente","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Diseño","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Logistica","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Maquinas de Laser","t":"ap","mk":"Unifi","md":"U6 LIte","s":"Deployed"},{"n":"Sala de Reuniones","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Showroom","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Stock 1° Piso","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Mikrotik (Casa central)","t":"fw","mk":"mikrotik","md":"RB1100AHx2","s":"Ready to Deploy"},{"n":"UPS","t":"ups","mk":"APC","md":"SRV3KI-AR","s":"Ready to Deploy"}]},{"name":"47Street","abbr":"47ST","a":[{"n":"MikroTik","t":"fw","mk":"MikroTik","md":"CCR2004","os":"RouterOS","d":"MASTER HA","s":"Deployed"},{"n":"host1.kemini","t":"host","mk":"HPE","md":"ProLiant DL380 Gen10","os":"VMware ESXi 7.0.0 (Build 15843807)","s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"47FS","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"47DC","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"NEODB","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"NEOAPP","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"SOPORTE NEO","t":"vm","os":"Windows 10 Pro","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-431K","s":"Deployed"},{"n":"host2.kemini","t":"host","md":"Dell Power Edge R440","os":"VMware ESXi 6.7.0 (Build 10176752)","s":"Deployed"},{"n":"host3.kemini","t":"host","md":"HPE ProLiant DL360 Gen 10 Plus","os":"VMware ESXi 7.0 U3","w":"2028-03-16","s":"Deployed"},{"n":"BEJERMAN","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"PRUEBAS NEORETAIL","t":"vm","os":"Windows 10 Pro","s":"Deployed"},{"n":"IMAGEN","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"BACKUPS2","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"MikroTik","t":"fw","mk":"MikroTik","md":"CCR2004-1G-12S+2XS","d":"BACKUP HA","s":"Deployed"},{"n":"Unifi Controller","t":"ap","mk":"Unifi","s":"Deployed"},{"n":"Mikrotik Lomas","t":"fw","mk":"Mikrotik","md":"hAP ac²","s":"Deployed"},{"n":"VM NEOPOS_QA","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"Telectronica_Cubos","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"Windows Admin Center","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"RDP_BAISYS","t":"vm","os":"WIndows Server 2022","s":"Deployed"},{"n":"SistemasQA","t":"vm","os":"Ubuntu 24.04","s":"Deployed"},{"n":"Interfaces","t":"cam","os":"Windows 10","s":"Deployed"},{"n":"sistemasvm","t":"vm","os":"Ubuntu 24.04","s":"Deployed"},{"n":"host4.kemini","t":"host","mk":"Dell","md":"PowerEdge R570","os":"VMware ESXi 8.0.3","d":"Servidor nuevo 2026","w":"2029-09-29","s":"Ready to Deploy"},{"n":"Interfaces","t":"vm","os":"Windows 10 Pro","s":"Deployed"},{"n":"Backups_2","t":"vm","os":"Windows Server 2022","s":"Deployed"}]},{"name":"Adduntia","abbr":"ADD","a":[{"n":"UPS1","t":"ups","mk":"APC","md":"SRVPM2KIL-AR","s":"Deployed"},{"n":"UPS2","t":"ups","mk":"APC","md":"SRV72BP-9A","s":"Deployed"},{"n":"Router","t":"fw","mk":"Unifi","md":"UDM Pro","s":"Deployed"},{"n":"ISP Personal","t":"oth","s":"Deployed"},{"n":"ISP Starlink","t":"oth","s":"Deployed"},{"n":"Switch","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"P3 - Quincho Terraza","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"PB - Mesa trading","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"},{"n":"PB - Of. Maria","t":"ap","mk":"Unifi","md":"U6+","s":"Deployed"},{"n":"P1 - Sala mediana","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"P1 - Sala grande","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"P1 - Oficina Javier","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"EP - Oficina Flor","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"P1 - Sala chica","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"EP - Cocina","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"PB - Doble Altura","t":"ap","mk":"Unifi","md":"U7 Pro","s":"Deployed"},{"n":"Cámara 3er piso (Domo)","t":"cam","mk":"Unifi","md":"AI Dome","s":"Deployed"},{"n":"Cámara entrada (AI Pro)","t":"cam","mk":"Unifi","md":"AI Pro","s":"Deployed"},{"n":"Cámara garage (AI Pro)","t":"cam","mk":"Unifi","md":"AI Pro","s":"Deployed"},{"n":"Cámara pulmón jardín (Domo)","t":"cam","mk":"Unifi","md":"AI Dome","s":"Deployed"},{"n":"Cámara pulmón sillones (Domo)","t":"cam","mk":"Unifi","md":"AI Dome","s":"Deployed"},{"n":"Exterior","t":"oth","mk":"Unifi","md":"UA Hub Door","s":"Deployed"},{"n":"Interior","t":"oth","mk":"Unifi","md":"UA Hub Door","s":"Deployed"},{"n":"Exterior - Entry","t":"oth","mk":"Unifi","md":"UA G3 Pro W","s":"Deployed"},{"n":"Exterior - Exit","t":"oth","mk":"Unifi","md":"UA G3 W","s":"Deployed"},{"n":"Interior - Entry","t":"oth","mk":"Unifi","md":"UA G3 W","s":"Deployed"},{"n":"Interior - Exit","t":"oth","mk":"Unifi","md":"UA G3 W","s":"Deployed"}]},{"name":"Pampamed","abbr":"PED","a":[{"n":"host1.pampamed.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR530","os":"VMware ESXi 7.0 U2","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"TangoSRV","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"PoweChute","t":"vm","os":"Linux CentOS","d":"puerto 6547","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller","s":"Ready to Deploy"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231K","s":"Ready to Deploy"},{"n":"APC SRV2KI-AR","t":"ups","mk":"APC","md":"SRV2KI-AR","s":"Ready to Deploy"},{"n":"ALEM Switch de abajo USW-48-PoE","t":"sw","mk":"Unifi","md":"USW 48 PoE","s":"Deployed"},{"n":"ALEM Switch de arriba USW-48-PoE","t":"sw","mk":"Unifi","md":"USW 48 PoE","s":"Deployed"},{"n":"ALEM TERRAZA UAP-FlexHD(No Cambiar FREQ)","t":"ap","mk":"Unifi","md":"UAP FlexHD","s":"Deployed"},{"n":"ALEM - Recepcion","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Sum","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Oficina Valeria","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Oficina tecnica","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Lavado Grueso","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Gerencia","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Control de calidad","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"ALEM - Sala Reuniones","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"},{"n":"HP Laserjet Pro M201dw (Valeria)","t":"prt","mk":"HP","md":"Laserjet Pro M210dw"},{"n":"UPS","t":"ups","mk":"APC","md":"SRV2KI-AR","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"SRV2KI-AR","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011UiAS","s":"Deployed"}]},{"name":"TSYA","abbr":"TYA","a":[{"n":"PowerChute","t":"vm","os":"Alma Linux","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","d":"Placa de red UPS APC","s":"Deployed"},{"n":"Cámaras","t":"oth","s":"Ready to Deploy"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-219P II","d":"TSYANAS","s":"Deployed"},{"n":"Biométrico","t":"oth","mk":"Hikvision","md":"DS-K1T331W","s":"Ready to Deploy"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011 UiAS","s":"Deployed"},{"n":"host1.boyaca.local","t":"host","mk":"Lenovo","md":"SR630 V2","os":"VMware ESXi 8.0.3","w":"2027-10-05","s":"Deployed"},{"n":"DC_1","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC_2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TANGOSRV","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Contaduria","t":"vm","os":"Windows 7","s":"Deployed"},{"n":"BiometricoSRV","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller","s":"Deployed"},{"n":"Impresora","t":"prt","mk":"Toshiba","md":"TOSHIBA e-STUDIO3525AC","s":"Ready to Deploy"},{"n":"Impresora","t":"prt","mk":"HP","md":"Color LJ CP1515n"},{"n":"Impresora (Plotter)","t":"prt","mk":"HP","md":"T1100 44in"},{"n":"Impresora","t":"prt","mk":"HP","md":"LJ Pro M401dne"},{"n":"NAS ALIWEN","t":"nas","d":"Relevar si todavia esta el equipo"},{"n":"Impresora HP T950","t":"oth","md":"Plotter","d":"Plotter"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-451+","d":"TSYADatos","s":"Deployed"},{"n":"NAS","t":"nas","mk":"Lenovo","md":"EMC2","d":"Nas de Ushuaia (ALIWEN)"},{"n":"Impresora (Plotter) EX DG","t":"prt","mk":"HP","d":"Hp designjet T1100"}]},{"name":"Estudio Perez Romero","abbr":"MPR","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS-2Hnd","s":"Retired"},{"n":"Konica Minlota 750","t":"prt","mk":"Konica Minolta","md":"750","s":"Deployed"},{"n":"Ricoh 5310","t":"prt","mk":"Ricoh","md":"5310","s":"Deployed"},{"n":"Ricoh Aficio SP 5210DN","t":"prt","mk":"Ricoh","md":"Aficio SP 5210DN","s":"Deployed"},{"n":"host1.mpr.local","t":"host","mk":"HP","md":"ML110 Gen10","os":"VMware ESXi 6.7","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"Server","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"TANGOSERVER","t":"vm","os":"Windows Server 2012 R2","s":"Ready to Deploy"},{"n":"Backups","t":"vm","s":"Deployed"},{"n":"PR-FS","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231","s":"Deployed"},{"n":"DVR","t":"cam"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"UCG","t":"fw","md":"UCG Ultra","d":"Unifi UCG","s":"Deployed"},{"n":"Switch","t":"sw","md":"USW 48 PoE","d":"USW 48 PoE","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"AC Pro"},{"n":"AP","t":"ap","md":"U6 Pro","d":"U6 Pro"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart-ups 750"},{"n":"USW 48 PoE","t":"sw","mk":"Unifi","md":"USW 48 PoE","s":"Deployed"},{"n":"AC Pro","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"U6 Pro - Fondo","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"}]},{"name":"ONDRA","abbr":"ONDRA","a":[{"n":"Fichero ZKTeco","t":"oth","mk":"ZKTeko","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011"},{"n":"host1.ondra.local","t":"host","mk":"Dell","md":"PowerEdge R720","os":"VMware ESXi 8.0 U3","s":"Deployed"},{"n":"eventos.ondra.local","t":"host","mk":"Intel","md":"i7","os":"VMware ESXi 7.0 U3","s":"Deployed"},{"n":"srv1-cloud.ondravirtual.com.ar","t":"host","os":"VMware ESXi 8.0.3","d":"Velia Cloud Server","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller","s":"Deployed"},{"n":"Bookstack","t":"vm","os":"Ubuntu Server","s":"Deployed"},{"n":"InfraDoc","t":"vm","os":"Ubuntu Desktop","s":"Deployed"},{"n":"PRTG","t":"vm","os":"Windows Server 2022","d":"Clave servidor PRTG para configurar en diferentes Sondas ondra693","s":"Deployed"},{"n":"MonitorApp_PROD","t":"vm","os":"Ubuntu Server","s":"Ready to Deploy"},{"n":"CRMServer","t":"vm","os":"Windows Server 2008R2","s":"Deployed"},{"n":"Exchange","t":"vm","os":"Windows Server 2012","s":"Deployed"},{"n":"Monitoreo Eventos","t":"vm","os":"Linux Ubuntu","s":"Deployed"},{"n":"Unifi Controller","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2012","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"SRVSQL","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"Server Testing Proxmox","t":"host","mk":"Lenovo","md":"ThinkSystem SR550","d":"Server Testing Proxmox","s":"Deployed"},{"n":"n8n","t":"vm","os":"Ubuntu Server 26.04","s":"Deployed"},{"n":"Testing_env_InfraOps","t":"vm","os":"Ubuntu Server 26.04","s":"Deployed"},{"n":"NAS","t":"nas","mk":"Lenovo","md":"LenovoEMC™ px2-300d"},{"n":"InfraOps","t":"vm","os":"Ubuntu 26.04.01 LTS","d":"Plataforma Operativa","s":"Deployed"}]},{"name":"Electromedik","abbr":"EK","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"host1.electromedik.local","t":"host","mk":"HP","md":"ProLiant ML110","os":"Vmware ESXi 7.0","w":"2027-09-07","s":"Deployed"},{"n":"Brother DCP-L5650DN","t":"prt","mk":"Brother","md":"DCP-L5650DN","s":"Deployed"},{"n":"HP Laserjet","t":"prt","mk":"HP","md":"Laserjet MFP M130fw","s":"Deployed"},{"n":"HP Laserjet","t":"prt","mk":"HP","md":"MFP M130 sw","s":"Deployed"},{"n":"NAS","t":"nas","mk":"SEAGATE","s":"Deployed"},{"n":"UPS Agent","t":"ups","mk":"APC","md":"HCP504","s":"Deployed"},{"n":"Switch HP","t":"sw","mk":"HP","md":"V1910-24G","s":"Deployed"},{"n":"BEJERMANSRV","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"NTSERVER","t":"vm","os":"Windows 7","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"SERVIDOR","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"UCG","t":"fw","mk":"Unifi","md":"UCG","s":"Deployed"},{"n":"DVR","t":"cam","mk":"Dahua","s":"Deployed"},{"n":"USW 48 PoE","t":"sw","mk":"Unifi","md":"USW 48 PoE","s":"Deployed"},{"n":"Rack","t":"ap","mk":"Unifi","md":"AC Lite"},{"n":"Producción PB","t":"ap","mk":"Unifi","md":"AC Lite","s":"Deployed"},{"n":"Gerencia","t":"ap","mk":"Unifi","md":"U6 Pro","s":"Deployed"}]},{"name":"Hotel Algodon Mansion","abbr":"HAM","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"BC","t":"prt"},{"n":"Ricoh 310 DNw","t":"prt","mk":"Ricoh","md":"310DNw","s":"Deployed"},{"n":"Rico 310 SFNw","t":"prt","mk":"Ricoh","md":"310 SFNw","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-219PII","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","s":"Deployed"},{"n":"host1.algodonmansion.local","t":"host","mk":"Lenovo","md":"SR630 V2","os":"VMware ESXi 8.0.3","w":"2027-04-01","s":"Deployed"},{"n":"host2.algodonmansion.local","t":"host","mk":"HP","md":"DL360 Gen10","s":"Deployed"},{"n":"DC1","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"Tango","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"BACKUPS OLD","t":"vm","os":"Windows Server 2019","s":"Ready to Deploy"},{"n":"Opera","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"Server","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"AP Cisco","t":"ap","s":"Ready to Deploy"},{"n":"AP Cisco","t":"ap"},{"n":"AP Cisco","t":"ap"},{"n":"AP Cisco","t":"ap"},{"n":"AP Cisco","t":"ap"}]},{"name":"VCR","abbr":"VCR","a":[{"n":"Panasonic","t":"cam","mk":"Panasonic"},{"n":"Vivotek","t":"cam","mk":"Vivotek"},{"n":"Vivotek2","t":"cam","mk":"Vivotek"},{"n":"host1.vcr.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR630","os":"VMware ESXi 8.0.3","s":"Deployed"},{"n":"VCR-DC1","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"VCR-DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"VCR-FS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"VCR-BACKUPS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"VCR-ARAMIS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Konica Minolta 1250P B/N","t":"prt","mk":"Konica Minolta","md":"1250P B/N","s":"Deployed"},{"n":"Konica Minolta Bizhub 1070P Color","t":"prt","mk":"Konica Minolta","md":"Bizhub 1070P Color","s":"Deployed"},{"n":"Konica Minolta Bizhub c552 Color","t":"prt","mk":"Konica Minolta","md":"Bizhub c552 Color","s":"Deployed"},{"n":"Toshiba 5 eStudio 856","t":"prt","mk":"Toshiba","md":"eStudio 856","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-219P+","s":"Deployed"},{"n":"HPE 1920-24G Switch JG924A","t":"sw","mk":"HPE","md":"1920-24G Switch JG924A","s":"Deployed"},{"n":"HPE 1920-24G Switch JG924A","t":"sw","mk":"HPE","md":"1920-24G Switch JG924A","s":"Deployed"},{"n":"HPE 1920-24G-PoE+ (370W) Switch JG926A","t":"sw","mk":"HPE","md":"1920-24G-PoE+ (370W) Switch JG926A","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011 UiAS","s":"Deployed"},{"n":"Unifi","t":"ap","d":"NO SE ENCONTRO EL CONTROLLER"},{"n":"Plotter","t":"prt","mk":"HP","md":"Latex 360"}]},{"name":"SD Distribuciones","abbr":"SD","a":[{"n":"UDM Pro Max","t":"fw","mk":"Unifi","md":"UDM Pro MAX","s":"Deployed"},{"n":"OKI ES4172LP MFP","t":"prt","s":"Deployed"},{"n":"Konica Minolta Bizhub C280","t":"prt","mk":"Konica","md":"Bizhub C280","s":"Deployed"},{"n":"Brother DCP-8155dn","t":"prt","mk":"Brother","md":"DCP-8155dn","s":"Deployed"},{"n":"Brother DCP-L5650DN","t":"prt","mk":"Brother","md":"DCP-L5650DN","s":"Deployed"},{"n":"host1.larevisteria.local","t":"host","mk":"Lenovo","md":"ThinkSystem SR530","os":"VMware ESXi 7.0 U3","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2016"},{"n":"SDSERVER","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"PowerChute","t":"host","os":"Linux CentOS","d":"Puerto 6547","s":"Deployed"},{"n":"SD-FS","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2022","d":"Edisoft","s":"Deployed"},{"n":"Bejerman","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"NAS","t":"nas","mk":"Lenovo","md":"EMC2 Px2-300d","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","s":"Ready to Deploy"},{"n":"Biometrico zkteco","t":"oth","mk":"ZKTeco","md":"mb360","s":"Deployed"},{"n":"Gadnic TP-450S","t":"prt","mk":"Gadnic","md":"TP-450S","s":"Ready to Deploy"},{"n":"Brother MFC-L8850CDW","t":"prt","mk":"Brother","md":"MFC-L8850CDW","s":"Deployed"}]},{"name":"PLANEAMIENTO SISTEMAS E INFRAESTRUCTURA S.A","abbr":"PSI","a":[{"n":"HP OfficeJet Pro 7740","t":"prt"},{"n":"HP CP2025","t":"prt"},{"n":"HP DesignJet T120","t":"prt"},{"n":"FortiGate (Apagado)","t":"fw","mk":"Fortinet","md":"FortiGate 60F","s":"Deployed"},{"n":"PSI-HV01","t":"host","mk":"HP","md":"ProLian ML310e G8 4U v2 Tower Server","os":"Windows server 2016","s":"Deployed"},{"n":"PSI-DC1","t":"vm","d":"Offline"},{"n":"PSI-DC2","t":"vm","os":"Windows Server 2012R2","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"PSI-WA01","t":"vm","d":"Offline"},{"n":"HPE OfficeConnect Switch 1920S 24G 2SFP JL381A","t":"sw","mk":"HPE","md":"HPE OfficeConnect Switch 1920S 24G 2SFP JL381A","s":"Deployed"},{"n":"UPS","t":"oth","mk":"MGE Office Protection Systems","md":"Evolution S 1750 RT 2U","s":"Deployed"},{"n":"Switch HP 1420-16G","t":"sw","mk":"HP","md":"1420-16G Switch JH016A","s":"Deployed"},{"n":"NAS","t":"nas","mk":"Lenovo","md":"iX4 300d","s":"Deployed"},{"n":"FortiGate","t":"fw","mk":"Fortinet","md":"FortiGate 60D","s":"Deployed"},{"n":"6to","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"5to Impresoras","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"5to Pasillo Rack","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Switch HP 1420-16G JH016A","t":"sw","mk":"HPE","md":"HP 1420-16G JH016A","s":"Deployed"}]},{"name":"BONIFACIO SA","abbr":"BBS","a":[{"n":"HVM01 (FISICO)","t":"host","mk":"IBM","md":"System x 3250 M5","os":"Windows Server 2012 R2","s":"Deployed"},{"n":"HVM02 (FISICO)","t":"host","mk":"IBM","md":"System x 3250 M5","os":"Windows Server 2012 R2","s":"Deployed"},{"n":"HVM04 (FISICO)","t":"host","mk":"HP","md":"ProLiant DL360 Gen10","os":"Windows Server 2019","s":"Deployed"},{"n":"FW-Bonifacio","t":"fw","mk":"Fortinet","md":"FortiGate FG-60F","s":"Deployed"},{"n":"BONDC3","t":"vm","os":"Windows Server 2012 R2","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"BONDC2","t":"vm","os":"Windows Server 2012 R2","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"SQL01","t":"vm","os":"Windows Server 2012 R2","s":"Deployed"},{"n":"CLA01","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"WEBHOOK01 (IIS)","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"RDP","t":"vm","os":"Windows Server 2012 R2","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231P","s":"Deployed"},{"n":"SW-01","t":"sw","mk":"HP","md":"HPE OfficeConnect Switch 1920S 24G 2SFP JL381A","s":"Deployed"},{"n":"SW-02","t":"sw","mk":"ARUBA","md":"Instant On 1930 24G 4SFP/SFP+ Switch JL682A","s":"Deployed"},{"n":"SW-03","t":"sw","mk":"CISCO","md":"SG220-26 26-Port","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart-UPS RC 2000 RM XL","s":"Ready to Deploy"},{"n":"UDM Pro","t":"fw","mk":"Unifi","md":"Dream Machine PRO","s":"Ready to Deploy"}]},{"name":"Estudio A&F","abbr":"A&F","a":[{"n":"Lexmark XM1246","t":"prt"},{"n":"Xerox Versalink B405","t":"prt","mk":"Xerox","md":"Versalink B405","s":"Deployed"},{"n":"Toshiba e-STUDIO2000AC","t":"prt","mk":"Toshiba","md":"e-STUDIO2000AC","s":"Deployed"},{"n":"NVR","t":"cam","s":"Deployed"},{"n":"UPS","t":"ups","mk":"EATON","md":"DX 1000 AR","s":"Deployed"},{"n":"Switch HP 1910-24 JG538A","t":"sw","mk":"HP","md":"1910-24 JG538A","s":"Deployed"},{"n":"Switch","t":"sw","mk":"HP","md":"V1910-24G-PoE","d":"HP V1910-24G-PoE","s":"Deployed"},{"n":"UDM Pro Max","t":"fw","mk":"Unifi","md":"UDM Pro Max","d":"Equipo controller","s":"Deployed"},{"n":"Timesheet","t":"oth"},{"n":"TimeBilling","t":"oth"},{"n":"USW Pro 48 PoE","t":"sw","mk":"Unifi","md":"USW Pro 48 PoE","s":"Deployed"},{"n":"Espacio común - AC Pro","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Sala de reuniones chica - AC Pro","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Oficina Nacho - U6 Lite","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Oficina Lisando - U6 Lite","t":"ap","mk":"Unifi","md":"U6 Lite","s":"Deployed"},{"n":"Sala de reuniones Grande - U7 Lite","t":"ap","mk":"Unifi","md":"U7 Lite","s":"Deployed"}]},{"name":"Teatro Flores","abbr":"TFL","a":[{"n":"UDM Pro Max","t":"fw","md":"UDM Pro Max"},{"n":"USW-24-PoE","t":"sw","md":"USW-24-PoE","d":"Oficina Pergamino"},{"n":"USW Pro Max 24 PoE","t":"sw","md":"USW Pro Max 24 PoE"},{"n":"UAP-AC-Lite","t":"ap","md":"AC Lite","d":"Boleteria Pergamino"},{"n":"UAP-AC-Lite","t":"ap","md":"AC Lite","d":"Boleteria Rivadavia"},{"n":"AC LR","t":"ap","md":"AC LR","d":"Escenario"},{"n":"E7","t":"ap","md":"E7","d":"Publico Azul","s":"Deployed"},{"n":"E7","t":"ap","md":"E7","d":"Publico Pergamino","s":"Deployed"},{"n":"U7 Lite","t":"ap","md":"U7 Lite","d":"Barra 2 PB","s":"Deployed"},{"n":"U7 Lite","t":"ap","md":"U7 Lite","d":"Barra 1 PB","s":"Ready to Deploy"},{"n":"U7 Lite","t":"ap","md":"U7 Lite","d":"Barra 3 PB","s":"Ready to Deploy"},{"n":"U7 Lite","t":"ap","md":"U7 Lite","d":"Barra Arriba Cabina"},{"n":"U7 Lite","t":"ap","md":"U7 Lite","d":"Camarines"},{"n":"U7 Lite","t":"ap","md":"U7 Lite","d":"Oficina Matias"},{"n":"U7 Pro","t":"ap","md":"U7 Pro","d":"Oficina Mesa Grande"},{"n":"U7 Pro Max","t":"ap","md":"U7 Pro Max","d":"Barra Sede PB"}]},{"name":"Consejo Argentino de Oftalmologia","abbr":"CAO","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011 UiAS","s":"Deployed"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet P4014"},{"n":"HP OfficeJet","t":"prt","mk":"HP","md":"OfficeJet 7612","s":"Deployed"},{"n":"Lanier","t":"prt","mk":"Lanier","md":"LD320D"},{"n":"HP LaserJet","t":"prt","mk":"HP","md":"LaserJet M102"},{"n":"Epson WorkForce","t":"prt","mk":"Epson","md":"WorkForce Pro WF-6590"},{"n":"UPS","t":"ups","mk":"APC","w":"2034-01-01","s":"Deployed"},{"n":"Fichero","t":"oth","mk":"ZKTime"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"Clarum","t":"vm","os":"Ubuntu 24.03"},{"n":"Softland","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Mikrotik Cloud","t":"fw","mk":"Mikrotik","md":"x86","d":"Velia CLoud Server","s":"Deployed"},{"n":"srv1-cloud.ondravirtual.com.ar","t":"host","os":"VMware ESXi 8.0.3","d":"Velia Cloud Server","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"}]},{"name":"PSQ Argentina","abbr":"PAR","a":[{"n":"DC","t":"vm","os":"Windows Server 2019 STD","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2019 STD","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2019 STD","s":"Deployed"},{"n":"TANGO","t":"vm","os":"Windows Server 2019 STD","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2019 STD","s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2019 STD","s":"Deployed"},{"n":"Mikotrik","t":"fw","md":"RB3011"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-431K","s":"Ready to Deploy"},{"n":"HP - Proliant","t":"host","mk":"HP Proliant","md":"Proliant ML110 Gen10","os":"vSphere 7","w":"2027-01-15","s":"Ready to Deploy"},{"n":"Impresora","t":"prt","mk":"HP","md":"LaserJet CM1415fnw"},{"n":"Impresora","t":"prt","mk":"HP","md":"HP LaserJet CP1025nw PB"},{"n":"Impresora","t":"prt","mk":"HP","md":"HP Color LaserJet Pro MFP 4303 1er Piso"},{"n":"Impresora","t":"prt","mk":"HP","md":"HP LaserJet Pro MFP M127 fn 2do. Piso"},{"n":"CRM_Backup","t":"vm","os":"Windows Server 2019 STD","d":"Solo encender en caso de ser solicitado.","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"SRV1KI-AR","s":"Deployed"}]},{"name":"Alfaro Abogados","abbr":"AAB","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Brother","t":"prt","mk":"Brother","md":"MFC-8910DW","s":"Deployed"},{"n":"HP Color LaserJet","t":"prt","mk":"HP","md":"CP1515n","s":"Deployed"},{"n":"Lexmark","t":"prt","mk":"Lexmark","md":"XM5170","s":"Deployed"},{"n":"Ricoh","t":"prt","mk":"Ricoh","md":"Aficio MP 3500","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart UPS 1500I","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-453e","s":"Deployed"},{"n":"HP ProLian ML150","t":"host","mk":"HP","md":"ProLian ML150 Gen9","os":"VMware ESXi 6.0.0 U3","s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"ISISSERVER","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"SERVER","t":"vm","os":"Windows Server 2008 R2"},{"n":"SERVIDOR","t":"vm","os":"Windows Server 2008 R2","s":"Deployed"},{"n":"PowerChute","t":"vm","os":"Linux CentOS","s":"Deployed"},{"n":"Unifi Controller","t":"ap","d":"ONDRA Controller","s":"Ready to Deploy"}]},{"name":"APG Global","abbr":"MORDA","a":[{"n":"UPS","t":"ups","mk":"APC","md":"SRC2KI","s":"Deployed"},{"n":"Lenovo SR530","t":"host","mk":"Lenovo","md":"ThinkSystem SR530","os":"VMware ESXi 7.0 U2","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2019"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"PowerChute","t":"vm","os":"Linux CentOS"},{"n":"Teleprom","t":"host","mk":"IBM","md":"x3100 M4","os":"XenServer 7.2.0","s":"Deployed"},{"n":"APPGESTGION","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-431K","s":"Deployed"},{"n":"Unifi Controller","t":"ap","d":"ONDRA Controller","s":"Ready to Deploy"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"hEX","s":"Deployed"}]},{"name":"DF Entertainment S.A.","abbr":"DF","a":[{"n":"Epson LX350 (usb)","t":"prt","d":"Impresora de cheque -  compartida desde \\\\192.168.78.117"},{"n":"HP LaserJet MFP M630 OTIS 9","t":"prt","mk":"HP","md":"LaserJet MFP M630","s":"Deployed"},{"n":"SAMSUNG 430 OTIS 9","t":"prt","mk":"Samsung","md":"430","s":"Deployed"},{"n":"Lexmark Universal Printer OTIS","t":"prt","mk":"Lexmark","s":"Deployed"},{"n":"Cannon GX5000 San Juan","t":"prt","mk":"Canon","md":"GX5000","s":"Deployed"},{"n":"Lexmark Universal Printer","t":"prt","mk":"Lexmark","s":"Deployed"},{"n":"srv-cloud1.ondravirtual.com.ar","t":"host","d":"Velia Cloud Server","s":"Deployed"},{"n":"Server","t":"vm","os":"Windows Server 2008 R2","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"CRM","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"Mikrotik Cloud","t":"fw","mk":"Mikrotik","d":"Velia Cloud Server","s":"Deployed"},{"n":"SharePoint","t":"oth"}]},{"name":"Linkolan","abbr":"LAN","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011UiAS","s":"Deployed"},{"n":"Hp LaserJet 4050","t":"prt","mk":"HP","md":"LaserJet 4050","s":"Deployed"},{"n":"Brother DCP 1512","t":"prt","mk":"Brother","md":"DCP 1512","s":"Deployed"},{"n":"Brother DCPL2540DW","t":"prt","mk":"Brother","md":"DCPL2540DW","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231P","s":"Deployed"},{"n":"3Com Baseline Switch 2924-SFP Plus","t":"sw","mk":"3Com","md":"Baseline Switch 2924-SFP Plus","s":"Deployed"},{"n":"host1.linkolan.local","t":"host","mk":"Dell","md":"PowerEdge R240","w":"2027-05-21","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2019","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"Servidor","t":"vm","os":"Windows Server 2012R2","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2019","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"Router","t":"fw","d":"Garage","s":"Deployed"}]},{"name":"Compañia de Montajes","abbr":"CDM","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011","s":"Deployed"},{"n":"Cámaras","t":"oth","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller","s":"Deployed"},{"n":"Mikrotik Cloud","t":"fw","mk":"Mikrotik","md":"x86","d":"Velia Cloud Server","s":"Deployed"},{"n":"HP LaserJet MFP M426fdw","t":"prt"},{"n":"Xerox Versalink B450","t":"prt"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart ups 1000"},{"n":"srv-cloud1.ondravirtual.com.ar","t":"host","os":"VMware ESXi 8.0.3","d":"Velia Cloud Server","s":"Deployed"},{"n":"DC","t":"vm","d":"Domain Controller","dc":1,"s":"Ready to Deploy"},{"n":"TS","t":"vm","s":"Ready to Deploy"},{"n":"Tango","t":"vm","s":"Ready to Deploy"}]},{"name":"Escribanía Ayerza","abbr":"EAA","a":[{"n":"Mikrotik Escribania","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Mikrotik Administración","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Epson","t":"prt","mk":"EPSON","md":"Serie M205","s":"Deployed"},{"n":"Epson TX515FN","t":"prt","mk":"Epson","md":"TX515FN","s":"Deployed"},{"n":"HP 404","t":"prt","mk":"HP","md":"404","s":"Deployed"},{"n":"HP LaserJet P1606dn","t":"prt","mk":"HP","md":"LaserJet P1606dn","s":"Deployed"},{"n":"HP OfficeJet Pro 8600","t":"prt","mk":"HP","md":"OfficeJet Pro 8600","s":"Deployed"},{"n":"SHARP LS2040","t":"prt","mk":"Sharp","md":"LS2040","s":"Deployed"},{"n":"Lexmark MX611","t":"prt","mk":"Lexmark","md":"MX611 dhe","s":"Deployed"},{"n":"PHYSIS-4 (Nube Claro)","t":"vm","os":"Windows Server 2012R2","d":"No lo administramos","s":"Deployed"},{"n":"PC-SIAP","t":"oth","os":"Windows 11","s":"Ready to Deploy"}]},{"name":"Just Latinoamerica","abbr":"JLA","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"HP 400 m425Dn","t":"prt","mk":"HP","md":"m425Dn","s":"Deployed"},{"n":"HP Office Jet Pro L7500","t":"prt","mk":"HP","md":"Office Jet Pro L7500","s":"Deployed"},{"n":"Just UCG Ultra","t":"fw","mk":"Unifi","md":"UCG Ultra","s":"Deployed"},{"n":"Piso 1 - Switch Rack","t":"sw","mk":"Unifi","md":"USW 48 PoE","s":"Deployed"},{"n":"Piso 1 AP Rack","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Piso 1 - Jacques Office","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Piso 1 - Kriko Office","t":"ap","mk":"AC Pro","md":"Unifi","s":"Deployed"},{"n":"Piso 2 - Sala de reuniones","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"},{"n":"Piso 1 - Marketing","t":"ap","mk":"Unifi","md":"AC Pro","s":"Deployed"}]},{"name":"Mecanotecnica","abbr":"MCA","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Mikrotik Cloud","t":"fw","d":"Velia","s":"Deployed"},{"n":"Lexmark XM 3150","t":"prt","mk":"Lexmark","md":"XM 3150","s":"Deployed"},{"n":"Kyocera M3550idn","t":"prt","mk":"Kyocera","md":"M3550idn"},{"n":"MECASERVER","t":"host","os":"Windows Server 2008 R2","d":"Servidor sin virtualización","s":"Deployed"},{"n":"srv-cloud1.ondravirtual.com.ar","t":"host","d":"Velia Cloud Server","s":"Deployed"},{"n":"Bejerman","t":"vm","os":"Windows Server 2016","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"MecaTS","t":"vm","os":"Windows Server 2016","s":"Deployed"},{"n":"Tactica","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-219P+","s":"Deployed"}]},{"name":"SIYE S.A.","abbr":"SSA","a":[{"n":"Unifi UCG","t":"fw","mk":"Unifi","md":"UCG Ultra","s":"Deployed"},{"n":"WD My Cloud","t":"nas","mk":"Western Digital","md":"MyCloud3TB","d":"Storage NAS","s":"Deployed"},{"n":"Samsung C430W","t":"prt","mk":"Samsung","md":"C430W","s":"Deployed"},{"n":"HP OfficeJet 7720","t":"prt","mk":"HP","md":"OfficeJet 7720","s":"Deployed"},{"n":"Switch","t":"sw","md":"US 24 PoE 250W","d":"Switch Oficina Bogota 87","s":"Deployed"},{"n":"Switch","t":"sw","md":"USW Lite 8 PoE","d":"Switch Casa Entrepiso Bogota 83","s":"Deployed"},{"n":"Antena","t":"oth","md":"AC Mesh","d":"Antena Bidireccional Bogota 83 (Patio)","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"AP Casa Entrepiso Bogota 83","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"AP Oficina Bogota 87","s":"Deployed"},{"n":"AP","t":"ap","md":"AC Pro","d":"AP Casa Frente Bogota 83","s":"Deployed"}]},{"name":"Cryobank","abbr":"CNK","a":[{"n":"Unifi UCG","t":"fw","mk":"Unifi","md":"UCG Ultra","s":"Deployed"},{"n":"Epson","t":"prt","mk":"Epson","md":"EcoTank L1800","s":"Deployed"},{"n":"UPS","t":"ups","mk":"Eaton","md":"DX 1000 AR","s":"Deployed"},{"n":"NAS","t":"nas","mk":"QNAP","md":"TS-231K","s":"Deployed"},{"n":"host1.local","t":"host","mk":"HP","md":"ProLiant DL380p GEN8","os":"VMware ESXi 7.0 U3","s":"Deployed"},{"n":"SRVCRM","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"BACKUPS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"TANGO","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller","s":"Deployed"}]},{"name":"Estudio Parysow","abbr":"EPA","a":[{"n":"Lenovo SR650","t":"host","mk":"Lenovo","md":"SR650","os":"VMware ESXi 8.0.3","w":"2028-12-06","s":"Deployed"},{"n":"Unifi Controller","t":"ap","mk":"Unifi","d":"ONDRA Controller","s":"Deployed"},{"n":"Backups","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"DC2","t":"vm","os":"Windows Server 2016","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"FS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"Smart UPS 1500 - APC SUA1500X93","s":"Ready to Deploy"},{"n":"Nas","t":"nas","mk":"QNAP","md":"Seagate NAS Pro","s":"Deployed"}]},{"name":"La Nouvelle Pharmacie","abbr":"LNP","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011UiAS","s":"Deployed"},{"n":"HP M506","t":"prt","mk":"HP","md":"M506","s":"Deployed"},{"n":"Xerox 4600","t":"prt","mk":"Xerox","md":"4600","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller","s":"Ready to Deploy"},{"n":"SharePoint","t":"oth"},{"n":"HP LaserJet M111w","t":"prt","mk":"HP","md":"LaserJet M111w","s":"Ready to Deploy"},{"n":"UPS","t":"ups","mk":"APC","md":"BACK BV1000I-AR"}]},{"name":"Despachantes en Red SRL","abbr":"DER","a":[{"n":"WS-2019","t":"host","os":"Windows Server 2019","d":"PC-SERVER","s":"Deployed"},{"n":"Impresora","t":"prt","mk":"Epson","md":"WorkForce Pro WF-6590","s":"Deployed"},{"n":"Impresora","t":"prt","mk":"Brother","md":"DCP-L5600DN","s":"Deployed"},{"n":"Impresora","t":"prt","mk":"Brother","md":"DCP-T500W","s":"Deployed"},{"n":"Switch 8 bocas","t":"sw","mk":"TP-Link","s":"Deployed"},{"n":"Router","t":"fw","mk":"TP-Link","md":"Archer AX55","s":"Deployed"}]},{"name":"Fondation Forge","abbr":"FORGE","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB3011UiAS","s":"Deployed"},{"n":"Lexmark XM1145","t":"prt","mk":"Lexmark","md":"XM1145","s":"Deployed"},{"n":"HP LaserJet 4200","t":"prt","mk":"HP","md":"LaserJet 4200","s":"Deployed"},{"n":"Epson L4160","t":"prt","mk":"Epson","md":"L4160","d":"WiFi","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"},{"n":"Modem Movistar","t":"oth","s":"Ready to Deploy"}]},{"name":"AMSPEC ARGENTINA S.A.","abbr":"AAS","a":[{"n":"Unifi Controller","t":"ap","d":"ONDRA Controller","s":"Ready to Deploy"},{"n":"Impresora","t":"prt","mk":"HP","md":"Laserjet M111W","d":"hp laserjet m111w","s":"Deployed"},{"n":"UDM","t":"fw","mk":"Unifi","md":"UDM Pro","s":"Deployed"},{"n":"UPS","t":"ups","mk":"APC","md":"BR1500G-AR Back-UPS PRO 1500","s":"Deployed"},{"n":"Switch","t":"sw","mk":"Cisco","md":"SG110-24","s":"Deployed"}]},{"name":"Sengar","abbr":"BNI","a":[{"n":"Anura","t":"oth"},{"n":"DC","t":"vm","os":"Windows Server 2022","d":"Domain Controller","dc":1,"s":"Deployed"},{"n":"TS","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"Tango","t":"vm","os":"Windows Server 2022","s":"Deployed"},{"n":"srv1-cloud.ondravirtual.com.ar","t":"host","os":"VMware ESXi 8.0.3","d":"Velia Cloud Server","s":"Deployed"}]},{"name":"Estudio Salaberren y López Sansón","abbr":"SYLS","a":[{"n":"Lexmark XM350","t":"prt","mk":"Lexmark","md":"XM3150","s":"Deployed"},{"n":"Epson L375 Color","t":"prt","mk":"Epson","md":"L375","s":"Deployed"},{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"RB2011UiAS","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"}]},{"name":"LAC IT","abbr":"LIT","a":[{"n":"Toshiba e studio 2515 AC","t":"prt","mk":"Toshiba","md":"e studio 2515 AC","s":"Deployed"},{"n":"Toshiba","t":"prt","s":"Deployed"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"}]},{"name":"Prefinex","abbr":"PEX","a":[{"n":"Mikrotik","t":"fw","mk":"Mikrotik","md":"hAP","s":"Ready to Deploy"},{"n":"Unifi","t":"ap","d":"ONDRA Controller"}]},{"name":"El Tobiano","abbr":"ETO","a":[{"n":"BEJERMAN","t":"vm","os":"Windows Server 2012R2","d":"45.162.168.36:44890"}]},{"name":"Agencia Médica","abbr":"AM","a":[]},{"name":"Dielo SA","abbr":"DSA","a":[]},{"name":"Estudio Nissen & Asociados","abbr":"NISSEN","a":[]},{"name":"INSTITUT POUR UNE CULTURE DE SECURITE INDUSTRIELLE","abbr":"ICSI","a":[]}];
+const TODAY = new Date('2026-10-13');
+
+/* ───────── utilidades ───────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const plural = (n, a, b) => n === 1 ? a : b;
+
+const ICON = {
+  inet:  '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+  fw:    '<path d="M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.8-1.4-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  sw:    '<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 12h.01M11 12h.01M15 12h.01M19 12h.01"/>',
+  host:  '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
+  vm:    '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/>',
+  nas:   '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  ups:   '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4M11 9l-2 3h4l-2 3"/>',
+  ap:    '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/>',
+  cam:   '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>',
+  prt:   '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
+  oth:   '<rect x="4" y="4" width="16" height="16" rx="3"/>',
+};
+const COLOR = {inet:'var(--accent)',fw:'var(--accent)',sw:'var(--accent)',ap:'var(--accent)',host:'var(--srv)',vm:'var(--srv)',nas:'var(--purple)',ups:'var(--neutral)',cam:'var(--neutral)',prt:'var(--neutral)',oth:'var(--neutral)'};
+const TYPE_ES = {inet:'Internet',fw:'Firewall / Router',sw:'Switch',host:'Host',vm:'Máquina virtual',nas:'NAS',ups:'UPS',ap:'Access Point',cam:'Cámara',prt:'Impresora',oth:'Otro'};
+
+/* ───────── riesgos (SO + garantía, datos reales) ───────── */
+const OS_RULES = [
+  [/server 2003|server 2008|windows xp|windows 7/, 'crit', 'Sistema operativo sin soporte del fabricante'],
+  [/server 2012/, 'crit', 'Windows Server 2012 sin soporte (oct-2023)'],
+  [/windows 10/, 'crit', 'Windows 10 sin soporte (oct-2025)'],
+  [/centos|debian ?9/, 'crit', 'Distribución Linux sin mantenimiento'],
+  [/xenserver/, 'crit', 'XenServer 7.x sin soporte'],
+  [/esxi ?[56]|vsphere ?[56]/, 'crit', 'ESXi 6.x sin soporte'],
+  [/esxi ?7|vsphere ?7/, 'warn', 'vSphere 7: fin de soporte general (oct-2025)'],
+  [/server 2016/, 'warn', 'Windows Server 2016: soporte extendido termina ene-2027'],
+];
+function risksOf(a) {
+  const out = [];
+  if (a.os) { const s = a.os.toLowerCase(); const r = OS_RULES.find(r => r[0].test(s)); if (r) out.push({lvl: r[1], msg: r[2]}); }
+  if (a.w) {
+    const days = Math.round((new Date(a.w) - TODAY) / 864e5);
+    if (days < 0) out.push({lvl: 'crit', msg: `Garantía vencida hace ${-days} días`});
+    else if (days < 90) out.push({lvl: 'warn', msg: `Garantía vence en ${days} días`});
+  }
+  return out;
+}
+const worst = rs => rs.some(r => r.lvl === 'crit') ? 'crit' : rs.length ? 'warn' : '';
+
+/* ───────── modelo ───────── */
+const C = DATA.map((c, ci) => {
+  const g = {}; const risks = [];
+  c.a.forEach((a, j) => {
+    a.id = ci + ':' + j; a.risks = risksOf(a); a.lvl = worst(a.risks);
+    (g[a.t] ??= []).push(a);
+    a.risks.forEach(r => risks.push({a, ...r}));
+  });
+  const crit = c.a.filter(a => a.lvl === 'crit').length, warn = c.a.filter(a => a.lvl === 'warn').length;
+  return {...c, ci, g, risks, crit, warn, lvl: crit ? 'crit' : warn ? 'warn' : c.a.length ? 'ok' : 'none'};
+});
+const cnt = (c, t) => (c.g[t] || []).length;
+const sum = t => C.reduce((n, c) => n + cnt(c, t), 0);
+
+/* ───────── estado ───────── */
+let view = 'global', cur = null, paused = false, sel = null, inc = null;
+const svg = $('#svg'), drawer = $('#drawer'), tip = $('#tip');
+const reg = {};                       // id → info del nodo en el diagrama actual
+
+/* ───────── helpers SVG ───────── */
+function orth(x1, y1, x2, y2, mx) {
+  if (Math.abs(y1 - y2) < 1) return `M${x1} ${y1}H${x2}`;
+  const s = y2 > y1 ? 1 : -1, r = Math.min(10, Math.abs(y2 - y1) / 2);
+  return `M${x1} ${y1}H${mx - r}Q${mx} ${y1} ${mx} ${y1 + s * r}V${y2 - s * r}Q${mx} ${y2} ${mx + r} ${y2}H${x2}`;
+}
+function edge(id, d, len, delay, cls = '') {
+  const n = Math.max(1, Math.min(4, Math.round(len / 130))), dur = Math.max(1.6, len / 95);
+  let p = '';
+  for (let k = 0; k < n; k++) {
+    const up = k % 2 === 1;
+    p += `<circle class="pkt ${up ? 'up' : 'dn'}" r="2.5"><animateMotion dur="${dur.toFixed(2)}s" begin="-${(k * dur / n).toFixed(2)}s" repeatCount="indefinite" path="${d}"${up ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ''}/></circle>`;
+  }
+  return `<g class="edge ${cls}" id="${id}" style="--d:${delay}ms"><path class="e-base" d="${d}"/><path class="e-flow" d="${d}"/><g class="pkts">${p}</g></g>`;
+}
+function icon(t, x, y, s) { return `<g transform="translate(${x} ${y}) scale(${s})" class="nd__ic">${ICON[t]}</g>`; }
+function card(a, t, x, y, w, h, delay, opt = {}) {
+  const id = opt.id || a.id; reg[id] = {a, t, block: opt.block};
+  const sub = opt.sub ?? '';
+  return `<g transform="translate(${x} ${y})"><g class="nd ${a.lvl ? 'r-' + a.lvl : ''}" data-id="${id}" style="--c:${COLOR[t]};--d:${delay}ms">
+    <rect class="nd__bg" width="${w}" height="${h}" rx="8"/>
+    ${icon(t, 11, h / 2 - 9, .75)}
+    <text class="nd__t" x="36" y="${sub ? h / 2 - 2 : h / 2 + 4}">${esc(cut(a.n, opt.max || 17))}</text>
+    ${sub ? `<text class="nd__s" x="36" y="${h / 2 + 11}">${esc(cut(sub, opt.smax || 24))}</text>` : ''}
+    ${opt.tag ? `<text class="nd__tag" x="${w - 10}" y="${h / 2 + 3}" text-anchor="end">${opt.tag}</text>` : ''}
+  </g></g>`;
+}
+function chip(a, x, y, delay, block) {
+  reg[a.id] = {a, t: 'vm', block};
+  return `<g transform="translate(${x} ${y})"><g class="nd chip ${a.lvl ? 'r-' + a.lvl : ''}" data-id="${a.id}" style="--c:var(--srv);--d:${delay}ms">
+    <rect class="nd__bg" width="120" height="26" rx="6"/>${icon('vm', 7, 6, .58)}
+    <text class="nd__t" x="25" y="17">${esc(cut(a.n, a.dc ? 9 : 13))}</text>
+    ${a.dc ? '<text class="nd__tag" x="113" y="17" text-anchor="end">DC</text>' : ''}</g></g>`;
+}
+function dot(a, t, cx, cy, delay, i, block) {
+  reg[a.id] = {a, t, block};
+  return `<g transform="translate(${cx} ${cy})"><g class="nd dotn ${a.lvl ? 'r-' + a.lvl : ''}" data-id="${a.id}" style="--c:${COLOR[t]};--d:${delay}ms">
+    ${t === 'ap' && i % 4 === 0 ? `<circle class="ripple" r="8" style="--rd:${((i * .37) % 3).toFixed(2)}s"/>` : ''}
+    ${t === 'cam' ? '<rect class="dot" x="-8" y="-6" width="16" height="12" rx="3"/>' : t === 'prt' ? '<rect class="dot" x="-7" y="-7" width="14" height="14" rx="3"/>' : t === 'oth' ? '<path class="dot" d="M0-9L9 0 0 9-9 0z"/>' : '<circle class="dot" r="7.5"/>'}
+  </g></g>`;
+}
+
+/* ───────── layout de un cliente ───────── */
+const BX = 570, BW = 650, BUS = 530;
+function layoutBlocks(c) {
+  const blocks = [], g = c.g;
+  const hosts = g.host || [], vms = (g.vm || []).slice().sort((a, b) => a.n.localeCompare(b.n));
+  // Virtualización
+  if (hosts.length || vms.length) {
+    const hr = Math.ceil(hosts.length / 3), vr = Math.ceil(vms.length / 5);
+    let h = 30 + hr * 56 + (vms.length ? 22 + vr * 33 : 0) + 6;
+    blocks.push({key: 'virt', h, title: hosts.length ? `Virtualización · ${hosts.length} ${plural(hosts.length, 'host', 'hosts')} · ${vms.length} VMs` : `Servidores virtualizados · ${vms.length} VMs`,
+      render(d) {
+        let s = '', yy = 30;
+        hosts.forEach((a, i) => {
+          const sub = [a.mk, a.md].filter(Boolean).join(' ') || a.os || '';
+          s += card(a, 'host', 10 + (i % 3) * 210, yy + Math.floor(i / 3) * 56, 202, 48, d + 150 + i * 70, {block: 'virt', sub, max: 22, smax: 30});
+        });
+        yy += hr * 56;
+        if (vms.length) {
+          const note = hosts.length > 1 ? ' · asignación a host no documentada en InfraDoc' : hosts.length === 0 ? ' · hipervisor no documentado' : '';
+          s += `<text class="blk__s" x="12" y="${yy + 12}">${vms.length} ${plural(vms.length, 'VM', 'VMs')}${note}</text>`;
+          yy += 22;
+          vms.forEach((a, i) => { s += chip(a, 10 + (i % 5) * 127.5, yy + Math.floor(i / 5) * 33, d + 300 + i * 28, 'virt'); });
+        }
+        return s;
+      }});
+  }
+  // Almacenamiento + energía
+  const st = [...(g.nas || []).map(a => ['nas', a]), ...(g.ups || []).map(a => ['ups', a])];
+  if (st.length) {
+    const rows = Math.ceil(st.length / 3);
+    blocks.push({key: 'stor', h: 30 + rows * 52 + 4, title: `Almacenamiento y energía · ${cnt(c, 'nas')} NAS · ${cnt(c, 'ups')} UPS`,
+      render(d) { return st.map(([t, a], i) => card(a, t, 10 + (i % 3) * 210, 30 + Math.floor(i / 3) * 52, 202, 44, d + 150 + i * 70, {block: 'stor', sub: [a.mk, a.md].filter(Boolean).join(' '), max: 22, smax: 30})).join(''); }});
+  }
+  // Grupos de puntos
+  [['ap', 'Wi-Fi · access points'], ['cam', 'Videovigilancia · cámaras'], ['prt', 'Impresión'], ['oth', 'Otros equipos']].forEach(([t, ttl]) => {
+    const l = g[t] || []; if (!l.length) return;
+    const rows = Math.ceil(l.length / 24);
+    blocks.push({key: t, h: 34 + rows * 26 + 8, title: `${ttl} · ${l.length}`,
+      render(d) { return l.map((a, i) => dot(a, t, 24 + (i % 24) * 26, 42 + Math.floor(i / 24) * 26, d + 200 + i * 14, i, t)).join(''); }});
+  });
+  return blocks;
+}
+
+function buildClient(c) {
+  Object.keys(reg).forEach(k => delete reg[k]);
+  const blocks = layoutBlocks(c), g = c.g;
+  const GAP = 16, total = blocks.reduce((n, b) => n + b.h, 0) + GAP * Math.max(0, blocks.length - 1);
+  const fws = (g.fw || []).slice(0, 3), sws = (g.sw || []).slice(0, 4);
+  const moreSw = (g.sw || []).slice(4), left = Math.max(fws.length, sws.length + (moreSw.length ? 1 : 0), 1) * 68;
+  const H = Math.max(total + 60, left + 80, 400), yc = H / 2;
+  let s = '', e = '';
+
+  // columnas izquierdas
+  const stack = (n) => Array.from({length: n}, (_, i) => yc - (n * 68 - 14) / 2 + i * 68 + 27);
+  const inet = {n: 'Internet', t: 'inet', lvl: '', id: 'inet', risks: []};
+  const iy = yc;
+  s += card(inet, 'inet', 20, iy - 27, 132, 54, 0, {id: 'inet', sub: 'WAN', max: 13});
+  const fy = stack(fws.length || 0), swItems = [...sws, ...(moreSw.length ? [{n: `+${moreSw.length} ${plural(moreSw.length, 'switch', 'switches')}`, t: 'sw', id: 'aggsw', lvl: worst(moreSw.flatMap(x => x.risks)), agg: moreSw, risks: []}] : [])];
+  const sy = stack(swItems.length || 0);
+  fws.forEach((a, i) => { s += card(a, 'fw', 190, fy[i] - 27, 132, 54, 100 + i * 80, {sub: [a.mk, a.md].filter(Boolean).join(' ') || a.d || '', max: 13, smax: 16}); });
+  swItems.forEach((a, i) => { s += card(a, 'sw', 360, sy[i] - 27, 132, 54, 200 + i * 80, {id: a.id, sub: a.agg ? 'ver detalle' : [a.mk, a.md].filter(Boolean).join(' '), max: 13, smax: 16}); });
+
+  // origen del bus
+  let ox, oy;
+  if (swItems.length) { ox = 492; oy = sy[0]; } else if (fws.length) { ox = 322; oy = fy[0]; } else { ox = 152; oy = iy; }
+
+  // aristas izquierdas
+  if (fws.length) fws.forEach((a, i) => { e += edge('e-in' + i, orth(152, iy, 190, fy[i], 171), 38 + Math.abs(fy[i] - iy), 60, 'lft'); });
+  if (fws.length && swItems.length) fws.forEach((a, i) => { e += edge('e-fs' + i, orth(322, fy[i], 360, sy[0], 341), 38 + Math.abs(fy[i] - sy[0]), 120, 'lft'); });
+  if (!fws.length && swItems.length) e += edge('e-is', orth(152, iy, 360, sy[0], 256), 208 + Math.abs(sy[0] - iy), 80, 'lft edge--dash');
+  for (let i = 0; i < swItems.length - 1; i++) e += edge('e-ss' + i, `M426 ${sy[i] + 27}V${sy[i + 1] - 27}`, 14, 220 + i * 60, 'lft');
+
+  // bloques + aristas del bus
+  let y = 30;
+  blocks.forEach((b, i) => {
+    const by = Math.min(y + 30, y + b.h / 2);
+    b.y = y;
+    s += `<g transform="translate(${BX} ${y})"><rect class="blk" width="${BW}" height="${b.h}" rx="10" style="opacity:0;animation:fade .6s forwards ${280 + i * 90}ms"/><text class="blk__t" x="12" y="17">${esc(b.title)}</text>${b.render(300 + i * 90)}</g>`;
+    e += edge('eb-' + b.key, orth(ox, oy, BX, by, BUS), (BX - ox) + Math.abs(by - oy), 300 + i * 90, 'blkedge');
+    y += b.h + GAP;
+  });
+  // el SVG termina donde termina el último bloque
+  const realH = Math.max(y + 24, left + 80, 400);
+  return {svg: `<g>${e}</g>${s}`, H: Math.max(realH, 400), blocks};
+}
+
+/* ───────── vista cliente ───────── */
+function renderClient(c) {
+  view = 'client'; cur = c; sel = null; clearInc(true);
+  if (!c.a.length) {
+    svg.setAttribute('viewBox', '0 0 1240 360');
+    svg.innerHTML = `<foreignObject x="0" y="0" width="1240" height="360"><div xmlns="http://www.w3.org/1999/xhtml" class="empty">${esc(c.name)} no tiene assets documentados en InfraDoc.<br>Sin inventario no hay diagrama — este cliente aparece en el mapa ONDRA como nodo vacío.</div></foreignObject>`;
+  } else {
+    const r = buildClient(c);
+    svg.setAttribute('viewBox', `0 0 1240 ${r.H}`);
+    svg.innerHTML = r.svg;
+  }
+  chrome();
+  drawerSummary();
+}
+
+/* ───────── vista global ───────── */
+function renderGlobal() {
+  view = 'global'; cur = null; sel = null; clearInc(true);
+  Object.keys(reg).forEach(k => delete reg[k]);
+  const cx = 620, cy = 390, col = {crit: 'var(--crit)', warn: 'var(--warn)', ok: 'var(--ok)', none: 'var(--tx-lo)'};
+  let s = '<defs><linearGradient id="sw" x1="0" x2="1"><stop offset="0" stop-color="#4dd0e1" stop-opacity="0"/><stop offset="1" stop-color="#4dd0e1" stop-opacity=".16"/></linearGradient></defs>';
+  [120, 215, 310, 395].forEach(r => s += `<ellipse class="ring" cx="${cx}" cy="${cy}" rx="${r * 1.55}" ry="${r * .96}"/>`);
+  s += `<g class="sweep"><path d="M${cx} ${cy}L${cx + 430} ${cy}A430 430 0 0 0 ${cx + 430 * Math.cos(-.5)} ${cy + 430 * Math.sin(-.5)}z" fill="url(#sw)" opacity=".5"/></g>`;
+  let links = '', nodes = '';
+  C.forEach((c, i) => {
+    const ang = (i + 1) * 2.39996, rad = 46 * Math.sqrt(i + 1.4);
+    const x = cx + Math.cos(ang) * rad * 1.55, y = cy + Math.sin(ang) * rad * .98;
+    const n = c.a.length, r = n ? 11 + Math.sqrt(n) * 2.7 : 8;
+    const qx = (x + cx) / 2 + (y - cy) * .12, qy = (y + cy) / 2 - (x - cx) * .12;
+    const d = `M${x.toFixed(1)} ${y.toFixed(1)}Q${qx.toFixed(1)} ${qy.toFixed(1)} ${cx} ${cy}`;
+    if (n) {
+      links += `<g style="opacity:0;animation:fade .8s forwards ${400 + i * 20}ms"><path class="gl" d="${d}" stroke="${col[c.lvl]}"/><circle r="2.4" fill="${col[c.lvl]}"><animateMotion dur="${(3 + (i % 7) * .45).toFixed(2)}s" begin="-${((i * .61) % 4).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle></g>`;
+    }
+    nodes += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="gn" data-ci="${i}" style="--d:${60 + i * 22}ms">
+      ${c.lvl === 'crit' ? `<circle class="pulse" r="${r}"/>` : ''}
+      <circle class="body" r="${r}" stroke="${col[c.lvl]}" ${n ? '' : 'stroke-dasharray="3 3"'}/>
+      ${n && r >= 15 ? `<text class="cnt">${n}</text>` : ''}
+      <text class="lab" y="${r + 11}">${esc(cut(c.abbr || c.name, 15))}</text></g></g>`;
+  });
+  s += links;
+  s += `<g><circle class="core-p" cx="${cx}" cy="${cy}" r="30"/><circle class="core-p" cx="${cx}" cy="${cy}" r="30" style="animation-delay:1.6s"/>
+        <circle cx="${cx}" cy="${cy}" r="34" fill="var(--elevated)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="11" font-weight="700">ONDRA</text>
+        <text x="${cx}" y="${cy + 11}" text-anchor="middle" fill="var(--tx-lo)" font-family="var(--font-mono)" font-size="8">InfraOps</text></g>`;
+  s += nodes;
+  svg.setAttribute('viewBox', '0 0 1240 780');
+  svg.innerHTML = s;
+  chrome();
+  drawerGlobal();
+}
+
+/* ───────── chrome: título, KPIs, leyenda, sidebar ───────── */
+function kpi(l, v, cls = '', s = '') { return `<div class="kpi"><div class="kpi__l">${l}</div><div class="kpi__v ${cls}">${v}</div>${s ? `<div class="kpi__s">${s}</div>` : ''}</div>`; }
+function chrome() {
+  const g = view === 'global';
+  $('#bBack').style.display = g ? 'none' : '';
+  $('#bSim').style.display = !g && cur.a.length ? '' : 'none';
+  $('#crumb').textContent = g ? 'Mapa de infraestructura' : cur.name;
+  $('#navGlobal').classList.toggle('active', g);
+  document.querySelectorAll('#list .nav').forEach(b => b.classList.toggle('active', !g && +b.dataset.ci === cur.ci));
+  if (g) {
+    const withInv = C.filter(c => c.a.length).length, crit = C.reduce((n, c) => n + c.crit, 0), warn = C.reduce((n, c) => n + c.warn, 0);
+    $('#title').innerHTML = 'Mapa ONDRA <span class="badge badge--accent">' + C.length + ' clientes activos</span>';
+    $('#subtitle').textContent = 'Cada nodo es un cliente; el tamaño es la cantidad de assets y el color su peor riesgo. Las líneas animadas son la recolección de datos hacia InfraOps.';
+    $('#kpis').innerHTML = kpi('Con inventario', withInv, 'kpi__v--acc', `${C.length - withInv} sin documentar`) + kpi('Hosts', sum('host'), 'kpi__v--srv') + kpi('VMs', sum('vm'), 'kpi__v--srv') +
+      kpi('NAS · UPS', sum('nas') + ' · ' + sum('ups')) + kpi('APs', sum('ap'), 'kpi__v--acc') + kpi('Críticos', crit, 'kpi__v--crit', 'SO o garantía') + kpi('En alerta', warn, 'kpi__v--warn');
+    $('#legend').innerHTML = [['var(--crit)', 'Cliente con activos críticos'], ['var(--warn)', 'Con alertas'], ['var(--ok)', 'Sin riesgos detectados'], ['var(--tx-lo)', 'Sin inventario'], ['var(--accent)', 'Datos fluyendo hacia InfraOps']].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
+  } else {
+    $('#title').innerHTML = `${esc(cur.name)} ${cur.lvl === 'crit' ? '<span class="badge badge--crit">' + cur.crit + ' crítico' + (cur.crit > 1 ? 's' : '') + '</span>' : cur.lvl === 'warn' ? '<span class="badge badge--warn">' + cur.warn + ' en alerta</span>' : cur.a.length ? '<span class="badge badge--ok">sin riesgos</span>' : '<span class="badge badge--neutral">sin inventario</span>'}`;
+    $('#subtitle').textContent = `${cur.a.length} assets en InfraDoc · clic en cualquier nodo para ver el detalle`;
+    $('#kpis').innerHTML = kpi('Hosts', cnt(cur, 'host'), 'kpi__v--srv') + kpi('VMs', cnt(cur, 'vm'), 'kpi__v--srv') + kpi('NAS', cnt(cur, 'nas')) + kpi('UPS', cnt(cur, 'ups')) +
+      kpi('Switches', cnt(cur, 'sw'), 'kpi__v--acc') + kpi('Wi-Fi APs', cnt(cur, 'ap'), 'kpi__v--acc') + kpi('Cámaras', cnt(cur, 'cam')) + kpi('Impresoras', cnt(cur, 'prt'));
+    $('#legend').innerHTML = [['var(--accent)', 'Red'], ['var(--srv)', 'Servidores / VMs'], ['var(--purple)', 'Almacenamiento'], ['var(--neutral)', 'Energía y periféricos'], ['var(--crit)', 'Crítico'], ['var(--warn)', 'Alerta']].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('') +
+      '<span><i style="background:var(--accent);border-radius:50%"></i>paquete ↑ / <i style="background:var(--srv);border-radius:50%"></i>↓ (simulado)</span>';
+  }
+}
+function buildList(filter = '') {
+  const f = filter.toLowerCase();
+  $('#list').innerHTML = C.filter(c => !f || c.name.toLowerCase().includes(f)).map(c =>
+    `<button class="nav" data-ci="${c.ci}"><span class="dot-s dot-s--${c.lvl === 'ok' ? '' : c.lvl}"></span><span class="nav__name">${esc(c.name)}</span><span class="nav__n">${c.a.length || '—'}</span></button>`).join('');
+  document.querySelectorAll('#list .nav').forEach(b => b.classList.toggle('active', view === 'client' && +b.dataset.ci === cur.ci));
+}
+
+/* ───────── drawer ───────── */
+const lvlBadge = l => l === 'crit' ? '<span class="badge badge--crit">crítico</span>' : l === 'warn' ? '<span class="badge badge--warn">alerta</span>' : '<span class="badge badge--ok">ok</span>';
+function drawerGlobal() {
+  const top = C.filter(c => c.crit || c.warn).sort((a, b) => b.crit - a.crit || b.warn - a.warn).slice(0, 12);
+  drawer.innerHTML = `<h3>Clientes con más riesgo</h3><div class="sec">Por SO sin soporte y garantías vencidas</div>` +
+    top.map(c => `<button class="risk-row" data-ci="${c.ci}">${lvlBadge(c.lvl)}<div><b>${esc(c.name)}</b><span>${c.crit} crítico${c.crit === 1 ? '' : 's'} · ${c.warn} en alerta · ${c.a.length} assets</span></div></button>`).join('');
+}
+function drawerSummary() {
+  const c = cur;
+  const list = c.risks.slice().sort((a, b) => (a.lvl === 'crit' ? 0 : 1) - (b.lvl === 'crit' ? 0 : 1));
+  drawer.innerHTML = `<h3>Resumen del cliente</h3>
+    <div class="sec">Riesgos detectados · ${list.length}</div>` +
+    (list.length ? list.map(r => `<button class="risk-row" data-pick="${r.a.id}">${lvlBadge(r.lvl)}<div><b>${esc(r.a.n)}</b><span>${esc(r.msg)}</span></div></button>`).join('')
+      : '<div style="color:var(--tx-md);font-size:12px">Ningún equipo con SO sin soporte ni garantía por vencer. 🎉</div>') +
+    `<div class="sec">Nota</div><div style="color:var(--tx-lo);font-size:11px">Las garantías están cargadas en pocos assets de InfraDoc; el riesgo de SO es el indicador más completo hoy.</div>`;
+}
+function drawerNode(info) {
+  const a = info.a, t = info.t;
+  const days = a.w ? Math.round((new Date(a.w) - TODAY) / 864e5) : null;
+  const soon = {host: ['Health ESXi (VMware)', 'Último mantenimiento', 'Tickets abiertos'], vm: ['Último job Veeam', 'Parches pendientes', 'Tickets abiertos'], nas: ['Estado de volúmenes', 'Backups hacia el NAS', 'Último control'],
+    ups: ['Carga de batería', 'Vida útil estimada', 'Último control UPS'], fw: ['Uptime / latencia', 'Último mantenimiento'], sw: ['Puertos activos', 'Último mantenimiento'], ap: ['Clientes conectados'], inet: ['Enlace / ISP']}[t] || [];
+  if (a.agg) {
+    drawer.innerHTML = `<h3>${esc(a.n)}</h3><div class="sec">Switches adicionales</div>` + a.agg.map(x => `<div style="font-size:11.5px">${esc(x.n)} <span style="color:var(--tx-lo);font-family:var(--font-mono);font-size:10px">${esc([x.mk, x.md].filter(Boolean).join(' '))}</span></div>`).join('') + '<button class="btn" data-back>← Resumen</button>';
+    return;
+  }
+  drawer.innerHTML = `<h3><svg width="18" height="18" viewBox="0 0 24 24" style="stroke:${COLOR[t]};fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0">${ICON[t]}</svg>${esc(a.n)}</h3>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge badge--neutral">${TYPE_ES[t]}</span>${a.dc ? '<span class="badge badge--accent">Domain Controller</span>' : ''}${lvlBadge(a.lvl)}</div>
+    <dl class="kv">
+      ${a.mk || a.md ? `<dt>Equipo</dt><dd>${esc([a.mk, a.md].filter(Boolean).join(' '))}</dd>` : ''}
+      ${a.os ? `<dt>Sistema</dt><dd>${esc(a.os)}</dd>` : ''}
+      ${a.d ? `<dt>Descripción</dt><dd>${esc(a.d)}</dd>` : ''}
+      ${a.w ? `<dt>Garantía</dt><dd class="mono">${a.w} · ${days < 0 ? 'vencida' : days + ' días'}</dd>` : ''}
+      ${a.s ? `<dt>Estado</dt><dd>${esc(a.s)}</dd>` : ''}
+    </dl>
+    ${a.risks.length ? '<div class="sec">Riesgos</div>' + a.risks.map(r => `<div style="display:flex;gap:8px;align-items:flex-start;font-size:11.5px">${lvlBadge(r.lvl)}<span>${esc(r.msg)}</span></div>`).join('') : ''}
+    ${soon.length ? '<div class="sec">Con integraciones activas verías</div><div class="soon">' + soon.map(x => `<span class="badge badge--neutral">${x}</span>`).join('') + '</div>' : ''}
+    <button class="btn" data-back style="align-self:flex-start;margin-top:4px">← Resumen</button>`;
+}
+
+/* ───────── interacción ───────── */
+function pick(id) {
+  const info = reg[id]; if (!info) return;
+  svg.querySelectorAll('.sel').forEach(n => n.classList.remove('sel'));
+  const el = svg.querySelector(`[data-id="${id}"]`); if (el) el.classList.add('sel');
+  sel = id; drawerNode(info);
+}
+function openClient(ci) { location.hash = encodeURIComponent(C[ci].name); }
+svg.addEventListener('click', ev => {
+  const n = ev.target.closest('[data-id]'); if (n) return pick(n.dataset.id);
+  const g = ev.target.closest('[data-ci]'); if (g) openClient(+g.dataset.ci);
+});
+svg.addEventListener('mousemove', ev => {
+  const n = ev.target.closest('[data-id]'), g = ev.target.closest('[data-ci]');
+  let html = '';
+  if (n) { const i = reg[n.dataset.id]; html = `<b>${esc(i.a.n)}</b><span>${TYPE_ES[i.t]}${i.a.os ? ' · ' + esc(cut(i.a.os, 28)) : i.a.md ? ' · ' + esc(i.a.md) : ''}</span>${i.a.risks.map(r => `<span style="color:var(--${r.lvl})">${esc(r.msg)}</span>`).join('')}`; }
+  else if (g) { const c = C[+g.dataset.ci]; html = `<b>${esc(c.name)}</b><span>${c.a.length ? `${c.a.length} assets · ${cnt(c, 'host')} hosts · ${cnt(c, 'vm')} VMs` : 'sin inventario'}</span>${c.crit ? `<span style="color:var(--crit)">${c.crit} crítico(s)</span>` : ''}${c.warn ? `<span style="color:var(--warn)">${c.warn} en alerta</span>` : ''}`; }
+  if (!html) { tip.style.opacity = 0; return; }
+  tip.innerHTML = html; tip.style.opacity = 1;
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 280) + 'px'; tip.style.top = (ev.clientY + 14) + 'px';
+});
+svg.addEventListener('mouseleave', () => tip.style.opacity = 0);
+drawer.addEventListener('click', ev => {
+  const p = ev.target.closest('[data-pick]'); if (p) return pick(p.dataset.pick);
+  const c = ev.target.closest('[data-ci]'); if (c) return openClient(+c.dataset.ci);
+  if (ev.target.closest('[data-back]')) { svg.querySelectorAll('.sel').forEach(n => n.classList.remove('sel')); sel = null; drawerSummary(); }
+});
+$('#list').addEventListener('click', ev => { const b = ev.target.closest('[data-ci]'); if (b) openClient(+b.dataset.ci); });
+$('#q').addEventListener('input', ev => buildList(ev.target.value));
+$('#navGlobal').onclick = $('#bBack').onclick = () => { location.hash = ''; };
+$('#bTraffic').onclick = ev => { ev.currentTarget.classList.toggle('btn--on'); svg.classList.toggle('no-traffic', !ev.currentTarget.classList.contains('btn--on')); };
+$('#bRisk').onclick = ev => { ev.currentTarget.classList.toggle('btn--on'); svg.classList.toggle('lyr-risk', ev.currentTarget.classList.contains('btn--on')); };
+$('#bPause').onclick = ev => {
+  paused = !paused; svg.classList.toggle('paused', paused); paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+  ev.currentTarget.querySelector('span').textContent = paused ? 'Reanudar' : 'Pausar';
+  ev.currentTarget.querySelector('svg').innerHTML = paused ? '<path d="M7 4l13 8-13 8z"/>' : '<path d="M8 5v14M16 5v14"/>';
+};
+
+/* ───────── simulación de incidente ───────── */
+function clearInc(silent) {
+  inc = null; $('#sim').classList.remove('show'); $('#bSim').classList.remove('btn--crit');
+  svg.querySelectorAll('.inc').forEach(n => n.classList.remove('inc'));
+  svg.querySelectorAll('.e-crit').forEach(n => n.classList.remove('e-crit'));
+}
+$('#bSim').onclick = () => {
+  if (inc) return clearInc();
+  const pool = Object.entries(reg).filter(([, i]) => ['host', 'vm', 'nas', 'ups'].includes(i.t));
+  if (!pool.length) return;
+  const [id, info] = pool[Math.floor(Math.random() * pool.length)];
+  inc = id; $('#bSim').classList.add('btn--crit');
+  svg.querySelector(`[data-id="${id}"]`).classList.add('inc');
+  svg.querySelectorAll('.lft, #eb-' + info.block).forEach(n => n.classList.add('e-crit'));
+  const s = $('#sim');
+  s.innerHTML = `<span class="badge badge--crit">Simulado</span><span><b>${esc(info.a.n)}</b> (${TYPE_ES[info.t]} · ${esc(cur.name)}) dejó de responder</span>
+    <ol class="steps"><li>1 · Detección</li><li>2 · Ticket en Odoo (antes de resolver)</li><li>3 · Técnico por defecto asignado</li><li>4 · Si no puede: escala en el mismo ticket</li></ol>
+    <button class="btn" id="bClose">Cerrar simulación</button>`;
+  s.classList.add('show'); $('#bClose').onclick = () => clearInc();
+  pick(id);
+};
+
+/* ───────── routing por hash ───────── */
+function route() {
+  const name = decodeURIComponent(location.hash.slice(1));
+  const c = C.find(c => c.name === name);
+  c ? renderClient(c) : renderGlobal();
+  if (paused) svg.pauseAnimations();
+}
+window.addEventListener('hashchange', route);
+
+/* ───────── init ───────── */
+$('#pvStats').textContent = `${C.length} clientes activos · ${C.reduce((n, c) => n + c.a.length, 0)} assets`;
+buildList();
+route();
+</script>
+</body>
+</html>
