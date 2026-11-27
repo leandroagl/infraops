@@ -61,6 +61,21 @@ describe('OdooDashboardService', () => {
     svc = module.get(OdooDashboardService);
   });
 
+  it('cuenta las cerradas hoy por close_date y no por write_date', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+    rpc.callKw.mockImplementation(async (model, method, args) => baseMockDispatch(model, method, args));
+
+    await svc.getTicketStats();
+
+    const closedCall = rpc.callKw.mock.calls.find(([model, method, args]) =>
+      model === 'helpdesk.ticket' && method === 'search_count'
+      && JSON.stringify(args).includes('"stage_id","in",[100]'));
+    expect(closedCall).toBeDefined();
+    const domain = JSON.stringify(closedCall![2]);
+    expect(domain).toContain('"close_date",">="');
+    expect(domain).not.toContain('write_date');
+  });
+
   it('returns zeros and null satisfaction when no tickets exist', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
     rpc.callKw.mockImplementation(async (model, method, args) => baseMockDispatch(model, method, args));
