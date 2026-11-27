@@ -32,6 +32,8 @@ export interface OdooTicketStats {
     name: string;
     initials: string;
     count: number;
+    firstResponseTickets: number[];
+    resolutionTickets: number[];
   }>;
 }
 
@@ -121,25 +123,9 @@ export class OdooDashboardService {
       hoursOverdue: Math.max(0, Math.round((Date.now() - new Date(t.sla_deadline).getTime()) / 3_600_000)),
     }));
 
-    const techMap = new Map<number, { name: string; count: number }>();
-    for (const t of overdueOpenRaw) {
-      if (!Array.isArray(t.user_id)) continue;
-      const [uid, uname] = t.user_id;
-      const existing = techMap.get(uid);
-      if (existing) {
-        existing.count++;
-      } else {
-        techMap.set(uid, { name: uname, count: 1 });
-      }
-    }
-    const overdueByTechnician = Array.from(techMap.entries())
-      .map(([userId, { name, count }]) => ({
-        userId,
-        name,
-        initials: this.toInitials(name),
-        count,
-      }))
-      .sort((a, b) => b.count - a.count);
+    const overdueByTechnician = await this.buildOverdueByTechnician(
+      overdueOpenRaw, firstResponseSlaIds, resolutionSlaIds, nowStr,
+    );
 
     return {
       createdToday,
@@ -151,6 +137,68 @@ export class OdooDashboardService {
       unassignedOverdue,
       overdueByTechnician,
     };
+  }
+
+  private async buildOverdueByTechnician(
+    tickets: Array<{ id: number; user_id: [number, string] }>,
+    firstResponseSlaIds: number[],
+    resolutionSlaIds: number[],
+    nowStr: string,
+  ): Promise<OdooTicketStats['overdueByTechnician']> {
+    const assigned = tickets.filter(t => Array.isArray(t.user_id));
+    if (assigned.length === 0) return [];
+
+    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
+    const statuses = allSlaIds.length > 0
+      ? await this.systemRpc.callKw<Array<{ ticket_id: [number, string]; sla_id: [number, string] }>>(
+          'helpdesk.sla.status', 'search_read',
+          [[
+            ['ticket_id', 'in', assigned.map(t => t.id)],
+            ['sla_id', 'in', allSlaIds],
+            ['reached_datetime', '=', false],
+            ['deadline', '<', nowStr],
+          ]],
+          { fields: ['ticket_id', 'sla_id'] })
+      : [];
+
+    const firstResponse = new Set<number>();
+    const resolution = new Set<number>();
+    for (const st of statuses) {
+      if (!Array.isArray(st.ticket_id) || !Array.isArray(st.sla_id)) continue;
+      const [ticketId] = st.ticket_id;
+      const [slaId] = st.sla_id;
+      if (firstResponseSlaIds.includes(slaId)) firstResponse.add(ticketId);
+      else if (resolutionSlaIds.includes(slaId)) resolution.add(ticketId);
+    }
+
+    const techMap = new Map<number, {
+      name: string; tickets: Set<number>; firstResponseTickets: number[]; resolutionTickets: number[];
+    }>();
+    for (const t of assigned) {
+      const inFr = firstResponse.has(t.id);
+      const inRes = resolution.has(t.id);
+      if (!inFr && !inRes) continue;
+      const [uid, uname] = t.user_id;
+      let entry = techMap.get(uid);
+      if (!entry) {
+        entry = { name: uname, tickets: new Set(), firstResponseTickets: [], resolutionTickets: [] };
+        techMap.set(uid, entry);
+      }
+      entry.tickets.add(t.id);
+      if (inFr) entry.firstResponseTickets.push(t.id);
+      if (inRes) entry.resolutionTickets.push(t.id);
+    }
+
+    return Array.from(techMap.entries())
+      .map(([userId, e]) => ({
+        userId,
+        name: e.name,
+        initials: this.toInitials(e.name),
+        count: e.tickets.size,
+        firstResponseTickets: e.firstResponseTickets.sort((a, b) => a - b),
+        resolutionTickets: e.resolutionTickets.sort((a, b) => a - b),
+      }))
+      .sort((a, b) => b.count - a.count);
   }
 
   private resolveTeamIds(cfg: { helpdeskTeamId: number; supportHelpdeskTeamId: number | null }): number[] {

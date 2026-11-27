@@ -24,7 +24,7 @@ const mockTicketStats: OdooTicketStats = {
     prevMonthAvg: 3.9,
   },
   unassignedOverdue: [{ odooId: 100, name: 'Ticket X', clientName: 'Cliente A', hoursOverdue: 5 }],
-  overdueByTechnician: [{ userId: 1, name: 'Valen', initials: 'V', count: 4 }],
+  overdueByTechnician: [{ userId: 1, name: 'Valen', initials: 'V', count: 4, firstResponseTickets: [501, 502], resolutionTickets: [501, 503, 504] }],
 };
 
 const mockHours = [
@@ -128,5 +128,11 @@ describe('DashboardService', () => {
     expect(result.slaFirstResponse.onTime).toBe(46);
     expect(result.slaResolution.compliancePct).toBe(85);
     expect(result.slaResolution.closedOverdue).toBe(6);
+  });
+
+  it('maps overdueByTechnician with ticket ids split by SLA type', async () => {
+    const result = await svc.getStats();
+    expect(result.overdueByTechnician[0].firstResponseTickets).toEqual([501, 502]);
+    expect(result.overdueByTechnician[0].resolutionTickets).toEqual([501, 503, 504]);
   });
 });
