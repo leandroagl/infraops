@@ -81,8 +81,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return `hace ${mins} min`;
   }
 
+  readonly maxVisibleTickets = 5;
+
   getMaxOverdueCount(): number {
-    return this.stats?.overdueByTechnician[0]?.count ?? 1;
+    const counts = (this.stats?.overdueByTechnician ?? [])
+      .flatMap(t => [t.firstResponseTickets.length, t.resolutionTickets.length]);
+    return Math.max(1, ...counts);
+  }
+
+  visibleTickets(ids: number[]): number[] {
+    return ids.slice(0, this.maxVisibleTickets);
+  }
+
+  hiddenTicketsCount(ids: number[]): number {
+    return Math.max(0, ids.length - this.maxVisibleTickets);
   }
 
   getCurrentMonthLabel(): string {

@@ -43,6 +43,8 @@ export interface DashboardStats {
     name: string;
     initials: string;
     count: number;
+    firstResponseTickets: number[];
+    resolutionTickets: number[];
   }>;
   refreshedAt: string;
 }

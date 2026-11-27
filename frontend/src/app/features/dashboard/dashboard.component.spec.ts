@@ -86,4 +86,53 @@ describe('DashboardComponent', () => {
     component.loadStats();
     expect(sub1.unsubscribe).toHaveBeenCalledTimes(1);
   });
+  describe('overdue by technician', () => {
+    const tech = {
+      userId: 1, name: 'Valen Perez', initials: 'VP', count: 8,
+      firstResponseTickets: [501, 502],
+      resolutionTickets: [501, 503, 504, 505, 506, 507, 508],
+    };
+
+    beforeEach(() => {
+      component.stats = { ...mockStats, overdueByTechnician: [tech] };
+      fixture.detectChanges();
+    });
+
+    it('renders one first-response and one resolution line per technician', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.tech-row').length).toBe(1);
+      expect(el.querySelectorAll('.tech-sla--first').length).toBe(1);
+      expect(el.querySelectorAll('.tech-sla--resolution').length).toBe(1);
+    });
+
+    it('shows the ticket ids as plain text without links', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      const ids = Array.from(el.querySelectorAll('.tech-sla--first .ticket-id')).map(e => e.textContent?.trim());
+      expect(ids).toEqual(['#501', '#502']);
+      expect(el.querySelectorAll('.tech-row a, .tech-row button').length).toBe(0);
+    });
+
+    it('caps visible ids at 5 and shows a +N indicator for the rest', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelectorAll('.tech-sla--resolution .ticket-id').length).toBe(5);
+      expect(el.querySelector('.tech-sla--resolution .ticket-more')?.textContent?.trim()).toBe('+2');
+      expect(el.querySelector('.tech-sla--first .ticket-more')).toBeNull();
+    });
+
+    it('shows the count of each SLA type', () => {
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('.tech-sla--first .tech-count')?.textContent?.trim()).toBe('2');
+      expect(el.querySelector('.tech-sla--resolution .tech-count')?.textContent?.trim()).toBe('7');
+    });
+
+    it('visibleTickets / hiddenTicketsCount respect the limit', () => {
+      expect(component.visibleTickets([1, 2, 3, 4, 5, 6, 7])).toEqual([1, 2, 3, 4, 5]);
+      expect(component.hiddenTicketsCount([1, 2, 3, 4, 5, 6, 7])).toBe(2);
+      expect(component.hiddenTicketsCount([1, 2])).toBe(0);
+    });
+
+    it('getMaxOverdueCount is the largest single SLA-type count across technicians', () => {
+      expect(component.getMaxOverdueCount()).toBe(7);
+    });
+  });
 });

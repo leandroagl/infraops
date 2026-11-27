@@ -49,6 +49,8 @@ export class DashboardStatsDto {
     name: string;
     initials: string;
     count: number;
+    firstResponseTickets: number[];
+    resolutionTickets: number[];
   }>;
 
   refreshedAt: string;

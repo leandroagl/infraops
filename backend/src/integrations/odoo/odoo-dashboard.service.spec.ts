@@ -295,4 +295,34 @@ describe('OdooDashboardService', () => {
     expect(fiveStars?.count).toBe(2);
     expect(fiveStars?.pct).toBe(40);
   });
+  it('splits open overdue tickets per technician by SLA type (first response vs resolution)', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
+      if (model === 'helpdesk.ticket' && method === 'search_read' && domainStr.includes('"sla_deadline"') && domainStr.includes('"!=",false')) {
+        return [
+          { id: 501, user_id: [1, 'Valen Perez'] },
+          { id: 502, user_id: [1, 'Valen Perez'] },
+          { id: 503, user_id: [2, 'Enzo Gomez'] },
+        ];
+      }
+      if (model === 'helpdesk.sla.status' && domainStr.includes('"reached_datetime","=",false')) {
+        return [
+          { ticket_id: [501, 'T1'], sla_id: [11, 'FR'] },   // 1ª respuesta
+          { ticket_id: [501, 'T1'], sla_id: [22, 'Res'] },  // misma ticket, también resolución
+          { ticket_id: [502, 'T2'], sla_id: [22, 'Res'] },
+          { ticket_id: [503, 'T3'], sla_id: [11, 'FR'] },
+        ];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    const result = await svc.getTicketStats();
+
+    expect(result.overdueByTechnician).toEqual([
+      { userId: 1, name: 'Valen Perez', initials: 'VP', count: 2, firstResponseTickets: [501], resolutionTickets: [501, 502] },
+      { userId: 2, name: 'Enzo Gomez', initials: 'EG', count: 1, firstResponseTickets: [503], resolutionTickets: [] },
+    ]);
+  });
 });

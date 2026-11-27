@@ -195,17 +195,23 @@
 
 /* ── Vencidas por técnico ─────────────────── */
 .tech-list    { display: flex; flex-direction: column; gap: 8px; flex: 1; overflow: hidden; }
-.tech-row     { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tech-row     { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .tech-avatar  { width: 28px; height: 28px; border-radius: 50%; background: var(--elevated); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--tx-md); flex-shrink: 0; font-family: var(--font-mono); }
-.tech-name    { font-size: 13px; color: var(--tx-hi); flex: 0 0 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tech-bar-wrap{ flex: 1; min-width: 0; }
+.tech-name    { font-size: 13px; color: var(--tx-hi); flex: 0 0 80px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tech-bar-wrap{ flex: 0 0 72px; min-width: 0; }
 .tech-bar-track { height: 8px; background: var(--elevated); border-radius: 4px; overflow: hidden; }
 .tech-bar-fill  { height: 100%; border-radius: 4px; }
-.tech-count   { font-size: 13px; font-weight: 600; font-family: var(--font-mono); flex-shrink: 0; width: 28px; text-align: right;
+.tech-count   { font-size: 13px; font-weight: 600; font-family: var(--font-mono); flex-shrink: 0; width: 22px; text-align: right;
   &.ok   { color: var(--ok); }
   &.warn { color: var(--warn); }
   &.crit { color: var(--crit); }
 }
+.tech-slas    { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tech-sla     { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; }
+.tech-sla-label { flex: 0 0 62px; font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--tx-lo); }
+.ticket-ids   { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.ticket-id    { font-size: 11px; font-family: var(--font-mono); color: var(--tx-hi); background: var(--elevated); border: 1px solid var(--border-lo); border-radius: var(--radius-sm); padding: 1px 6px; }
+.ticket-more  { font-size: 11px; font-family: var(--font-mono); color: var(--tx-md); padding: 1px 2px; }
 .tech-empty { padding: 12px 0; font-size: 12px; }
 
 /* ── Semantic color helpers ───────────────── */
