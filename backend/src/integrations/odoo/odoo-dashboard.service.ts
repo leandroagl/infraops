@@ -74,7 +74,7 @@ export class OdooDashboardService {
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['create_date', '>=', start], ['create_date', '<=', end]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
-        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['write_date', '>=', start]]], {}),
+        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', start]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['user_id', '=', false], ['stage_id', 'not in', excludedFromOpen]]], {}),
     ]);
