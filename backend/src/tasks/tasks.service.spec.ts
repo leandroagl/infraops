@@ -9,6 +9,7 @@ import { In } from 'typeorm';
 import { Client } from '../clients/client.entity';
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
+import { InfradocSoftwareService, SecurityLicense } from '../integrations/infradoc/infradoc-software.service';
 import { ClientInfrastructureDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
 import { TaskConfigService } from '../task-config/task-config.service';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
@@ -42,6 +43,7 @@ describe('TasksService', () => {
     assignTechnicianToTicket: jest.Mock;
   };
   let infrastructureService: { getClientInfrastructure: jest.Mock };
+  let infradocSoftwareService: { getSecurityLicenses: jest.Mock };
   let taskConfigService: { findOne: jest.Mock };
 
   const emptyInfra: ClientInfrastructureDto = {
@@ -120,6 +122,7 @@ describe('TasksService', () => {
       assignTechnicianToTicket: jest.fn().mockResolvedValue(undefined),
     };
     infrastructureService = { getClientInfrastructure: jest.fn() };
+    infradocSoftwareService = { getSecurityLicenses: jest.fn() };
     taskConfigService = {
       findOne: jest.fn().mockResolvedValue({ odooTagIds: [1] }),
     };
@@ -133,6 +136,7 @@ describe('TasksService', () => {
         { provide: getRepositoryToken(MaintenanceLog), useValue: logRepository },
         { provide: OdooService,                        useValue: odooService },
         { provide: InfrastructureService,              useValue: infrastructureService },
+        { provide: InfradocSoftwareService,            useValue: infradocSoftwareService },
         { provide: TaskConfigService,                  useValue: taskConfigService },
       ],
     }).compile();
@@ -514,6 +518,81 @@ describe('TasksService', () => {
 
       await expect(service.create(createDto)).rejects.toThrow(ServiceUnavailableException);
       expect(odooService.createTicket).not.toHaveBeenCalled();
+    });
+
+    describe('AV_CONTROL', () => {
+      const kaspersky: SecurityLicense = {
+        infradocSoftwareId: 7,
+        productName: 'Kaspersky Endpoint Security Cloud',
+        version: null,
+        licenseType: 'Device',
+        seats: 25,
+        expiresAt: '2027-03-15',
+      };
+      const avTask = { ...mockTask, type: TaskType.AV_CONTROL, odooTicketId: 42 };
+
+      beforeEach(() => {
+        clientRepository.findOne.mockResolvedValue(mockClient);
+        technicianRepository.findOne.mockResolvedValue(mockTechnician);
+      });
+
+      it('crea la tarea si el cliente tiene licencias de seguridad en InfraDoc', async () => {
+        infradocSoftwareService.getSecurityLicenses.mockResolvedValue([kaspersky]);
+        odooService.createTicket.mockResolvedValue(42);
+        taskRepository.create.mockReturnValue(avTask);
+        taskRepository.save.mockResolvedValue(avTask);
+        taskRepository.findOne.mockResolvedValue(avTask);
+
+        await service.create({ ...createDto, type: TaskType.AV_CONTROL });
+
+        expect(infradocSoftwareService.getSecurityLicenses).toHaveBeenCalledWith(10);
+        expect(odooService.createTicket).toHaveBeenCalledWith('client-1', 'tech-1', TaskType.AV_CONTROL);
+        expect(taskRepository.save).toHaveBeenCalled();
+      });
+
+      it('no consulta los assets de InfraDoc', async () => {
+        infradocSoftwareService.getSecurityLicenses.mockResolvedValue([kaspersky]);
+        odooService.createTicket.mockResolvedValue(42);
+        taskRepository.create.mockReturnValue(avTask);
+        taskRepository.save.mockResolvedValue(avTask);
+        taskRepository.findOne.mockResolvedValue(avTask);
+
+        await service.create({ ...createDto, type: TaskType.AV_CONTROL });
+
+        expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
+      });
+
+      it('lanza BadRequestException si el cliente no tiene licencias de seguridad', async () => {
+        infradocSoftwareService.getSecurityLicenses.mockResolvedValue([]);
+
+        await expect(
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+        ).rejects.toThrow(
+          new BadRequestException('El cliente no tiene licencias de antivirus (Security Software) en InfraDoc'),
+        );
+        expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
+
+      it('lanza BadRequestException sin consultar InfraDoc si el cliente no está vinculado a InfraDoc', async () => {
+        clientRepository.findOne.mockResolvedValue({ ...mockClient, infradocId: null });
+
+        await expect(
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+        ).rejects.toThrow(BadRequestException);
+        expect(infradocSoftwareService.getSecurityLicenses).not.toHaveBeenCalled();
+        expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
+
+      it('propaga ServiceUnavailableException si InfraDoc no responde', async () => {
+        infradocSoftwareService.getSecurityLicenses.mockRejectedValue(
+          new ServiceUnavailableException('InfraDoc no disponible'),
+        );
+
+        await expect(
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+        ).rejects.toThrow(ServiceUnavailableException);
+        expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
     });
 
     it('lanza BadRequestException si el tipo de tarea no tiene tags de Odoo configurados', async () => {

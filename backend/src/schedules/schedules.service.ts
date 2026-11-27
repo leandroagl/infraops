@@ -59,6 +59,7 @@ const V1_TASK_TYPES: TaskType[] = [
   TaskType.QNAP_MAINTENANCE,
   TaskType.VEEAM_BACKUP,
   TaskType.ROUTER_MAINTENANCE,
+  TaskType.AV_CONTROL,
 ];
 
 const NON_CYCLICAL_TASK_TYPES: TaskType[] = [TaskType.EXPIRATION_CONTROL];
