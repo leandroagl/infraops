@@ -112,6 +112,10 @@ Los snapshots (`productName`, `seats`, `licenseType`) son el valor que vio el t�
 registrar el control: forman parte del registro histórico del control, no son un caché de
 inventario. La tarea siempre se abre leyendo InfraDoc en vivo.
 
+**Validación:** igual que el resto de los tipos, el DTO del log solo exige que `payload` sea un
+objeto: no hay validación estructural por tipo en el backend. Las señales de desvío ignoran los
+conteos ausentes o inválidos (no numéricos, negativos) en lugar de fallar.
+
 ## Desvíos (mismo patrón que QNAP / Veeam / Windows)
 
 Señales nuevas en `deviation-signals.registry.ts` para `TaskType.AV_CONTROL`. Las reglas
@@ -152,7 +156,7 @@ Igual que el resto de los mantenimientos:
 
 1. Backend: lectura de licencias de seguridad por cliente desde InfraDoc (servicio + spec).
 2. Backend: `INFRA_REQUIREMENTS` / mensaje para `AV_CONTROL` + inclusión en `V1_TASK_TYPES`.
-3. Backend: `AvControlPayload` en `log-item.interface.ts` + validación del DTO del log.
+3. Backend: `AvControlPayload` en `log-item.interface.ts` (sin validación por tipo, como el resto).
 4. Backend: señales de desvío `AV_CONTROL` + specs.
 5. Backend: endpoint para que el drawer traiga las licencias del cliente.
 6. Frontend: modelo del payload + formulario AV en el drawer (sacar de `isUnsupported`).

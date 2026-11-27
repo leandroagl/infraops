@@ -168,6 +168,31 @@ export interface VeeamBackupPayload {
   notes: string | null;
 }
 
+// Una entrada por licencia de seguridad (Security Software) del cliente en InfraDoc.
+// productName / licenseType / seats son el valor que vio el técnico al registrar:
+// historial del control, no caché de inventario. Los conteos los carga el técnico
+// desde la consola del antivirus; null = no cargado.
+export interface AvLicenseEntry {
+  infradocSoftwareId: number;
+  productName: string;
+  licenseType: string | null;
+  seats: number | null;
+  devicesInConsole: number | null;
+  offlineDevices: number | null;
+  offlineHostnames: string | null;
+  decommissionedRemoved: number | null;
+  outdatedDevices: number | null;
+  autoResolvedDetections: number | null;
+  activeDetections: number | null;
+  activeDetectionsDetail: string | null;
+}
+
+export interface AvControlPayload {
+  type: 'AV_CONTROL';
+  licenses: AvLicenseEntry[];
+  notes?: string;
+}
+
 export interface ExpirationControlPayload {
   type: 'EXPIRATION_CONTROL';
   notes?: string;
@@ -180,4 +205,5 @@ export type MaintenancePayload =
   | TerminalPayload
   | QnapPayload
   | VeeamBackupPayload
+  | AvControlPayload
   | ExpirationControlPayload;
