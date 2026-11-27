@@ -6,6 +6,7 @@ import {
   RawInfradocAsset,
 } from './infradoc-assets.service';
 import { InfrastructureService } from './infrastructure.service';
+import { InfradocSoftwareService, SecurityLicense } from './infradoc-software.service';
 import { TaskConfigService } from '../../task-config/task-config.service';
 import { TaskType } from '../../tasks/task-type.enum';
 
@@ -20,6 +21,7 @@ describe('InfrastructureService', () => {
     getAssetInterfaces: jest.Mock;
   };
   let taskConfigService: { findOne: jest.Mock };
+  let infradocSoftwareService: { getSecurityLicenses: jest.Mock };
 
   const makeAsset = (
     override: Partial<RawInfradocAsset> = {},
@@ -68,6 +70,7 @@ describe('InfrastructureService', () => {
         .fn()
         .mockResolvedValue({ ondraOwnedHosts: [] }),
     };
+    infradocSoftwareService = { getSecurityLicenses: jest.fn().mockResolvedValue([]) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -75,10 +78,46 @@ describe('InfrastructureService', () => {
         { provide: ClientsService, useValue: clientsService },
         { provide: InfradocAssetsService, useValue: infradocAssetsService },
         { provide: TaskConfigService, useValue: taskConfigService },
+        { provide: InfradocSoftwareService, useValue: infradocSoftwareService },
       ],
     }).compile();
 
     service = module.get<InfrastructureService>(InfrastructureService);
+  });
+
+  describe('getSecurityLicenses', () => {
+    const license: SecurityLicense = {
+      infradocSoftwareId: 7,
+      productName: 'Kaspersky Endpoint Security Cloud',
+      version: null,
+      licenseType: 'Device',
+      seats: 25,
+      expiresAt: '2027-03-15',
+    };
+
+    it('devuelve las licencias de seguridad del cliente leídas de InfraDoc', async () => {
+      infradocSoftwareService.getSecurityLicenses.mockResolvedValue([license]);
+
+      const result = await service.getSecurityLicenses('client-uuid');
+
+      expect(clientsService.findClientMeta).toHaveBeenCalledWith('client-uuid');
+      expect(infradocSoftwareService.getSecurityLicenses).toHaveBeenCalledWith(42);
+      expect(result).toEqual([license]);
+    });
+
+    it('lanza NotFoundException si el cliente no existe en InfraOps', async () => {
+      clientsService.findClientMeta.mockResolvedValue(null);
+
+      await expect(service.getSecurityLicenses('uuid-no-existe')).rejects.toThrow(NotFoundException);
+      expect(infradocSoftwareService.getSecurityLicenses).not.toHaveBeenCalled();
+    });
+
+    it('devuelve [] sin consultar InfraDoc si el cliente no está vinculado a InfraDoc', async () => {
+      clientsService.findClientMeta.mockResolvedValue({ isInternal: true, infradocId: null });
+
+      await expect(service.getSecurityLicenses('client-uuid')).resolves.toEqual([]);
+      expect(infradocSoftwareService.getSecurityLicenses).not.toHaveBeenCalled();
+    });
   });
 
   it('lanza NotFoundException si el cliente no existe en InfraOps', async () => {
