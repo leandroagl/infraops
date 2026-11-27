@@ -238,15 +238,29 @@
           <div class="tech-row" *ngFor="let t of stats.overdueByTechnician">
             <div class="tech-avatar">{{ t.initials }}</div>
             <span class="tech-name">{{ t.name }}</span>
-            <div class="tech-bar-wrap">
-              <div class="tech-bar-track">
-                <div class="tech-bar-fill"
-                     [style.width.%]="getMaxOverdueCount() > 0 ? (t.count / getMaxOverdueCount() * 100) : 0"
-                     [ngStyle]="{'background': 'var(--' + getOverdueCountColor(t.count) + ')'}">
+            <div class="tech-slas">
+              <ng-container *ngFor="let sla of [
+                  { key: 'first', label: '1ª resp.', ids: t.firstResponseTickets },
+                  { key: 'resolution', label: 'Resolución', ids: t.resolutionTickets }
+                ]">
+                <div class="tech-sla" [ngClass]="'tech-sla--' + sla.key">
+                  <span class="tech-sla-label">{{ sla.label }}</span>
+                  <div class="tech-bar-wrap">
+                    <div class="tech-bar-track">
+                      <div class="tech-bar-fill"
+                           [style.width.%]="getMaxOverdueCount() > 0 ? (sla.ids.length / getMaxOverdueCount() * 100) : 0"
+                           [ngStyle]="{'background': 'var(--' + getOverdueCountColor(sla.ids.length) + ')'}">
+                      </div>
+                    </div>
+                  </div>
+                  <span class="tech-count" [ngClass]="getOverdueCountColor(sla.ids.length)">{{ sla.ids.length }}</span>
+                  <div class="ticket-ids">
+                    <span class="ticket-id" *ngFor="let id of visibleTickets(sla.ids)">#{{ id }}</span>
+                    <span class="ticket-more" *ngIf="hiddenTicketsCount(sla.ids) > 0">+{{ hiddenTicketsCount(sla.ids) }}</span>
+                  </div>
                 </div>
-              </div>
+              </ng-container>
             </div>
-            <span class="tech-count" [ngClass]="getOverdueCountColor(t.count)">{{ t.count }}</span>
           </div>
           <div class="tech-empty" *ngIf="stats.overdueByTechnician.length === 0">
             <span class="ok">Sin vencidos por técnico</span>
