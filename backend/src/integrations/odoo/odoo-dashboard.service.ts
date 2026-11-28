@@ -74,7 +74,7 @@ export class OdooDashboardService {
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['create_date', '>=', start], ['create_date', '<=', end]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
-        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', start]]], {}),
+        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', start], ['close_date', '<=', end]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['user_id', '=', false], ['stage_id', 'not in', excludedFromOpen]]], {}),
     ]);
@@ -86,11 +86,11 @@ export class OdooDashboardService {
     ] = await Promise.all([
       this.systemRpc.callKw<Array<{ rating: number }>>(
         'rating.rating', 'search_read',
-        [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]],
+        [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]],
         { fields: ['rating'] }),
       this.systemRpc.callKw<Array<{ rating: number }>>(
         'rating.rating', 'search_read',
-        [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['create_date', '>=', prevMonthStart], ['create_date', '<', monthStart]]],
+        [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', prevMonthStart], ['create_date', '<', monthStart]]],
         { fields: ['rating'] }),
       this.systemRpc.callKw<Array<{ id: number; name: string; partner_id: [number, string] | false; sla_deadline: string }>>(
         'helpdesk.ticket', 'search_read',
@@ -103,13 +103,13 @@ export class OdooDashboardService {
       firstResponseSlaIds.length > 0
         ? this.systemRpc.callKw<Array<{ deadline: string | false; reached_datetime: string | false }>>(
             'helpdesk.sla.status', 'search_read',
-            [[['sla_id', 'in', firstResponseSlaIds], ['ticket_id.create_date', '>=', monthStart]]],
+            [[['sla_id', 'in', firstResponseSlaIds], ['ticket_id.create_date', '>=', monthStart], ['ticket_id.active', '=', true]]],
             { fields: ['deadline', 'reached_datetime'] })
         : Promise.resolve([]),
       resolutionSlaIds.length > 0
         ? this.systemRpc.callKw<Array<{ deadline: string | false; reached_datetime: string | false }>>(
             'helpdesk.sla.status', 'search_read',
-            [[['sla_id', 'in', resolutionSlaIds], ['ticket_id.create_date', '>=', monthStart]]],
+            [[['sla_id', 'in', resolutionSlaIds], ['ticket_id.create_date', '>=', monthStart], ['ticket_id.active', '=', true]]],
             { fields: ['deadline', 'reached_datetime'] })
         : Promise.resolve([]),
     ]);
@@ -120,7 +120,7 @@ export class OdooDashboardService {
       odooId: t.id,
       name: t.name,
       clientName: Array.isArray(t.partner_id) ? t.partner_id[1] : '',
-      hoursOverdue: Math.max(0, Math.round((Date.now() - new Date(t.sla_deadline).getTime()) / 3_600_000)),
+      hoursOverdue: Math.max(0, Math.round((Date.now() - new Date(t.sla_deadline.replace(' ', 'T') + 'Z').getTime()) / 3_600_000)),
     }));
 
     const overdueByTechnician = await this.buildOverdueByTechnician(
@@ -242,18 +242,27 @@ export class OdooDashboardService {
     policies: Array<{ id: number; stageId: number }>,
     stageSequences: Map<number, number>,
   ): { firstResponseSlaIds: number[]; resolutionSlaIds: number[] } {
-    if (policies.length === 0) return { firstResponseSlaIds: [], resolutionSlaIds: [] };
+    if (policies.length === 0 || stageSequences.size === 0) {
+      if (policies.length > 0) {
+        this.logger.warn('classifySlaIds: stageSequences vacío, no se pueden clasificar las políticas SLA');
+      }
+      return { firstResponseSlaIds: [], resolutionSlaIds: [] };
+    }
 
-    const minSeq = Math.min(
-      ...policies.map(p => stageSequences.get(p.stageId) ?? Number.MAX_SAFE_INTEGER),
-    );
+    const knownSeqs = policies.map(p => stageSequences.get(p.stageId)).filter((s): s is number => s !== undefined);
+    if (knownSeqs.length === 0) {
+      this.logger.warn('classifySlaIds: ningún stage de las políticas SLA tiene sequence conocida');
+      return { firstResponseSlaIds: [], resolutionSlaIds: [] };
+    }
 
+    const minSeq = Math.min(...knownSeqs);
     const firstResponseSlaIds: number[] = [];
     const resolutionSlaIds: number[] = [];
     for (const p of policies) {
-      if ((stageSequences.get(p.stageId) ?? Number.MAX_SAFE_INTEGER) === minSeq) {
+      const seq = stageSequences.get(p.stageId);
+      if (seq === minSeq) {
         firstResponseSlaIds.push(p.id);
-      } else {
+      } else if (seq !== undefined) {
         resolutionSlaIds.push(p.id);
       }
     }

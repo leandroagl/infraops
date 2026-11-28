@@ -340,4 +340,93 @@ describe('OdooDashboardService', () => {
       { userId: 2, name: 'Enzo Gomez', initials: 'EG', count: 1, firstResponseTickets: [503], resolutionTickets: [] },
     ]);
   });
+
+  it('closedToday usa close_date con cota superior para no contar tickets cerrados en fechas futuras', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    const capturedDomains: unknown[][] = [];
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.ticket' && method === 'search_count') {
+        capturedDomains.push((args as unknown[][])[0]);
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const closedDomain = capturedDomains.find(d => JSON.stringify(d).includes('"close_date"'));
+    expect(closedDomain).toBeDefined();
+    const s = JSON.stringify(closedDomain);
+    expect(s).toContain('"close_date",">="');
+    expect(s).toContain('"close_date","<="');
+  });
+
+  it('excluye ratings con valor 0.0 (sin calificar) de las métricas de satisfacción', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    const capturedRatingDomains: unknown[][] = [];
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'rating.rating') capturedRatingDomains.push((args as unknown[][])[0]);
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    expect(capturedRatingDomains.length).toBeGreaterThanOrEqual(2);
+    for (const domain of capturedRatingDomains) {
+      const s = JSON.stringify(domain);
+      expect(s).toContain('"rating",">",0');
+    }
+  });
+
+  it('cuando stageSequences falla, ambas métricas SLA devuelven defaults en lugar de clasificar incorrectamente', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
+      if (model === 'helpdesk.stage') {
+        if (domainStr.includes('"fold"')) return [];
+        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
+        throw new Error('helpdesk.stage sequences unavailable');
+      }
+      if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
+      if (model === 'helpdesk.sla.status' && method === 'search_read') {
+        // Con el bug actual estos datos irían todos a firstResponse silenciosamente
+        return [{ deadline: '2026-11-01 10:00:00', reached_datetime: '2026-11-01 11:00:00' }];
+      }
+      if (method === 'search_count') return 0;
+      return [];
+    });
+
+    const result = await svc.getTicketStats();
+
+    // Si no se puede clasificar (stageSequences vacío) → ambas métricas deben ser defaults
+    expect(result.slaFirstResponse.onTime + result.slaFirstResponse.closedOverdue).toBe(0);
+    expect(result.slaResolution.onTime + result.slaResolution.closedOverdue).toBe(0);
+  });
+
+  it('excluye registros de helpdesk.sla.status de tickets archivados en las métricas mensuales', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    const capturedSlaStatusDomains: unknown[][] = [];
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.sla.status' && method === 'search_read') {
+        capturedSlaStatusDomains.push((args as unknown[][])[0]);
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    // Ambos queries mensuales de sla.status deben filtrar ticket_id.active = true
+    const monthlyDomains = capturedSlaStatusDomains.filter(d =>
+      JSON.stringify(d).includes('"ticket_id.create_date"'),
+    );
+    expect(monthlyDomains.length).toBeGreaterThanOrEqual(1);
+    for (const domain of monthlyDomains) {
+      const domainStr = JSON.stringify(domain);
+      expect(domainStr).toContain('"ticket_id.active"');
+      expect(domainStr).toContain('true');
+    }
+  });
 });
