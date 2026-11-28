@@ -1269,7 +1269,7 @@ describe('OdooService', () => {
       const result = await service.getClientSubscriptionHours();
 
       expect(result).toEqual([
-        { clientId: 'client-1', contracted: 20, delivered: 8, available: 12 },
+        { clientId: 'client-1', clientName: 'ACME Corp', contracted: 20, delivered: 8, available: 12 },
       ]);
     });
 
@@ -1319,7 +1319,7 @@ describe('OdooService', () => {
         where: { clientId: expect.anything(), year: 2026, month: 8 },
       });
       expect(result).toEqual([
-        { clientId: 'c1', contracted: 20, delivered: 8, available: 12 },
+        { clientId: 'c1', clientName: 'ACME Corp', contracted: 20, delivered: 8, available: 12 },
       ]);
     });
 
@@ -1335,7 +1335,7 @@ describe('OdooService', () => {
 
       expect(odooRpc.callKw).not.toHaveBeenCalled();
       expect(result).toEqual([
-        { clientId: 'c1', contracted: 0, delivered: 0, available: 0 },
+        { clientId: 'c1', clientName: 'ACME Corp', contracted: 0, delivered: 0, available: 0 },
       ]);
     });
 
@@ -1356,7 +1356,7 @@ describe('OdooService', () => {
       // Solo 2 llamadas: no debe consultar account.analytic.line para el mes abierto
       expect(odooRpc.callKw).toHaveBeenCalledTimes(2);
       expect(result).toEqual([
-        { clientId: 'c1', contracted: 20, delivered: 8, available: 12 },
+        { clientId: 'c1', clientName: 'ACME Corp', contracted: 20, delivered: 8, available: 12 },
       ]);
     });
 
@@ -1375,7 +1375,7 @@ describe('OdooService', () => {
       // Solo 2 llamadas a callKw (no hay tercera para account.analytic.line)
       expect(odooRpc.callKw).toHaveBeenCalledTimes(2);
       expect(result).toEqual([
-        { clientId: 'c1', contracted: 20, delivered: 8, available: 12 },
+        { clientId: 'c1', clientName: 'ACME Corp', contracted: 20, delivered: 8, available: 12 },
       ]);
     });
   });

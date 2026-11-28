@@ -348,7 +348,7 @@ export class OdooService {
   ): Promise<ClientSubscriptionHoursDto[]> {
     const clients = await this.clientRepo.find({
       where: { isActive: true, odooPartnerId: Not(IsNull()) },
-      select: { id: true, odooPartnerId: true },
+      select: { id: true, odooPartnerId: true, name: true },
     });
 
     if (clients.length === 0) return [];
@@ -364,15 +364,16 @@ export class OdooService {
     const contractedMap = new Map(contracted.map((h) => [h.partnerId, h.contracted]));
     const deliveredMap  = new Map(contracted.map((h) => [h.partnerId, h.delivered]));
 
-    const partnerToClientId = new Map(clients.map((c) => [c.odooPartnerId!, c.id]));
+    const partnerToClient = new Map(clients.map((c) => [c.odooPartnerId!, { id: c.id, name: c.name }]));
 
-    return Array.from(partnerToClientId.entries())
+    return Array.from(partnerToClient.entries())
       .filter(([partnerId]) => contractedMap.has(partnerId))
-      .map(([partnerId, clientId]) => {
+      .map(([partnerId, client]) => {
         const contractedVal = contractedMap.get(partnerId) ?? 0;
         const deliveredVal  = deliveredMap.get(partnerId) ?? 0;
         return {
-          clientId,
+          clientId: client.id,
+          clientName: client.name,
           contracted: contractedVal,
           delivered:  deliveredVal,
           available:  Math.max(0, contractedVal - deliveredVal),
@@ -386,7 +387,7 @@ export class OdooService {
   }
 
   private async getHistoricalSubscriptionHours(
-    clients: Pick<Client, 'id' | 'odooPartnerId'>[],
+    clients: Pick<Client, 'id' | 'odooPartnerId' | 'name'>[],
     month: number,
     year: number,
   ): Promise<ClientSubscriptionHoursDto[]> {
@@ -400,6 +401,7 @@ export class OdooService {
       const snapshot = byClientId.get(c.id);
       return {
         clientId: c.id,
+        clientName: c.name,
         contracted: snapshot?.contracted ?? 0,
         delivered:  snapshot?.delivered ?? 0,
         available:  snapshot?.available ?? 0,
