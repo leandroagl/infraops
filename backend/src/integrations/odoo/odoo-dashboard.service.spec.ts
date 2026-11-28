@@ -29,10 +29,12 @@ function baseMockDispatch(model: string, method: string, args: unknown[]): unkno
   const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
 
   if (model === 'helpdesk.stage') {
-    if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [{ id: 200, sequence: 99 }]; // fold=true stages
-    if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];                                  // done stages by name
-    // All-stages query (for sequence mapping): stageId=5 is in-progress (seq 5), stageId=100 is done (seq 20)
-    return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
+    // resolveAllStageData hace una sola query con fields: id, name, sequence, fold
+    return [
+      { id: 5, name: 'En curso', sequence: 5, fold: false },
+      { id: 100, name: 'Hecho', sequence: 20, fold: false },
+      { id: 200, name: 'Cerrado Plegado', sequence: 99, fold: true },
+    ];
   }
   if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
   if (model === 'helpdesk.sla.status') return [];
@@ -111,8 +113,8 @@ describe('OdooDashboardService', () => {
 
     await svc.getTicketStats();
 
-    // Debe haber exactamente 2 queries a helpdesk.sla.status (primera respuesta + resolución)
-    expect(capturedSlaStatusDomains).toHaveLength(2);
+    // 3 queries: primera respuesta + resolución (mensuales) + overdue por técnico
+    expect(capturedSlaStatusDomains).toHaveLength(3);
     const domainStrs = capturedSlaStatusDomains.map(d => JSON.stringify(d));
     // Primera respuesta usa id=11
     expect(domainStrs.some(s => s.includes('"in",[11]'))).toBe(true);
@@ -125,10 +127,10 @@ describe('OdooDashboardService', () => {
 
     rpc.callKw.mockImplementation(async (model, method, args) => {
       if (model === 'helpdesk.stage') {
-        const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
-        if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
-        return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
+        return [
+          { id: 5, name: 'En curso', sequence: 5, fold: false },
+          { id: 100, name: 'Hecho', sequence: 20, fold: false },
+        ];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
@@ -163,9 +165,10 @@ describe('OdooDashboardService', () => {
     rpc.callKw.mockImplementation(async (model, method, args) => {
       const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
       if (model === 'helpdesk.stage') {
-        if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
-        return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
+        return [
+          { id: 5, name: 'En curso', sequence: 5, fold: false },
+          { id: 100, name: 'Hecho', sequence: 20, fold: false },
+        ];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') {
@@ -260,7 +263,7 @@ describe('OdooDashboardService', () => {
     }
   });
 
-  it('includes both team IDs when supportHelpdeskTeamId is set', async () => {
+  it('cuando supportHelpdeskTeamId está configurado, usa solo ese equipo (no el de mantenimientos)', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), supportHelpdeskTeamId: 2 });
 
     const capturedDomains: unknown[][] = [];
@@ -271,9 +274,13 @@ describe('OdooDashboardService', () => {
 
     await svc.getTicketStats();
 
-    const domainStr = JSON.stringify(capturedDomains);
-    expect(domainStr).toContain('7');
-    expect(domainStr).toContain('2');
+    const teamDomain = capturedDomains.find(d => JSON.stringify(d).includes('"team_id"'));
+    expect(teamDomain).toBeDefined();
+    const teamDomainStr = JSON.stringify(teamDomain);
+    // Solo debe incluir el equipo de soporte (2)
+    expect(teamDomainStr).toContain('"in",[2]');
+    // No debe mezclar el equipo de mantenimientos (7)
+    expect(teamDomainStr).not.toMatch(/"in",\[7/);
   });
 
   it('throws ServiceUnavailableException when helpdeskTeamId is null/0', async () => {
@@ -287,10 +294,10 @@ describe('OdooDashboardService', () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
     rpc.callKw.mockImplementation(async (model, method, args) => {
       if (model === 'helpdesk.stage') {
-        const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
-        if (domainStr.includes('"fold"') || domainStr.includes("'fold'")) return [];
-        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
-        return [{ id: 5, sequence: 5 }, { id: 100, sequence: 20 }];
+        return [
+          { id: 5, name: 'En curso', sequence: 5, fold: false },
+          { id: 100, name: 'Hecho', sequence: 20, fold: false },
+        ];
       }
       if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
       if (model === 'helpdesk.sla.status') return [];
@@ -341,6 +348,29 @@ describe('OdooDashboardService', () => {
     ]);
   });
 
+  it('todayRange usa hora de Argentina (UTC-3): start a las 03:00:00 UTC, end al 02:59:59 UTC del día siguiente', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    const capturedDomains: unknown[][] = [];
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.ticket' && method === 'search_count') {
+        capturedDomains.push((args as unknown[][])[0]);
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const createdDomain = capturedDomains.find(d => {
+      const s = JSON.stringify(d);
+      return s.includes('"create_date"') && s.includes('">="') && !s.includes('"stage_id"');
+    });
+    expect(createdDomain).toBeDefined();
+    const s = JSON.stringify(createdDomain);
+    expect(s).toMatch(/"create_date",">=","\d{4}-\d{2}-\d{2} 03:00:00"/);
+    expect(s).toMatch(/"create_date","<=","\d{4}-\d{2}-\d{2} 02:59:59"/);
+  });
+
   it('closedToday usa close_date con cota superior para no contar tickets cerrados en fechas futuras', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
 
@@ -379,30 +409,34 @@ describe('OdooDashboardService', () => {
     }
   });
 
-  it('cuando stageSequences falla, ambas métricas SLA devuelven defaults en lugar de clasificar incorrectamente', async () => {
+  it('cuando las políticas SLA apuntan a stages no devueltos por helpdesk.stage, devuelve defaults', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
 
     rpc.callKw.mockImplementation(async (model, method, args) => {
-      const domainStr = JSON.stringify((args as unknown[][])[0] ?? []);
       if (model === 'helpdesk.stage') {
-        if (domainStr.includes('"fold"')) return [];
-        if (domainStr.includes('"name"')) return [{ id: 100, sequence: 20 }];
-        throw new Error('helpdesk.stage sequences unavailable');
+        // Solo stages con IDs distintos a los que referencian BASE_SLA_POLICIES (5, 100)
+        return [{ id: 300, name: 'Otro stage', sequence: 50, fold: false }];
       }
-      if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
-      if (model === 'helpdesk.sla.status' && method === 'search_read') {
-        // Con el bug actual estos datos irían todos a firstResponse silenciosamente
-        return [{ deadline: '2026-11-01 10:00:00', reached_datetime: '2026-11-01 11:00:00' }];
-      }
+      if (model === 'helpdesk.sla') return BASE_SLA_POLICIES; // apuntan a stages 5 y 100 — no en el mapa
       if (method === 'search_count') return 0;
       return [];
     });
 
     const result = await svc.getTicketStats();
 
-    // Si no se puede clasificar (stageSequences vacío) → ambas métricas deben ser defaults
+    // classifySlaIds no puede mapear los stages → no consulta sla.status → defaults
     expect(result.slaFirstResponse.onTime + result.slaFirstResponse.closedOverdue).toBe(0);
     expect(result.slaResolution.onTime + result.slaResolution.closedOverdue).toBe(0);
+  });
+
+  it('hace exactamente una query a helpdesk.stage por llamada a getTicketStats', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+    rpc.callKw.mockImplementation(async (model, method, args) => baseMockDispatch(model, method, args));
+
+    await svc.getTicketStats();
+
+    const stageCalls = rpc.callKw.mock.calls.filter(([model]) => model === 'helpdesk.stage');
+    expect(stageCalls).toHaveLength(1);
   });
 
   it('excluye registros de helpdesk.sla.status de tickets archivados en las métricas mensuales', async () => {

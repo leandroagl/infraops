@@ -50,18 +50,14 @@ export class OdooDashboardService {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
 
-    // resolveClosedStageIds runs first to ensure auth is cached before parallel calls
-    const doneStageIds = await this.resolveClosedStageIds(teamIds, cfg.stageDoneName);
-    const [foldedStageIds, slaPolicies, stageSequences] = await Promise.all([
-      this.resolveFoldedStageIdsSafe(teamIds),
+    // Round 1: stages (una sola query en vez de 3) + SLA policies en paralelo
+    const [{ doneStageIds, foldedStageIds, stageSequences }, slaPolicies] = await Promise.all([
+      this.resolveAllStageData(teamIds, cfg.stageDoneName),
       this.resolveSlaPoliciesSafe(teamIds),
-      this.resolveStageSequencesSafe(teamIds),
     ]);
 
-    // Classify SLA by stage sequence: lowest-sequence stage in policies = first response, rest = resolution
     const { firstResponseSlaIds, resolutionSlaIds } = this.classifySlaIds(slaPolicies, stageSequences);
-
-    // Folded stages are excluded everywhere, done stages only from open-ticket queries
+    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
 
     const { start, end } = this.todayRange();
@@ -70,20 +66,20 @@ export class OdooDashboardService {
     const prevMonthStart = this.firstOfMonth(-1);
     const nextMonthStart = this.firstOfMonth(1);
 
-    const [createdToday, closedToday, openUnassigned] = await Promise.all([
+    // Round 2: todo en un solo batch paralelo, incluido el query de overdue-por-técnico
+    const [
+      createdToday, closedToday, openUnassigned,
+      ratingsNowRaw, ratingsPrevRaw,
+      unassignedOverdueRaw, overdueOpenRaw,
+      firstResponseSlaStatusRaw, resolutionSlaStatusRaw,
+      overdueByTechSlaStatusRaw,
+    ] = await Promise.all([
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['create_date', '>=', start], ['create_date', '<=', end]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', start], ['close_date', '<=', end]]], {}),
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['user_id', '=', false], ['stage_id', 'not in', excludedFromOpen]]], {}),
-    ]);
-
-    const [
-      ratingsNowRaw, ratingsPrevRaw,
-      unassignedOverdueRaw, overdueOpenRaw,
-      firstResponseSlaStatusRaw, resolutionSlaStatusRaw,
-    ] = await Promise.all([
       this.systemRpc.callKw<Array<{ rating: number }>>(
         'rating.rating', 'search_read',
         [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]],
@@ -112,6 +108,20 @@ export class OdooDashboardService {
             [[['sla_id', 'in', resolutionSlaIds], ['ticket_id.create_date', '>=', monthStart], ['ticket_id.active', '=', true]]],
             { fields: ['deadline', 'reached_datetime'] })
         : Promise.resolve([]),
+      allSlaIds.length > 0
+        ? this.systemRpc.callKw<Array<{ ticket_id: [number, string]; sla_id: [number, string] }>>(
+            'helpdesk.sla.status', 'search_read',
+            [[
+              ['sla_id', 'in', allSlaIds],
+              ['ticket_id.team_id', 'in', teamIds],
+              ['ticket_id.user_id', '!=', false],
+              ['reached_datetime', '=', false],
+              ['deadline', '<', nowStr],
+              ['ticket_id.active', '=', true],
+              ['ticket_id.stage_id', 'not in', excludedFromOpen],
+            ]],
+            { fields: ['ticket_id', 'sla_id'] })
+        : Promise.resolve([]),
     ]);
 
     const satisfaction = this.computeSatisfaction(ratingsNowRaw, ratingsPrevRaw);
@@ -123,10 +133,6 @@ export class OdooDashboardService {
       hoursOverdue: Math.max(0, Math.round((Date.now() - new Date(t.sla_deadline.replace(' ', 'T') + 'Z').getTime()) / 3_600_000)),
     }));
 
-    const overdueByTechnician = await this.buildOverdueByTechnician(
-      overdueOpenRaw, firstResponseSlaIds, resolutionSlaIds, nowStr,
-    );
-
     return {
       createdToday,
       closedToday,
@@ -135,35 +141,24 @@ export class OdooDashboardService {
       slaResolution: this.computeSlaMetric(resolutionSlaStatusRaw, nowStr),
       satisfaction,
       unassignedOverdue,
-      overdueByTechnician,
+      overdueByTechnician: this.buildOverdueByTechnician(
+        overdueOpenRaw, overdueByTechSlaStatusRaw, firstResponseSlaIds, resolutionSlaIds,
+      ),
     };
   }
 
-  private async buildOverdueByTechnician(
+  private buildOverdueByTechnician(
     tickets: Array<{ id: number; user_id: [number, string] }>,
+    slaStatuses: Array<{ ticket_id: [number, string]; sla_id: [number, string] }>,
     firstResponseSlaIds: number[],
     resolutionSlaIds: number[],
-    nowStr: string,
-  ): Promise<OdooTicketStats['overdueByTechnician']> {
+  ): OdooTicketStats['overdueByTechnician'] {
     const assigned = tickets.filter(t => Array.isArray(t.user_id));
     if (assigned.length === 0) return [];
 
-    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
-    const statuses = allSlaIds.length > 0
-      ? await this.systemRpc.callKw<Array<{ ticket_id: [number, string]; sla_id: [number, string] }>>(
-          'helpdesk.sla.status', 'search_read',
-          [[
-            ['ticket_id', 'in', assigned.map(t => t.id)],
-            ['sla_id', 'in', allSlaIds],
-            ['reached_datetime', '=', false],
-            ['deadline', '<', nowStr],
-          ]],
-          { fields: ['ticket_id', 'sla_id'] })
-      : [];
-
     const firstResponse = new Set<number>();
     const resolution = new Set<number>();
-    for (const st of statuses) {
+    for (const st of slaStatuses) {
       if (!Array.isArray(st.ticket_id) || !Array.isArray(st.sla_id)) continue;
       const [ticketId] = st.ticket_id;
       const [slaId] = st.sla_id;
@@ -202,40 +197,25 @@ export class OdooDashboardService {
   }
 
   private resolveTeamIds(cfg: { helpdeskTeamId: number; supportHelpdeskTeamId: number | null }): number[] {
-    const ids: number[] = [];
-    if (cfg.helpdeskTeamId) ids.push(cfg.helpdeskTeamId);
-    if (cfg.supportHelpdeskTeamId) ids.push(cfg.supportHelpdeskTeamId);
-    if (ids.length === 0) {
-      throw new ServiceUnavailableException('Odoo: helpdeskTeamId no configurado');
-    }
-    return ids;
+    if (cfg.supportHelpdeskTeamId) return [cfg.supportHelpdeskTeamId];
+    if (cfg.helpdeskTeamId) return [cfg.helpdeskTeamId];
+    throw new ServiceUnavailableException('Odoo: helpdeskTeamId no configurado');
   }
 
-  private async resolveClosedStageIds(teamIds: number[], stageDoneName: string): Promise<number[]> {
-    const stages = await this.systemRpc.callKw<Array<{ id: number }>>(
-      'helpdesk.stage', 'search_read',
-      [[['team_ids', 'in', teamIds], ['name', '=', stageDoneName]]],
-      { fields: ['id'] },
-    );
-    return stages.map(s => s.id);
-  }
-
-  private async resolveStageSequences(teamIds: number[]): Promise<Map<number, number>> {
-    const stages = await this.systemRpc.callKw<Array<{ id: number; sequence: number }>>(
+  private async resolveAllStageData(
+    teamIds: number[],
+    stageDoneName: string,
+  ): Promise<{ doneStageIds: number[]; foldedStageIds: number[]; stageSequences: Map<number, number> }> {
+    const stages = await this.systemRpc.callKw<Array<{ id: number; name: string; sequence: number; fold: boolean }>>(
       'helpdesk.stage', 'search_read',
       [[['team_ids', 'in', teamIds]]],
-      { fields: ['id', 'sequence'] },
+      { fields: ['id', 'name', 'sequence', 'fold'] },
     );
-    return new Map(stages.map(s => [s.id, s.sequence]));
-  }
-
-  private async resolveStageSequencesSafe(teamIds: number[]): Promise<Map<number, number>> {
-    try {
-      return await this.resolveStageSequences(teamIds);
-    } catch (err) {
-      this.logger.warn(`No se pudieron obtener secuencias de stages: ${(err as Error).message}`);
-      return new Map();
-    }
+    return {
+      doneStageIds: stages.filter(s => s.name === stageDoneName).map(s => s.id),
+      foldedStageIds: stages.filter(s => s.fold).map(s => s.id),
+      stageSequences: new Map(stages.map(s => [s.id, s.sequence])),
+    };
   }
 
   private classifySlaIds(
@@ -267,24 +247,6 @@ export class OdooDashboardService {
       }
     }
     return { firstResponseSlaIds, resolutionSlaIds };
-  }
-
-  private async resolveFoldedStageIds(teamIds: number[]): Promise<number[]> {
-    const stages = await this.systemRpc.callKw<Array<{ id: number }>>(
-      'helpdesk.stage', 'search_read',
-      [[['team_ids', 'in', teamIds], ['fold', '=', true]]],
-      { fields: ['id'] },
-    );
-    return stages.map(s => s.id);
-  }
-
-  private async resolveFoldedStageIdsSafe(teamIds: number[]): Promise<number[]> {
-    try {
-      return await this.resolveFoldedStageIds(teamIds);
-    } catch (err) {
-      this.logger.warn(`No se pudieron obtener stages plegados, se omiten: ${(err as Error).message}`);
-      return [];
-    }
   }
 
   private async resolveSlaPolicies(teamIds: number[]): Promise<Array<{ id: number; stageId: number; stageName: string }>> {
@@ -340,11 +302,18 @@ export class OdooDashboardService {
   }
 
   private todayRange(): { start: string; end: string } {
-    const now = new Date();
-    const y = now.getUTCFullYear();
-    const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(now.getUTCDate()).padStart(2, '0');
-    return { start: `${y}-${m}-${d} 00:00:00`, end: `${y}-${m}-${d} 23:59:59` };
+    // Argentina is UTC-3 (no DST). Subtract 3h to get the local calendar date,
+    // then express midnight and end-of-day as UTC bounds.
+    const OFFSET_H = 3;
+    const localNow = new Date(Date.now() - OFFSET_H * 3_600_000);
+    const y = localNow.getUTCFullYear();
+    const mo = String(localNow.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(localNow.getUTCDate()).padStart(2, '0');
+    const nextDay = new Date(Date.UTC(y, localNow.getUTCMonth(), localNow.getUTCDate() + 1));
+    const ny = nextDay.getUTCFullYear();
+    const nm = String(nextDay.getUTCMonth() + 1).padStart(2, '0');
+    const nd = String(nextDay.getUTCDate()).padStart(2, '0');
+    return { start: `${y}-${mo}-${d} 03:00:00`, end: `${ny}-${nm}-${nd} 02:59:59` };
   }
 
   private nowStr(): string {
