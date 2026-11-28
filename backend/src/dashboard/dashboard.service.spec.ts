@@ -1,10 +1,8 @@
 import { Test } from '@nestjs/testing';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { DashboardService } from './dashboard.service';
 import { OdooDashboardService, OdooTicketStats } from '../integrations/odoo/odoo-dashboard.service';
 import { OdooService } from '../integrations/odoo/odoo.service';
-import { Client } from '../clients/client.entity';
 
 const mockSlaMetric = { compliancePct: 92, onTime: 46, closedOverdue: 4, openOverdue: 3 };
 
@@ -28,34 +26,25 @@ const mockTicketStats: OdooTicketStats = {
 };
 
 const mockHours = [
-  { clientId: 'c1', contracted: 40, delivered: 34, available: 6 },
-  { clientId: 'c2', contracted: 30, delivered: 18, available: 12 },
-  { clientId: 'c3', contracted: 48, delivered: 22, available: 26 },
+  { clientId: 'c1', clientName: 'Cliente Alpha',    contracted: 40, delivered: 34, available: 6 },
+  { clientId: 'c2', clientName: 'Distribuidora Beta', contracted: 30, delivered: 18, available: 12 },
+  { clientId: 'c3', clientName: 'Logística Gamma',  contracted: 48, delivered: 22, available: 26 },
 ];
 
 describe('DashboardService', () => {
   let svc: DashboardService;
   let odooDashSvc: jest.Mocked<OdooDashboardService>;
   let odooSvc: jest.Mocked<OdooService>;
-  let clientRepo: { findBy: jest.Mock };
 
   beforeEach(async () => {
     odooDashSvc = { getTicketStats: jest.fn().mockResolvedValue(mockTicketStats) } as unknown as jest.Mocked<OdooDashboardService>;
     odooSvc = { getClientSubscriptionHours: jest.fn().mockResolvedValue(mockHours) } as unknown as jest.Mocked<OdooService>;
-    clientRepo = {
-      findBy: jest.fn().mockResolvedValue([
-        { id: 'c1', name: 'Cliente Alpha' },
-        { id: 'c2', name: 'Distribuidora Beta' },
-        { id: 'c3', name: 'Logística Gamma' },
-      ]),
-    };
 
     const module = await Test.createTestingModule({
       providers: [
         DashboardService,
         { provide: OdooDashboardService, useValue: odooDashSvc },
         { provide: OdooService, useValue: odooSvc },
-        { provide: getRepositoryToken(Client), useValue: clientRepo },
       ],
     }).compile();
 
@@ -81,7 +70,7 @@ describe('DashboardService', () => {
     expect(result.hours.topClients[0].consumed).toBe(34);
   });
 
-  it('topClients includes client names from repository', async () => {
+  it('topClients includes client names from subscription hours data', async () => {
     const result = await svc.getStats();
     const names = result.hours.topClients.map(c => c.name);
     expect(names).toContain('Cliente Alpha');
@@ -96,7 +85,7 @@ describe('DashboardService', () => {
   it('excludes clients with contracted=0 from hours totals and topClients', async () => {
     const hoursWithZero = [
       ...mockHours,
-      { clientId: 'cx', contracted: 0, delivered: 50, available: 0 }, // sin contrato, no cuenta
+      { clientId: 'cx', clientName: 'Sin Contrato', contracted: 0, delivered: 50, available: 0 }, // sin contrato, no cuenta
     ];
     odooSvc.getClientSubscriptionHours.mockResolvedValue(hoursWithZero);
 
