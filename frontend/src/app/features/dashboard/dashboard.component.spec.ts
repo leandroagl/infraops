@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { DashboardComponent } from './dashboard.component';
@@ -8,9 +8,16 @@ import { DashboardStats } from './dashboard.models';
 const mockSlaMetric = { compliancePct: 88, onTime: 44, closedOverdue: 6, openOverdue: 3 };
 
 const mockStats: DashboardStats = {
-  kpi: { createdToday: 7, closedToday: 5, unassigned: 2, slaResolutionPct: 88 },
+  kpi: { createdToday: 7, createdThisMonth: 214, closedToday: 5, closedThisMonth: 198, unassigned: 2, slaResolutionPct: 88 },
   hours: { consumed: 80, contracted: 160, topClients: [] },
-  satisfaction: { avg: 4.1, total: 20, distribution: [], prevMonthAvg: 3.8 },
+  satisfaction: {
+    satisfactionPct: 79, total: 20,
+    faces: { happy: { count: 15, pct: 75 }, neutral: { count: 3, pct: 15 }, unhappy: { count: 2, pct: 10 } },
+  },
+  openByStage: {
+    total: 34,
+    stages: [{ name: 'En curso', count: 23 }, { name: 'Espera de cliente', count: 11 }],
+  },
   slaFirstResponse: mockSlaMetric,
   slaResolution: { compliancePct: 85, onTime: 34, closedOverdue: 6, openOverdue: 2 },
   unassignedOverdue: [],
@@ -49,18 +56,41 @@ describe('DashboardComponent', () => {
     expect(el.textContent).toContain('7');
   });
 
-  it('shows kpi.closedToday value in the DOM', () => {
+  it('shows kpi.createdThisMonth value in the DOM', () => {
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.textContent).toContain('5');
+    expect(el.textContent).toContain('214');
   });
 
-  it('sets error flag on service failure', fakeAsync(() => {
+  it('mantiene el último stats ante un error de refresh (no blanquea la TV)', fakeAsync(() => {
+    expect(component.stats).toEqual(mockStats);
     svc.getStats.and.returnValue(throwError(() => new Error('network')));
     component.loadStats();
     tick();
     expect(component.error).toBeTrue();
-    expect(component.stats).toBeNull();
+    expect(component.stats).toEqual(mockStats);
   }));
+
+  it('updateClock produce formato HH:MM:SS', () => {
+    component.updateClock();
+    expect(component.clockTime).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  });
+
+  it('hace polling cada 60 segundos', fakeAsync(() => {
+    svc.getStats.calls.reset();
+    const f = TestBed.createComponent(DashboardComponent);
+    f.detectChanges();
+    expect(svc.getStats).toHaveBeenCalledTimes(1);
+    tick(60000);
+    expect(svc.getStats).toHaveBeenCalledTimes(2);
+    f.destroy();
+    discardPeriodicTasks();
+  }));
+
+  it('particiona los stages en activos y en espera', () => {
+    expect(component.activeStages().map(s => s.name)).toContain('En curso');
+    expect(component.waitingStages().map(s => s.name)).toContain('Espera de cliente');
+    expect(component.activeStages().map(s => s.name)).not.toContain('Espera de cliente');
+  });
 
   it('getHoursPct returns capped percentage', () => {
     expect(component.getHoursPct(80, 160)).toBe(50);
@@ -86,6 +116,7 @@ describe('DashboardComponent', () => {
     component.loadStats();
     expect(sub1.unsubscribe).toHaveBeenCalledTimes(1);
   });
+
   describe('overdue by technician', () => {
     const tech = {
       userId: 1, name: 'Valen Perez', initials: 'VP', count: 8,
@@ -105,16 +136,16 @@ describe('DashboardComponent', () => {
       expect(el.querySelectorAll('.tech-sla--resolution').length).toBe(1);
     });
 
-    it('shows the ticket ids as plain text without links', () => {
+    it('shows the ticket ids as chips without links', () => {
       const el: HTMLElement = fixture.nativeElement;
-      const ids = Array.from(el.querySelectorAll('.tech-sla--first .ticket-id')).map(e => e.textContent?.trim());
+      const ids = Array.from(el.querySelectorAll('.tech-sla--first .id-chip')).map(e => e.textContent?.trim());
       expect(ids).toEqual(['#501', '#502']);
       expect(el.querySelectorAll('.tech-row a, .tech-row button').length).toBe(0);
     });
 
     it('caps visible ids at 5 and shows a +N indicator for the rest', () => {
       const el: HTMLElement = fixture.nativeElement;
-      expect(el.querySelectorAll('.tech-sla--resolution .ticket-id').length).toBe(5);
+      expect(el.querySelectorAll('.tech-sla--resolution .id-chip').length).toBe(5);
       expect(el.querySelector('.tech-sla--resolution .ticket-more')?.textContent?.trim()).toBe('+2');
       expect(el.querySelector('.tech-sla--first .ticket-more')).toBeNull();
     });

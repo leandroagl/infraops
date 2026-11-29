@@ -12,10 +12,22 @@ export interface SlaMetric {
   openOverdue: number;
 }
 
+export interface FaceStat {
+  count: number;
+  pct: number;
+}
+
+export interface OpenByStage {
+  total: number;
+  stages: Array<{ name: string; count: number }>;
+}
+
 export interface DashboardStats {
   kpi: {
     createdToday: number;
+    createdThisMonth: number;
     closedToday: number;
+    closedThisMonth: number;
     unassigned: number;
     slaResolutionPct: number;
   };
@@ -25,11 +37,15 @@ export interface DashboardStats {
     topClients: DashboardHoursClient[];
   };
   satisfaction: {
-    avg: number | null;
+    satisfactionPct: number | null;
     total: number;
-    distribution: Array<{ stars: number; count: number; pct: number }>;
-    prevMonthAvg: number | null;
+    faces: {
+      happy: FaceStat;
+      neutral: FaceStat;
+      unhappy: FaceStat;
+    };
   };
+  openByStage: OpenByStage;
   slaFirstResponse: SlaMetric;
   slaResolution: SlaMetric;
   unassignedOverdue: Array<{

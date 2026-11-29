@@ -23,7 +23,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadStats();
     this.updateClock();
-    this.refreshIntervalId = setInterval(() => this.loadStats(), 120_000);
+    this.refreshIntervalId = setInterval(() => this.loadStats(), 60_000);
     this.clockIntervalId = setInterval(() => this.updateClock(), 1_000);
   }
 
@@ -37,13 +37,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.loadSubscription?.unsubscribe();
     this.loadSubscription = this.dashboardService.getStats().subscribe({
       next: data => { this.stats = data; this.error = false; },
-      error: () => { this.error = true; this.stats = null; },
+      // TV siempre encendida: ante un error transitorio mantenemos el último dato en pantalla.
+      error: () => { this.error = true; },
     });
   }
 
   updateClock(): void {
     const now = new Date();
-    this.clockTime = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    this.clockTime = now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
     this.clockDate = now.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   }
 
@@ -99,5 +100,37 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   getCurrentMonthLabel(): string {
     return new Date().toLocaleDateString('es-AR', { month: 'long' });
+  }
+
+  private readonly waitingStageRe = /espera|wait/i;
+
+  activeStages(): Array<{ name: string; count: number }> {
+    return (this.stats?.openByStage.stages ?? []).filter(s => !this.waitingStageRe.test(s.name));
+  }
+
+  waitingStages(): Array<{ name: string; count: number }> {
+    return (this.stats?.openByStage.stages ?? []).filter(s => this.waitingStageRe.test(s.name));
+  }
+
+  getMaxStageCount(): number {
+    const counts = (this.stats?.openByStage.stages ?? []).map(s => s.count);
+    return Math.max(1, ...counts);
+  }
+
+  getStageBarPct(count: number): number {
+    return Math.round((count / this.getMaxStageCount()) * 100);
+  }
+
+  getSatColor(pct: number | null): string {
+    if (pct === null) return '';
+    if (pct >= 75) return 'ok';
+    if (pct >= 50) return 'warn';
+    return 'crit';
+  }
+
+  private readonly waitingPalette = ['var(--purple)', 'var(--warn)', 'var(--srv)', 'var(--neutral)'];
+
+  waitingColor(index: number): string {
+    return this.waitingPalette[index % this.waitingPalette.length];
   }
 }
