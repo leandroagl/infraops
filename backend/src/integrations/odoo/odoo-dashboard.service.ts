@@ -24,13 +24,21 @@ export interface SatisfactionStats {
   };
 }
 
+export interface OpenByStageStats {
+  total: number;
+  stages: Array<{ name: string; count: number }>;
+}
+
 export interface OdooTicketStats {
   createdToday: number;
+  createdThisMonth: number;
   closedToday: number;
+  closedThisMonth: number;
   openUnassigned: number;
   slaFirstResponse: SlaMetricStats;
   slaResolution: SlaMetricStats;
   satisfaction: SatisfactionStats;
+  openByStage: OpenByStageStats;
   unassignedOverdue: Array<{
     odooId: number;
     name: string;
@@ -69,6 +77,7 @@ export class OdooDashboardService {
     const { firstResponseSlaIds, resolutionSlaIds } = this.classifySlaIds(slaPolicies, stageSequences);
     const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
+    const openStageIds = [...stageSequences.keys()].filter(id => !excludedFromOpen.includes(id));
 
     const { start, end } = this.todayRange();
     const nowStr = this.nowStr();
@@ -82,6 +91,7 @@ export class OdooDashboardService {
       unassignedOverdueRaw, overdueOpenRaw,
       firstResponseSlaStatusRaw, resolutionSlaStatusRaw,
       overdueByTechSlaStatusRaw,
+      createdThisMonth, closedThisMonth, openByStageRaw,
     ] = await Promise.all([
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['create_date', '>=', start], ['create_date', '<=', end]]], {}),
@@ -127,6 +137,16 @@ export class OdooDashboardService {
             ]],
             { fields: ['ticket_id', 'sla_id'] })
         : Promise.resolve([]),
+      this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
+        [[['team_id', 'in', teamIds], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]], {}),
+      this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
+        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', monthStart], ['close_date', '<', nextMonthStart]]], {}),
+      openStageIds.length > 0
+        ? this.systemRpc.callKw<Array<{ stage_id: [number, string] | false; __count: number }>>(
+            'helpdesk.ticket', 'read_group',
+            [[['team_id', 'in', teamIds], ['stage_id', 'in', openStageIds]], [], ['stage_id']],
+            { lazy: false })
+        : Promise.resolve([]),
     ]);
 
     const satisfaction = this.computeSatisfaction(ratingsNowRaw);
@@ -140,16 +160,32 @@ export class OdooDashboardService {
 
     return {
       createdToday,
+      createdThisMonth,
       closedToday,
+      closedThisMonth,
       openUnassigned,
       slaFirstResponse: this.computeSlaMetric(firstResponseSlaStatusRaw, nowStr),
       slaResolution: this.computeSlaMetric(resolutionSlaStatusRaw, nowStr),
       satisfaction,
+      openByStage: this.buildOpenByStage(openByStageRaw, stageSequences),
       unassignedOverdue,
       overdueByTechnician: this.buildOverdueByTechnician(
         overdueOpenRaw, overdueByTechSlaStatusRaw, firstResponseSlaIds, resolutionSlaIds,
       ),
     };
+  }
+
+  private buildOpenByStage(
+    rows: Array<{ stage_id: [number, string] | false; __count: number }>,
+    stageSequences: Map<number, number>,
+  ): OpenByStageStats {
+    const stages = rows
+      .filter((r): r is { stage_id: [number, string]; __count: number } => Array.isArray(r.stage_id))
+      .map(r => ({ id: r.stage_id[0], name: r.stage_id[1], count: r.__count }))
+      .sort((a, b) => (stageSequences.get(a.id) ?? 0) - (stageSequences.get(b.id) ?? 0))
+      .map(({ name, count }) => ({ name, count }));
+    const total = stages.reduce((sum, s) => sum + s.count, 0);
+    return { total, stages };
   }
 
   private buildOverdueByTechnician(
