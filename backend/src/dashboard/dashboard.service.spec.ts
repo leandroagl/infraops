@@ -8,18 +8,23 @@ const mockSlaMetric = { compliancePct: 92, onTime: 46, closedOverdue: 4, openOve
 
 const mockTicketStats: OdooTicketStats = {
   createdToday: 5,
+  createdThisMonth: 214,
   closedToday: 3,
+  closedThisMonth: 198,
   openUnassigned: 2,
   slaFirstResponse: mockSlaMetric,
   slaResolution: { compliancePct: 85, onTime: 34, closedOverdue: 6, openOverdue: 2 },
   satisfaction: {
-    avg: 4.2, total: 38,
-    distribution: [
-      { stars: 5, count: 24, pct: 63 }, { stars: 4, count: 9, pct: 24 },
-      { stars: 3, count: 3, pct: 8 },   { stars: 2, count: 1, pct: 3 },
-      { stars: 1, count: 1, pct: 3 },
-    ],
-    prevMonthAvg: 3.9,
+    satisfactionPct: 79, total: 38,
+    faces: {
+      happy: { count: 30, pct: 79 },
+      neutral: { count: 5, pct: 13 },
+      unhappy: { count: 3, pct: 8 },
+    },
+  },
+  openByStage: {
+    total: 47,
+    stages: [{ name: 'En curso', count: 23 }, { name: 'Espera de cliente', count: 11 }],
   },
   unassignedOverdue: [{ odooId: 100, name: 'Ticket X', clientName: 'Cliente A', hoursOverdue: 5 }],
   overdueByTechnician: [{ userId: 1, name: 'Valen', initials: 'V', count: 4, firstResponseTickets: [501, 502], resolutionTickets: [501, 503, 504] }],
@@ -106,9 +111,23 @@ describe('DashboardService', () => {
   it('maps kpi fields from ticket stats', async () => {
     const result = await svc.getStats();
     expect(result.kpi.createdToday).toBe(5);
+    expect(result.kpi.createdThisMonth).toBe(214);
     expect(result.kpi.closedToday).toBe(3);
+    expect(result.kpi.closedThisMonth).toBe(198);
     expect(result.kpi.unassigned).toBe(2);
     expect(result.kpi.slaResolutionPct).toBe(85);
+  });
+
+  it('passes openByStage through from ticket stats', async () => {
+    const result = await svc.getStats();
+    expect(result.openByStage.total).toBe(47);
+    expect(result.openByStage.stages[0]).toEqual({ name: 'En curso', count: 23 });
+  });
+
+  it('maps satisfaction as 3-caritas shape', async () => {
+    const result = await svc.getStats();
+    expect(result.satisfaction.satisfactionPct).toBe(79);
+    expect(result.satisfaction.faces.unhappy.count).toBe(3);
   });
 
   it('maps slaFirstResponse and slaResolution from ticket stats', async () => {
