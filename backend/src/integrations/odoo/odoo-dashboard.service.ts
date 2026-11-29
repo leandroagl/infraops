@@ -9,18 +9,28 @@ export interface SlaMetricStats {
   openOverdue: number;
 }
 
+export interface FaceStat {
+  count: number;
+  pct: number;
+}
+
+export interface SatisfactionStats {
+  satisfactionPct: number | null; // round(happy / total * 100); null si total === 0
+  total: number;
+  faces: {
+    happy: FaceStat; // rating >= 4
+    neutral: FaceStat; // rating > 2 && rating < 4
+    unhappy: FaceStat; // rating <= 2
+  };
+}
+
 export interface OdooTicketStats {
   createdToday: number;
   closedToday: number;
   openUnassigned: number;
   slaFirstResponse: SlaMetricStats;
   slaResolution: SlaMetricStats;
-  satisfaction: {
-    avg: number | null;
-    total: number;
-    distribution: Array<{ stars: number; count: number; pct: number }>;
-    prevMonthAvg: number | null;
-  };
+  satisfaction: SatisfactionStats;
   unassignedOverdue: Array<{
     odooId: number;
     name: string;
@@ -63,13 +73,12 @@ export class OdooDashboardService {
     const { start, end } = this.todayRange();
     const nowStr = this.nowStr();
     const monthStart = this.firstOfMonth(0);
-    const prevMonthStart = this.firstOfMonth(-1);
     const nextMonthStart = this.firstOfMonth(1);
 
     // Round 2: todo en un solo batch paralelo, incluido el query de overdue-por-técnico
     const [
       createdToday, closedToday, openUnassigned,
-      ratingsNowRaw, ratingsPrevRaw,
+      ratingsNowRaw,
       unassignedOverdueRaw, overdueOpenRaw,
       firstResponseSlaStatusRaw, resolutionSlaStatusRaw,
       overdueByTechSlaStatusRaw,
@@ -83,10 +92,6 @@ export class OdooDashboardService {
       this.systemRpc.callKw<Array<{ rating: number }>>(
         'rating.rating', 'search_read',
         [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]],
-        { fields: ['rating'] }),
-      this.systemRpc.callKw<Array<{ rating: number }>>(
-        'rating.rating', 'search_read',
-        [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', prevMonthStart], ['create_date', '<', monthStart]]],
         { fields: ['rating'] }),
       this.systemRpc.callKw<Array<{ id: number; name: string; partner_id: [number, string] | false; sla_deadline: string }>>(
         'helpdesk.ticket', 'search_read',
@@ -124,7 +129,7 @@ export class OdooDashboardService {
         : Promise.resolve([]),
     ]);
 
-    const satisfaction = this.computeSatisfaction(ratingsNowRaw, ratingsPrevRaw);
+    const satisfaction = this.computeSatisfaction(ratingsNowRaw);
 
     const unassignedOverdue = unassignedOverdueRaw.map(t => ({
       odooId: t.id,
@@ -328,32 +333,29 @@ export class OdooDashboardService {
     return `${y}-${m}-01 00:00:00`;
   }
 
-  private computeSatisfaction(
-    nowRatings: Array<{ rating: number }>,
-    prevRatings: Array<{ rating: number }>,
-  ): OdooTicketStats['satisfaction'] {
+  private computeSatisfaction(nowRatings: Array<{ rating: number }>): SatisfactionStats {
     const total = nowRatings.length;
-    const avg = total > 0
-      ? parseFloat((nowRatings.reduce((s, r) => s + r.rating, 0) / total).toFixed(1))
-      : null;
 
-    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let happy = 0;
+    let neutral = 0;
+    let unhappy = 0;
     for (const r of nowRatings) {
-      const star = Math.min(5, Math.max(1, Math.round(r.rating)));
-      counts[star] = (counts[star] ?? 0) + 1;
+      if (r.rating >= 4) happy++;
+      else if (r.rating <= 2) unhappy++;
+      else neutral++;
     }
-    const distribution = [5, 4, 3, 2, 1].map(stars => ({
-      stars,
-      count: counts[stars] ?? 0,
-      pct: total > 0 ? Math.round(((counts[stars] ?? 0) / total) * 100) : 0,
-    }));
 
-    const prevTotal = prevRatings.length;
-    const prevMonthAvg = prevTotal > 0
-      ? parseFloat((prevRatings.reduce((s, r) => s + r.rating, 0) / prevTotal).toFixed(1))
-      : null;
+    const pct = (count: number): number => (total > 0 ? Math.round((count / total) * 100) : 0);
 
-    return { avg, total, distribution, prevMonthAvg };
+    return {
+      satisfactionPct: total > 0 ? Math.round((happy / total) * 100) : null,
+      total,
+      faces: {
+        happy: { count: happy, pct: pct(happy) },
+        neutral: { count: neutral, pct: pct(neutral) },
+        unhappy: { count: unhappy, pct: pct(unhappy) },
+      },
+    };
   }
 
   private toInitials(name: string): string {

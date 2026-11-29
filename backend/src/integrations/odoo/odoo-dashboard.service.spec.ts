@@ -87,8 +87,11 @@ describe('OdooDashboardService', () => {
     expect(result.createdToday).toBe(0);
     expect(result.closedToday).toBe(0);
     expect(result.openUnassigned).toBe(0);
-    expect(result.satisfaction.avg).toBeNull();
+    expect(result.satisfaction.satisfactionPct).toBeNull();
     expect(result.satisfaction.total).toBe(0);
+    expect(result.satisfaction.faces.happy.count).toBe(0);
+    expect(result.satisfaction.faces.neutral.count).toBe(0);
+    expect(result.satisfaction.faces.unhappy.count).toBe(0);
     expect(result.unassignedOverdue).toEqual([]);
     expect(result.overdueByTechnician).toEqual([]);
     // SLA metrics default to 100% when no records
@@ -290,7 +293,7 @@ describe('OdooDashboardService', () => {
     await expect(svc.getTicketStats()).rejects.toThrow(ServiceUnavailableException);
   });
 
-  it('computes satisfaction avg correctly from ratings', async () => {
+  it('bucketiza las valoraciones en 3 caritas (feliz/neutral/infeliz)', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
     rpc.callKw.mockImplementation(async (model, method, args) => {
       if (model === 'helpdesk.stage') {
@@ -312,10 +315,11 @@ describe('OdooDashboardService', () => {
     const result = await svc.getTicketStats();
 
     expect(result.satisfaction.total).toBe(5);
-    expect(result.satisfaction.avg).toBe(3.6);
-    const fiveStars = result.satisfaction.distribution.find(d => d.stars === 5);
-    expect(fiveStars?.count).toBe(2);
-    expect(fiveStars?.pct).toBe(40);
+    expect(result.satisfaction.satisfactionPct).toBe(60); // 3 felices / 5 = 60%
+    expect(result.satisfaction.faces.happy.count).toBe(3); // rating 5,5,4
+    expect(result.satisfaction.faces.happy.pct).toBe(60);
+    expect(result.satisfaction.faces.neutral.count).toBe(1); // rating 3
+    expect(result.satisfaction.faces.unhappy.count).toBe(1); // rating 1
   });
   it('splits open overdue tickets per technician by SLA type (first response vs resolution)', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
@@ -402,7 +406,8 @@ describe('OdooDashboardService', () => {
 
     await svc.getTicketStats();
 
-    expect(capturedRatingDomains.length).toBeGreaterThanOrEqual(2);
+    // Se elimina la query del mes anterior: ahora hay una sola query a rating.rating
+    expect(capturedRatingDomains).toHaveLength(1);
     for (const domain of capturedRatingDomains) {
       const s = JSON.stringify(domain);
       expect(s).toContain('"rating",">",0');
