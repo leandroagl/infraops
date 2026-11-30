@@ -40,8 +40,13 @@ Código: `backend/src/scripts/odoo-explore*.ts`. Llamadas reales del backend: `o
    cumplimiento de SLA se compara `deadline` con `reached_datetime` a mano (`computeSlaMetric`).
 2. **Primera respuesta vs resolución:** Odoo no marca cuál es cuál. `classifySlaIds` lo infiere por la
    `sequence` del stage destino (`helpdesk.sla.stage_id`): la de menor secuencia es primera respuesta.
-3. **Stages por nombre:** "hecho", "en curso", "no realizadas" se buscan por nombre (configurado en
-   Integraciones), no por id. Un renombre en Odoo rompe la búsqueda.
+3. **Stages por nombre, y el nombre depende del equipo:** "Hecho", "En curso", "No realizadas" se buscan
+   por nombre (config `stageInProgressName`/`stageNotDoneName`/`stageDoneName`), no por id. Un renombre en
+   Odoo rompe la búsqueda. **Ojo:** esos nombres son los del equipo **Mantenimientos** (team 7). El equipo
+   **Soporte técnico** (team 2) usa otros nombres — su stage resuelto se llama **"Solved"** (y el cancelado
+   "Cancelled"), por eso el dashboard tiene su propia config `supportStageDoneName` (default `'Solved'`). El
+   `OdooDashboardService` elige el nombre según el equipo que consulta (soporte→`supportStageDoneName`,
+   fallback→`stageDoneName`), con la misma precedencia que `resolveTeamIds`.
 4. **Stages plegados (`fold = true`)** se excluyen de los tickets abiertos.
 5. **`rating.rating.res_id` es `many2one_reference`**, no un many2one común: se filtra por
    `res_model = 'helpdesk.ticket'` y `res_id`.
@@ -105,6 +110,10 @@ Existe un `ticket_id.create_date` navegable en dominios: `["ticket_id.create_dat
 
 `name`, `member_ids` (many2many → `res.users`), `use_sla` (boolean), `use_rating` (boolean).
 
+Equipos reales en la instancia de ONDRA (verificado 2026-11-29): **2 = Soporte técnico**, **7 = Mantenimientos
+y controles mensuales**, **4 = Laboratorio**, **9 = Gestiones**. El dashboard de soporte consulta el team 2
+(`supportHelpdeskTeamId`), los mantenimientos usan el 7 (`helpdeskTeamId`).
+
 ### `helpdesk.tag`
 
 `name` (char, requerido).
@@ -160,6 +169,11 @@ Las horas de suscripción de `/clients` salen de las líneas de órdenes en `sta
 
 - **"Cerradas hoy" usa `close_date`**, no `write_date`: `close_date` queda fijo al cerrar, mientras que `write_date` se
   mueve con cualquier edición posterior (una calificación, un mensaje) y contaría tickets cerrados días atrás.
+  Odoo setea `close_date` solo cuando el ticket entra a un stage **folded** (en Soporte: "Solved" y "Cancelled",
+  ambos `fold = true`).
+- **"Cerradas" del dashboard de Soporte = solo "Solved"** (stage resuelto), no incluye "Cancelled": el KPI filtra por
+  `stage_id in doneStageIds` donde `doneStageIds` se arma con `supportStageDoneName` ('Solved'). "Cancelled" también
+  es folded y tiene `close_date`, pero es una decisión de negocio no contarlo como cerrada.
 
 ## Pendientes
 

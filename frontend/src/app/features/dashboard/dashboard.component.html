@@ -1,4 +1,4 @@
-<div class="dashboard-shell">
+<div class="dashboard-shell" #dashboardShell>
 
   <!-- Topbar TV -->
   <div class="topbar">
@@ -18,6 +18,20 @@
         <div class="topbar__clock">{{ clockTime }}</div>
         <div class="topbar__date">{{ clockDate }}</div>
       </div>
+      <div class="topbar__sep"></div>
+      <button mat-icon-button class="topbar__fs-btn"
+              type="button"
+              (click)="toggleFullscreen()"
+              [matTooltip]="isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'">
+        <svg *ngIf="!isFullscreen" viewBox="0 0 24 24"
+             style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>
+        </svg>
+        <svg *ngIf="isFullscreen" viewBox="0 0 24 24"
+             style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">
+          <path d="M4 14h3a2 2 0 0 1 2 2v3M20 10h-3a2 2 0 0 1-2-2V5M14 20v-3a2 2 0 0 1 2-2h3M10 4v3a2 2 0 0 1-2 2H5"/>
+        </svg>
+      </button>
     </div>
   </div>
 

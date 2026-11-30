@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats, DashboardHoursClient } from './dashboard.models';
@@ -13,6 +13,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   error = false;
   clockTime = '';
   clockDate = '';
+  isFullscreen = false;
+
+  @ViewChild('dashboardShell') private readonly dashboardShell?: ElementRef<HTMLElement>;
 
   private refreshIntervalId?: ReturnType<typeof setInterval>;
   private clockIntervalId?: ReturnType<typeof setInterval>;
@@ -40,6 +43,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
       // TV siempre encendida: ante un error transitorio mantenemos el último dato en pantalla.
       error: () => { this.error = true; },
     });
+  }
+
+  // Pantalla completa "kiosco": al pedir fullscreen sobre el contenedor del dashboard,
+  // el browser lo muestra ocupando toda la pantalla y tapa el sidebar y el navbar del shell,
+  // sin necesidad de coordinar estado con el ShellComponent. ESC sale de forma nativa.
+  toggleFullscreen(): void {
+    if (!document.fullscreenElement) {
+      this.dashboardShell?.nativeElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    this.isFullscreen = !!document.fullscreenElement;
   }
 
   updateClock(): void {

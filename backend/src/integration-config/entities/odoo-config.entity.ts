@@ -53,6 +53,11 @@ export class OdooConfig {
   @Column({ name: 'stage_done_name', type: 'varchar', nullable: true })
   stageDoneName: string | null = null;
 
+  // Nombre del stage "resuelto" del equipo de Soporte en Odoo (ej. "Solved"). Distinto de
+  // stageDoneName ("Hecho"), que es el del equipo de Mantenimientos. Lo usa el dashboard.
+  @Column({ name: 'support_stage_done_name', type: 'varchar', nullable: true })
+  supportStageDoneName: string | null = null;
+
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 

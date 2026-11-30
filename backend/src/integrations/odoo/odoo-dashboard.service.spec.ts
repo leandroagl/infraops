@@ -15,6 +15,7 @@ const baseCfg = () => ({
   stageInProgressName: 'En curso',
   stageNotDoneName: 'No realizadas',
   stageDoneName: 'Hecho',
+  supportStageDoneName: 'Solved',
 });
 
 // helpdesk.sla devuelve [id, stage_id: [stageId, stageName]] — un policy por stage
@@ -77,6 +78,36 @@ describe('OdooDashboardService', () => {
     const domain = JSON.stringify(closedCall![2]);
     expect(domain).toContain('"close_date",">="');
     expect(domain).not.toContain('write_date');
+  });
+
+  it('resuelve las cerradas por el stage done del equipo de Soporte, no por el de Mantenimientos', async () => {
+    // Soporte seteado: debe usar supportStageDoneName ("Solved"), no stageDoneName ("Hecho"),
+    // y nunca el stage Cancelled (también folded) para las cerradas.
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue({
+      ...baseCfg(), supportHelpdeskTeamId: 2, supportStageDoneName: 'Solved',
+    });
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.stage') {
+        return [
+          { id: 30, name: 'New',       sequence: 0, fold: false },
+          { id: 40, name: 'Solved',    sequence: 8, fold: true  },
+          { id: 50, name: 'Cancelled', sequence: 9, fold: true  },
+        ];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const closedCalls = rpc.callKw.mock.calls.filter(([model, method, args]) =>
+      model === 'helpdesk.ticket' && method === 'search_count'
+      && JSON.stringify(args).includes('close_date'));
+    expect(closedCalls.length).toBeGreaterThan(0);
+    for (const call of closedCalls) {
+      const domain = JSON.stringify(call[2]);
+      expect(domain).toContain('"stage_id","in",[40]'); // Solved
+      expect(domain).not.toContain('[50]');              // nunca Cancelled
+    }
   });
 
   it('returns zeros and null satisfaction when no tickets exist', async () => {

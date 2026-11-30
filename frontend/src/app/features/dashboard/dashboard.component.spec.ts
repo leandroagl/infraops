@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats } from './dashboard.models';
@@ -36,7 +38,7 @@ describe('DashboardComponent', () => {
 
     await TestBed.configureTestingModule({
       declarations: [DashboardComponent],
-      imports: [NoopAnimationsModule],
+      imports: [NoopAnimationsModule, MatButtonModule, MatTooltipModule],
       providers: [{ provide: DashboardService, useValue: svc }],
     }).compileComponents();
 
@@ -115,6 +117,41 @@ describe('DashboardComponent', () => {
     svc.getStats.and.returnValue(of(mockStats));
     component.loadStats();
     expect(sub1.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  describe('pantalla completa', () => {
+    afterEach(() => {
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+    });
+
+    it('toggleFullscreen pide fullscreen sobre el contenedor cuando no está activo', () => {
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+      const shell = (fixture.nativeElement as HTMLElement).querySelector('.dashboard-shell') as HTMLElement;
+      const req = spyOn(shell, 'requestFullscreen').and.returnValue(Promise.resolve());
+      component.toggleFullscreen();
+      expect(req).toHaveBeenCalled();
+    });
+
+    it('toggleFullscreen sale de fullscreen cuando ya está activo', () => {
+      Object.defineProperty(document, 'fullscreenElement', { value: fixture.nativeElement, configurable: true });
+      const exit = spyOn(document, 'exitFullscreen').and.returnValue(Promise.resolve());
+      component.toggleFullscreen();
+      expect(exit).toHaveBeenCalled();
+    });
+
+    it('onFullscreenChange sincroniza isFullscreen con document.fullscreenElement', () => {
+      Object.defineProperty(document, 'fullscreenElement', { value: fixture.nativeElement, configurable: true });
+      component.onFullscreenChange();
+      expect(component.isFullscreen).toBeTrue();
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+      component.onFullscreenChange();
+      expect(component.isFullscreen).toBeFalse();
+    });
+
+    it('muestra el botón de pantalla completa en la topbar', () => {
+      const btn = (fixture.nativeElement as HTMLElement).querySelector('.topbar__fs-btn');
+      expect(btn).toBeTruthy();
+    });
   });
 
   describe('overdue by technician', () => {

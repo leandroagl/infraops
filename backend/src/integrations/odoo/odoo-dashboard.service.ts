@@ -67,10 +67,14 @@ export class OdooDashboardService {
   async getTicketStats(): Promise<OdooTicketStats> {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
+    // El nombre del stage "resuelto" depende del equipo que estemos consultando: el de
+    // Soporte ("Solved") cuando hay supportHelpdeskTeamId, el de Mantenimientos ("Hecho")
+    // en el fallback. Debe seguir la misma precedencia que resolveTeamIds.
+    const doneStageName = cfg.supportHelpdeskTeamId ? cfg.supportStageDoneName : cfg.stageDoneName;
 
     // Round 1: stages (una sola query en vez de 3) + SLA policies en paralelo
     const [{ doneStageIds, foldedStageIds, stageSequences }, slaPolicies] = await Promise.all([
-      this.resolveAllStageData(teamIds, cfg.stageDoneName),
+      this.resolveAllStageData(teamIds, doneStageName),
       this.resolveSlaPoliciesSafe(teamIds),
     ]);
 

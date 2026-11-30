@@ -3,6 +3,14 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+
+  // En fullscreen el contenedor ocupa toda la pantalla (tapando sidebar + navbar del shell):
+  // fijamos fondo sólido para que no se vea transparente/negro.
+  &:fullscreen {
+    background: var(--bg);
+    width: 100vw;
+    height: 100vh;
+  }
 }
 
 /* ── Topbar TV ──────────────────────────────── */
@@ -24,6 +32,13 @@
   &__refresh { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--tx-lo); font-family: var(--font-mono); }
   &__clock { font-size: 19px; font-weight: 600; font-family: var(--font-mono); color: var(--tx-hi); letter-spacing: 1px; }
   &__date { font-size: 11px; color: var(--tx-lo); font-family: var(--font-mono); text-align: right; }
+  &__fs-btn {
+    width: 36px; height: 36px; line-height: 36px;
+    color: var(--tx-lo);
+    flex-shrink: 0;
+    &:hover { color: var(--accent); }
+    svg { display: block; margin: 0 auto; }
+  }
 }
 
 .refresh-dot {
