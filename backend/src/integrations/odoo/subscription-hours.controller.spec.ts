@@ -20,7 +20,7 @@ describe('SubscriptionHoursController', () => {
 
   it('llama a odooService.getClientSubscriptionHours y devuelve el resultado', async () => {
     const mockData: ClientSubscriptionHoursDto[] = [
-      { clientId: 'c1', contracted: 20, delivered: 8, available: 12 },
+      { clientId: 'c1', clientName: 'Test Client', contracted: 20, delivered: 8, available: 12 },
     ];
     odooService.getClientSubscriptionHours.mockResolvedValue(mockData);
 

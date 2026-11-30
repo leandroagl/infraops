@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard v2 · InfraOps</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --neutral:#546e7a;--neutral-bg:rgba(84,110,122,.12);--neutral-bd:rgba(84,110,122,.25);
+  --font-ui:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --font-mono:'Space Mono','IBM Plex Mono',monospace;
+  --radius:8px;--radius-lg:12px;--radius-sm:4px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:14px;line-height:1.5;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Topbar TV ───────────────────────────── */
+.topbar{height:52px;background:var(--surface);border-bottom:1px solid var(--border-lo);display:flex;align-items:center;justify-content:space-between;padding:0 24px;flex-shrink:0}
+.topbar__left{display:flex;align-items:center;gap:14px}
+.topbar__logo{font-size:15px;font-weight:700;font-family:var(--font-mono);color:var(--tx-hi);letter-spacing:-.5px}
+.topbar__sep{width:1px;height:18px;background:var(--border);opacity:.6}
+.topbar__title{font-size:12px;color:var(--tx-lo);letter-spacing:.4px;text-transform:uppercase}
+.topbar__right{display:flex;align-items:center;gap:18px}
+.topbar__refresh{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx-lo);font-family:var(--font-mono)}
+.refresh-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.topbar__clock{font-size:19px;font-weight:600;font-family:var(--font-mono);color:var(--tx-hi);letter-spacing:1px}
+.topbar__date{font-size:11px;color:var(--tx-lo);font-family:var(--font-mono);text-align:right}
+
+/* ── KPI strip (zonas de casa, pero con chrome de card) ── */
+.kpi-strip{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);overflow:hidden;flex-shrink:0}
+.kpi-zone{flex:1;display:flex;flex-direction:column;justify-content:center;padding:14px 20px;border-right:1px solid var(--border-lo);gap:6px;position:relative}
+.kpi-zone:last-child{border-right:none}
+.kpi-zone::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:.55}
+.kpi-zone--accent::before{background:var(--accent)}
+.kpi-zone--ok::before{background:var(--ok)}
+.kpi-zone--warn::before{background:var(--warn)}
+.kpi-zone--crit::before{background:var(--crit)}
+.kpi-zone__icon{display:flex;align-items:center;gap:6px;color:var(--tx-md)}
+.kpi-zone__icon svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.kpi-zone__icon-label{font-size:9px;text-transform:uppercase;letter-spacing:.7px;opacity:.9}
+.kpi-zone__main{display:flex;align-items:baseline;gap:7px}
+.kpi-zone__val{font-size:30px;font-weight:600;line-height:1;font-family:var(--font-ui);color:var(--tx-hi)}
+.kpi-zone__foot{font-size:9px;color:var(--tx-lo)}
+.kpi-zone--accent .kpi-zone__icon,.kpi-zone--accent .kpi-zone__val{color:var(--accent)}
+.kpi-zone--ok     .kpi-zone__icon,.kpi-zone--ok .kpi-zone__val{color:var(--ok)}
+.kpi-zone--warn   .kpi-zone__icon,.kpi-zone--warn .kpi-zone__val{color:var(--warn)}
+.kpi-zone--crit   .kpi-zone__icon,.kpi-zone--crit .kpi-zone__val{color:var(--crit)}
+
+/* ── Page ────────────────────────────────── */
+.page{flex:1;display:flex;flex-direction:column;gap:14px;padding:16px 20px;overflow:hidden}
+
+/* ── Badge (pill, estilo InfraOps) ───────── */
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:100px;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono);border:1px solid}
+.badge--ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border-color:var(--crit-bd)}
+.badge--accent{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-bd)}
+
+/* ── ID chip (número de ticket destacado) ─ */
+.id-chip{font-size:11px;font-family:var(--font-mono);color:var(--tx-hi);background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1px 7px;flex-shrink:0;line-height:1.5}
+
+/* ── Card base ───────────────────────────── */
+.card{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);display:flex;flex-direction:column;overflow:hidden}
+.card__hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border-lo);flex-shrink:0}
+.card__title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--tx-md)}
+.card__body{padding:16px;display:flex;flex-direction:column;gap:14px;flex:1;overflow:hidden}
+
+/* ── Main grid ───────────────────────────── */
+.grid{flex:1;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1fr;gap:14px;overflow:hidden}
+.grid .card{min-height:0}
+.span2{grid-column:span 2}
+.span3{grid-column:span 3}
+
+/* ── Horas mes ───────────────────────────── */
+.hours-main{display:flex;align-items:baseline;gap:8px;flex-shrink:0}
+.hours-consumed{font-size:48px;font-weight:700;font-family:var(--font-mono);color:var(--accent);line-height:1;letter-spacing:-2px}
+.hours-unit{font-size:15px;color:var(--tx-md);font-family:var(--font-mono)}
+.hours-of{font-size:13px;color:var(--tx-lo);margin-left:4px}
+.hours-contracted{font-size:26px;font-weight:600;font-family:var(--font-mono);color:var(--tx-md)}
+.hours-bar-track{height:8px;background:var(--elevated);border-radius:4px;overflow:hidden}
+.hours-bar-fill{height:100%;border-radius:4px;background:var(--warn)}
+.hours-pct{font-size:11px;color:var(--tx-md);font-family:var(--font-mono);margin-top:6px}
+.hours-clients{display:flex;flex-direction:column;gap:7px;overflow:hidden;flex:1}
+.client-row{display:flex;align-items:center;gap:8px;min-width:0}
+.client-name{font-size:12px;color:var(--tx-md);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.client-bar-wrap{width:110px;flex-shrink:0}
+.client-bar-track{height:5px;background:var(--elevated);border-radius:3px;overflow:hidden}
+.client-bar-fill{height:100%;border-radius:3px}
+.client-hrs{font-size:11px;font-family:var(--font-mono);color:var(--tx-lo);flex-shrink:0;width:64px;text-align:right}
+
+/* ── Abiertos por estado ─────────────────── */
+.stage-total{display:flex;align-items:baseline;gap:9px;flex-shrink:0}
+.stage-total__num{font-size:46px;font-weight:700;font-family:var(--font-mono);color:var(--tx-hi);line-height:1;letter-spacing:-2px}
+.stage-total__lbl{font-size:13px;color:var(--tx-md)}
+.stage-list{display:flex;flex-direction:column;gap:12px;flex:1;justify-content:center}
+.stage-row{display:flex;align-items:center;gap:12px;min-width:0}
+.stage-name{font-size:12px;color:var(--tx-md);flex:0 0 150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
+.stage-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.stage-bar-wrap{flex:1;min-width:0}
+.stage-bar-track{height:7px;background:var(--elevated);border-radius:4px;overflow:hidden}
+.stage-bar-fill{height:100%;border-radius:4px}
+.stage-count{font-size:15px;font-weight:600;font-family:var(--font-mono);flex-shrink:0;width:28px;text-align:right;color:var(--tx-hi)}
+.stage-group{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx-lo);font-family:var(--font-mono);margin:2px 0 -4px 0}
+
+/* ── Satisfacción · caritas Odoo ─────────── */
+.sat-head{display:flex;align-items:center;gap:16px;flex-shrink:0}
+.sat-pct{font-size:52px;font-weight:700;font-family:var(--font-mono);color:var(--ok);line-height:1;letter-spacing:-2px}
+.sat-head__meta{display:flex;flex-direction:column;gap:2px}
+.sat-head__meta b{font-size:12px;color:var(--tx-md);font-weight:600}
+.sat-head__meta span{font-size:11px;color:var(--tx-lo);font-family:var(--font-mono)}
+.sat-faces{display:flex;flex-direction:column;gap:12px;flex:1;justify-content:center}
+.face-row{display:flex;align-items:center;gap:12px;min-width:0}
+.face{width:30px;height:30px;flex-shrink:0}
+.face svg{width:30px;height:30px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.face--ok{color:var(--ok)} .face--warn{color:var(--warn)} .face--crit{color:var(--crit)}
+.face svg{stroke:currentColor}
+.face-bar-wrap{flex:1;min-width:0}
+.face-bar-track{height:7px;background:var(--elevated);border-radius:4px;overflow:hidden}
+.face-bar-fill{height:100%;border-radius:4px}
+.face-bar-fill--ok{background:var(--ok)} .face-bar-fill--warn{background:var(--warn)} .face-bar-fill--crit{background:var(--crit)}
+.face-count{font-size:14px;font-weight:600;font-family:var(--font-mono);flex-shrink:0;width:26px;text-align:right}
+.face-count--ok{color:var(--ok)} .face-count--warn{color:var(--warn)} .face-count--crit{color:var(--crit)}
+.face-pct{font-size:11px;font-family:var(--font-mono);color:var(--tx-lo);flex-shrink:0;width:36px;text-align:right}
+
+/* ── SLA ─────────────────────────────────── */
+.sla-section{display:flex;flex-direction:column;gap:8px}
+.sla-section__label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--tx-lo);font-family:var(--font-mono)}
+.sla-row{display:flex;align-items:center;gap:12px}
+.sla-pct-wrap{display:flex;align-items:baseline;gap:3px;flex-shrink:0;min-width:72px}
+.sla-pct{font-size:36px;font-weight:700;font-family:var(--font-mono);line-height:1;letter-spacing:-2px}
+.sla-pct.ok{color:var(--ok)} .sla-pct.warn{color:var(--warn)} .sla-pct.crit{color:var(--crit)}
+.sla-sym{font-size:16px;color:var(--tx-md);font-family:var(--font-mono)}
+.sla-bar-track{height:8px;background:var(--elevated);border-radius:4px;overflow:hidden;flex:1}
+.sla-bar-fill{height:100%;border-radius:4px}
+.sla-breakdown{display:flex;gap:18px}
+.sla-stat{display:flex;flex-direction:column;gap:2px}
+.sla-stat__n{font-size:20px;font-weight:600;font-family:var(--font-mono)}
+.sla-stat__n.ok{color:var(--ok)} .sla-stat__n.warn{color:var(--warn)} .sla-stat__n.crit{color:var(--crit)}
+.sla-stat__l{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--tx-lo);font-family:var(--font-mono)}
+.sla-divider{height:1px;background:var(--border-lo);flex-shrink:0;margin:2px 0}
+
+/* ── Sin asignar vencidas ────────────────── */
+.ua-head{display:flex;align-items:center;gap:16px;flex-shrink:0}
+.ua-num{font-size:58px;font-weight:700;font-family:var(--font-mono);color:var(--crit);line-height:1;letter-spacing:-3px}
+.ua-head__label{font-size:13px;color:var(--tx-md);max-width:170px;line-height:1.4}
+.ua-list{display:flex;flex-direction:column;gap:7px;flex:1;overflow:hidden}
+.ua-ticket{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--elevated);border-radius:var(--radius-sm);border-left:3px solid var(--crit);min-width:0}
+.ua-ticket.warn{border-left-color:var(--warn)}
+.ua-name{font-size:12px;color:var(--tx-hi);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ua-age{font-size:11px;font-family:var(--font-mono);color:var(--crit);flex-shrink:0}
+.ua-ticket.warn .ua-age{color:var(--warn)}
+
+/* ── Vencidas por técnico ────────────────── */
+.tech-list{display:flex;flex-direction:column;gap:12px;flex:1;overflow:hidden}
+.tech-row{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.tech-avatar{width:30px;height:30px;border-radius:50%;background:var(--elevated);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--tx-md);flex-shrink:0;font-family:var(--font-mono);margin-top:1px}
+.tech-name{font-size:13px;color:var(--tx-hi);flex:0 0 68px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:30px}
+.tech-slas{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+.tech-sla{display:flex;align-items:center;gap:8px;min-width:0;min-height:24px}
+.tech-sla__label{flex:0 0 62px;font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--tx-lo);font-family:var(--font-mono)}
+.tech-count{font-size:12px;font-weight:600;font-family:var(--font-mono);flex-shrink:0;width:18px;text-align:center}
+.tech-count.ok{color:var(--ok)} .tech-count.warn{color:var(--warn)} .tech-count.crit{color:var(--crit)}
+.tech-ids{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:5px}
+.tech-ids--empty{color:var(--tx-lo);font-size:11px;font-family:var(--font-mono)}
+</style>
+</head>
+<body>
+
+<!-- Topbar TV -->
+<div class="topbar">
+  <div class="topbar__left">
+    <span class="topbar__logo">InfraOps</span>
+    <div class="topbar__sep"></div>
+    <span class="topbar__title">Dashboard Operativo Soporte Técnico</span>
+  </div>
+  <div class="topbar__right">
+    <div class="topbar__refresh"><div class="refresh-dot"></div>actualizado hace 1 min</div>
+    <div class="topbar__sep"></div>
+    <div><div class="topbar__clock" id="clock">09:42:03</div></div>
+    <div class="topbar__date" id="date">sáb 15 nov 2026</div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- KPI strip (zonas de casa con chrome de card) -->
+  <div class="kpi-strip">
+    <div class="kpi-zone kpi-zone--accent">
+      <div class="kpi-zone__icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span class="kpi-zone__icon-label">Creadas hoy</span>
+      </div>
+      <div class="kpi-zone__main"><span class="kpi-zone__val">12</span></div>
+      <div class="kpi-zone__foot">solicitudes nuevas</div>
+    </div>
+    <div class="kpi-zone kpi-zone--accent">
+      <div class="kpi-zone__icon">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="8" y1="3" x2="8" y2="6"/><line x1="16" y1="3" x2="16" y2="6"/></svg>
+        <span class="kpi-zone__icon-label">Creadas en el mes</span>
+      </div>
+      <div class="kpi-zone__main"><span class="kpi-zone__val">214</span></div>
+      <div class="kpi-zone__foot">noviembre</div>
+    </div>
+    <div class="kpi-zone kpi-zone--ok">
+      <div class="kpi-zone__icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5 5-5.5"/></svg>
+        <span class="kpi-zone__icon-label">Cerradas hoy</span>
+      </div>
+      <div class="kpi-zone__main"><span class="kpi-zone__val">9</span></div>
+      <div class="kpi-zone__foot">resueltas</div>
+    </div>
+    <div class="kpi-zone kpi-zone--ok">
+      <div class="kpi-zone__icon">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><line x1="4" y1="9" x2="20" y2="9"/><path d="M9 14l2 2 4-4"/></svg>
+        <span class="kpi-zone__icon-label">Cerradas en el mes</span>
+      </div>
+      <div class="kpi-zone__main"><span class="kpi-zone__val">198</span></div>
+      <div class="kpi-zone__foot">noviembre</div>
+    </div>
+    <div class="kpi-zone kpi-zone--warn">
+      <div class="kpi-zone__icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/></svg>
+        <span class="kpi-zone__icon-label">Sin asignar</span>
+      </div>
+      <div class="kpi-zone__main"><span class="kpi-zone__val">4</span></div>
+      <div class="kpi-zone__foot">esperando técnico</div>
+    </div>
+    <div class="kpi-zone kpi-zone--ok">
+      <div class="kpi-zone__icon">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span class="kpi-zone__icon-label">SLA Resolución</span>
+      </div>
+      <div class="kpi-zone__main"><span class="kpi-zone__val">92%</span></div>
+      <div class="kpi-zone__foot">cumplimiento este mes</div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid">
+
+    <!-- Horas mes -->
+    <div class="card span2">
+      <div class="card__hdr">
+        <span class="card__title">Horas mes actual</span>
+        <span class="badge badge--accent">noviembre</span>
+      </div>
+      <div class="card__body">
+        <div class="hours-main">
+          <span class="hours-consumed">187</span><span class="hours-unit">h</span>
+          <span class="hours-of">de</span>
+          <span class="hours-contracted">240</span><span class="hours-unit">h</span>
+        </div>
+        <div>
+          <div class="hours-bar-track"><div class="hours-bar-fill" style="width:78%"></div></div>
+          <div class="hours-pct">78% consumido · 53h disponibles</div>
+        </div>
+        <div class="hours-clients">
+          <div class="client-row"><span class="client-name">Industrias Delta</span><div class="client-bar-wrap"><div class="client-bar-track"><div class="client-bar-fill" style="width:95%;background:var(--crit)"></div></div></div><span class="client-hrs">38 / 40h</span></div>
+          <div class="client-row"><span class="client-name">Empresa Alpha S.A.</span><div class="client-bar-wrap"><div class="client-bar-track"><div class="client-bar-fill" style="width:85%;background:var(--warn)"></div></div></div><span class="client-hrs">34 / 40h</span></div>
+          <div class="client-row"><span class="client-name">Comercial Épsilon</span><div class="client-bar-wrap"><div class="client-bar-track"><div class="client-bar-fill" style="width:30%;background:var(--ok)"></div></div></div><span class="client-hrs">25 / 82h</span></div>
+          <div class="client-row"><span class="client-name">Logística Gamma</span><div class="client-bar-wrap"><div class="client-bar-track"><div class="client-bar-fill" style="width:45%;background:var(--ok)"></div></div></div><span class="client-hrs">22 / 48h</span></div>
+          <div class="client-row"><span class="client-name">Distribuidora Beta</span><div class="client-bar-wrap"><div class="client-bar-track"><div class="client-bar-fill" style="width:60%;background:var(--accent)"></div></div></div><span class="client-hrs">18 / 30h</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Satisfacción · caritas Odoo -->
+    <div class="card span2">
+      <div class="card__hdr">
+        <span class="card__title">Satisfacción clientes</span>
+        <span class="badge badge--ok">mes actual</span>
+      </div>
+      <div class="card__body">
+        <div class="sat-head">
+          <span class="sat-pct">79%</span>
+          <div class="sat-head__meta">
+            <b>satisfacción</b>
+            <span>38 valoraciones</span>
+          </div>
+        </div>
+        <div class="sat-faces">
+          <!-- Feliz -->
+          <div class="face-row">
+            <div class="face face--ok">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg>
+            </div>
+            <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--ok" style="width:79%"></div></div></div>
+            <span class="face-count face-count--ok">30</span>
+            <span class="face-pct">79%</span>
+          </div>
+          <!-- Neutral -->
+          <div class="face-row">
+            <div class="face face--warn">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8.5" y1="15" x2="15.5" y2="15"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg>
+            </div>
+            <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--warn" style="width:13%"></div></div></div>
+            <span class="face-count face-count--warn">5</span>
+            <span class="face-pct">13%</span>
+          </div>
+          <!-- Infeliz -->
+          <div class="face-row">
+            <div class="face face--crit">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5a4.5 4.5 0 0 1 7 0"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg>
+            </div>
+            <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--crit" style="width:8%"></div></div></div>
+            <span class="face-count face-count--crit">3</span>
+            <span class="face-pct">8%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLA cumplimiento -->
+    <div class="card span2">
+      <div class="card__hdr">
+        <span class="card__title">SLA — cumplimiento</span>
+        <span class="badge badge--accent">mes actual</span>
+      </div>
+      <div class="card__body">
+        <div class="sla-section">
+          <div class="sla-section__label">Primera Respuesta</div>
+          <div class="sla-row">
+            <div class="sla-pct-wrap"><span class="sla-pct ok">96</span><span class="sla-sym">%</span></div>
+            <div class="sla-bar-track"><div class="sla-bar-fill" style="width:96%;background:var(--ok)"></div></div>
+          </div>
+          <div class="sla-breakdown">
+            <div class="sla-stat"><span class="sla-stat__n ok">48</span><span class="sla-stat__l">en plazo</span></div>
+            <div class="sla-stat"><span class="sla-stat__n crit">2</span><span class="sla-stat__l">vencidos</span></div>
+            <div class="sla-stat"><span class="sla-stat__n warn">1</span><span class="sla-stat__l">abiertos venc.</span></div>
+          </div>
+        </div>
+        <div class="sla-divider"></div>
+        <div class="sla-section">
+          <div class="sla-section__label">Resolución</div>
+          <div class="sla-row">
+            <div class="sla-pct-wrap"><span class="sla-pct ok">92</span><span class="sla-sym">%</span></div>
+            <div class="sla-bar-track"><div class="sla-bar-fill" style="width:92%;background:var(--ok)"></div></div>
+          </div>
+          <div class="sla-breakdown">
+            <div class="sla-stat"><span class="sla-stat__n ok">46</span><span class="sla-stat__l">en plazo</span></div>
+            <div class="sla-stat"><span class="sla-stat__n crit">4</span><span class="sla-stat__l">vencidos</span></div>
+            <div class="sla-stat"><span class="sla-stat__n warn">3</span><span class="sla-stat__l">abiertos venc.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Abiertos por estado -->
+    <div class="card span2">
+      <div class="card__hdr">
+        <span class="card__title">Abiertos por estado</span>
+      </div>
+      <div class="card__body">
+        <div class="stage-total">
+          <span class="stage-total__num">47</span>
+          <span class="stage-total__lbl">tickets abiertos</span>
+        </div>
+        <div class="stage-list">
+          <div class="stage-group">Trabajo activo</div>
+          <div class="stage-row">
+            <span class="stage-name"><span class="stage-dot" style="background:var(--accent)"></span>In Progress</span>
+            <div class="stage-bar-wrap"><div class="stage-bar-track"><div class="stage-bar-fill" style="width:100%;background:var(--accent)"></div></div></div>
+            <span class="stage-count">23</span>
+          </div>
+          <div class="stage-group">En espera de terceros</div>
+          <div class="stage-row">
+            <span class="stage-name"><span class="stage-dot" style="background:var(--purple)"></span>Espera de cliente</span>
+            <div class="stage-bar-wrap"><div class="stage-bar-track"><div class="stage-bar-fill" style="width:48%;background:var(--purple)"></div></div></div>
+            <span class="stage-count">11</span>
+          </div>
+          <div class="stage-row">
+            <span class="stage-name"><span class="stage-dot" style="background:var(--warn)"></span>Espera de proveedor</span>
+            <div class="stage-bar-wrap"><div class="stage-bar-track"><div class="stage-bar-fill" style="width:30%;background:var(--warn)"></div></div></div>
+            <span class="stage-count">7</span>
+          </div>
+          <div class="stage-row">
+            <span class="stage-name"><span class="stage-dot" style="background:var(--srv)"></span>Espera de fecha</span>
+            <div class="stage-bar-wrap"><div class="stage-bar-track"><div class="stage-bar-fill" style="width:26%;background:var(--srv)"></div></div></div>
+            <span class="stage-count">6</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sin asignar vencidas -->
+    <div class="card span2">
+      <div class="card__hdr">
+        <span class="card__title">Sin asignar · vencidas</span>
+        <span class="badge badge--crit">requieren acción</span>
+      </div>
+      <div class="card__body">
+        <div class="ua-head">
+          <span class="ua-num">3</span>
+          <span class="ua-head__label">tickets sin técnico y con SLA vencido</span>
+        </div>
+        <div class="ua-list">
+          <div class="ua-ticket"><span class="id-chip">#4821</span><span class="ua-name">Falla de red — Empresa Alpha S.A.</span><span class="ua-age">+18h</span></div>
+          <div class="ua-ticket warn"><span class="id-chip">#4834</span><span class="ua-name">Error en servidor de impresión — Distribuidora Beta</span><span class="ua-age">+6h</span></div>
+          <div class="ua-ticket"><span class="id-chip">#4847</span><span class="ua-name">Acceso remoto caído — Logística Gamma</span><span class="ua-age">+24h</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vencidas por técnico -->
+    <div class="card span2">
+      <div class="card__hdr">
+        <span class="card__title">Abiertas vencidas por técnico</span>
+        <span class="badge badge--warn">SLA excedido</span>
+      </div>
+      <div class="card__body">
+        <div class="tech-list">
+          <div class="tech-row">
+            <div class="tech-avatar">VA</div>
+            <span class="tech-name">Valen</span>
+            <div class="tech-slas">
+              <div class="tech-sla"><span class="tech-sla__label">1ª resp.</span><span class="tech-count warn">2</span><div class="tech-ids"><span class="id-chip">#4810</span><span class="id-chip">#4825</span></div></div>
+              <div class="tech-sla"><span class="tech-sla__label">Resolución</span><span class="tech-count crit">4</span><div class="tech-ids"><span class="id-chip">#4782</span><span class="id-chip">#4790</span><span class="id-chip">#4801</span><span class="id-chip">#4819</span></div></div>
+            </div>
+          </div>
+          <div class="tech-row">
+            <div class="tech-avatar">EN</div>
+            <span class="tech-name">Enzo</span>
+            <div class="tech-slas">
+              <div class="tech-sla"><span class="tech-sla__label">1ª resp.</span><span class="tech-count ok">1</span><div class="tech-ids"><span class="id-chip">#4833</span></div></div>
+              <div class="tech-sla"><span class="tech-sla__label">Resolución</span><span class="tech-count warn">2</span><div class="tech-ids"><span class="id-chip">#4795</span><span class="id-chip">#4808</span></div></div>
+            </div>
+          </div>
+          <div class="tech-row">
+            <div class="tech-avatar">TO</div>
+            <span class="tech-name">Tow</span>
+            <div class="tech-slas">
+              <div class="tech-sla"><span class="tech-sla__label">1ª resp.</span><span class="tech-count ok">0</span><div class="tech-ids tech-ids--empty">—</div></div>
+              <div class="tech-sla"><span class="tech-sla__label">Resolución</span><span class="tech-count warn">2</span><div class="tech-ids"><span class="id-chip">#4788</span><span class="id-chip">#4812</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Reloj en vivo (segundos) — en el componente Angular esto es updateClock() cada 1s.
+  function tick() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    document.getElementById('date').textContent =
+      now.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

@@ -253,6 +253,16 @@ describe('IntegrationConfigService', () => {
       expect(saved.stageDoneName).toBe('Hecho');
     });
 
+    it('guarda supportStageDoneName cuando se provee en el DTO', async () => {
+      odooRepo.findOne.mockResolvedValue(null);
+      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
+
+      await service.patchOdoo({ supportStageDoneName: 'Resuelto' }, 'admin@test.com');
+
+      const saved = odooRepo.save.mock.calls[0][0];
+      expect(saved.supportStageDoneName).toBe('Resuelto');
+    });
+
     it('persiste expirationsHelpdeskTeamId cuando se provee en el DTO', async () => {
       odooRepo.findOne.mockResolvedValue(null);
       odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
@@ -452,6 +462,26 @@ describe('IntegrationConfigService', () => {
       expect(cfg.stageInProgressName).toBe('En curso');
       expect(cfg.stageNotDoneName).toBe('No realizadas');
       expect(cfg.stageDoneName).toBe('Hecho');
+    });
+
+    it('incluye supportStageDoneName desde DB', async () => {
+      odooRepo.findOne.mockResolvedValue({
+        url: 'u', db: 'd', username: 'u', apiKey: null, helpdeskTeamId: 7,
+        supportStageDoneName: 'Resuelto',
+        updatedAt: new Date(), updatedBy: 'admin',
+      });
+      const cfg = await service.getOdooConfigDecrypted();
+      expect(cfg.supportStageDoneName).toBe('Resuelto');
+    });
+
+    it('usa "Solved" como default de supportStageDoneName cuando es null en DB', async () => {
+      odooRepo.findOne.mockResolvedValue({
+        url: 'u', db: 'd', username: 'u', apiKey: null, helpdeskTeamId: 7,
+        supportStageDoneName: null,
+        updatedAt: new Date(), updatedBy: 'admin',
+      });
+      const cfg = await service.getOdooConfigDecrypted();
+      expect(cfg.supportStageDoneName).toBe('Solved');
     });
 
     it('incluye expirationsHelpdeskTeamId en el resultado', async () => {

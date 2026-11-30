@@ -15,7 +15,9 @@ export class SlaMetricDto {
 export class DashboardStatsDto {
   kpi: {
     createdToday: number;
+    createdThisMonth: number;
     closedToday: number;
+    closedThisMonth: number;
     unassigned: number;
     slaResolutionPct: number;
   };
@@ -27,10 +29,18 @@ export class DashboardStatsDto {
   };
 
   satisfaction: {
-    avg: number | null;
+    satisfactionPct: number | null;
     total: number;
-    distribution: Array<{ stars: number; count: number; pct: number }>;
-    prevMonthAvg: number | null;
+    faces: {
+      happy: { count: number; pct: number };
+      neutral: { count: number; pct: number };
+      unhappy: { count: number; pct: number };
+    };
+  };
+
+  openByStage: {
+    total: number;
+    stages: Array<{ name: string; count: number }>;
   };
 
   slaFirstResponse: SlaMetricDto;

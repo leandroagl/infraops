@@ -381,6 +381,8 @@ docs/
 │   └── terminal-visits.md
 |── infradoc/ api.md
 |── jetbackup/ api.md       # API de JetBackup 5 usada por InfraOps (verificada contra el WHM de ONDRA)
+|── odoo/ api.md            # Modelos y campos de Odoo 19 que usa InfraOps + trampas conocidas.
+#                             Antes de escribir un dominio nuevo: `cd backend && npm run odoo:explore -- fields|count|sample <modelo>`
 ├── mockups/                
 # HTML mockups de referencia visual
 └── REVIEW_RULES.md         # Criterios de revisión de código
