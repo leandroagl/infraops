@@ -9,18 +9,36 @@ export interface SlaMetricStats {
   openOverdue: number;
 }
 
+export interface FaceStat {
+  count: number;
+  pct: number;
+}
+
+export interface SatisfactionStats {
+  satisfactionPct: number | null; // round(happy / total * 100); null si total === 0
+  total: number;
+  faces: {
+    happy: FaceStat; // rating >= 4
+    neutral: FaceStat; // rating > 2 && rating < 4
+    unhappy: FaceStat; // rating <= 2
+  };
+}
+
+export interface OpenByStageStats {
+  total: number;
+  stages: Array<{ name: string; count: number }>;
+}
+
 export interface OdooTicketStats {
   createdToday: number;
+  createdThisMonth: number;
   closedToday: number;
+  closedThisMonth: number;
   openUnassigned: number;
   slaFirstResponse: SlaMetricStats;
   slaResolution: SlaMetricStats;
-  satisfaction: {
-    avg: number | null;
-    total: number;
-    distribution: Array<{ stars: number; count: number; pct: number }>;
-    prevMonthAvg: number | null;
-  };
+  satisfaction: SatisfactionStats;
+  openByStage: OpenByStageStats;
   unassignedOverdue: Array<{
     odooId: number;
     name: string;
@@ -49,30 +67,35 @@ export class OdooDashboardService {
   async getTicketStats(): Promise<OdooTicketStats> {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
+    // El nombre del stage "resuelto" depende del equipo que estemos consultando: el de
+    // Soporte ("Solved") cuando hay supportHelpdeskTeamId, el de Mantenimientos ("Hecho")
+    // en el fallback. Debe seguir la misma precedencia que resolveTeamIds.
+    const doneStageName = cfg.supportHelpdeskTeamId ? cfg.supportStageDoneName : cfg.stageDoneName;
 
     // Round 1: stages (una sola query en vez de 3) + SLA policies en paralelo
     const [{ doneStageIds, foldedStageIds, stageSequences }, slaPolicies] = await Promise.all([
-      this.resolveAllStageData(teamIds, cfg.stageDoneName),
+      this.resolveAllStageData(teamIds, doneStageName),
       this.resolveSlaPoliciesSafe(teamIds),
     ]);
 
     const { firstResponseSlaIds, resolutionSlaIds } = this.classifySlaIds(slaPolicies, stageSequences);
     const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
+    const openStageIds = [...stageSequences.keys()].filter(id => !excludedFromOpen.includes(id));
 
     const { start, end } = this.todayRange();
     const nowStr = this.nowStr();
     const monthStart = this.firstOfMonth(0);
-    const prevMonthStart = this.firstOfMonth(-1);
     const nextMonthStart = this.firstOfMonth(1);
 
     // Round 2: todo en un solo batch paralelo, incluido el query de overdue-por-técnico
     const [
       createdToday, closedToday, openUnassigned,
-      ratingsNowRaw, ratingsPrevRaw,
+      ratingsNowRaw,
       unassignedOverdueRaw, overdueOpenRaw,
       firstResponseSlaStatusRaw, resolutionSlaStatusRaw,
       overdueByTechSlaStatusRaw,
+      createdThisMonth, closedThisMonth, openByStageRaw,
     ] = await Promise.all([
       this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
         [[['team_id', 'in', teamIds], ['create_date', '>=', start], ['create_date', '<=', end]]], {}),
@@ -83,10 +106,6 @@ export class OdooDashboardService {
       this.systemRpc.callKw<Array<{ rating: number }>>(
         'rating.rating', 'search_read',
         [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]],
-        { fields: ['rating'] }),
-      this.systemRpc.callKw<Array<{ rating: number }>>(
-        'rating.rating', 'search_read',
-        [[['res_model', '=', 'helpdesk.ticket'], ['consumed', '=', true], ['rating', '>', 0], ['create_date', '>=', prevMonthStart], ['create_date', '<', monthStart]]],
         { fields: ['rating'] }),
       this.systemRpc.callKw<Array<{ id: number; name: string; partner_id: [number, string] | false; sla_deadline: string }>>(
         'helpdesk.ticket', 'search_read',
@@ -122,9 +141,19 @@ export class OdooDashboardService {
             ]],
             { fields: ['ticket_id', 'sla_id'] })
         : Promise.resolve([]),
+      this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
+        [[['team_id', 'in', teamIds], ['create_date', '>=', monthStart], ['create_date', '<', nextMonthStart]]], {}),
+      this.systemRpc.callKw<number>('helpdesk.ticket', 'search_count',
+        [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', monthStart], ['close_date', '<', nextMonthStart]]], {}),
+      openStageIds.length > 0
+        ? this.systemRpc.callKw<Array<{ stage_id: [number, string] | false; __count: number }>>(
+            'helpdesk.ticket', 'read_group',
+            [[['team_id', 'in', teamIds], ['stage_id', 'in', openStageIds]], [], ['stage_id']],
+            { lazy: false })
+        : Promise.resolve([]),
     ]);
 
-    const satisfaction = this.computeSatisfaction(ratingsNowRaw, ratingsPrevRaw);
+    const satisfaction = this.computeSatisfaction(ratingsNowRaw);
 
     const unassignedOverdue = unassignedOverdueRaw.map(t => ({
       odooId: t.id,
@@ -135,16 +164,32 @@ export class OdooDashboardService {
 
     return {
       createdToday,
+      createdThisMonth,
       closedToday,
+      closedThisMonth,
       openUnassigned,
       slaFirstResponse: this.computeSlaMetric(firstResponseSlaStatusRaw, nowStr),
       slaResolution: this.computeSlaMetric(resolutionSlaStatusRaw, nowStr),
       satisfaction,
+      openByStage: this.buildOpenByStage(openByStageRaw, stageSequences),
       unassignedOverdue,
       overdueByTechnician: this.buildOverdueByTechnician(
         overdueOpenRaw, overdueByTechSlaStatusRaw, firstResponseSlaIds, resolutionSlaIds,
       ),
     };
+  }
+
+  private buildOpenByStage(
+    rows: Array<{ stage_id: [number, string] | false; __count: number }>,
+    stageSequences: Map<number, number>,
+  ): OpenByStageStats {
+    const stages = rows
+      .filter((r): r is { stage_id: [number, string]; __count: number } => Array.isArray(r.stage_id))
+      .map(r => ({ id: r.stage_id[0], name: r.stage_id[1], count: r.__count }))
+      .sort((a, b) => (stageSequences.get(a.id) ?? 0) - (stageSequences.get(b.id) ?? 0))
+      .map(({ name, count }) => ({ name, count }));
+    const total = stages.reduce((sum, s) => sum + s.count, 0);
+    return { total, stages };
   }
 
   private buildOverdueByTechnician(
@@ -328,32 +373,29 @@ export class OdooDashboardService {
     return `${y}-${m}-01 00:00:00`;
   }
 
-  private computeSatisfaction(
-    nowRatings: Array<{ rating: number }>,
-    prevRatings: Array<{ rating: number }>,
-  ): OdooTicketStats['satisfaction'] {
+  private computeSatisfaction(nowRatings: Array<{ rating: number }>): SatisfactionStats {
     const total = nowRatings.length;
-    const avg = total > 0
-      ? parseFloat((nowRatings.reduce((s, r) => s + r.rating, 0) / total).toFixed(1))
-      : null;
 
-    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let happy = 0;
+    let neutral = 0;
+    let unhappy = 0;
     for (const r of nowRatings) {
-      const star = Math.min(5, Math.max(1, Math.round(r.rating)));
-      counts[star] = (counts[star] ?? 0) + 1;
+      if (r.rating >= 4) happy++;
+      else if (r.rating <= 2) unhappy++;
+      else neutral++;
     }
-    const distribution = [5, 4, 3, 2, 1].map(stars => ({
-      stars,
-      count: counts[stars] ?? 0,
-      pct: total > 0 ? Math.round(((counts[stars] ?? 0) / total) * 100) : 0,
-    }));
 
-    const prevTotal = prevRatings.length;
-    const prevMonthAvg = prevTotal > 0
-      ? parseFloat((prevRatings.reduce((s, r) => s + r.rating, 0) / prevTotal).toFixed(1))
-      : null;
+    const pct = (count: number): number => (total > 0 ? Math.round((count / total) * 100) : 0);
 
-    return { avg, total, distribution, prevMonthAvg };
+    return {
+      satisfactionPct: total > 0 ? Math.round((happy / total) * 100) : null,
+      total,
+      faces: {
+        happy: { count: happy, pct: pct(happy) },
+        neutral: { count: neutral, pct: pct(neutral) },
+        unhappy: { count: unhappy, pct: pct(unhappy) },
+      },
+    };
   }
 
   private toInitials(name: string): string {

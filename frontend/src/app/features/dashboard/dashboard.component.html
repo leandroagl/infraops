@@ -1,274 +1,319 @@
-<div class="dashboard-shell">
+<div class="dashboard-shell" #dashboardShell>
 
   <!-- Topbar TV -->
   <div class="topbar">
     <div class="topbar__left">
-      <span class="topbar__logo">infraops</span>
+      <span class="topbar__logo">InfraOps</span>
       <div class="topbar__sep"></div>
-      <span class="topbar__title">Dashboard Operativo · Odoo</span>
+      <span class="topbar__title">Dashboard Operativo Soporte Técnico</span>
     </div>
     <div class="topbar__right">
       <div class="topbar__refresh" *ngIf="stats">
-        <div class="refresh-dot"></div>
-        {{ getLastRefreshedLabel(stats.refreshedAt) }}
+        <div class="refresh-dot" [class.refresh-dot--err]="error"></div>
+        <ng-container *ngIf="!error">{{ getLastRefreshedLabel(stats.refreshedAt) }}</ng-container>
+        <ng-container *ngIf="error">reconectando…</ng-container>
       </div>
       <div class="topbar__sep"></div>
       <div>
         <div class="topbar__clock">{{ clockTime }}</div>
         <div class="topbar__date">{{ clockDate }}</div>
       </div>
+      <div class="topbar__sep"></div>
+      <button mat-icon-button class="topbar__fs-btn"
+              type="button"
+              (click)="toggleFullscreen()"
+              [matTooltip]="isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'">
+        <svg *ngIf="!isFullscreen" viewBox="0 0 24 24"
+             style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>
+        </svg>
+        <svg *ngIf="isFullscreen" viewBox="0 0 24 24"
+             style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">
+          <path d="M4 14h3a2 2 0 0 1 2 2v3M20 10h-3a2 2 0 0 1-2-2V5M14 20v-3a2 2 0 0 1 2-2h3M10 4v3a2 2 0 0 1-2 2H5"/>
+        </svg>
+      </button>
     </div>
   </div>
 
-  <!-- Error state -->
-  <div class="dashboard-error" *ngIf="error">
+  <!-- Error state (solo si nunca hubo datos) -->
+  <div class="dashboard-error" *ngIf="error && !stats">
     <span class="error-icon">⚠</span>
-    <span>No se pudo cargar el dashboard. Reintentando cada 2 minutos.</span>
+    <span>No se pudo cargar el dashboard. Reintentando cada minuto.</span>
   </div>
 
-  <ng-container *ngIf="stats">
+  <div class="page" *ngIf="stats">
 
-    <!-- KPI Strip -->
+    <!-- KPI strip -->
     <div class="kpi-strip">
-      <div class="kpi-block">
-        <div class="kpi-label">Creadas hoy</div>
-        <div class="kpi-value accent">{{ stats.kpi.createdToday }}</div>
-        <div class="kpi-sub">solicitudes nuevas</div>
+      <div class="kpi-zone kpi-zone--accent">
+        <div class="kpi-zone__icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span class="kpi-zone__icon-label">Creadas hoy</span>
+        </div>
+        <div class="kpi-zone__main"><span class="kpi-zone__val">{{ stats.kpi.createdToday }}</span></div>
+        <div class="kpi-zone__foot">solicitudes nuevas</div>
       </div>
-      <div class="kpi-block">
-        <div class="kpi-label">Cerradas hoy</div>
-        <div class="kpi-value ok">{{ stats.kpi.closedToday }}</div>
-        <div class="kpi-sub">resueltas</div>
+      <div class="kpi-zone kpi-zone--accent">
+        <div class="kpi-zone__icon">
+          <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="8" y1="3" x2="8" y2="6"/><line x1="16" y1="3" x2="16" y2="6"/></svg>
+          <span class="kpi-zone__icon-label">Creadas en el mes</span>
+        </div>
+        <div class="kpi-zone__main"><span class="kpi-zone__val">{{ stats.kpi.createdThisMonth }}</span></div>
+        <div class="kpi-zone__foot">{{ getCurrentMonthLabel() }}</div>
       </div>
-      <div class="kpi-block">
-        <div class="kpi-label">Sin asignar</div>
-        <div class="kpi-value" [ngClass]="getOverdueCountColor(stats.kpi.unassigned)">{{ stats.kpi.unassigned }}</div>
-        <div class="kpi-sub">esperando técnico</div>
+      <div class="kpi-zone kpi-zone--ok">
+        <div class="kpi-zone__icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5 5-5.5"/></svg>
+          <span class="kpi-zone__icon-label">Cerradas hoy</span>
+        </div>
+        <div class="kpi-zone__main"><span class="kpi-zone__val">{{ stats.kpi.closedToday }}</span></div>
+        <div class="kpi-zone__foot">resueltas</div>
       </div>
-      <div class="kpi-block">
-        <div class="kpi-label">SLA Resolución</div>
-        <div class="kpi-value" [ngClass]="getSlaColor(stats.kpi.slaResolutionPct)">{{ stats.kpi.slaResolutionPct }}%</div>
-        <div class="kpi-sub">cumplimiento este mes</div>
+      <div class="kpi-zone kpi-zone--ok">
+        <div class="kpi-zone__icon">
+          <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><line x1="4" y1="9" x2="20" y2="9"/><path d="M9 14l2 2 4-4"/></svg>
+          <span class="kpi-zone__icon-label">Cerradas en el mes</span>
+        </div>
+        <div class="kpi-zone__main"><span class="kpi-zone__val">{{ stats.kpi.closedThisMonth }}</span></div>
+        <div class="kpi-zone__foot">{{ getCurrentMonthLabel() }}</div>
+      </div>
+      <div class="kpi-zone kpi-zone--warn">
+        <div class="kpi-zone__icon">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/></svg>
+          <span class="kpi-zone__icon-label">Sin asignar</span>
+        </div>
+        <div class="kpi-zone__main"><span class="kpi-zone__val">{{ stats.kpi.unassigned }}</span></div>
+        <div class="kpi-zone__foot">esperando técnico</div>
+      </div>
+      <div class="kpi-zone" [ngClass]="'kpi-zone--' + getSlaColor(stats.kpi.slaResolutionPct)">
+        <div class="kpi-zone__icon">
+          <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4-3 6.5-7 8-4-1.5-7-4-7-8V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span class="kpi-zone__icon-label">SLA Resolución</span>
+        </div>
+        <div class="kpi-zone__main"><span class="kpi-zone__val">{{ stats.kpi.slaResolutionPct }}%</span></div>
+        <div class="kpi-zone__foot">cumplimiento este mes</div>
       </div>
     </div>
 
-    <!-- Grid 3×2 (5 celdas) -->
+    <!-- Grid 3×2 -->
     <div class="grid">
 
-      <!-- CELDA 1: Horas mes actual -->
-      <div class="grid-cell">
-        <div class="cell-hdr">
-          <span class="cell-title">Horas mes actual</span>
-          <span class="cell-badge badge--accent">{{ getCurrentMonthLabel() }}</span>
+      <!-- Horas mes actual -->
+      <div class="card">
+        <div class="card__hdr">
+          <span class="card__title">Horas mes actual</span>
+          <span class="badge badge--accent">{{ getCurrentMonthLabel() }}</span>
         </div>
-        <div class="hours-main">
-          <span class="hours-consumed">{{ stats.hours.consumed }}</span>
-          <span class="hours-unit">h</span>
-          <span class="hours-of">de</span>
-          <span class="hours-contracted">{{ stats.hours.contracted }}</span>
-          <span class="hours-unit">h</span>
-        </div>
-        <div class="hours-bar-wrap">
-          <div class="hours-bar-track">
-            <div class="hours-bar-fill"
-                 [style.width.%]="getHoursPct(stats.hours.consumed, stats.hours.contracted)"
-                 [style.background]="getHoursBarColor(getHoursPct(stats.hours.consumed, stats.hours.contracted))">
-            </div>
+        <div class="card__body">
+          <div class="hours-main">
+            <span class="hours-consumed">{{ stats.hours.consumed }}</span><span class="hours-unit">h</span>
+            <span class="hours-of">de</span>
+            <span class="hours-contracted">{{ stats.hours.contracted }}</span><span class="hours-unit">h</span>
           </div>
-          <div class="hours-pct">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
-        </div>
-        <div class="hours-clients">
-          <div class="client-row" *ngFor="let c of stats.hours.topClients">
-            <span class="client-name">{{ c.name }}</span>
-            <div class="client-bar-wrap">
-              <div class="client-bar-track">
-                <div class="client-bar-fill"
-                     [style.width.%]="getClientPct(c)"
-                     [style.background]="getHoursBarColor(getClientPct(c))">
+          <div>
+            <div class="hours-bar-track">
+              <div class="hours-bar-fill"
+                   [style.width.%]="getHoursPct(stats.hours.consumed, stats.hours.contracted)"
+                   [style.background]="getHoursBarColor(getHoursPct(stats.hours.consumed, stats.hours.contracted))"></div>
+            </div>
+            <div class="hours-pct">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
+          </div>
+          <div class="hours-clients">
+            <div class="client-row" *ngFor="let c of stats.hours.topClients">
+              <span class="client-name">{{ c.name }}</span>
+              <div class="client-bar-wrap">
+                <div class="client-bar-track">
+                  <div class="client-bar-fill" [style.width.%]="getClientPct(c)" [style.background]="getHoursBarColor(getClientPct(c))"></div>
                 </div>
               </div>
-            </div>
-            <span class="client-hrs">{{ c.consumed }} / {{ c.contracted }}h</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- CELDA 2: Satisfacción clientes -->
-      <div class="grid-cell">
-        <div class="cell-hdr">
-          <span class="cell-title">Satisfacción clientes</span>
-          <span class="cell-badge badge--ok">mes actual</span>
-        </div>
-        <div class="score-wrap">
-          <div class="score-gauge">
-            <svg viewBox="0 0 120 120" width="120" height="120">
-              <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="10"
-                      [attr.stroke-dasharray]="'289 289'" stroke-dashoffset="-72" stroke-linecap="round"/>
-              <circle cx="60" cy="60" r="46" fill="none" stroke="var(--ok)" stroke-width="10"
-                      [attr.stroke-dasharray]="(stats.satisfaction.avg ? (stats.satisfaction.avg / 5 * 289).toFixed(0) : '0') + ' 289'"
-                      stroke-dashoffset="-72" stroke-linecap="round" transform="rotate(-90 60 60)"/>
-            </svg>
-            <div class="score-gauge__label">
-              <div class="score-num">{{ stats.satisfaction.avg ?? '—' }}</div>
-              <div class="score-max">/ 5</div>
-            </div>
-          </div>
-          <div class="score-detail">
-            <div class="score-row" *ngFor="let d of stats.satisfaction.distribution">
-              <div class="score-star">
-                <span class="star-label">{{ d.stars }}★</span>
-              </div>
-              <span class="score-count">{{ d.count }}</span>
-              <span class="score-pct" [style.color]="d.stars >= 4 ? 'var(--ok)' : d.stars === 3 ? 'var(--warn)' : 'var(--crit)'">{{ d.pct }}%</span>
-            </div>
-            <div class="score-trend" *ngIf="stats.satisfaction.prevMonthAvg !== null">
-              <span>vs mes anterior:</span>
-              <span [ngClass]="(stats.satisfaction.avg ?? 0) >= stats.satisfaction.prevMonthAvg ? 'up' : 'dn'">
-                {{ (stats.satisfaction.avg ?? 0) >= stats.satisfaction.prevMonthAvg ? '↑' : '↓' }}
-                {{ ((stats.satisfaction.avg ?? 0) - stats.satisfaction.prevMonthAvg).toFixed(1) }}
-              </span>
-              <span>· {{ stats.satisfaction.total }} valoraciones</span>
+              <span class="client-hrs">{{ c.consumed }} / {{ c.contracted }}h</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- CELDA 3: SLA — Primera Respuesta + Resolución -->
-      <div class="grid-cell">
-        <div class="cell-hdr">
-          <span class="cell-title">SLA — cumplimiento</span>
-          <span class="cell-badge badge--accent">mes actual</span>
+      <!-- Satisfacción · caritas Odoo -->
+      <div class="card">
+        <div class="card__hdr">
+          <span class="card__title">Satisfacción clientes</span>
+          <span class="badge badge--ok">mes actual</span>
         </div>
-
-        <!-- Primera Respuesta -->
-        <div class="sla-section">
-          <div class="sla-section__label">Primera Respuesta</div>
-          <div class="sla-row">
-            <div class="sla-pct-wrap">
-              <span class="sla-pct" [ngClass]="getSlaColor(stats.slaFirstResponse.compliancePct)">{{ stats.slaFirstResponse.compliancePct }}</span>
-              <span class="sla-sym">%</span>
+        <div class="card__body">
+          <div class="sat-head">
+            <span class="sat-pct" [ngClass]="getSatColor(stats.satisfaction.satisfactionPct)">
+              {{ stats.satisfaction.satisfactionPct !== null ? stats.satisfaction.satisfactionPct + '%' : '—' }}
+            </span>
+            <div class="sat-head__meta">
+              <b>satisfacción</b>
+              <span>{{ stats.satisfaction.total }} valoraciones</span>
             </div>
-            <div class="sla-bar-track">
-              <div class="sla-bar-fill"
-                   [style.width.%]="stats.slaFirstResponse.compliancePct"
-                   [ngStyle]="{'background': 'var(--' + getSlaColor(stats.slaFirstResponse.compliancePct) + ')'}">
+          </div>
+          <div class="sat-faces">
+            <div class="face-row">
+              <div class="face face--ok">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg>
               </div>
+              <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--ok" [style.width.%]="stats.satisfaction.faces.happy.pct"></div></div></div>
+              <span class="face-count face-count--ok">{{ stats.satisfaction.faces.happy.count }}</span>
+              <span class="face-pct">{{ stats.satisfaction.faces.happy.pct }}%</span>
             </div>
-          </div>
-          <div class="sla-breakdown">
-            <div class="sla-stat">
-              <span class="sla-stat__n ok">{{ stats.slaFirstResponse.onTime }}</span>
-              <span class="sla-stat__l">en plazo</span>
+            <div class="face-row">
+              <div class="face face--warn">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8.5" y1="15" x2="15.5" y2="15"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg>
+              </div>
+              <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--warn" [style.width.%]="stats.satisfaction.faces.neutral.pct"></div></div></div>
+              <span class="face-count face-count--warn">{{ stats.satisfaction.faces.neutral.count }}</span>
+              <span class="face-pct">{{ stats.satisfaction.faces.neutral.pct }}%</span>
             </div>
-            <div class="sla-stat">
-              <span class="sla-stat__n crit">{{ stats.slaFirstResponse.closedOverdue }}</span>
-              <span class="sla-stat__l">vencidos</span>
-            </div>
-            <div class="sla-stat">
-              <span class="sla-stat__n warn">{{ stats.slaFirstResponse.openOverdue }}</span>
-              <span class="sla-stat__l">abiertos vencidos</span>
+            <div class="face-row">
+              <div class="face face--crit">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5a4.5 4.5 0 0 1 7 0"/><line x1="9" y1="9.5" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="9.5"/></svg>
+              </div>
+              <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--crit" [style.width.%]="stats.satisfaction.faces.unhappy.pct"></div></div></div>
+              <span class="face-count face-count--crit">{{ stats.satisfaction.faces.unhappy.count }}</span>
+              <span class="face-pct">{{ stats.satisfaction.faces.unhappy.pct }}%</span>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="sla-divider"></div>
-
-        <!-- Resolución -->
-        <div class="sla-section">
-          <div class="sla-section__label">Resolución</div>
-          <div class="sla-row">
-            <div class="sla-pct-wrap">
-              <span class="sla-pct" [ngClass]="getSlaColor(stats.slaResolution.compliancePct)">{{ stats.slaResolution.compliancePct }}</span>
-              <span class="sla-sym">%</span>
-            </div>
-            <div class="sla-bar-track">
-              <div class="sla-bar-fill"
-                   [style.width.%]="stats.slaResolution.compliancePct"
-                   [ngStyle]="{'background': 'var(--' + getSlaColor(stats.slaResolution.compliancePct) + ')'}">
+      <!-- SLA cumplimiento -->
+      <div class="card">
+        <div class="card__hdr">
+          <span class="card__title">SLA — cumplimiento</span>
+          <span class="badge badge--accent">mes actual</span>
+        </div>
+        <div class="card__body">
+          <div class="sla-section">
+            <div class="sla-section__label">Primera Respuesta</div>
+            <div class="sla-row">
+              <div class="sla-pct-wrap">
+                <span class="sla-pct" [ngClass]="getSlaColor(stats.slaFirstResponse.compliancePct)">{{ stats.slaFirstResponse.compliancePct }}</span>
+                <span class="sla-sym">%</span>
+              </div>
+              <div class="sla-bar-track">
+                <div class="sla-bar-fill" [style.width.%]="stats.slaFirstResponse.compliancePct" [style.background]="'var(--' + getSlaColor(stats.slaFirstResponse.compliancePct) + ')'"></div>
               </div>
             </div>
+            <div class="sla-breakdown">
+              <div class="sla-stat"><span class="sla-stat__n ok">{{ stats.slaFirstResponse.onTime }}</span><span class="sla-stat__l">en plazo</span></div>
+              <div class="sla-stat"><span class="sla-stat__n crit">{{ stats.slaFirstResponse.closedOverdue }}</span><span class="sla-stat__l">vencidos</span></div>
+              <div class="sla-stat"><span class="sla-stat__n warn">{{ stats.slaFirstResponse.openOverdue }}</span><span class="sla-stat__l">abiertos venc.</span></div>
+            </div>
           </div>
-          <div class="sla-breakdown">
-            <div class="sla-stat">
-              <span class="sla-stat__n ok">{{ stats.slaResolution.onTime }}</span>
-              <span class="sla-stat__l">en plazo</span>
+          <div class="sla-divider"></div>
+          <div class="sla-section">
+            <div class="sla-section__label">Resolución</div>
+            <div class="sla-row">
+              <div class="sla-pct-wrap">
+                <span class="sla-pct" [ngClass]="getSlaColor(stats.slaResolution.compliancePct)">{{ stats.slaResolution.compliancePct }}</span>
+                <span class="sla-sym">%</span>
+              </div>
+              <div class="sla-bar-track">
+                <div class="sla-bar-fill" [style.width.%]="stats.slaResolution.compliancePct" [style.background]="'var(--' + getSlaColor(stats.slaResolution.compliancePct) + ')'"></div>
+              </div>
             </div>
-            <div class="sla-stat">
-              <span class="sla-stat__n crit">{{ stats.slaResolution.closedOverdue }}</span>
-              <span class="sla-stat__l">vencidos</span>
-            </div>
-            <div class="sla-stat">
-              <span class="sla-stat__n warn">{{ stats.slaResolution.openOverdue }}</span>
-              <span class="sla-stat__l">abiertos vencidos</span>
+            <div class="sla-breakdown">
+              <div class="sla-stat"><span class="sla-stat__n ok">{{ stats.slaResolution.onTime }}</span><span class="sla-stat__l">en plazo</span></div>
+              <div class="sla-stat"><span class="sla-stat__n crit">{{ stats.slaResolution.closedOverdue }}</span><span class="sla-stat__l">vencidos</span></div>
+              <div class="sla-stat"><span class="sla-stat__n warn">{{ stats.slaResolution.openOverdue }}</span><span class="sla-stat__l">abiertos venc.</span></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- CELDA 4: Sin asignar vencidas -->
-      <div class="grid-cell">
-        <div class="cell-hdr">
-          <span class="cell-title">Sin asignar · vencidas</span>
-          <span class="cell-badge badge--crit">requieren acción</span>
+      <!-- Abiertos por estado -->
+      <div class="card">
+        <div class="card__hdr">
+          <span class="card__title">Abiertos por estado</span>
         </div>
-        <div class="unassigned-main">
-          <span class="unassigned-num" [ngClass]="getOverdueCountColor(stats.unassignedOverdue.length)">{{ stats.unassignedOverdue.length }}</span>
-          <span class="unassigned-label">tickets sin técnico<br>y con SLA vencido</span>
-        </div>
-        <div class="unassigned-list">
-          <div class="ua-ticket" *ngFor="let t of stats.unassignedOverdue.slice(0, 5)"
-               [ngClass]="t.hoursOverdue > 12 ? '' : 'warn'">
-            <span class="ua-id">#{{ t.odooId }}</span>
-            <span class="ua-name">{{ t.name }}</span>
-            <span class="ua-age">+{{ t.hoursOverdue }}h</span>
+        <div class="card__body">
+          <div class="stage-total">
+            <span class="stage-total__num">{{ stats.openByStage.total }}</span>
+            <span class="stage-total__lbl">tickets abiertos</span>
           </div>
-          <div class="ua-empty" *ngIf="stats.unassignedOverdue.length === 0">
-            <span class="ok">Sin tickets vencidos sin asignar</span>
+          <div class="stage-list">
+            <ng-container *ngIf="activeStages().length">
+              <div class="stage-group">Trabajo activo</div>
+              <div class="stage-row" *ngFor="let s of activeStages()">
+                <span class="stage-name"><span class="stage-dot" style="background:var(--accent)"></span>{{ s.name }}</span>
+                <div class="stage-bar-wrap"><div class="stage-bar-track"><div class="stage-bar-fill" [style.width.%]="getStageBarPct(s.count)" style="background:var(--accent)"></div></div></div>
+                <span class="stage-count">{{ s.count }}</span>
+              </div>
+            </ng-container>
+            <ng-container *ngIf="waitingStages().length">
+              <div class="stage-group">En espera de terceros</div>
+              <div class="stage-row" *ngFor="let s of waitingStages(); let i = index">
+                <span class="stage-name"><span class="stage-dot" [style.background]="waitingColor(i)"></span>{{ s.name }}</span>
+                <div class="stage-bar-wrap"><div class="stage-bar-track"><div class="stage-bar-fill" [style.width.%]="getStageBarPct(s.count)" [style.background]="waitingColor(i)"></div></div></div>
+                <span class="stage-count">{{ s.count }}</span>
+              </div>
+            </ng-container>
           </div>
         </div>
       </div>
 
-      <!-- CELDA 5: Vencidas por técnico -->
-      <div class="grid-cell">
-        <div class="cell-hdr">
-          <span class="cell-title">Abiertas vencidas por técnico</span>
-          <span class="cell-badge badge--warn">SLA excedido</span>
+      <!-- Sin asignar vencidas -->
+      <div class="card">
+        <div class="card__hdr">
+          <span class="card__title">Sin asignar · vencidas</span>
+          <span class="badge badge--crit">requieren acción</span>
         </div>
-        <div class="tech-list">
-          <div class="tech-row" *ngFor="let t of stats.overdueByTechnician">
-            <div class="tech-avatar">{{ t.initials }}</div>
-            <span class="tech-name">{{ t.name }}</span>
-            <div class="tech-slas">
-              <ng-container *ngFor="let sla of [
-                  { key: 'first', label: '1ª resp.', ids: t.firstResponseTickets },
-                  { key: 'resolution', label: 'Resolución', ids: t.resolutionTickets }
-                ]">
-                <div class="tech-sla" [ngClass]="'tech-sla--' + sla.key">
-                  <span class="tech-sla-label">{{ sla.label }}</span>
-                  <div class="tech-bar-wrap">
-                    <div class="tech-bar-track">
-                      <div class="tech-bar-fill"
-                           [style.width.%]="getMaxOverdueCount() > 0 ? (sla.ids.length / getMaxOverdueCount() * 100) : 0"
-                           [ngStyle]="{'background': 'var(--' + getOverdueCountColor(sla.ids.length) + ')'}">
-                      </div>
+        <div class="card__body">
+          <div class="ua-head">
+            <span class="ua-num" [ngClass]="getOverdueCountColor(stats.unassignedOverdue.length)">{{ stats.unassignedOverdue.length }}</span>
+            <span class="ua-head__label">tickets sin técnico y con SLA vencido</span>
+          </div>
+          <div class="ua-list">
+            <div class="ua-ticket" *ngFor="let t of stats.unassignedOverdue.slice(0, 5)" [class.warn]="t.hoursOverdue <= 12">
+              <span class="id-chip">#{{ t.odooId }}</span>
+              <span class="ua-name">{{ t.name }}</span>
+              <span class="ua-age">+{{ t.hoursOverdue }}h</span>
+            </div>
+            <div class="ua-empty" *ngIf="stats.unassignedOverdue.length === 0">
+              <span class="ok">Sin tickets vencidos sin asignar</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Abiertas vencidas por técnico -->
+      <div class="card">
+        <div class="card__hdr">
+          <span class="card__title">Abiertas vencidas por técnico</span>
+          <span class="badge badge--warn">SLA excedido</span>
+        </div>
+        <div class="card__body">
+          <div class="tech-list">
+            <div class="tech-row" *ngFor="let t of stats.overdueByTechnician">
+              <div class="tech-avatar">{{ t.initials }}</div>
+              <span class="tech-name">{{ t.name }}</span>
+              <div class="tech-slas">
+                <ng-container *ngFor="let sla of [
+                    { key: 'first', label: '1ª resp.', ids: t.firstResponseTickets },
+                    { key: 'resolution', label: 'Resolución', ids: t.resolutionTickets }
+                  ]">
+                  <div class="tech-sla" [ngClass]="'tech-sla--' + sla.key">
+                    <span class="tech-sla__label">{{ sla.label }}</span>
+                    <span class="tech-count" [ngClass]="getOverdueCountColor(sla.ids.length)">{{ sla.ids.length }}</span>
+                    <div class="tech-ids" [class.tech-ids--empty]="sla.ids.length === 0">
+                      <ng-container *ngIf="sla.ids.length; else noIds">
+                        <span class="id-chip" *ngFor="let id of visibleTickets(sla.ids)">#{{ id }}</span>
+                        <span class="ticket-more" *ngIf="hiddenTicketsCount(sla.ids) > 0">+{{ hiddenTicketsCount(sla.ids) }}</span>
+                      </ng-container>
+                      <ng-template #noIds>—</ng-template>
                     </div>
                   </div>
-                  <span class="tech-count" [ngClass]="getOverdueCountColor(sla.ids.length)">{{ sla.ids.length }}</span>
-                  <div class="ticket-ids">
-                    <span class="ticket-id" *ngFor="let id of visibleTickets(sla.ids)">#{{ id }}</span>
-                    <span class="ticket-more" *ngIf="hiddenTicketsCount(sla.ids) > 0">+{{ hiddenTicketsCount(sla.ids) }}</span>
-                  </div>
-                </div>
-              </ng-container>
+                </ng-container>
+              </div>
             </div>
-          </div>
-          <div class="tech-empty" *ngIf="stats.overdueByTechnician.length === 0">
-            <span class="ok">Sin vencidos por técnico</span>
+            <div class="tech-empty" *ngIf="stats.overdueByTechnician.length === 0">
+              <span class="ok">Sin vencidos por técnico</span>
+            </div>
           </div>
         </div>
       </div>
 
     </div>
-  </ng-container>
-
+  </div>
 </div>

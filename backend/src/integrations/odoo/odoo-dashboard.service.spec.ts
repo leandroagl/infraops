@@ -15,6 +15,7 @@ const baseCfg = () => ({
   stageInProgressName: 'En curso',
   stageNotDoneName: 'No realizadas',
   stageDoneName: 'Hecho',
+  supportStageDoneName: 'Solved',
 });
 
 // helpdesk.sla devuelve [id, stage_id: [stageId, stageName]] — un policy por stage
@@ -38,6 +39,7 @@ function baseMockDispatch(model: string, method: string, args: unknown[]): unkno
   }
   if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
   if (model === 'helpdesk.sla.status') return [];
+  if (method === 'read_group') return [];
   if (method === 'search_count') return 0;
   if (method === 'search_read') return [];
   return 0;
@@ -78,6 +80,36 @@ describe('OdooDashboardService', () => {
     expect(domain).not.toContain('write_date');
   });
 
+  it('resuelve las cerradas por el stage done del equipo de Soporte, no por el de Mantenimientos', async () => {
+    // Soporte seteado: debe usar supportStageDoneName ("Solved"), no stageDoneName ("Hecho"),
+    // y nunca el stage Cancelled (también folded) para las cerradas.
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue({
+      ...baseCfg(), supportHelpdeskTeamId: 2, supportStageDoneName: 'Solved',
+    });
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.stage') {
+        return [
+          { id: 30, name: 'New',       sequence: 0, fold: false },
+          { id: 40, name: 'Solved',    sequence: 8, fold: true  },
+          { id: 50, name: 'Cancelled', sequence: 9, fold: true  },
+        ];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const closedCalls = rpc.callKw.mock.calls.filter(([model, method, args]) =>
+      model === 'helpdesk.ticket' && method === 'search_count'
+      && JSON.stringify(args).includes('close_date'));
+    expect(closedCalls.length).toBeGreaterThan(0);
+    for (const call of closedCalls) {
+      const domain = JSON.stringify(call[2]);
+      expect(domain).toContain('"stage_id","in",[40]'); // Solved
+      expect(domain).not.toContain('[50]');              // nunca Cancelled
+    }
+  });
+
   it('returns zeros and null satisfaction when no tickets exist', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
     rpc.callKw.mockImplementation(async (model, method, args) => baseMockDispatch(model, method, args));
@@ -87,8 +119,11 @@ describe('OdooDashboardService', () => {
     expect(result.createdToday).toBe(0);
     expect(result.closedToday).toBe(0);
     expect(result.openUnassigned).toBe(0);
-    expect(result.satisfaction.avg).toBeNull();
+    expect(result.satisfaction.satisfactionPct).toBeNull();
     expect(result.satisfaction.total).toBe(0);
+    expect(result.satisfaction.faces.happy.count).toBe(0);
+    expect(result.satisfaction.faces.neutral.count).toBe(0);
+    expect(result.satisfaction.faces.unhappy.count).toBe(0);
     expect(result.unassignedOverdue).toEqual([]);
     expect(result.overdueByTechnician).toEqual([]);
     // SLA metrics default to 100% when no records
@@ -290,7 +325,7 @@ describe('OdooDashboardService', () => {
     await expect(svc.getTicketStats()).rejects.toThrow(ServiceUnavailableException);
   });
 
-  it('computes satisfaction avg correctly from ratings', async () => {
+  it('bucketiza las valoraciones en 3 caritas (feliz/neutral/infeliz)', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
     rpc.callKw.mockImplementation(async (model, method, args) => {
       if (model === 'helpdesk.stage') {
@@ -304,6 +339,7 @@ describe('OdooDashboardService', () => {
       if (model === 'rating.rating' && method === 'search_read') return [
         { rating: 5 }, { rating: 5 }, { rating: 4 }, { rating: 3 }, { rating: 1 },
       ];
+      if (method === 'read_group') return [];
       if (method === 'search_count') return 0;
       if (method === 'search_read') return [];
       return 0;
@@ -312,10 +348,11 @@ describe('OdooDashboardService', () => {
     const result = await svc.getTicketStats();
 
     expect(result.satisfaction.total).toBe(5);
-    expect(result.satisfaction.avg).toBe(3.6);
-    const fiveStars = result.satisfaction.distribution.find(d => d.stars === 5);
-    expect(fiveStars?.count).toBe(2);
-    expect(fiveStars?.pct).toBe(40);
+    expect(result.satisfaction.satisfactionPct).toBe(60); // 3 felices / 5 = 60%
+    expect(result.satisfaction.faces.happy.count).toBe(3); // rating 5,5,4
+    expect(result.satisfaction.faces.happy.pct).toBe(60);
+    expect(result.satisfaction.faces.neutral.count).toBe(1); // rating 3
+    expect(result.satisfaction.faces.unhappy.count).toBe(1); // rating 1
   });
   it('splits open overdue tickets per technician by SLA type (first response vs resolution)', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
@@ -402,7 +439,8 @@ describe('OdooDashboardService', () => {
 
     await svc.getTicketStats();
 
-    expect(capturedRatingDomains.length).toBeGreaterThanOrEqual(2);
+    // Se elimina la query del mes anterior: ahora hay una sola query a rating.rating
+    expect(capturedRatingDomains).toHaveLength(1);
     for (const domain of capturedRatingDomains) {
       const s = JSON.stringify(domain);
       expect(s).toContain('"rating",">",0');
@@ -437,6 +475,79 @@ describe('OdooDashboardService', () => {
 
     const stageCalls = rpc.callKw.mock.calls.filter(([model]) => model === 'helpdesk.stage');
     expect(stageCalls).toHaveLength(1);
+  });
+
+  it('cuenta creadas y cerradas del mes con rango mensual', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    const capturedDomains: unknown[][] = [];
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.ticket' && method === 'search_count') {
+        capturedDomains.push((args as unknown[][])[0]);
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const createdMonth = capturedDomains.find(d => {
+      const s = JSON.stringify(d);
+      return /"create_date",">=","\d{4}-\d{2}-01 00:00:00"/.test(s) && !s.includes('"stage_id"');
+    });
+    expect(createdMonth).toBeDefined();
+
+    const closedMonth = capturedDomains.find(d => {
+      const s = JSON.stringify(d);
+      return /"close_date",">=","\d{4}-\d{2}-01 00:00:00"/.test(s) && s.includes('"stage_id","in",[100]');
+    });
+    expect(closedMonth).toBeDefined();
+  });
+
+  it('openByStage ordena por sequence y suma el total', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.stage') {
+        return [
+          { id: 5, name: 'En curso', sequence: 5, fold: false },
+          { id: 8, name: 'Espera de cliente', sequence: 10, fold: false },
+          { id: 100, name: 'Hecho', sequence: 20, fold: false },
+          { id: 200, name: 'Cerrado Plegado', sequence: 99, fold: true },
+        ];
+      }
+      if (model === 'helpdesk.ticket' && method === 'read_group') {
+        return [
+          { stage_id: [8, 'Espera de cliente'], __count: 11 },
+          { stage_id: [5, 'En curso'], __count: 23 },
+        ];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    const result = await svc.getTicketStats();
+
+    expect(result.openByStage.total).toBe(34);
+    expect(result.openByStage.stages[0]).toEqual({ name: 'En curso', count: 23 });
+    expect(result.openByStage.stages[1]).toEqual({ name: 'Espera de cliente', count: 11 });
+  });
+
+  it('openByStage filtra filas con stage_id false', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.ticket' && method === 'read_group') {
+        return [
+          { stage_id: false, __count: 4 },
+          { stage_id: [5, 'En curso'], __count: 2 },
+        ];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    const result = await svc.getTicketStats();
+
+    expect(result.openByStage.stages).toHaveLength(1);
+    expect(result.openByStage.total).toBe(2);
   });
 
   it('excluye registros de helpdesk.sla.status de tickets archivados en las métricas mensuales', async () => {

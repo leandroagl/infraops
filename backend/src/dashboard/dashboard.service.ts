@@ -34,12 +34,15 @@ export class DashboardService {
     return {
       kpi: {
         createdToday: ticketStats.createdToday,
+        createdThisMonth: ticketStats.createdThisMonth,
         closedToday: ticketStats.closedToday,
+        closedThisMonth: ticketStats.closedThisMonth,
         unassigned: ticketStats.openUnassigned,
         slaResolutionPct: ticketStats.slaResolution.compliancePct,
       },
       hours: { consumed, contracted, topClients },
       satisfaction: ticketStats.satisfaction,
+      openByStage: ticketStats.openByStage,
       slaFirstResponse: ticketStats.slaFirstResponse,
       slaResolution: ticketStats.slaResolution,
       unassignedOverdue: ticketStats.unassignedOverdue,

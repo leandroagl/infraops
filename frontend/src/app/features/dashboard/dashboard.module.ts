@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { HttpClientModule } from '@angular/common/http';
 import { RouterModule, Routes } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardService } from './dashboard.service';
 
@@ -12,7 +14,7 @@ const routes: Routes = [
 
 @NgModule({
   declarations: [DashboardComponent],
-  imports: [CommonModule, HttpClientModule, MatProgressSpinnerModule, RouterModule.forChild(routes)],
+  imports: [CommonModule, HttpClientModule, MatProgressSpinnerModule, MatButtonModule, MatTooltipModule, RouterModule.forChild(routes)],
   providers: [DashboardService],
 })
 export class DashboardModule {}

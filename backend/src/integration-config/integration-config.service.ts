@@ -76,6 +76,7 @@ export class IntegrationConfigService {
         stageInProgressName: '',
         stageNotDoneName: '',
         stageDoneName: '',
+        supportStageDoneName: '',
         updatedAt: null,
         updatedBy: null,
       };
@@ -91,6 +92,7 @@ export class IntegrationConfigService {
       stageInProgressName: row.stageInProgressName ?? '',
       stageNotDoneName: row.stageNotDoneName ?? '',
       stageDoneName: row.stageDoneName ?? '',
+      supportStageDoneName: row.supportStageDoneName ?? '',
       updatedAt: row.updatedAt, updatedBy: row.updatedBy,
     };
   }
@@ -122,6 +124,7 @@ export class IntegrationConfigService {
     if (dto.stageInProgressName !== undefined) existing.stageInProgressName = dto.stageInProgressName;
     if (dto.stageNotDoneName !== undefined)    existing.stageNotDoneName    = dto.stageNotDoneName;
     if (dto.stageDoneName !== undefined)       existing.stageDoneName       = dto.stageDoneName;
+    if (dto.supportStageDoneName !== undefined) existing.supportStageDoneName = dto.supportStageDoneName;
     if (dto.apiKey !== undefined && !isMasked(dto.apiKey) && dto.apiKey.trim() !== '') {
       existing.apiKey = this.safeEncrypt(dto.apiKey.trim());
     }
@@ -173,6 +176,7 @@ export class IntegrationConfigService {
       ticketDescription?: string | null; timesheetDescription?: string | null;
     }> | null;
     stageInProgressName: string; stageNotDoneName: string; stageDoneName: string;
+    supportStageDoneName: string;
   }> {
     const row = await this.odooRepo.findOne({ where: { id: 1 } });
     if (!row) {
@@ -190,6 +194,7 @@ export class IntegrationConfigService {
         stageInProgressName: 'En curso',
         stageNotDoneName:    'No realizadas',
         stageDoneName:       'Hecho',
+        supportStageDoneName: 'Solved',
       };
     }
     return {
@@ -206,6 +211,7 @@ export class IntegrationConfigService {
       stageInProgressName: row.stageInProgressName || 'En curso',
       stageNotDoneName:    row.stageNotDoneName    || 'No realizadas',
       stageDoneName:       row.stageDoneName        || 'Hecho',
+      supportStageDoneName: row.supportStageDoneName || 'Solved',
     };
   }
 

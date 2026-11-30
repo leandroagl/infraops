@@ -91,6 +91,10 @@ export class PatchOdooConfigDto {
   @IsString()
   stageDoneName?: string;
 
+  @IsOptional()
+  @IsString()
+  supportStageDoneName?: string;
+
   // Diccionario por ExpirationType (asset_warranty/certificate/domain/software), no un
   // objeto único — @ValidateNested + @Type no soportan validar cada valor de un Record,
   // terminan tratando el diccionario entero como una sola instancia. Se valida a mano
@@ -119,6 +123,7 @@ export class OdooConfigResponseDto {
   stageInProgressName: string;
   stageNotDoneName: string;
   stageDoneName: string;
+  supportStageDoneName: string;
   updatedAt: Date | null;
   updatedBy: string | null;
 }
