@@ -31,7 +31,7 @@ export class NotificationsService {
       firstValueFrom(
         this.httpService.get<InfradocResponse<T>>(
           `${baseUrl}/api/v1/${module}/read.php`,
-          { httpsAgent: agent, params: { api_key: apiKey, limit: 9999 } },
+          { httpsAgent: agent, headers: { 'X-API-Key': apiKey }, params: { limit: 9999 } },
         ),
       );
 

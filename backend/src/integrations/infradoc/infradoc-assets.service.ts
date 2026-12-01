@@ -33,7 +33,8 @@ export class InfradocAssetsService {
     const url = `${baseUrl}/api/v1/assets/read.php`;
     const response = await firstValueFrom(
       this.httpService.get(url, {
-        params: { api_key: apiKey, client_id: infradocClientId, limit: 500 },
+        headers: { 'X-API-Key': apiKey },
+        params: { client_id: infradocClientId, limit: 500 },
       }),
     );
 
@@ -56,7 +57,8 @@ export class InfradocAssetsService {
     const url = `${baseUrl}/api/v1/assets/read.php`;
     const response = await firstValueFrom(
       this.httpService.get(url, {
-        params: { api_key: apiKey, asset_id: assetId, limit: 500 },
+        headers: { 'X-API-Key': apiKey },
+        params: { asset_id: assetId, limit: 500 },
       }),
     );
 

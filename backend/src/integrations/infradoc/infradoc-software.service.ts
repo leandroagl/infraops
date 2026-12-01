@@ -43,7 +43,8 @@ export class InfradocSoftwareService {
 
     const response = await firstValueFrom(
       this.httpService.get(`${baseUrl}/api/v1/software/read.php`, {
-        params: { api_key: apiKey, client_id: infradocClientId, limit: 200 },
+        headers: { 'X-API-Key': apiKey },
+        params: { client_id: infradocClientId, limit: 200 },
       }),
     );
 

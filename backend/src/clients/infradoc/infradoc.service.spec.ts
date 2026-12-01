@@ -61,7 +61,8 @@ describe('InfradocService', () => {
 
     const [url, opts] = httpService.get.mock.calls[0];
     expect(url).toBe('http://desde-ui.test/api/v1/clients/read.php');
-    expect(opts.params.api_key).toBe('key-ui');
+    expect(opts.headers['X-API-Key']).toBe('key-ui');
+    expect(opts.params?.api_key).toBeUndefined();
   });
 
   it('getLocations usa la URL y la API key de la configuración de integraciones (no del env)', async () => {
@@ -72,7 +73,8 @@ describe('InfradocService', () => {
 
     const [url, opts] = httpService.get.mock.calls[0];
     expect(url).toBe('http://desde-ui.test/api/v1/locations/read.php');
-    expect(opts.params.api_key).toBe('key-ui');
+    expect(opts.headers['X-API-Key']).toBe('key-ui');
+    expect(opts.params?.api_key).toBeUndefined();
   });
 
   it('falla sin llamar a InfraDoc si no está configurado en Integraciones', async () => {
