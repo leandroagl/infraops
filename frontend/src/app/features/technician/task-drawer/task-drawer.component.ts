@@ -14,7 +14,7 @@ import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
 import { UserRole } from '../../../core/models/auth.models';
-import { ClientInfrastructure, SecurityLicense } from '../../../core/models/infradoc.models';
+import { ClientInfrastructure, SecurityLicense, UpsAsset } from '../../../core/models/infradoc.models';
 import { Technician } from '../../../core/models/technician.models';
 import { ExpirationDetail } from '../../../core/models/notification.models';
 import { NotificationsService } from '../../../core/services/notifications.service';
@@ -22,6 +22,7 @@ import {
   AvControlPayload,
   MaintenancePayload,
   RouterMaintenancePayload,
+  UpsControlPayload,
   VeeamBackupPayload,
   WindowsDomainPayload,
 } from '../../../core/models/maintenance-log.models';
@@ -39,6 +40,7 @@ import { MaintenanceFormComponent } from './maintenance-form/maintenance-form.co
 import { QnapFormComponent } from './qnap-form/qnap-form.component';
 import { VeeamFormComponent } from './veeam-form/veeam-form.component';
 import { AvControlFormComponent } from './av-control-form/av-control-form.component';
+import { UpsControlFormComponent } from './ups-control-form/ups-control-form.component';
 import { ServerHostFormComponent } from './server-host-form/server-host-form.component';
 import { RouterFormComponent } from './router-form/router-form.component';
 import {
@@ -75,6 +77,7 @@ export class TaskDrawerComponent implements OnChanges {
   @ViewChild(QnapFormComponent) qnapForm?: QnapFormComponent;
   @ViewChild(VeeamFormComponent) veeamForm?: VeeamFormComponent;
   @ViewChild(AvControlFormComponent) avControlForm?: AvControlFormComponent;
+  @ViewChild(UpsControlFormComponent) upsControlForm?: UpsControlFormComponent;
   @ViewChild(ServerHostFormComponent) serverHostForm?: ServerHostFormComponent;
   @ViewChild(RouterFormComponent) routerForm?: RouterFormComponent;
 
@@ -83,6 +86,8 @@ export class TaskDrawerComponent implements OnChanges {
   veeamVms: { name: string; os: string }[] = [];
   securityLicenses: SecurityLicense[] = [];
   loadingLicenses = false;
+  upsAssets: UpsAsset[] = [];
+  loadingUpsAssets = false;
   loadingInfra = false;
   infraError = '';
   confirmError = '';
@@ -206,11 +211,16 @@ export class TaskDrawerComponent implements OnChanges {
     this.savedPayload = null;
     this.veeamVms = [];
     this.securityLicenses = [];
+    this.upsAssets = [];
     this.infraError = '';
     this.loadingInfra = true;
 
     if (this.task.type === 'AV_CONTROL') {
       this.loadSecurityLicenses();
+    }
+
+    if (this.task.type === 'UPS_CONTROL') {
+      this.loadUpsAssets();
     }
 
     this.infradocService.getClientInfrastructure(this.task.clientId).pipe(
@@ -249,6 +259,16 @@ export class TaskDrawerComponent implements OnChanges {
     this.infradocService.getSecurityLicenses(this.task.clientId).subscribe({
       next: licenses => { this.securityLicenses = licenses; this.loadingLicenses = false; },
       error: () => { this.securityLicenses = []; this.loadingLicenses = false; },
+    });
+  }
+
+  // Assets UPS del cliente (UPS_CONTROL) — en vivo desde InfraDoc, sin cachear.
+  private loadUpsAssets(): void {
+    this.upsAssets = [];
+    this.loadingUpsAssets = true;
+    this.infradocService.getUpsAssets(this.task.clientId).subscribe({
+      next: units => { this.upsAssets = units; this.loadingUpsAssets = false; },
+      error: () => { this.upsAssets = []; this.loadingUpsAssets = false; },
     });
   }
 
@@ -436,6 +456,7 @@ export class TaskDrawerComponent implements OnChanges {
     this.qnapForm?.submit();
     this.veeamForm?.submit();
     this.avControlForm?.submit();
+    this.upsControlForm?.submit();
     this.serverHostForm?.submit();
     this.routerForm?.submit();
   }
@@ -462,6 +483,10 @@ export class TaskDrawerComponent implements OnChanges {
 
   triggerAvSave(): void {
     this.avControlForm?.save();
+  }
+
+  triggerUpsSave(): void {
+    this.upsControlForm?.save();
   }
 
   onRequestSave(payload: MaintenancePayload): void {
@@ -598,6 +623,12 @@ export class TaskDrawerComponent implements OnChanges {
   get avPayload(): AvControlPayload | undefined {
     return this.savedPayload?.type === 'AV_CONTROL'
       ? (this.savedPayload as AvControlPayload)
+      : undefined;
+  }
+
+  get upsPayload(): UpsControlPayload | undefined {
+    return this.savedPayload?.type === 'UPS_CONTROL'
+      ? (this.savedPayload as UpsControlPayload)
       : undefined;
   }
 

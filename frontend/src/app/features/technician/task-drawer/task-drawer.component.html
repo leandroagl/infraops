@@ -150,6 +150,17 @@
     (requestNotDone)="onRequestNotDone()">
   </app-av-control-form>
 
+  <!-- Formulario UPS_CONTROL -->
+  <app-ups-control-form
+    *ngIf="task.type === 'UPS_CONTROL' && infrastructure && !loadingUpsAssets"
+    [units]="upsAssets"
+    [existingPayload]="upsPayload"
+    [readOnly]="formReadOnly"
+    (requestComplete)="onRequestComplete($event)"
+    (requestSave)="onRequestSave($event)"
+    (requestNotDone)="onRequestNotDone()">
+  </app-ups-control-form>
+
   <!-- Formulario SERVER_HOST_MAINTENANCE -->
   <app-server-host-form
     *ngIf="infrastructure && task.type === 'SERVER_HOST_MAINTENANCE'"
@@ -176,7 +187,7 @@
 
   <!-- Formulario WINDOWS_DOMAIN_MAINTENANCE + TERMINAL_MAINTENANCE + SITE_VISIT + otros -->
   <app-maintenance-form
-    *ngIf="infrastructure && task.type !== 'QNAP_MAINTENANCE' && task.type !== 'VEEAM_BACKUP' && task.type !== 'AV_CONTROL' && task.type !== 'SERVER_HOST_MAINTENANCE' && task.type !== 'ROUTER_MAINTENANCE'"
+    *ngIf="infrastructure && task.type !== 'QNAP_MAINTENANCE' && task.type !== 'VEEAM_BACKUP' && task.type !== 'AV_CONTROL' && task.type !== 'UPS_CONTROL' && task.type !== 'SERVER_HOST_MAINTENANCE' && task.type !== 'ROUTER_MAINTENANCE'"
     [task]="task"
     [infrastructure]="infrastructure"
     [savedPayload]="savedPayload"
@@ -275,7 +286,18 @@
       <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
     </ng-container>
 
-    <ng-container *ngIf="task.type === 'UPS_CONTROL' || task.type === 'ENDPOINT_INVENTORY'">
+    <ng-container *ngIf="task.type === 'UPS_CONTROL'">
+      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+              [disabled]="!canComplete || completing"
+              [matTooltip]="canComplete ? '' : configWarningMessage">
+        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+        <span *ngIf="!completing">Completar control</span>
+      </button>
+      <button mat-stroked-button (click)="triggerUpsSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+    </ng-container>
+
+    <ng-container *ngIf="task.type === 'ENDPOINT_INVENTORY'">
       <button mat-flat-button color="primary" data-testid="btn-complete" disabled matTooltip="Formulario no disponible para este tipo de tarea">Completar</button>
       <button mat-stroked-button (click)="drawerClosed.emit()">Cerrar</button>
     </ng-container>
