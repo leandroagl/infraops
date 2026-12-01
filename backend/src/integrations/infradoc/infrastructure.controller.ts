@@ -8,6 +8,7 @@ import {
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { InfrastructureService } from './infrastructure.service';
+import { SecurityLicense } from './infradoc-software.service';
 
 @Controller('infradoc')
 @UseGuards(JwtAuthGuard)
@@ -19,5 +20,12 @@ export class InfrastructureController {
     @Param('clientId', ParseUUIDPipe) clientId: string,
   ): Promise<ClientInfrastructureDto> {
     return this.infrastructureService.getClientInfrastructure(clientId);
+  }
+
+  @Get('clients/:clientId/security-licenses')
+  getSecurityLicenses(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+  ): Promise<SecurityLicense[]> {
+    return this.infrastructureService.getSecurityLicenses(clientId);
   }
 }

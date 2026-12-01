@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ClientSchedule } from './client-schedule.entity';
@@ -18,6 +19,7 @@ const V1_TYPES_FULLY_TAGGED = [
   TaskType.QNAP_MAINTENANCE,
   TaskType.VEEAM_BACKUP,
   TaskType.ROUTER_MAINTENANCE,
+  TaskType.AV_CONTROL,
 ].map(taskType => ({ taskType, odooTagIds: [1] }));
 
 describe('SchedulesService', () => {
@@ -203,6 +205,7 @@ describe('SchedulesService', () => {
         { taskType: TaskType.QNAP_MAINTENANCE,           odooTagIds: [1] },
         { taskType: TaskType.VEEAM_BACKUP,               odooTagIds: [1] },
         { taskType: TaskType.ROUTER_MAINTENANCE,         odooTagIds: [] },
+        { taskType: TaskType.AV_CONTROL,                 odooTagIds: [1] },
       ]);
 
       const result = await service.getMonthlyPreview(2026, 8);
@@ -210,6 +213,19 @@ describe('SchedulesService', () => {
         TaskType.WINDOWS_DOMAIN_MAINTENANCE,
         TaskType.ROUTER_MAINTENANCE,
       ]);
+    });
+
+    it('taskTypesWithoutTags incluye AV_CONTROL si no tiene tags configurados', async () => {
+      scheduleRepo.find.mockResolvedValue([]);
+      taskRepo.find.mockResolvedValue([]);
+      taskConfigService.findAll.mockResolvedValue(
+        V1_TYPES_FULLY_TAGGED.map(c =>
+          c.taskType === TaskType.AV_CONTROL ? { ...c, odooTagIds: [] } : c,
+        ),
+      );
+
+      const result = await service.getMonthlyPreview(2026, 8);
+      expect(result.taskTypesWithoutTags).toEqual([TaskType.AV_CONTROL]);
     });
 
     it('excluye EXPIRATION_CONTROL de la query de taskStats', async () => {
@@ -251,6 +267,66 @@ describe('SchedulesService', () => {
       jest.useRealTimers();
     });
 
+    it('genera también la tarea AV_CONTROL del cliente', async () => {
+      jest.useFakeTimers();
+      const rules: Partial<ClientSchedule>[] = [
+        {
+          clientId: 'c-1',
+          scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN,
+          technicianId: 't-1',
+          isActive: true,
+          client: { name: 'A' } as Client,
+          technician: {} as Technician,
+        },
+      ];
+      scheduleRepo.find.mockResolvedValue(rules);
+      taskRepo.findOne.mockResolvedValue(null);
+      tasksService.create.mockResolvedValue({ id: 'task-1' });
+
+      const promise = service.generateMonth(2026, 8);
+      await jest.runAllTimersAsync();
+      await promise;
+
+      expect(tasksService.create).toHaveBeenCalledWith({
+        clientId: 'c-1',
+        technicianId: 't-1',
+        type: TaskType.AV_CONTROL,
+        scheduledDate: '2026-08-01',
+      });
+      jest.useRealTimers();
+    });
+
+    it('omite en silencio AV_CONTROL si el cliente no tiene licencias de antivirus', async () => {
+      jest.useFakeTimers();
+      const rules: Partial<ClientSchedule>[] = [
+        {
+          clientId: 'c-1',
+          scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN,
+          technicianId: 't-1',
+          isActive: true,
+          client: { name: 'A' } as Client,
+          technician: {} as Technician,
+        },
+      ];
+      scheduleRepo.find.mockResolvedValue(rules);
+      taskRepo.findOne.mockResolvedValue(null);
+      tasksService.create.mockImplementation(async ({ type }: { type: TaskType }) => {
+        if (type === TaskType.AV_CONTROL) {
+          throw new BadRequestException('El cliente no tiene licencias de antivirus (Security Software) en InfraDoc');
+        }
+        return { id: 'task-1' };
+      });
+
+      const promise = service.generateMonth(2026, 8);
+      await jest.runAllTimersAsync();
+      const result = await promise;
+
+      expect(result.tasksCreated).toBe(5);
+      expect(result.tasksSkipped).toBe(1);
+      expect(result.errors).toEqual([]);
+      jest.useRealTimers();
+    });
+
     it('es idempotente: no duplica tarea existente y cuenta todas como omitidas', async () => {
       const rules: Partial<ClientSchedule>[] = [
         {
@@ -268,7 +344,7 @@ describe('SchedulesService', () => {
 
       const result = await service.generateMonth(2026, 8);
       expect(tasksService.create).not.toHaveBeenCalled();
-      expect(result.tasksSkipped).toBe(5); // V1_TASK_TYPES.length
+      expect(result.tasksSkipped).toBe(6); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
     });
 
@@ -287,7 +363,7 @@ describe('SchedulesService', () => {
 
       const result = await service.generateMonth(2026, 8);
       expect(tasksService.create).not.toHaveBeenCalled();
-      expect(result.tasksSkipped).toBe(5); // V1_TASK_TYPES.length
+      expect(result.tasksSkipped).toBe(6); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
     });
   });

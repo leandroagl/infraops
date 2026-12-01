@@ -5,6 +5,7 @@ import { ClientsModule } from '../../clients/clients.module';
 import { IntegrationConfigModule } from '../../integration-config/integration-config.module';
 import { TaskConfigModule } from '../../task-config/task-config.module';
 import { InfradocAssetsService } from './infradoc-assets.service';
+import { InfradocSoftwareService } from './infradoc-software.service';
 import { InfrastructureController } from './infrastructure.controller';
 import { InfrastructureService } from './infrastructure.service';
 
@@ -16,7 +17,7 @@ import { InfrastructureService } from './infrastructure.service';
     TaskConfigModule,
   ],
   controllers: [InfrastructureController],
-  providers: [InfrastructureService, InfradocAssetsService],
-  exports: [InfrastructureService],
+  providers: [InfrastructureService, InfradocAssetsService, InfradocSoftwareService],
+  exports: [InfrastructureService, InfradocSoftwareService],
 })
 export class InfradocIntegrationModule {}

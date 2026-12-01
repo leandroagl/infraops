@@ -57,7 +57,7 @@ ${CLOSING_NOTE}`,
 
   [TaskType.TERMINAL_MAINTENANCE]: 'Mantenimiento mensual de terminales.',
   [TaskType.SITE_VISIT]:           'Visita técnica presencial al cliente.',
-  [TaskType.AV_CONTROL]:           'Control mensual de antivirus.',
+  [TaskType.AV_CONTROL]:           'Control bimestral de antivirus.',
   [TaskType.UPS_CONTROL]:          'Control mensual de equipos UPS.',
   [TaskType.ENDPOINT_INVENTORY]:   'Relevamiento de endpoints.',
   [TaskType.EXPIRATION_CONTROL]:   'Vencimiento de garantía, dominio, licencia o certificado.',

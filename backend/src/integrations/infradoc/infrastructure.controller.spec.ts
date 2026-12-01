@@ -7,7 +7,7 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 
 describe('InfrastructureController', () => {
   let controller: InfrastructureController;
-  let infrastructureService: { getClientInfrastructure: jest.Mock };
+  let infrastructureService: { getClientInfrastructure: jest.Mock; getSecurityLicenses: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
     servers: [
@@ -33,7 +33,7 @@ describe('InfrastructureController', () => {
   });
 
   beforeEach(async () => {
-    infrastructureService = { getClientInfrastructure: jest.fn() };
+    infrastructureService = { getClientInfrastructure: jest.fn(), getSecurityLicenses: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InfrastructureController],
@@ -66,5 +66,34 @@ describe('InfrastructureController', () => {
     await expect(
       controller.getClientInfrastructure('uuid-no-existe'),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  describe('getSecurityLicenses', () => {
+    it('devuelve las licencias de seguridad del cliente', async () => {
+      const licenses = [
+        {
+          infradocSoftwareId: 7,
+          productName: 'Kaspersky Endpoint Security Cloud',
+          version: null,
+          licenseType: 'Device',
+          seats: 25,
+          expiresAt: '2027-03-15',
+        },
+      ];
+      infrastructureService.getSecurityLicenses.mockResolvedValue(licenses);
+
+      const result = await controller.getSecurityLicenses('uuid-1');
+
+      expect(result).toEqual(licenses);
+      expect(infrastructureService.getSecurityLicenses).toHaveBeenCalledWith('uuid-1');
+    });
+
+    it('propaga NotFoundException cuando el servicio la lanza', async () => {
+      infrastructureService.getSecurityLicenses.mockRejectedValue(
+        new NotFoundException('Cliente no encontrado'),
+      );
+
+      await expect(controller.getSecurityLicenses('uuid-no-existe')).rejects.toThrow(NotFoundException);
+    });
   });
 });

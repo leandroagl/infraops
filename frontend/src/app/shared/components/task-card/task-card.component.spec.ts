@@ -6,6 +6,9 @@ import { CommonModule } from '@angular/common';
 import { TaskCardComponent } from './task-card.component';
 import { Task } from '../../../core/models/task.models';
 import { daysUntilCycleClose, urgencyLabel } from '../../utils/urgency';
+import { OdooUrlService } from '../../../core/services/odoo-url.service';
+
+const mockOdooUrl = { ticketUrl: (id: number) => `https://ondra.odoo.com/odoo/helpdesk/7/tickets/${id}` } as unknown as OdooUrlService;
 
 function dateOffsetDays(offset: number): string {
   const d = new Date();
@@ -33,6 +36,7 @@ describe('TaskCardComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [TaskCardComponent],
       imports: [NoopAnimationsModule, MatCardModule, CommonModule],
+      providers: [{ provide: OdooUrlService, useValue: mockOdooUrl }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TaskCardComponent);

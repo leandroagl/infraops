@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control antivirus · Drawer · v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+/* Tokens copiados de frontend/src/styles/tokens.scss */
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a;--neutral-bg:rgba(84,110,122,.12);--neutral-bd:rgba(84,110,122,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --font-ui:'DM Sans',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-lg:12px;--radius-sm:4px;--field-h:32px;--field-radius:6px;
+}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.4;min-height:100vh}
+.shell{display:flex;min-height:100vh}
+
+/* ── Panel izquierdo: solo para el mockup ── */
+.left{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.left-hint{font-size:11px;color:var(--tx-lo);font-family:var(--font-mono)}
+.demo{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;max-width:340px;display:flex;flex-direction:column;gap:8px}
+.demo-title{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--tx-lo)}
+.demo label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx-md);cursor:pointer}
+.demo p{font-size:11px;color:var(--tx-lo);line-height:1.5}
+
+/* ── Drawer ── */
+.drawer{width:480px;min-height:100vh;background:var(--surface);border-left:1px solid var(--border-lo);display:flex;flex-direction:column}
+.d-hdr{padding:16px 18px 14px;border-bottom:1px solid var(--border-lo);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:10;background:var(--surface)}
+.d-ico{width:36px;height:36px;border-radius:8px;background:var(--neutral-bg);border:1px solid var(--neutral-bd);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--tx-md)}
+.d-ico svg{width:16px;height:16px}
+.d-title{font-size:13px;font-weight:600}
+.d-sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);margin-top:2px}
+.d-close{margin-left:auto;width:26px;height:26px;border-radius:6px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--tx-md)}
+.d-close svg{width:12px;height:12px}
+svg.ic{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+.d-body{padding:16px 18px;display:flex;flex-direction:column;gap:18px;flex:1}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:9px;font-family:var(--font-mono);border:1px solid var(--border);color:var(--tx-md);background:var(--card);white-space:nowrap}
+.badge--neutral{background:var(--neutral-bg);border-color:var(--neutral-bd);color:var(--tx-md)}
+.badge--ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok)}
+.badge--warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn)}
+.badge--crit{background:var(--crit-bg);border-color:var(--crit-bd);color:var(--crit)}
+.badge--accent{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+
+.section-label{font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.8px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+
+/* Banner de desvío: mismo patrón que .d-deviation-banner del drawer real */
+.dev-banner{background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:var(--radius);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.dev-banner__text{font-size:12px;color:var(--warn)}
+.dev-banner__text strong{font-weight:600}
+.dev-banner__actions{display:flex;gap:8px}
+
+.summary{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Card de licencia */
+.lic{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.lic-hdr{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border-lo);flex-wrap:wrap}
+.lic-name{font-size:12px;font-weight:600;flex:1;min-width:160px}
+.lic-meta{display:flex;gap:5px;flex-wrap:wrap}
+.lic-body{padding:4px 12px 12px;display:flex;flex-direction:column}
+
+.step{padding:10px 0;border-bottom:1px solid var(--border-lo);display:flex;flex-direction:column;gap:8px}
+.step:last-child{border-bottom:none;padding-bottom:0}
+.step-hdr{display:flex;align-items:center;gap:8px}
+.step-num{width:16px;height:16px;border-radius:50%;background:var(--elevated);border:1px solid var(--border);font-size:9px;font-family:var(--font-mono);color:var(--tx-md);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.step-title{font-size:11px;font-weight:600;color:var(--tx-md)}
+.step-help{font-size:10px;color:var(--tx-lo);margin-left:auto;text-align:right}
+
+.row{display:flex;align-items:center;gap:8px}
+.row-lbl{font-size:11px;color:var(--tx-md);flex:1}
+.row-lbl small{display:block;font-size:9px;color:var(--tx-lo)}
+
+/* Simula mat-form-field outline de 32px */
+.num{width:64px;height:var(--field-h);background:var(--elevated);border:1px solid var(--border);border-radius:var(--field-radius);color:var(--tx-hi);font-family:var(--font-mono);font-size:12px;text-align:center;outline:none}
+.num:focus{border-color:var(--accent-bd)}
+.num.is-ok{border-color:var(--ok-bd);color:var(--ok);background:var(--ok-bg)}
+.num.is-warn{border-color:var(--warn-bd);color:var(--warn);background:var(--warn-bg)}
+.num.is-crit{border-color:var(--crit-bd);color:var(--crit);background:var(--crit-bg)}
+.ro{min-width:64px;height:var(--field-h);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:12px;color:var(--tx-md);border:1px dashed var(--border);border-radius:var(--field-radius)}
+.txt{width:100%;min-height:34px;background:var(--elevated);border:1px solid var(--border);border-radius:var(--field-radius);color:var(--tx-hi);font-family:var(--font-mono);font-size:11px;padding:7px 10px;outline:none;resize:vertical}
+.txt:focus{border-color:var(--accent-bd)}
+.txt::placeholder{color:var(--tx-lo)}
+.hidden{display:none !important}
+
+/* Barra de uso de licencias */
+.usage{display:flex;flex-direction:column;gap:5px}
+.usage-bar{height:6px;border-radius:3px;background:var(--elevated);position:relative;overflow:hidden}
+.usage-fill{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--ok);transition:width .2s,background .2s}
+.usage-fill.is-warn{background:var(--warn)}
+.usage-fill.is-crit{background:var(--crit)}
+.usage-mark{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--border-md)}
+.usage-txt{display:flex;justify-content:space-between;font-size:10px;font-family:var(--font-mono);color:var(--tx-lo)}
+.hint{font-size:10px;font-family:var(--font-mono)}
+.hint.is-ok{color:var(--ok)}.hint.is-warn{color:var(--warn)}.hint.is-crit{color:var(--crit)}.hint.is-lo{color:var(--tx-lo)}
+.note{font-size:10px;color:var(--tx-lo);background:var(--elevated);border-radius:var(--radius-sm);padding:6px 8px;display:flex;gap:6px}
+.note svg{width:12px;height:12px;flex-shrink:0;margin-top:1px}
+
+.d-footer{padding:12px 18px;border-top:1px solid var(--border-lo);display:flex;gap:8px;background:var(--surface);position:sticky;bottom:0}
+.btn{height:32px;padding:0 16px;border-radius:var(--field-radius);font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--tx-md);font-family:var(--font-ui)}
+.btn:hover{background:var(--hover);color:var(--tx-hi)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#0a0d12;margin-left:auto}
+.btn-primary:hover{background:var(--accent);color:#0a0d12;filter:brightness(1.1)}
+.btn-warn{background:var(--crit);border-color:var(--crit);color:#fff}
+.btn-warn:hover{background:var(--crit);color:#fff;filter:brightness(1.1)}
+.btn-sm{height:28px;padding:0 12px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<div class="left">
+  <span class="left-hint">← panel de tareas</span>
+  <div class="demo">
+    <div class="demo-title">Mockup — controles de demo</div>
+    <label><input type="checkbox" id="demo-saved" onchange="render()"> Ver estado después de guardar (desvíos)</label>
+    <p>Umbrales de ejemplo: uso &gt; 100% y &lt; 70%. En el sistema salen de las reglas de desvío de Admin, no del formulario. Los colores del formulario son solo una guía visual: los tickets se crean únicamente desde los banners de desvío, al confirmar.</p>
+  </div>
+</div>
+
+<div class="drawer">
+  <div class="d-hdr">
+    <div class="d-ico">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+    </div>
+    <div>
+      <div class="d-title">Control antivirus</div>
+      <div class="d-sub">Atalaya SA · Ciclo Nov 2026 · Odoo #18342</div>
+    </div>
+    <div class="d-close"><svg class="ic" viewBox="0 0 14 14"><path d="M1 1l12 12M13 1L1 13"/></svg></div>
+  </div>
+
+  <div class="d-body">
+    <div id="deviations" class="hidden" style="display:flex;flex-direction:column;gap:8px"></div>
+
+    <div>
+      <div class="section-label">Resumen</div>
+      <div class="summary" id="summary"></div>
+    </div>
+
+    <div>
+      <div class="section-label">Licencias de seguridad · InfraDoc</div>
+      <div id="licenses" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+
+    <div>
+      <div class="section-label">Observaciones</div>
+      <textarea class="txt" style="min-height:56px" placeholder="Notas del control, acciones realizadas, pendientes..."></textarea>
+    </div>
+  </div>
+
+  <div class="d-footer">
+    <button class="btn">Cancelar</button>
+    <button class="btn btn-primary">Guardar control</button>
+  </div>
+</div>
+</div>
+
+<script>
+// Datos de InfraDoc (solo lectura) + lo que carga el técnico.
+const LICENSES = [
+  { id: 7, name: 'Kaspersky Endpoint Security Cloud Plus', licenseType: 'Device', seats: 25, expires: '2027-03-15',
+    offline: 2, hostnames: 'PC-RECEPCION, NB-VENTAS02', removed: 1, devices: 27, outdated: 0, autoResolved: 14, active: 0, detail: '' },
+  { id: 12, name: 'Trend Micro Worry-Free Services', licenseType: 'User', seats: 10, expires: '2026-12-20',
+    offline: 0, hostnames: '', removed: 0, devices: 6, outdated: 3, autoResolved: 2, active: 1, detail: 'NB-GERENCIA: Trojan.Win32.Agent — no se pudo desinfectar' },
+];
+const TODAY = new Date('2026-11-27');
+const MAX_PCT = 100, MIN_PCT = 70;
+
+const num = v => (v === '' || v === null || isNaN(+v) || +v < 0) ? null : +v;
+const fmtDate = d => d.split('-').reverse().join('/');
+const daysTo = d => Math.round((new Date(d) - TODAY) / 864e5);
+
+function usage(l) {
+  const dev = num(l.devices);
+  if (!l.seats || dev === null) return null;
+  return Math.round(dev / l.seats * 1000) / 10;
+}
+function usageState(p) {
+  if (p === null) return 'lo';
+  if (p > MAX_PCT) return 'crit';
+  if (p < MIN_PCT) return 'warn';
+  return 'ok';
+}
+function usageHint(p) {
+  if (p === null) return 'cargá los equipos en consola';
+  if (p > MAX_PCT) return `${p}% — excedido`;
+  if (p < MIN_PCT) return `${p}% — ¿equipos sin proteger?`;
+  return `${p}% ✓`;
+}
+const countCls = (v, bad) => num(v) === null ? '' : (num(v) > 0 ? bad : 'is-ok');
+
+function expiryBadge(d) {
+  const n = daysTo(d);
+  const cls = n < 0 ? 'badge--crit' : n <= 30 ? 'badge--warn' : 'badge--neutral';
+  return `<span class="badge ${cls}" title="Vencimiento (alertas en /notifications)">vence ${fmtDate(d)}</span>`;
+}
+
+function licenseCard(l, i) {
+  const p = usage(l), st = usageState(p);
+  const fillW = p === null ? 0 : Math.min(p, 130) / 130 * 100;
+  const markL = MAX_PCT / 130 * 100, markMin = MIN_PCT / 130 * 100;
+  return `
+  <div class="lic">
+    <div class="lic-hdr">
+      <span class="lic-name">${l.name}</span>
+      <div class="lic-meta">
+        <span class="badge badge--neutral">${l.licenseType ?? 'tipo s/d'}</span>
+        ${expiryBadge(l.expires)}
+      </div>
+    </div>
+    <div class="lic-body">
+
+      <div class="step">
+        <div class="step-hdr"><span class="step-num">1</span><span class="step-title">Reporte a la consola</span><span class="step-help">primero: limpia el conteo</span></div>
+        <div class="row">
+          <span class="row-lbl">Equipos sin reportar<small>sin conexión hace más de 7 días</small></span>
+          <input class="num ${countCls(l.offline,'is-warn')}" type="number" min="0" value="${l.offline ?? ''}" oninput="upd(${i},'offline',this.value)">
+        </div>
+        <textarea class="txt ${num(l.offline) > 0 ? '' : 'hidden'}" placeholder="Hostnames (opcional)" oninput="LICENSES[${i}].hostnames=this.value">${l.hostnames}</textarea>
+        <div class="row">
+          <span class="row-lbl">Dados de baja y eliminados de la consola<small>liberan licencia · no generan desvío</small></span>
+          <input class="num" type="number" min="0" value="${l.removed ?? ''}" oninput="upd(${i},'removed',this.value,true)">
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-hdr"><span class="step-num">2</span><span class="step-title">Licencias vs equipos</span></div>
+        <div class="row">
+          <span class="row-lbl">Licencias contratadas<small>InfraDoc · solo lectura</small></span>
+          <span class="ro">${l.seats ?? '—'}</span>
+        </div>
+        <div class="row">
+          <span class="row-lbl">Equipos en consola<small>después de la limpieza del paso 1</small></span>
+          <input class="num ${st === 'lo' ? '' : 'is-' + st}" type="number" min="0" value="${l.devices ?? ''}" oninput="upd(${i},'devices',this.value)">
+        </div>
+        <div class="usage">
+          <div class="usage-bar">
+            <div class="usage-fill ${st === 'ok' || st === 'lo' ? '' : 'is-' + st}" style="width:${fillW}%"></div>
+            <div class="usage-mark" style="left:${markMin}%"></div>
+            <div class="usage-mark" style="left:${markL}%"></div>
+          </div>
+          <div class="usage-txt"><span class="hint is-${st}">${usageHint(p)}</span><span>${num(l.devices) ?? '—'} / ${l.seats ?? '—'}</span></div>
+        </div>
+        ${l.licenseType === 'User' ? `<div class="note"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span>Licencia por <b>usuario</b>: un usuario puede tener varios equipos, así que el % contra equipos puede no reflejar un exceso real.</span></div>` : ''}
+      </div>
+
+      <div class="step">
+        <div class="step-hdr"><span class="step-num">3</span><span class="step-title">Bases / agente</span></div>
+        <div class="row">
+          <span class="row-lbl">Equipos con bases desactualizadas</span>
+          <input class="num ${countCls(l.outdated,'is-warn')}" type="number" min="0" value="${l.outdated ?? ''}" oninput="upd(${i},'outdated',this.value)">
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-hdr"><span class="step-num">4</span><span class="step-title">Detecciones</span><span class="step-help">desde el control anterior</span></div>
+        <div class="row">
+          <span class="row-lbl">Resueltas automáticamente<small>cuarentena / eliminado · solo registro</small></span>
+          <input class="num" type="number" min="0" value="${l.autoResolved ?? ''}" oninput="upd(${i},'autoResolved',this.value,true)">
+        </div>
+        <div class="row">
+          <span class="row-lbl">Activas / no desinfectadas<small>o reincidentes en el mismo equipo</small></span>
+          <input class="num ${countCls(l.active,'is-crit')}" type="number" min="0" value="${l.active ?? ''}" oninput="upd(${i},'active',this.value)">
+        </div>
+        <textarea class="txt ${num(l.active) > 0 ? '' : 'hidden'}" placeholder="Equipo y amenaza detectada" oninput="LICENSES[${i}].detail=this.value">${l.detail}</textarea>
+      </div>
+
+    </div>
+  </div>`;
+}
+
+function aggregates() {
+  const us = LICENSES.map(usage).filter(p => p !== null);
+  const sum = k => { const v = LICENSES.map(l => num(l[k])).filter(v => v !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+  return {
+    max: us.length ? Math.max(...us) : null,
+    min: us.length ? Math.min(...us) : null,
+    offline: sum('offline'), outdated: sum('outdated'), active: sum('active'),
+  };
+}
+
+function summary(a) {
+  const pill = (cls, txt) => `<span class="badge ${cls}">${txt}</span>`;
+  const usageCls = a.max === null ? 'badge--neutral' : (a.max > MAX_PCT ? 'badge--crit' : a.min < MIN_PCT ? 'badge--warn' : 'badge--ok');
+  const usageTxt = a.max === null ? 'uso —' : (a.max === a.min ? `uso ${a.max}%` : `uso ${a.min}–${a.max}%`);
+  const c = (v, bad, lbl) => v === null ? pill('badge--neutral', `— ${lbl}`) : pill(v > 0 ? bad : 'badge--ok', `${v} ${lbl}`);
+  return [
+    pill(usageCls, usageTxt),
+    c(a.offline, 'badge--warn', 'sin reportar'),
+    c(a.outdated, 'badge--warn', 'desactualizados'),
+    c(a.active, 'badge--crit', 'detecciones activas'),
+  ].join('');
+}
+
+// Desvíos: el backend los evalúa al guardar, contra las reglas configuradas en Admin.
+function deviations(a) {
+  const out = [];
+  if (a.max !== null && a.max > MAX_PCT) out.push(['% de uso de licencias (máximo entre licencias)', `${a.max}`]);
+  if (a.min !== null && a.min < MIN_PCT) out.push(['% de uso de licencias (mínimo entre licencias)', `${a.min}`]);
+  if (a.offline > 0) out.push(['Equipos sin reportar a la consola', a.offline]);
+  if (a.outdated > 0) out.push(['Equipos con bases desactualizadas', a.outdated]);
+  if (a.active > 0) out.push(['Detecciones activas / no resueltas', a.active]);
+  return out.map(([lbl, v]) => `
+    <div class="dev-banner">
+      <div class="dev-banner__text">⚠ Desvío detectado: <strong>${lbl}</strong> (valor: ${v})</div>
+      <div class="dev-banner__actions">
+        <button class="btn btn-warn btn-sm">Confirmar y crear ticket</button>
+        <button class="btn btn-sm">Descartar</button>
+      </div>
+    </div>`).join('');
+}
+
+function upd(i, k, v, silent) {
+  LICENSES[i][k] = v === '' ? null : v;
+  if (!silent) render(document.activeElement);
+}
+
+function render(focused) {
+  const focusKey = focused && focused.getAttribute && focused.getAttribute('oninput');
+  const a = aggregates();
+  document.getElementById('summary').innerHTML = summary(a);
+  document.getElementById('licenses').innerHTML = LICENSES.map(licenseCard).join('');
+  const dv = document.getElementById('deviations');
+  const saved = document.getElementById('demo-saved').checked;
+  dv.innerHTML = saved ? deviations(a) : '';
+  dv.classList.toggle('hidden', !saved || !dv.innerHTML.trim());
+  if (focusKey) {
+    const el = [...document.querySelectorAll('[oninput]')].find(e => e.getAttribute('oninput') === focusKey);
+    if (el) { el.focus(); const v = el.value; if (el.type !== 'number') { el.value = ''; el.value = v; } }
+  }
+}
+render();
+</script>
+</body>
+</html>

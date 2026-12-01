@@ -31,6 +31,7 @@ import { DcHealthCardComponent } from '../technician/task-drawer/maintenance-for
 import { QnapFormComponent } from '../technician/task-drawer/qnap-form/qnap-form.component';
 import { QnapDeviceCardComponent } from '../technician/task-drawer/qnap-form/qnap-device-card/qnap-device-card.component';
 import { VeeamFormComponent } from '../technician/task-drawer/veeam-form/veeam-form.component';
+import { AvControlFormComponent } from '../technician/task-drawer/av-control-form/av-control-form.component';
 import { ServerHostFormComponent } from '../technician/task-drawer/server-host-form/server-host-form.component';
 import { RouterFormComponent } from '../technician/task-drawer/router-form/router-form.component';
 import { RouterDeviceCardComponent } from '../technician/task-drawer/router-form/router-device-card/router-device-card.component';
@@ -49,6 +50,7 @@ import { TaskCreateDialogComponent } from '../admin/tasks/task-create-dialog/tas
     QnapFormComponent,
     QnapDeviceCardComponent,
     VeeamFormComponent,
+    AvControlFormComponent,
     ServerHostFormComponent,
     RouterFormComponent,
     RouterDeviceCardComponent,
