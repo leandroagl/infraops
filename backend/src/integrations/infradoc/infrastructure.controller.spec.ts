@@ -7,7 +7,11 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 
 describe('InfrastructureController', () => {
   let controller: InfrastructureController;
-  let infrastructureService: { getClientInfrastructure: jest.Mock; getSecurityLicenses: jest.Mock };
+  let infrastructureService: {
+    getClientInfrastructure: jest.Mock;
+    getSecurityLicenses: jest.Mock;
+    getUpsAssets: jest.Mock;
+  };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
     servers: [
@@ -33,7 +37,11 @@ describe('InfrastructureController', () => {
   });
 
   beforeEach(async () => {
-    infrastructureService = { getClientInfrastructure: jest.fn(), getSecurityLicenses: jest.fn() };
+    infrastructureService = {
+      getClientInfrastructure: jest.fn(),
+      getSecurityLicenses: jest.fn(),
+      getUpsAssets: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InfrastructureController],
@@ -94,6 +102,20 @@ describe('InfrastructureController', () => {
       );
 
       await expect(controller.getSecurityLicenses('uuid-no-existe')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getUpsAssets', () => {
+    it('delega en el service con el clientId', async () => {
+      const ups = [
+        { assetId: 20, name: 'UPS Rack Principal', batteryInstalled: '2025-06-01', watts: 900, va: 1500 },
+      ];
+      infrastructureService.getUpsAssets.mockResolvedValue(ups);
+
+      const result = await controller.getUpsAssets('uuid-1');
+
+      expect(result).toEqual(ups);
+      expect(infrastructureService.getUpsAssets).toHaveBeenCalledWith('uuid-1');
     });
   });
 });

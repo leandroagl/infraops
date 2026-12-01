@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
-import { InfrastructureService } from './infrastructure.service';
+import { InfrastructureService, UpsAsset } from './infrastructure.service';
 import { SecurityLicense } from './infradoc-software.service';
 
 @Controller('infradoc')
@@ -27,5 +27,12 @@ export class InfrastructureController {
     @Param('clientId', ParseUUIDPipe) clientId: string,
   ): Promise<SecurityLicense[]> {
     return this.infrastructureService.getSecurityLicenses(clientId);
+  }
+
+  @Get('clients/:clientId/ups-assets')
+  getUpsAssets(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+  ): Promise<UpsAsset[]> {
+    return this.infrastructureService.getUpsAssets(clientId);
   }
 }

@@ -16,6 +16,7 @@ export interface RawInfradocAsset {
   asset_uri: string | null;
   asset_uri_2: string | null;
   asset_archived_at: string | null;
+  asset_specs?: Record<string, unknown> | null;
 }
 
 @Injectable()

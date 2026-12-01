@@ -12,6 +12,14 @@ import { TaskConfigService } from '../../task-config/task-config.service';
 import { InfradocSoftwareService, SecurityLicense } from './infradoc-software.service';
 import { TaskType } from '../../tasks/task-type.enum';
 
+export interface UpsAsset {
+  assetId: number;
+  name: string;
+  batteryInstalled: string | null;
+  watts: number | null;
+  va: number | null;
+}
+
 @Injectable()
 export class InfrastructureService {
   constructor(
@@ -26,6 +34,48 @@ export class InfrastructureService {
     if (!meta) throw new NotFoundException('Cliente no encontrado');
     if (meta.infradocId === null) return [];
     return this.infradocSoftwareService.getSecurityLicenses(meta.infradocId);
+  }
+
+  // Assets de tipo UPS del cliente, leídos en vivo de InfraDoc (sin cachear).
+  // batteryInstalled/watts/va vienen de asset_specs y degradan a null si faltan.
+  async getUpsAssets(clientId: string): Promise<UpsAsset[]> {
+    const meta = await this.clientsService.findClientMeta(clientId);
+    if (!meta) throw new NotFoundException('Cliente no encontrado');
+    if (meta.infradocId === null) return [];
+
+    const raw = await this.infradocAssetsService.getAssets(meta.infradocId);
+    const seen = new Set<string>();
+    const result: UpsAsset[] = [];
+
+    for (const asset of raw) {
+      if ((asset.asset_type ?? '').trim().toLowerCase() !== 'ups') continue;
+      if (seen.has(asset.asset_id)) continue;
+      seen.add(asset.asset_id);
+
+      const specs = asset.asset_specs ?? {};
+      result.push({
+        assetId: Number(asset.asset_id),
+        name: asset.asset_name,
+        batteryInstalled: this.specString(specs['battery_installed']),
+        watts: this.specNumber(specs['watts']),
+        va: this.specNumber(specs['va']),
+      });
+    }
+
+    return result;
+  }
+
+  private specString(value: unknown): string | null {
+    return typeof value === 'string' && value.trim() !== '' ? value : null;
+  }
+
+  private specNumber(value: unknown): number | null {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value === 'string' && value.trim() !== '') {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
   }
 
   async getClientInfrastructure(
