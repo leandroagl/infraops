@@ -67,7 +67,8 @@ describe('NotificationsService', () => {
 
     const [url, opts] = httpService.get.mock.calls[0];
     expect(url).toBe('http://desde-ui.test/api/v1/clients/read.php');
-    expect(opts.params.api_key).toBe('key-ui');
+    expect(opts.headers['X-API-Key']).toBe('key-ui');
+    expect(opts.params?.api_key).toBeUndefined();
   });
 
   it('falla con mensaje claro si InfraDoc no está configurado en Integraciones', async () => {

@@ -1,19 +1,37 @@
-# API de InfraDoc (ITFlow 26.11)
+# API de InfraDoc (ITFlow 26.12)
 
 Referencia de la API REST de ITFlow tal como la usa InfraOps. InfraOps solo usa el módulo
 **Documentation** de ITFlow (assets, networks, domains, certificates, licencias, documents, etc.),
 **y solo en modo lectura**.
 
-- Doc oficial: https://docs.itflow.org/ (la versión vigente dice "ITFlow 26.11")
+- Doc oficial: https://docs.itflow.org/ (la versión vigente dice "ITFlow 26.12")
 - Última validación contra una instancia real: **2026-11-16**, ITFlow 26.11, solo GET.
+- Comparado contra la doc oficial 26.12 el **2026-12-01** (sin re-validar en vivo todavía).
 - Reescrito el 2026-11-16: la versión anterior era una copia de la doc previa a 26.08 y estaba desactualizada.
+
+**Cambios clave de 26.12 (ver detalle en cada sección):**
+- La key va en el header **`X-API-Key`** (reads y writes). `?api_key=` en la query sigue funcionando
+  por compatibilidad pero está **deprecado** y una instancia nueva lo rechaza con 401 (sección 1).
+- `client_id=0` ya no es "sin filtro": significa "registros sin cliente" (sección 7).
+- `software`/licencias, `certificates`, `networks` y `vendors` ganaron endpoints de escritura/borrado
+  (irrelevante para InfraOps read-only, pero el .md decía que no existían).
+- `assets/read` ahora trae `asset_rmm` (estado del device en el RMM). **ONDRA no usa RMM en ITFlow:
+  fuera de scope.**
+- Errores nuevos: 403 (permisos), 500 (error ITFlow), 400 (solo invoice_items) — sección 8.
 
 ---
 
-## 1. Autenticación y permisos (cambió en 26.08)
+## 1. Autenticación y permisos (header `X-API-Key` desde 26.12; permisos cambiaron en 26.08)
 
 - Base: `https://<host>/api/v1/{módulo}/{función}.php`
-- GET: `?api_key=KEY` en la query. POST: `api_key` en el body JSON (`Content-Type: application/json`).
+- **La key va en el header `X-API-Key`**, tanto en reads (GET) como en writes (POST). Es lo recomendado
+  desde 26.12 para todas las integraciones.
+- **`?api_key=KEY` en la query sigue funcionando pero está deprecado.** Queda en texto plano en el
+  access log de Apache y de cualquier proxy adelante; **Admin > API Keys marca** las keys usadas así.
+  Un admin puede prohibir keys por query en **Security**, y **una instancia ITFlow nueva ya no las
+  acepta (401)**. `api_key` en el body JSON también sigue aceptándose. Los headers no se loguean.
+  → InfraOps debe usar el header (ver sección 6). Si una key viajó por query, rotarla: los logs viejos
+  ya la tienen.
 - **Las keys pertenecen a un agente** (usuario de ITFlow) y heredan su rol, módulos y clientes visibles.
   Ya no existe el scope "All Clients" con `client_id = 0`. Se crean en **Admin > API Keys**
   (nombre, vencimiento, agente) y se muestran una sola vez.
@@ -60,9 +78,12 @@ Un registro archivado equivale a eliminado y **nunca** debe aparecer en vistas n
 | assets | **Sí** (`asset_archived_at`) | Filtra en `InfradocAssetsService` |
 | certificates | **Sí** (`certificate_archived_at`) | Filtra |
 | credentials | Sí (no los usamos) | — |
-| networks, domains, locations, documents, software | **No** desde 26.10, ni siquiera por ID | El filtro es redundante pero inocuo |
+| networks, domains, locations, documents, software, vendors | **No** desde 26.10, ni siquiera por ID | El filtro es redundante pero inocuo |
 | services | No por defecto; `archived=1` los incluye | — |
 
+- Verificado contra la doc 26.12: la tabla de archivados coincide con la nuestra. Los que **incluyen**
+  archivados (clients, contacts, assets, credentials, certificates, racks, notas, files, contracts,
+  tickets, invoices, etc.) se distinguen por `..._archived_at`. Los de arriba los dejan afuera.
 - Desde 26.10 la API no permite listar archivados. Para desarchivar hay que conocer el ID.
 - Verificado 2026-11-16: 7 de 55 clientes, 17 assets y 5 certificados vienen archivados.
 
@@ -123,10 +144,21 @@ Verificado 2026-11-16: **casi vacío en la práctica** (1 de 868 assets tiene sp
 `ram_gb`). No tomar decisiones de producto sobre `asset_specs` hasta que se cargue en ITFlow.
 En la instancia tampoco hay assets de tipo NAS, UPS ni PDU: se registran como Server u Other.
 
+#### `asset_rmm` (nuevo en 26.12) — fuera de scope
+
+La lista y el filtro `asset_mac` traen `asset_rmm`: array con el estado del device en cada proveedor
+de RMM (Tactical RMM, etc.) — `status` (online/offline/overdue/removed), `last_seen_at`, `boot_at`,
+`logged_user`, `public_ip`, `local_ips`, `needs_reboot`, `patches_pending`, `checks_failing`,
+`agent_version`, `synced_at`. Es solo lectura (lo que dijo el RMM en el último sync).
+**ONDRA no tiene RMM enganchado a ITFlow, así que llega `[]` y InfraOps lo ignora.** Si algún día se
+integra un RMM, acá hay señales en vivo (equipo caído, parches pendientes, reboot requerido) que
+podrían alimentar el dashboard o la detección de tareas — pero hoy no se mapea.
+
 ### Networks `/networks/`
 
 `GET read.php` (filtros `network_id`, `network_name`), `POST create.php`, `update.php`, `archive.php`,
-`unarchive.php`. No hay delete. Solo se pueden modificar redes activas.
+`unarchive.php`, `delete.php` (26.12, requiere archivar primero). Solo se pueden modificar redes activas.
+26.12 agrega el submódulo `network_ips/` (plan de direcciones IP de una red), no usado por InfraOps.
 Create: `client_id`, `network_name` y `network` (por ejemplo `192.168.30.0/24`) obligatorios.
 Campos de lectura: `network_id`, `network_name`, `network`, `network_vlan`, `network_gateway`,
 `network_primary_dns`, `network_secondary_dns`, `network_dhcp_range`, `network_subnet`, `network_type`,
@@ -134,8 +166,10 @@ Campos de lectura: `network_id`, `network_name`, `network`, `network_vlan`, `net
 
 ### Licencias (se llaman `software` en la API) `/software/`
 
-`GET read.php` (filtro `software_id`), `POST archive.php`, `unarchive.php` (`software_id` + `client_id`).
-No hay create ni update. Los archivados no se devuelven. Archivar por API solo setea
+`GET read.php` (filtros `software_id`, `software_key`), `POST create.php`, `update.php`, `archive.php`,
+`unarchive.php`, `delete.php` (archivar primero), más `seats.php`, `renew.php` y el submódulo
+`software_keys/` — **todos nuevos en 26.12** (el .md anterior decía "no hay create ni update").
+InfraOps solo lee. Los archivados no se devuelven. Archivar por API solo setea
 `software_archived_at`; **no** elimina los vínculos con assets y contactos (la web sí).
 Campos: `software_id`, `software_name`, `software_description`, `software_version`, `software_type`,
 `software_license_type`, `software_key`, `software_seats`, `software_purchase_reference`,
@@ -164,13 +198,16 @@ Verificado: `domain_auto_renew` es `0` en los 163 dominios, así que hoy no apor
 
 ### Certificates `/certificates/`
 
-`GET read.php` (`certificate_id`, `certificate_name`), `POST create.php`. No hay update ni delete.
+`GET read.php` (`certificate_id`, `certificate_name`), `POST create.php`, `update.php`, `archive.php`,
+`unarchive.php`, `delete.php` — **update/archive/delete son nuevos en 26.12** (el .md anterior decía
+"no hay update ni delete"). InfraOps solo lee.
 Crear con un host hace que ITFlow se conecte y registre lo que sirve; con `certificate_public_key` (PEM)
 toma emisor, fechas, nombres y huella del PEM.
 Campos: `certificate_id`, `certificate_name`, `certificate_description`, `certificate_domain`,
 `certificate_names`, `certificate_issued_by`, `certificate_issued_at`, `certificate_expire`,
 `certificate_public_key`, `certificate_fingerprint`, `certificate_check_status`, `certificate_checked_at`,
-`certificate_domain_id`, `certificate_client_id`, fechas. (No devuelve `tags`.)
+`certificate_notes`, `certificate_favorite` (nuevos en 26.12), `certificate_domain_id`,
+`certificate_client_id`, fechas. (No devuelve `tags`.)
 `certificate_check_status` (nuevo) tomó estos valores: `ok` 72, `untrusted` 7, `unreachable` 7,
 `mismatch` 1 y null 5.
 
@@ -190,9 +227,10 @@ Verificado: 15 servicios de 10 clientes (importancia High 7, Low 6, Medium 2). N
 `archive.php`, `unarchive.php`. Los archivados no se devuelven. `document_content` es HTML y las imágenes
 `data:` se guardan como archivos.
 Campos: `document_id`, `document_name`, `document_description`, `document_content`,
-`document_content_raw`, `document_client_visible`, `document_folder_id`, `document_template_id`,
-`document_created_by`, `document_updated_by`, `document_reviewed_by`, `document_reviewed_at`,
-`document_client_id`, `tags`, fechas.
+`document_content_raw`, `document_markdown` (nuevo en 26.12: el fuente Markdown si el doc se escribió
+así, si no `null`), `document_client_visible`, `document_favorite`, `document_folder_id`,
+`document_template_id`, `document_created_by`, `document_updated_by`, `document_reviewed_by`,
+`document_reviewed_at`, `document_client_id`, `tags`, fechas.
 
 ### Locations `/locations/`
 
@@ -201,7 +239,8 @@ Campos: `document_id`, `document_name`, `document_description`, `document_conten
 
 ### Vendors `/vendors/`
 
-`GET read.php` (`vendor_id`), `POST create.php`, `update.php`, `archive.php`, `unarchive.php`.
+`GET read.php` (`vendor_id`, `client_id`; `client_id=0` = vendors propios de ONDRA), `POST create.php`,
+`update.php`, `archive.php`, `unarchive.php`, `delete.php` (26.12, archivar primero).
 Los archivados no se devuelven.
 
 ### Clients `/clients/`
@@ -227,8 +266,11 @@ incluso para leer. No habilitar este permiso en la key de InfraOps.
 
 ### Otros módulos (no usados por InfraOps)
 
-contacts, tickets (create, resolve, close, replies), invoices, invoice_items, payments, products, quotes,
-expenses: ver la doc oficial.
+contacts (+ `contact_notes`), tickets (create, resolve, close, replies), invoices, invoice_items,
+payments, products, quotes, expenses: ver la doc oficial.
+
+Nuevos en 26.12 (tampoco usados): `racks`/`rack_units`, `network_ips`, `asset_interfaces` (CRUD de
+interfaces), `asset_notes`, `files`/`folders`, `portal_invites`, `software_keys`, `technicians/time.php`.
 
 ## 6. Qué consume InfraOps
 
@@ -252,23 +294,31 @@ tiempo estimado). Para rotar la key: generarla en ITFlow, cargarla en Integracio
   `infradoc.service.ts` deja `rate` en `null` para todos los clientes.
 - `docs/superpowers/specs/2026-05-25-clients-design.md` y los planes de clients todavía mencionan
   `client_rate`.
-- **`client_id=0` ya no significa "todos los clientes".** Con las keys nuevas, `read.php?client_id=0`
-  devuelve HTTP 200 con `success:"False"` y "No resource...". Verificado 2026-11-16 en assets, certificates,
-  domains y software. Para listar todo hay que omitir `client_id`, como hace `NotificationsService`
-  (con `limit: 9999`).
-- `IntegrationConfigService.testInfraDoc()` usa justamente `client_id: 0` y solo mira el código HTTP:
-  con una key válida da "Conexión exitosa" aunque la respuesta sea `success:"False"`, y con una key
-  inválida falla bien (401). Funciona hoy, pero no valida la respuesta. Conviene quitar `client_id: 0` y
-  comprobar `success === 'True'`.
+- **`client_id=0` significa "registros sin cliente", no "todos los clientes".** La doc 26.12 lo aclara:
+  en un read, `client_id=0` filtra a los registros que no pertenecen a ningún cliente (ej. vendors
+  propios de ONDRA). Como assets/certificates/domains/software no tienen registros sin cliente,
+  `read.php?client_id=0` devuelve HTTP 200 con `success:"False"` y "No resource...". Para listar todo
+  hay que **omitir** `client_id`, como hace `NotificationsService` (con `limit: 9999`).
+- `IntegrationConfigService.testInfraDoc()` (`integration-config.service.ts:264`) usa justamente
+  `client_id: 0` y solo mira el código HTTP: con una key válida da "Conexión exitosa" aunque la
+  respuesta sea `success:"False"`, y con una key inválida falla bien (401). Funciona de casualidad,
+  pero no valida la respuesta. **Fix:** quitar `client_id: 0` (omitirlo) y comprobar `success === 'True'`.
+- **Auth por header:** los 6 call sites de InfraDoc (`infradoc.service.ts:50,71`,
+  `infradoc-assets.service.ts:36,59`, `infradoc-software.service.ts:46`, `notifications.service.ts:34`,
+  `testInfraDoc`) hoy mandan `api_key` por query. 26.12 deprecó eso: migrar a header `X-API-Key`
+  (patrón ya usado en `unifi.service.ts:14`). Ver sección 1.
 
 ## 8. Errores comunes
 
 | Mensaje / código | Causa |
 |---|---|
-| 401, "Authentication failed. API key is invalid or has expired." | Key inválida, vencida, o borrada por la actualización a 26.08. Regenerarla y cargarla en Admin → Integraciones |
+| 200 con `success:"False"` | La mayoría de las fallas: nada encontrado, falta un campo, duplicado, o el registro no es de ese cliente. `message` dice cuál. Una lista vacía se ve igual. |
+| 401, "Authentication failed..." | Sin key / key inválida, vencida o borrada por el update a 26.08; o key por query cuando ITFlow ya no las acepta. Sin key, el body viene vacío. Regenerarla y cargarla en Admin → Integraciones |
+| 403 (nuevo 26.12) | El agente de la key no tiene el nivel requerido en el área. `message` nombra qué falta (ej. "This needs Full on Support — the key's user has Modify"). InfraOps solo lee, así que no debería verlo salvo que la key pierda el área Support |
 | "No resource (for this client and company) with the specified parameter(s)." | No existe o la key no tiene acceso |
 | 404 con HTML de Apache | Ruta inexistente (por ejemplo `/licenses/`: se llama `/software/`) |
-| 405 | Solo GET y POST |
+| 405 | Método equivocado (GET en un create, etc.) |
+| 500 (nuevo 26.12) | Error interno de ITFlow. Revisar App Logs del server |
 
 Ante problemas, revisar los logs de Apache/PHP del servidor de InfraDoc y el log de la app de ITFlow
 (desde 26.09 las consultas fallidas de la API se registran ahí).
