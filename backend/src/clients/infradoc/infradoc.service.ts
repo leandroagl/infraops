@@ -47,7 +47,8 @@ export class InfradocService {
     // limit: 200 asume que ONDRA no superará ese número de clientes. Si lo hace, la sync truncará silenciosamente.
     const response = await firstValueFrom(
       this.httpService.get(url, {
-        params: { api_key: apiKey, limit: 200 },
+        headers: { 'X-API-Key': apiKey },
+        params: { limit: 200 },
       }),
     );
 
@@ -68,7 +69,8 @@ export class InfradocService {
     // limit: 200 asume que ONDRA no superará ese número de locations. Si lo hace, la sync truncará silenciosamente.
     const response = await firstValueFrom(
       this.httpService.get(url, {
-        params: { api_key: apiKey, limit: 200 },
+        headers: { 'X-API-Key': apiKey },
+        params: { limit: 200 },
       }),
     );
 

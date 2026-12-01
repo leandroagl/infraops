@@ -260,9 +260,17 @@ export class IntegrationConfigService {
   async testInfraDoc(): Promise<{ ok: boolean; message: string }> {
     try {
       const cfg = await this.getInfraDocConfigDecrypted();
-      await firstValueFrom(
-        this.httpService.get(`${cfg.url}/api/v1/assets/read.php`, { params: { api_key: cfg.apiKey, client_id: 0, limit: 1 } }),
+      // Sin client_id (26.12: client_id=0 significa "registros sin cliente", no "todos"),
+      // así assets/read lista lo que la key ve y confirma que el agente tiene acceso real.
+      const res = await firstValueFrom(
+        this.httpService.get(`${cfg.url}/api/v1/assets/read.php`, {
+          headers: { 'X-API-Key': cfg.apiKey },
+          params: { limit: 1 },
+        }),
       );
+      if (res.data?.success !== 'True') {
+        return { ok: false, message: res.data?.message ?? 'InfraDoc respondió sin éxito' };
+      }
       return { ok: true, message: 'Conexión exitosa' };
     } catch (err) {
       return { ok: false, message: (err as Error).message };

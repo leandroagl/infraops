@@ -620,11 +620,18 @@ describe('IntegrationConfigService', () => {
   });
 
   describe('testInfraDoc', () => {
-    it('devuelve ok: true cuando el servidor responde (aunque sea con error de recurso)', async () => {
+    it('devuelve ok: true cuando InfraDoc responde success True', async () => {
+      infradocRepo.findOne.mockResolvedValue(null);
+      httpGet.mockReturnValue(of({ data: { success: 'True', count: 1, data: [{ asset_id: '1' }] } }));
+      const result = await service.testInfraDoc();
+      expect(result.ok).toBe(true);
+    });
+
+    it('devuelve ok: false cuando InfraDoc responde success False (recurso/permiso)', async () => {
       infradocRepo.findOne.mockResolvedValue(null);
       httpGet.mockReturnValue(of({ data: { success: 'False', message: 'No resource' } }));
       const result = await service.testInfraDoc();
-      expect(result.ok).toBe(true);
+      expect(result.ok).toBe(false);
     });
 
     it('devuelve ok: false cuando falla la conexión de red', async () => {
@@ -632,6 +639,16 @@ describe('IntegrationConfigService', () => {
       httpGet.mockReturnValue(throwError(() => new Error('ECONNREFUSED')));
       const result = await service.testInfraDoc();
       expect(result.ok).toBe(false);
+    });
+
+    it('autentica por header X-API-Key y no manda client_id=0', async () => {
+      infradocRepo.findOne.mockResolvedValue(null);
+      httpGet.mockReturnValue(of({ data: { success: 'True', count: 1, data: [{ asset_id: '1' }] } }));
+      await service.testInfraDoc();
+      const [, opts] = httpGet.mock.calls[0];
+      expect(opts.headers['X-API-Key']).toBeDefined();
+      expect(opts.params?.api_key).toBeUndefined();
+      expect(opts.params?.client_id).toBeUndefined();
     });
   });
 

@@ -62,9 +62,12 @@ describe('InfradocSoftwareService', () => {
       expect(httpService.get).toHaveBeenCalledWith(
         'http://infradoc.test/api/v1/software/read.php',
         expect.objectContaining({
-          params: expect.objectContaining({ api_key: 'test-api-key', client_id: 42 }),
+          headers: expect.objectContaining({ 'X-API-Key': 'test-api-key' }),
+          params: expect.objectContaining({ client_id: 42 }),
         }),
       );
+      const [, opts] = httpService.get.mock.calls[0];
+      expect(opts.params?.api_key).toBeUndefined();
     });
 
     it('mapea la licencia de seguridad a un DTO propio', async () => {

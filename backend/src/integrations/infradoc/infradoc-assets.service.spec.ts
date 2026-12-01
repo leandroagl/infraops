@@ -70,9 +70,12 @@ describe('InfradocAssetsService', () => {
     expect(httpService.get).toHaveBeenCalledWith(
       expect.stringContaining('/api/v1/assets/read.php'),
       expect.objectContaining({
+        headers: expect.objectContaining({ 'X-API-Key': 'test-api-key' }),
         params: expect.objectContaining({ client_id: 42 }),
       }),
     );
+    const [, opts] = httpService.get.mock.calls[0];
+    expect(opts.params?.api_key).toBeUndefined();
   });
 
   it('lanza ServiceUnavailableException cuando InfraDoc devuelve success False', async () => {
