@@ -9,6 +9,7 @@ import {
   InfraAssetDto,
 } from './dto/client-infrastructure.dto';
 import { TaskConfigService } from '../../task-config/task-config.service';
+import { InfradocSoftwareService, SecurityLicense } from './infradoc-software.service';
 import { TaskType } from '../../tasks/task-type.enum';
 
 @Injectable()
@@ -17,7 +18,15 @@ export class InfrastructureService {
     private readonly clientsService: ClientsService,
     private readonly infradocAssetsService: InfradocAssetsService,
     private readonly taskConfigService: TaskConfigService,
+    private readonly infradocSoftwareService: InfradocSoftwareService,
   ) {}
+
+  async getSecurityLicenses(clientId: string): Promise<SecurityLicense[]> {
+    const meta = await this.clientsService.findClientMeta(clientId);
+    if (!meta) throw new NotFoundException('Cliente no encontrado');
+    if (meta.infradocId === null) return [];
+    return this.infradocSoftwareService.getSecurityLicenses(meta.infradocId);
+  }
 
   async getClientInfrastructure(
     clientId: string,

@@ -75,10 +75,13 @@ El orden importa: limpiar los equipos dados de baja antes de contar evita falsos
 
 ### 4. Detecciones
 
-- Detecciones resueltas automáticamente (cuarentena/eliminado) desde el control anterior:
-  número. Es solo un registro; no genera desvío (evita ruido).
-- Detecciones activas / no desinfectadas, o reincidentes en el mismo equipo: número + detalle
-  opcional → desvío.
+- Elementos limpiados de cuarentena (cuarentena/eliminado) desde el control anterior: número.
+  Es solo un registro de la acción realizada; no genera desvío (evita ruido).
+
+> **Nota de implementación (final):** la v1 inicial separaba "resueltas automáticamente" y
+> "activas / no desinfectadas" (esta última con desvío). Se simplificó a un único campo
+> `quarantineCleaned` sin desvío: en la práctica el técnico limpia la cuarentena y lo registra,
+> y las detecciones genuinamente sin resolver son raras y se manejan por el ticket que abra.
 
 El vencimiento de la licencia (`software_expire`) se muestra en el bloque como dato. Las alertas
 y tickets de vencimiento siguen siendo de `/notifications` y no se duplican acá.
@@ -96,9 +99,7 @@ export interface AvLicenseEntry {
   offlineHostnames: string | null;
   decommissionedRemoved: number | null;
   outdatedDevices: number | null;
-  autoResolvedDetections: number | null;
-  activeDetections: number | null;
-  activeDetectionsDetail: string | null;
+  quarantineCleaned: number | null;   // solo registro, no genera desvío
 }
 
 export interface AvControlPayload {
@@ -111,6 +112,10 @@ export interface AvControlPayload {
 Los snapshots (`productName`, `seats`, `licenseType`) son el valor que vio el técnico al
 registrar el control: forman parte del registro histórico del control, no son un caché de
 inventario. La tarea siempre se abre leyendo InfraDoc en vivo.
+
+**Validación:** igual que el resto de los tipos, el DTO del log solo exige que `payload` sea un
+objeto: no hay validación estructural por tipo en el backend. Las señales de desvío ignoran los
+conteos ausentes o inválidos (no numéricos, negativos) en lugar de fallar.
 
 ## Desvíos (mismo patrón que QNAP / Veeam / Windows)
 
@@ -125,7 +130,8 @@ Admin con el ABM de reglas de desvío existente. El técnico ve el banner "Desv�
 | `minLicenseUsagePct` | % de uso de licencias (mínimo) | number | min(devices/seats·100) | `lt 70` (posibles equipos sin proteger) |
 | `totalOfflineDevices` | Equipos sin reportar a la consola | number | Σ offlineDevices | `gt 0` |
 | `totalOutdatedDevices` | Equipos con bases desactualizadas | number | Σ outdatedDevices | `gt 0` |
-| `totalActiveDetections` | Detecciones activas / no resueltas | number | Σ activeDetections | `gt 0` |
+
+(La limpieza de cuarentena no genera señal de desvío: es solo registro.)
 
 Las señales devuelven `null` si no hay datos (por ejemplo, ninguna licencia con `seats`), y
 en ese caso no se evalúan. Los umbrales "sugeridos" se cargan desde Admin; no van hardcodeados.
@@ -152,7 +158,7 @@ Igual que el resto de los mantenimientos:
 
 1. Backend: lectura de licencias de seguridad por cliente desde InfraDoc (servicio + spec).
 2. Backend: `INFRA_REQUIREMENTS` / mensaje para `AV_CONTROL` + inclusión en `V1_TASK_TYPES`.
-3. Backend: `AvControlPayload` en `log-item.interface.ts` + validación del DTO del log.
+3. Backend: `AvControlPayload` en `log-item.interface.ts` (sin validación por tipo, como el resto).
 4. Backend: señales de desvío `AV_CONTROL` + specs.
 5. Backend: endpoint para que el drawer traiga las licencias del cliente.
 6. Frontend: modelo del payload + formulario AV en el drawer (sacar de `isUnsupported`).

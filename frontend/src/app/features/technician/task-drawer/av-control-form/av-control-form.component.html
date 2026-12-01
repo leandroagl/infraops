@@ -1,0 +1,151 @@
+<form [formGroup]="form" class="av" *ngIf="form">
+
+  <!-- ── Sin licencias de seguridad en InfraDoc ──────────── -->
+  <div *ngIf="!licenses.length" class="av-empty">
+    El cliente no tiene licencias de antivirus (Security Software) en InfraDoc.
+  </div>
+
+  <ng-container *ngIf="licenses.length">
+
+    <!-- ── Resumen ───────────────────────────────────────── -->
+    <div class="av-section-lbl">Resumen</div>
+    <div class="av-summary">
+      <span class="av-pill" [ngClass]="usagePill().cls">{{ usagePill().text }}</span>
+      <span class="av-pill" [ngClass]="offlinePill().cls">{{ offlinePill().text }}</span>
+      <span class="av-pill" [ngClass]="outdatedPill().cls">{{ outdatedPill().text }}</span>
+    </div>
+
+    <!-- ── Licencias ─────────────────────────────────────── -->
+    <div class="av-section-lbl">Licencias de seguridad · InfraDoc</div>
+
+    <div class="av-lic-list" formArrayName="licenseRows">
+      <div
+        *ngFor="let _ of licenseRows.controls; let i = index"
+        class="av-lic"
+        [formGroupName]="i">
+
+        <div class="av-lic-hdr">
+          <span class="av-lic-name">{{ licenses[i].productName }}</span>
+          <div class="av-lic-meta">
+            <span class="badge badge--neutral">{{ licenses[i].licenseType ?? 'tipo s/d' }}</span>
+            <span class="badge" [ngClass]="expiryClass(licenses[i])"
+                  matTooltip="Vencimiento — las alertas y tickets van por Vencimientos">
+              {{ expiryLabel(licenses[i]) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="av-lic-body">
+
+          <!-- Paso 1: Reporte a la consola -->
+          <div class="av-step">
+            <div class="av-step-hdr">
+              <span class="av-step-num">1</span>
+              <span class="av-step-title">Reporte a la consola</span>
+              <span class="av-step-help">primero: limpia el conteo</span>
+            </div>
+
+            <div class="av-row">
+              <span class="av-row-lbl">Equipos sin reportar<small>sin conexión hace más de 7 días</small></span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"
+                              class="av-num-ff" [ngClass]="countClass(licenseRows.at(i).get('offlineDevices')?.value, 'is-warn')">
+                <input matInput type="number" min="0" formControlName="offlineDevices" />
+              </mat-form-field>
+            </div>
+
+            <mat-form-field *ngIf="showOfflineHostnames(i)" appearance="outline" subscriptSizing="dynamic" class="av-txt-ff">
+              <textarea matInput rows="2" formControlName="offlineHostnames"
+                        placeholder="Hostnames (opcional)"></textarea>
+            </mat-form-field>
+
+            <div class="av-row">
+              <span class="av-row-lbl">Dados de baja y eliminados de la consola<small>liberan licencia · no generan desvío</small></span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="av-num-ff">
+                <input matInput type="number" min="0" formControlName="decommissionedRemoved" />
+              </mat-form-field>
+            </div>
+          </div>
+
+          <!-- Paso 2: Licencias vs equipos -->
+          <div class="av-step">
+            <div class="av-step-hdr">
+              <span class="av-step-num">2</span>
+              <span class="av-step-title">Licencias vs equipos</span>
+            </div>
+
+            <div class="av-row">
+              <span class="av-row-lbl">Licencias contratadas<small>InfraDoc · solo lectura</small></span>
+              <span class="av-ro">{{ licenses[i].seats ?? '—' }}</span>
+            </div>
+
+            <div class="av-row">
+              <span class="av-row-lbl">Equipos en consola<small>después de la limpieza del paso 1</small></span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"
+                              class="av-num-ff" [ngClass]="usageState(i) === 'lo' ? '' : 'is-' + usageState(i)">
+                <input matInput type="number" min="0" formControlName="devicesInConsole" />
+              </mat-form-field>
+            </div>
+
+            <div class="av-usage">
+              <div class="av-usage-bar">
+                <div class="av-usage-fill" [ngClass]="'f-' + usageState(i)" [style.width.%]="usageFillWidth(i)"></div>
+                <div class="av-usage-mark" [style.left.%]="usageMarkMin"></div>
+              </div>
+              <div class="av-usage-txt">
+                <span class="av-hint" [ngClass]="usageHint(i).cls">{{ usageHint(i).text }}</span>
+                <span>{{ licenseRows.at(i).get('devicesInConsole')?.value ?? '—' }} / {{ licenses[i].seats ?? '—' }}</span>
+              </div>
+            </div>
+
+            <div *ngIf="isUserLicense(i)" class="av-note">
+              Licencia por <b>usuario</b>: un usuario puede tener varios equipos, así que el % contra equipos puede no reflejar un exceso real.
+            </div>
+          </div>
+
+          <!-- Paso 3: Bases / agente -->
+          <div class="av-step">
+            <div class="av-step-hdr">
+              <span class="av-step-num">3</span>
+              <span class="av-step-title">Bases / agente</span>
+            </div>
+
+            <div class="av-row">
+              <span class="av-row-lbl">Equipos con bases desactualizadas</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic"
+                              class="av-num-ff" [ngClass]="countClass(licenseRows.at(i).get('outdatedDevices')?.value, 'is-warn')">
+                <input matInput type="number" min="0" formControlName="outdatedDevices" />
+              </mat-form-field>
+            </div>
+          </div>
+
+          <!-- Paso 4: Detecciones -->
+          <div class="av-step">
+            <div class="av-step-hdr">
+              <span class="av-step-num">4</span>
+              <span class="av-step-title">Detecciones</span>
+              <span class="av-step-help">desde el control anterior</span>
+            </div>
+
+            <div class="av-row">
+              <span class="av-row-lbl">Elementos limpiados de cuarentena<small>cuarentena / eliminado · solo registro</small></span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="av-num-ff">
+                <input matInput type="number" min="0" formControlName="quarantineCleaned" />
+              </mat-form-field>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </ng-container>
+
+  <!-- ── Observaciones ─────────────────────────────────── -->
+  <div class="av-section-lbl">Observaciones</div>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="av-notes-ff">
+    <mat-label>Notas</mat-label>
+    <textarea matInput formControlName="notes" rows="3"
+              placeholder="Notas del control, acciones realizadas, pendientes..."></textarea>
+  </mat-form-field>
+
+</form>

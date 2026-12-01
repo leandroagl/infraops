@@ -11,6 +11,7 @@ import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { Technician } from '../technicians/technician.entity';
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
+import { InfradocSoftwareService } from '../integrations/infradoc/infradoc-software.service';
 import { ClientInfrastructureDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
 import { TaskConfigService } from '../task-config/task-config.service';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -26,6 +27,7 @@ const INFRA_ERROR_MESSAGES: Partial<Record<TaskType, string>> = {
   [TaskType.ROUTER_MAINTENANCE]:         'El cliente no tiene routers/firewalls registrados en InfraDoc',
   [TaskType.QNAP_MAINTENANCE]:           'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc',
   [TaskType.VEEAM_BACKUP]:               'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)',
+  [TaskType.AV_CONTROL]:                 'El cliente no tiene licencias de antivirus (Security Software) en InfraDoc',
 };
 
 const OPEN_STATUSES: TaskStatus[] = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
@@ -65,6 +67,7 @@ export class TasksService {
     private readonly logRepository: Repository<MaintenanceLog>,
     private readonly odooService: OdooService,
     private readonly infrastructureService: InfrastructureService,
+    private readonly infradocSoftwareService: InfradocSoftwareService,
     private readonly taskConfigService: TaskConfigService,
   ) {}
 
@@ -142,7 +145,7 @@ export class TasksService {
     if (!technician) throw new NotFoundException('Técnico no encontrado');
 
     await this.validateTagConfig(dto.type);
-    await this.validateInfrastructure(dto.clientId, dto.type);
+    await this.validateInfrastructure(client, dto.type);
 
     const odooTicketId = await this.odooService.createTicket(
       dto.clientId,
@@ -306,13 +309,29 @@ export class TasksService {
     }
   }
 
-  private async validateInfrastructure(clientId: string, type: TaskType): Promise<void> {
+  private async validateInfrastructure(client: Client, type: TaskType): Promise<void> {
+    if (type === TaskType.AV_CONTROL) {
+      await this.validateSecurityLicenses(client);
+      return;
+    }
+
     const predicate = this.INFRA_REQUIREMENTS[type];
     if (!predicate) return;
 
-    const infra = await this.infrastructureService.getClientInfrastructure(clientId);
+    const infra = await this.infrastructureService.getClientInfrastructure(client.id);
     if (!predicate(infra)) {
       throw new BadRequestException(INFRA_ERROR_MESSAGES[type]);
+    }
+  }
+
+  // Las licencias viven en /software/ de InfraDoc, no en los assets que trae
+  // getClientInfrastructure: por eso AV_CONTROL se valida aparte.
+  private async validateSecurityLicenses(client: Client): Promise<void> {
+    const licenses = client.infradocId === null
+      ? []
+      : await this.infradocSoftwareService.getSecurityLicenses(client.infradocId);
+    if (licenses.length === 0) {
+      throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.AV_CONTROL]);
     }
   }
 

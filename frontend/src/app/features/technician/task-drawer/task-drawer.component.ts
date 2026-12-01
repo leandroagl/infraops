@@ -14,11 +14,12 @@ import { MatSelect } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
 import { UserRole } from '../../../core/models/auth.models';
-import { ClientInfrastructure } from '../../../core/models/infradoc.models';
+import { ClientInfrastructure, SecurityLicense } from '../../../core/models/infradoc.models';
 import { Technician } from '../../../core/models/technician.models';
 import { ExpirationDetail } from '../../../core/models/notification.models';
 import { NotificationsService } from '../../../core/services/notifications.service';
 import {
+  AvControlPayload,
   MaintenancePayload,
   RouterMaintenancePayload,
   VeeamBackupPayload,
@@ -37,6 +38,7 @@ import { MaintenanceDeviationDto, MaintenanceDeviationStatus } from '../../../co
 import { MaintenanceFormComponent } from './maintenance-form/maintenance-form.component';
 import { QnapFormComponent } from './qnap-form/qnap-form.component';
 import { VeeamFormComponent } from './veeam-form/veeam-form.component';
+import { AvControlFormComponent } from './av-control-form/av-control-form.component';
 import { ServerHostFormComponent } from './server-host-form/server-host-form.component';
 import { RouterFormComponent } from './router-form/router-form.component';
 import {
@@ -72,12 +74,15 @@ export class TaskDrawerComponent implements OnChanges {
   @ViewChild('techSelect') techSelect?: MatSelect;
   @ViewChild(QnapFormComponent) qnapForm?: QnapFormComponent;
   @ViewChild(VeeamFormComponent) veeamForm?: VeeamFormComponent;
+  @ViewChild(AvControlFormComponent) avControlForm?: AvControlFormComponent;
   @ViewChild(ServerHostFormComponent) serverHostForm?: ServerHostFormComponent;
   @ViewChild(RouterFormComponent) routerForm?: RouterFormComponent;
 
   infrastructure: ClientInfrastructure | null = null;
   savedPayload: MaintenancePayload | null = null;
   veeamVms: { name: string; os: string }[] = [];
+  securityLicenses: SecurityLicense[] = [];
+  loadingLicenses = false;
   loadingInfra = false;
   infraError = '';
   confirmError = '';
@@ -200,8 +205,13 @@ export class TaskDrawerComponent implements OnChanges {
     this.infrastructure = null;
     this.savedPayload = null;
     this.veeamVms = [];
+    this.securityLicenses = [];
     this.infraError = '';
     this.loadingInfra = true;
+
+    if (this.task.type === 'AV_CONTROL') {
+      this.loadSecurityLicenses();
+    }
 
     this.infradocService.getClientInfrastructure(this.task.clientId).pipe(
       switchMap(infra =>
@@ -229,6 +239,16 @@ export class TaskDrawerComponent implements OnChanges {
         this.infraError = 'No se pudo cargar la infraestructura del cliente.';
         this.loadingInfra = false;
       },
+    });
+  }
+
+  // Licencias de seguridad del cliente (AV_CONTROL) — en vivo desde InfraDoc, sin cachear.
+  private loadSecurityLicenses(): void {
+    this.securityLicenses = [];
+    this.loadingLicenses = true;
+    this.infradocService.getSecurityLicenses(this.task.clientId).subscribe({
+      next: licenses => { this.securityLicenses = licenses; this.loadingLicenses = false; },
+      error: () => { this.securityLicenses = []; this.loadingLicenses = false; },
     });
   }
 
@@ -415,6 +435,7 @@ export class TaskDrawerComponent implements OnChanges {
     this.maintenanceForm?.submit();
     this.qnapForm?.submit();
     this.veeamForm?.submit();
+    this.avControlForm?.submit();
     this.serverHostForm?.submit();
     this.routerForm?.submit();
   }
@@ -437,6 +458,10 @@ export class TaskDrawerComponent implements OnChanges {
 
   triggerVeeamSave(): void {
     this.veeamForm?.save();
+  }
+
+  triggerAvSave(): void {
+    this.avControlForm?.save();
   }
 
   onRequestSave(payload: MaintenancePayload): void {
@@ -567,6 +592,12 @@ export class TaskDrawerComponent implements OnChanges {
   get veeamPayload(): VeeamBackupPayload | undefined {
     return this.savedPayload?.type === 'VEEAM_BACKUP'
       ? (this.savedPayload as VeeamBackupPayload)
+      : undefined;
+  }
+
+  get avPayload(): AvControlPayload | undefined {
+    return this.savedPayload?.type === 'AV_CONTROL'
+      ? (this.savedPayload as AvControlPayload)
       : undefined;
   }
 
