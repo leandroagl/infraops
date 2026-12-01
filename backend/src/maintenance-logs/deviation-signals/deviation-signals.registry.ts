@@ -3,7 +3,6 @@ import { AvControlPayload, QnapPayload, VeeamBackupPayload, WindowsDomainPayload
 import {
   maxLicenseUsagePct,
   minLicenseUsagePct,
-  totalActiveDetections,
   totalOfflineDevices,
   totalOutdatedDevices,
 } from './av.signals';
@@ -97,12 +96,6 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       label: 'Equipos con bases desactualizadas',
       valueType: 'number',
       compute: (payload: AvControlPayload) => totalOutdatedDevices(payload),
-    },
-    {
-      key: 'totalActiveDetections',
-      label: 'Detecciones activas / no resueltas',
-      valueType: 'number',
-      compute: (payload: AvControlPayload) => totalActiveDetections(payload),
     },
   ],
 };

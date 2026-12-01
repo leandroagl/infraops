@@ -48,7 +48,3 @@ export function totalOfflineDevices(payload: AvControlPayload): number | null {
 export function totalOutdatedDevices(payload: AvControlPayload): number | null {
   return sumOf(payload, 'outdatedDevices');
 }
-
-export function totalActiveDetections(payload: AvControlPayload): number | null {
-  return sumOf(payload, 'activeDetections');
-}

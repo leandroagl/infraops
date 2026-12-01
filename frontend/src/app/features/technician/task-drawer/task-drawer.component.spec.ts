@@ -1123,7 +1123,7 @@ describe('TaskDrawerComponent — template tests', () => {
       declarations: [TaskDrawerComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
-        { provide: InfradocService, useValue: { getClientInfrastructure: () => of(null) } },
+        { provide: InfradocService, useValue: { getClientInfrastructure: () => of(null), getSecurityLicenses: () => of([]) } },
         { provide: MaintenanceLogsService, useValue: { create: () => of({}), update: () => of({}), get: () => throwError(() => ({ status: 404 })) } },
         { provide: TasksService, useValue: { updateStatus: () => of({}) } },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(false) }) } },
@@ -1210,11 +1210,16 @@ describe('TaskDrawerComponent — template tests', () => {
       expect(btn).toBeTruthy();
     });
 
-    it('should render disabled "Completar" for AV_CONTROL', () => {
+    it('should render "Completar control" for AV_CONTROL', () => {
       setupWithType('AV_CONTROL');
-      const btn = findButton('Completar');
+      const btn = findButton('Completar control');
       expect(btn).toBeTruthy();
-      expect(btn!.disabled).toBe(true);
+    });
+
+    it('should render "Guardar progreso" button for AV_CONTROL', () => {
+      setupWithType('AV_CONTROL');
+      const btn = findButton('Guardar progreso');
+      expect(btn).toBeTruthy();
     });
 
     it('should render disabled "Completar" for UPS_CONTROL', () => {

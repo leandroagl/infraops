@@ -31,7 +31,6 @@ describe('deviation signals registry', () => {
       'minLicenseUsagePct',
       'totalOfflineDevices',
       'totalOutdatedDevices',
-      'totalActiveDetections',
     ]);
     expect(signals.every((s) => s.valueType === 'number')).toBe(true);
   });
@@ -50,9 +49,7 @@ describe('deviation signals registry', () => {
           offlineHostnames: 'PC-01, PC-07',
           decommissionedRemoved: 1,
           outdatedDevices: 3,
-          autoResolvedDetections: 9,
-          activeDetections: 1,
-          activeDetectionsDetail: 'PC-03: Trojan.Generic',
+          quarantineCleaned: 9,
         },
       ],
     };
@@ -61,7 +58,6 @@ describe('deviation signals registry', () => {
     expect(byKey.get('minLicenseUsagePct')!.compute(payload)).toBe(120);
     expect(byKey.get('totalOfflineDevices')!.compute(payload)).toBe(2);
     expect(byKey.get('totalOutdatedDevices')!.compute(payload)).toBe(3);
-    expect(byKey.get('totalActiveDetections')!.compute(payload)).toBe(1);
   });
 
   it('devuelve array vacío para un TaskType sin señales configuradas todavía', () => {

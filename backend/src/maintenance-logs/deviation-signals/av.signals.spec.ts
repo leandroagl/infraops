@@ -2,7 +2,6 @@ import { AvControlPayload, AvLicenseEntry } from '../log-item.interface';
 import {
   maxLicenseUsagePct,
   minLicenseUsagePct,
-  totalActiveDetections,
   totalOfflineDevices,
   totalOutdatedDevices,
 } from './av.signals';
@@ -18,9 +17,7 @@ function license(overrides: Partial<AvLicenseEntry> = {}): AvLicenseEntry {
     offlineHostnames: null,
     decommissionedRemoved: 0,
     outdatedDevices: 0,
-    autoResolvedDetections: 0,
-    activeDetections: 0,
-    activeDetectionsDetail: null,
+    quarantineCleaned: 0,
     ...overrides,
   };
 }
@@ -148,24 +145,6 @@ describe('av deviation signals', () => {
 
     it('es null si ninguna licencia tiene el dato cargado', () => {
       expect(totalOutdatedDevices(payload(license({ outdatedDevices: null })))).toBeNull();
-    });
-  });
-
-  describe('totalActiveDetections', () => {
-    it('suma solo las detecciones activas, no las resueltas automáticamente', () => {
-      const p = payload(
-        license({ infradocSoftwareId: 1, activeDetections: 1, autoResolvedDetections: 40 }),
-        license({ infradocSoftwareId: 2, activeDetections: 2, autoResolvedDetections: 3 }),
-      );
-      expect(totalActiveDetections(p)).toBe(3);
-    });
-
-    it('es 0 con detecciones resueltas automáticamente y ninguna activa', () => {
-      expect(totalActiveDetections(payload(license({ activeDetections: 0, autoResolvedDetections: 12 })))).toBe(0);
-    });
-
-    it('es null si ninguna licencia tiene el dato cargado', () => {
-      expect(totalActiveDetections(payload(license({ activeDetections: null })))).toBeNull();
     });
   });
 });

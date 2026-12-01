@@ -172,6 +172,7 @@ export interface VeeamBackupPayload {
 // productName / licenseType / seats son el valor que vio el técnico al registrar:
 // historial del control, no caché de inventario. Los conteos los carga el técnico
 // desde la consola del antivirus; null = no cargado.
+// quarantineCleaned es solo registro (acción realizada), no genera desvío.
 export interface AvLicenseEntry {
   infradocSoftwareId: number;
   productName: string;
@@ -182,9 +183,7 @@ export interface AvLicenseEntry {
   offlineHostnames: string | null;
   decommissionedRemoved: number | null;
   outdatedDevices: number | null;
-  autoResolvedDetections: number | null;
-  activeDetections: number | null;
-  activeDetectionsDetail: string | null;
+  quarantineCleaned: number | null;
 }
 
 export interface AvControlPayload {
