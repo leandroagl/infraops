@@ -66,13 +66,14 @@ describe('DashboardService', () => {
     expect(result.hours.contracted).toBe(40 + 30 + 48); // 118
   });
 
-  it('topClients is sorted by consumed desc and has max 5 entries', async () => {
+  it('topClients incluye TODOS los clientes con contrato, sin límite, ordenados por % de consumo desc', async () => {
     const result = await svc.getStats();
-    expect(result.hours.topClients.length).toBeLessThanOrEqual(5);
-    for (let i = 1; i < result.hours.topClients.length; i++) {
-      expect(result.hours.topClients[i - 1].consumed).toBeGreaterThanOrEqual(result.hours.topClients[i].consumed);
-    }
-    expect(result.hours.topClients[0].consumed).toBe(34);
+    // sin recortar: los 3 clientes con contrato
+    expect(result.hours.topClients.length).toBe(3);
+    // % consumo: c1=34/40=85%, c2=18/30=60%, c3=22/48=46% → ese orden
+    expect(result.hours.topClients.map(c => c.name)).toEqual([
+      'Cliente Alpha', 'Distribuidora Beta', 'Logística Gamma',
+    ]);
   });
 
   it('topClients includes client names from subscription hours data', async () => {

@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener } fro
 import { Subscription } from 'rxjs';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats, DashboardHoursClient } from './dashboard.models';
+import { hoursBarState, HoursBarState } from '../../core/models/client.models';
 
 @Component({
   selector: 'app-dashboard',
@@ -67,18 +68,42 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.clockDate = now.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   }
 
+  // % de consumo real, sin tope — igual que el módulo de clientes: puede superar 100% (excedente).
   getHoursPct(consumed: number, contracted: number): number {
-    return contracted > 0 ? Math.min(100, Math.round((consumed / contracted) * 100)) : 0;
+    return contracted > 0 ? Math.round((consumed / contracted) * 100) : 0;
   }
 
-  getHoursBarColor(pct: number): string {
-    if (pct < 70) return 'var(--accent)';
-    if (pct < 90) return 'var(--warn)';
-    return 'var(--crit)';
+  // Ancho de barra: el % topado a 100 para no desbordar el track (el color/% sí reflejan el excedente).
+  getHoursWidth(consumed: number, contracted: number): number {
+    return Math.min(100, this.getHoursPct(consumed, contracted));
+  }
+
+  // Color semáforo de consumo de horas — misma semántica que el módulo de clientes
+  // (poco consumo = crit/rojo, buen consumo = ok/verde, excedente = warn/ámbar).
+  getHoursState(pct: number): HoursBarState {
+    return hoursBarState(pct);
   }
 
   getClientPct(c: DashboardHoursClient): number {
-    return c.contracted > 0 ? Math.min(100, Math.round((c.consumed / c.contracted) * 100)) : 0;
+    return this.getHoursPct(c.consumed, c.contracted);
+  }
+
+  getClientWidth(c: DashboardHoursClient): number {
+    return Math.min(100, this.getClientPct(c));
+  }
+
+  // Barras de consumo por cliente ordenadas de mayor a menor % de abono consumido.
+  sortedTopClients(): DashboardHoursClient[] {
+    return [...(this.stats?.hours.topClients ?? [])].sort(
+      (a, b) => this.getClientPct(b) - this.getClientPct(a),
+    );
+  }
+
+  // La card muestra ~8 clientes; el resto queda en el scroll y se indica con "+N más".
+  readonly visibleClientsLimit = 8;
+
+  hiddenClientsCount(): number {
+    return Math.max(0, (this.stats?.hours.topClients.length ?? 0) - this.visibleClientsLimit);
   }
 
   getSlaColor(pct: number): string {

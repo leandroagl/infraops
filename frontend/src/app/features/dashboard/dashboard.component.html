@@ -106,28 +106,32 @@
         </div>
         <div class="card__body">
           <div class="hours-main">
-            <span class="hours-consumed">{{ stats.hours.consumed }}</span><span class="hours-unit">h</span>
+            <span class="hours-consumed" [ngClass]="getHoursState(getHoursPct(stats.hours.consumed, stats.hours.contracted))">{{ stats.hours.consumed }}</span><span class="hours-unit">h</span>
             <span class="hours-of">de</span>
             <span class="hours-contracted">{{ stats.hours.contracted }}</span><span class="hours-unit">h</span>
           </div>
           <div>
             <div class="hours-bar-track">
               <div class="hours-bar-fill"
-                   [style.width.%]="getHoursPct(stats.hours.consumed, stats.hours.contracted)"
-                   [style.background]="getHoursBarColor(getHoursPct(stats.hours.consumed, stats.hours.contracted))"></div>
+                   [style.width.%]="getHoursWidth(stats.hours.consumed, stats.hours.contracted)"
+                   [style.background]="'var(--' + getHoursState(getHoursPct(stats.hours.consumed, stats.hours.contracted)) + ')'"></div>
             </div>
-            <div class="hours-pct">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
+            <div class="hours-pct" [ngClass]="getHoursState(getHoursPct(stats.hours.consumed, stats.hours.contracted))">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
           </div>
           <div class="hours-clients">
-            <div class="client-row" *ngFor="let c of stats.hours.topClients">
+            <div class="client-row" *ngFor="let c of sortedTopClients()">
               <span class="client-name">{{ c.name }}</span>
               <div class="client-bar-wrap">
                 <div class="client-bar-track">
-                  <div class="client-bar-fill" [style.width.%]="getClientPct(c)" [style.background]="getHoursBarColor(getClientPct(c))"></div>
+                  <div class="client-bar-fill" [style.width.%]="getClientWidth(c)" [style.background]="'var(--' + getHoursState(getClientPct(c)) + ')'"></div>
                 </div>
               </div>
-              <span class="client-hrs">{{ c.consumed }} / {{ c.contracted }}h</span>
+              <span class="client-hrs" [ngClass]="getHoursState(getClientPct(c))">{{ getClientPct(c) }}%</span>
             </div>
+          </div>
+          <div class="hours-more" *ngIf="hiddenClientsCount() > 0">
+            <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            <span>+{{ hiddenClientsCount() }} más · scroll</span>
           </div>
         </div>
       </div>
@@ -155,7 +159,6 @@
               </div>
               <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--ok" [style.width.%]="stats.satisfaction.faces.happy.pct"></div></div></div>
               <span class="face-count face-count--ok">{{ stats.satisfaction.faces.happy.count }}</span>
-              <span class="face-pct">{{ stats.satisfaction.faces.happy.pct }}%</span>
             </div>
             <div class="face-row">
               <div class="face face--warn">
@@ -163,7 +166,6 @@
               </div>
               <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--warn" [style.width.%]="stats.satisfaction.faces.neutral.pct"></div></div></div>
               <span class="face-count face-count--warn">{{ stats.satisfaction.faces.neutral.count }}</span>
-              <span class="face-pct">{{ stats.satisfaction.faces.neutral.pct }}%</span>
             </div>
             <div class="face-row">
               <div class="face face--crit">
@@ -171,7 +173,6 @@
               </div>
               <div class="face-bar-wrap"><div class="face-bar-track"><div class="face-bar-fill face-bar-fill--crit" [style.width.%]="stats.satisfaction.faces.unhappy.pct"></div></div></div>
               <span class="face-count face-count--crit">{{ stats.satisfaction.faces.unhappy.count }}</span>
-              <span class="face-pct">{{ stats.satisfaction.faces.unhappy.pct }}%</span>
             </div>
           </div>
         </div>
@@ -196,7 +197,6 @@
               </div>
             </div>
             <div class="sla-breakdown">
-              <div class="sla-stat"><span class="sla-stat__n ok">{{ stats.slaFirstResponse.onTime }}</span><span class="sla-stat__l">en plazo</span></div>
               <div class="sla-stat"><span class="sla-stat__n crit">{{ stats.slaFirstResponse.closedOverdue }}</span><span class="sla-stat__l">vencidos</span></div>
               <div class="sla-stat"><span class="sla-stat__n warn">{{ stats.slaFirstResponse.openOverdue }}</span><span class="sla-stat__l">abiertos venc.</span></div>
             </div>
@@ -214,7 +214,6 @@
               </div>
             </div>
             <div class="sla-breakdown">
-              <div class="sla-stat"><span class="sla-stat__n ok">{{ stats.slaResolution.onTime }}</span><span class="sla-stat__l">en plazo</span></div>
               <div class="sla-stat"><span class="sla-stat__n crit">{{ stats.slaResolution.closedOverdue }}</span><span class="sla-stat__l">vencidos</span></div>
               <div class="sla-stat"><span class="sla-stat__n warn">{{ stats.slaResolution.openOverdue }}</span><span class="sla-stat__l">abiertos venc.</span></div>
             </div>

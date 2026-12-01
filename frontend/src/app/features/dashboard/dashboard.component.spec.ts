@@ -94,10 +94,81 @@ describe('DashboardComponent', () => {
     expect(component.activeStages().map(s => s.name)).not.toContain('Espera de cliente');
   });
 
-  it('getHoursPct returns capped percentage', () => {
+  it('getHoursPct refleja el % real sin tope (como el módulo de clientes)', () => {
     expect(component.getHoursPct(80, 160)).toBe(50);
-    expect(component.getHoursPct(200, 160)).toBe(100);
+    expect(component.getHoursPct(200, 160)).toBe(125); // excedente, no topa a 100
     expect(component.getHoursPct(0, 0)).toBe(0);
+  });
+
+  it('getHoursWidth topa el ancho de la barra a 100', () => {
+    expect(component.getHoursWidth(80, 160)).toBe(50);
+    expect(component.getHoursWidth(200, 160)).toBe(100);
+  });
+
+  describe('card de horas', () => {
+    it('getClientPct no topa el % — excedente mayor a 100 (Button: 22/18 = 122%)', () => {
+      expect(component.getClientPct({ clientId: 'x', name: 'Button', contracted: 18, consumed: 22 })).toBe(122);
+    });
+
+    it('un cliente excedido cae en warn/naranja, igual que el módulo de clientes', () => {
+      const pct = component.getClientPct({ clientId: 'x', name: 'Button', contracted: 18, consumed: 22 });
+      expect(component.getHoursState(pct)).toBe('warn');
+    });
+
+    const makeClients = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ clientId: 'c' + i, name: 'C' + i, contracted: 100, consumed: i * 10 }));
+
+    it('hiddenClientsCount cuenta los clientes que exceden el tope de 8 visibles', () => {
+      component.stats = { ...mockStats, hours: { consumed: 0, contracted: 0, topClients: makeClients(11) } };
+      expect(component.hiddenClientsCount()).toBe(3);
+    });
+
+    it('hiddenClientsCount es 0 con 8 o menos clientes', () => {
+      component.stats = { ...mockStats, hours: { consumed: 0, contracted: 0, topClients: makeClients(8) } };
+      expect(component.hiddenClientsCount()).toBe(0);
+    });
+
+    it('muestra el indicador de "+N más" cuando hay más de 8 clientes', () => {
+      component.stats = { ...mockStats, hours: { consumed: 0, contracted: 0, topClients: makeClients(11) } };
+      fixture.detectChanges();
+      const more = (fixture.nativeElement as HTMLElement).querySelector('.hours-more');
+      expect(more).toBeTruthy();
+      expect(more?.textContent).toContain('3');
+    });
+
+    it('no muestra el indicador con 8 o menos clientes', () => {
+      component.stats = { ...mockStats, hours: { consumed: 0, contracted: 0, topClients: makeClients(8) } };
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.hours-more')).toBeNull();
+    });
+
+    it('sortedTopClients ordena por % de consumo descendente', () => {
+      component.stats = {
+        ...mockStats,
+        hours: {
+          consumed: 10, contracted: 100,
+          topClients: [
+            { clientId: 'a', name: 'A', contracted: 100, consumed: 20 }, // 20%
+            { clientId: 'b', name: 'B', contracted: 100, consumed: 90 }, // 90%
+            { clientId: 'c', name: 'C', contracted: 100, consumed: 50 }, // 50%
+          ],
+        },
+      };
+      expect(component.sortedTopClients().map(c => c.name)).toEqual(['B', 'C', 'A']);
+    });
+
+    it('getHoursState usa la semántica de clientes (poco consumo = crit)', () => {
+      expect(component.getHoursState(0)).toBe('crit');
+      expect(component.getHoursState(10)).toBe('crit');
+      expect(component.getHoursState(40)).toBe('warn');
+      expect(component.getHoursState(70)).toBe('ok');
+      expect(component.getHoursState(120)).toBe('warn');
+    });
+  });
+
+  it('la card de SLA ya no muestra el conteo "en plazo"', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).not.toContain('en plazo');
   });
 
   it('getSlaColor returns correct class', () => {

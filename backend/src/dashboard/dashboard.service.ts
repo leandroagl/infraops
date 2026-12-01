@@ -21,9 +21,10 @@ export class DashboardService {
     const consumed = withContract.reduce((sum, h) => sum + h.delivered, 0);
     const contracted = withContract.reduce((sum, h) => sum + h.contracted, 0);
 
+    // Todos los clientes con contrato, sin recortar, ordenados de mayor a menor % de consumo
+    // (los excedidos quedan arriba). El dashboard no filtra ninguno: muestra los que entren en la card.
     const topClients = [...withContract]
-      .sort((a, b) => b.delivered - a.delivered)
-      .slice(0, 5)
+      .sort((a, b) => b.delivered / b.contracted - a.delivered / a.contracted)
       .map(h => ({
         clientId: h.clientId,
         name: h.clientName,
