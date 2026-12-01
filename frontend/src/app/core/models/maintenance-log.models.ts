@@ -228,6 +228,31 @@ export interface AvControlPayload {
   notes?: string;
 }
 
+// --- UPS Control ---
+
+// Una entrada por asset de tipo UPS del cliente en InfraDoc. name/batteryInstalled
+// son el snapshot que vio el técnico al registrar (historial del control, no caché de
+// inventario). Los estados los carga el técnico; null = no cargado. commState
+// 'not_managed' = UPS sin tarjeta de red (no evaluable como caída de comunicación).
+// Espejo de backend log-item.interface.ts.
+export interface UpsUnitEntry {
+  infradocAssetId: number;
+  name: string;
+  batteryInstalled: string | null;
+  batteryState: 'ok' | 'degraded' | 'replace' | null;
+  alarmsPresent: boolean | null;
+  alarmsText: string | null;
+  loadState: 'ok' | 'overloaded' | null;
+  commState: 'ok' | 'down' | 'not_managed' | null;
+  notes?: string;
+}
+
+export interface UpsControlPayload {
+  type: 'UPS_CONTROL';
+  units: UpsUnitEntry[];
+  notes?: string;
+}
+
 export interface ExpirationControlPayload {
   type: 'EXPIRATION_CONTROL';
   notes?: string;
@@ -242,4 +267,5 @@ export type MaintenancePayload =
   | QnapPayload
   | VeeamBackupPayload
   | AvControlPayload
+  | UpsControlPayload
   | ExpirationControlPayload;

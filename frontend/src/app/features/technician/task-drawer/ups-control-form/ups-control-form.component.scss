@@ -1,0 +1,112 @@
+.ups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ups-section-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx-lo);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-lo);
+  }
+}
+
+.ups-empty {
+  font-size: 14px;
+  color: var(--tx-md);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+// ── Cards de UPS ────────────────────────────────────────
+.ups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -8px;
+}
+
+.ups-unit {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.ups-unit-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-lo);
+}
+
+.ups-unit-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--tx-hi);
+}
+
+.ups-unit-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ups-unit-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.ups-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ups-row-lbl {
+  font-size: 13px;
+  color: var(--tx-md);
+}
+
+.ups-sel-ff {
+  width: 190px;
+}
+
+.ups-txt-ff,
+.ups-notes-ff {
+  width: 100%;
+}
+
+// ── Coloreo semántico de los selects (sin ::ng-deep) ────
+mat-form-field.mf-sel--ok {
+  --mdc-outlined-text-field-container-color: var(--ok-bg);
+  --mat-select-trigger-text-color: var(--ok);
+}
+
+mat-form-field.mf-sel--warn {
+  --mdc-outlined-text-field-container-color: var(--warn-bg);
+  --mat-select-trigger-text-color: var(--warn);
+}
+
+mat-form-field.mf-sel--crit {
+  --mdc-outlined-text-field-container-color: var(--crit-bg);
+  --mat-select-trigger-text-color: var(--crit);
+}
