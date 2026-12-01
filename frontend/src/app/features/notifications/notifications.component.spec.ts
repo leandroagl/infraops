@@ -13,6 +13,9 @@ import { ExpirationItem, ExpirationType } from '../../core/models/notification.m
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { IntegrationConfigService } from '../../core/services/integration-config.service';
+import { OdooUrlService } from '../../core/services/odoo-url.service';
+
+const mockOdooUrl = { ticketUrl: (id: number) => `https://ondra.odoo.com/odoo/helpdesk/7/tickets/${id}` } as unknown as OdooUrlService;
 
 function makeItem(overrides: Partial<ExpirationItem> = {}): ExpirationItem {
   return {
@@ -63,6 +66,7 @@ describe('NotificationsComponent', () => {
         { provide: Router, useValue: mockRouter },
         { provide: AuthService, useValue: mockAuth },
         { provide: IntegrationConfigService, useValue: mockIntegrationConfig },
+        { provide: OdooUrlService, useValue: mockOdooUrl },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();

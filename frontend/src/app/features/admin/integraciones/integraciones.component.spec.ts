@@ -19,6 +19,8 @@ const vmwareBase   = { username: 'ondra-read', password: MASK, updatedAt: null, 
 const veeamBase    = { username: 'ondra-veeam', password: MASK, updatedAt: null, updatedBy: null };
 const jetbackupBase = { url: 'https://whm.test:2087', username: 'root', apiKey: MASK, updatedAt: null, updatedBy: null };
 const acronisBase = { baseUrl: 'https://eu2-cloud.acronis.com', clientId: MASK, clientSecret: MASK, updatedAt: null, updatedBy: null };
+const unifiBase = { apiKey: MASK, updatedAt: null, updatedBy: null };
+const unifiLocalBase = { url: 'https://unifi.test', apiKey: MASK, updatedAt: null, updatedBy: null };
 
 describe('IntegracionesComponent', () => {
   let fixture: ComponentFixture<IntegracionesComponent>;
@@ -33,6 +35,8 @@ describe('IntegracionesComponent', () => {
       'getVeeam', 'patchVeeam', 'testVeeam',
       'getJetbackup', 'patchJetbackup', 'testJetbackup',
       'getAcronis', 'patchAcronis', 'testAcronis',
+      'getUnifi', 'patchUnifi', 'testUnifi',
+      'getUnifiLocal', 'patchUnifiLocal', 'testUnifiLocal',
     ]);
     mockSvc.getOdoo.and.returnValue(of(odooBase));
     mockSvc.patchOdoo.and.returnValue(of(odooBase));
@@ -52,6 +56,12 @@ describe('IntegracionesComponent', () => {
     mockSvc.getAcronis.and.returnValue(of(acronisBase));
     mockSvc.patchAcronis.and.returnValue(of(acronisBase));
     mockSvc.testAcronis.and.returnValue(of({ ok: true, message: 'OK' }));
+    mockSvc.getUnifi.and.returnValue(of(unifiBase));
+    mockSvc.patchUnifi.and.returnValue(of(unifiBase));
+    mockSvc.testUnifi.and.returnValue(of({ ok: true, message: 'OK' }));
+    mockSvc.getUnifiLocal.and.returnValue(of(unifiLocalBase));
+    mockSvc.patchUnifiLocal.and.returnValue(of(unifiLocalBase));
+    mockSvc.testUnifiLocal.and.returnValue(of({ ok: true, message: 'OK' }));
 
     await TestBed.configureTestingModule({
       declarations: [IntegracionesComponent],

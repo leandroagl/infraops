@@ -9,6 +9,7 @@ import { By } from '@angular/platform-browser';
 import { ShellComponent } from './shell.component';
 import { AuthService } from '../services/auth.service';
 import { SidenavContextService, ClientSidenavContext } from '../services/sidenav-context.service';
+import { AppNotificationsService } from '../services/app-notifications.service';
 
 describe('ShellComponent', () => {
   let fixture: ComponentFixture<ShellComponent>;
@@ -32,6 +33,10 @@ describe('ShellComponent', () => {
         {
           provide: SidenavContextService,
           useValue: { client$: clientSubject.asObservable() },
+        },
+        {
+          provide: AppNotificationsService,
+          useValue: { startPolling: () => {}, stopPolling: () => {} },
         },
       ],
       schemas: [NO_ERRORS_SCHEMA],
