@@ -1,0 +1,66 @@
+:host { display: block; min-width: 0; }
+
+// Overrides de Material vía custom properties (sin ::ng-deep)
+.integration-panel {
+  --mat-expansion-container-background-color: var(--card);
+  --mat-expansion-container-text-color: var(--tx-hi);
+  --mat-expansion-container-shape: var(--radius-lg);
+  --mat-expansion-header-collapsed-state-height: 64px;
+  --mat-expansion-header-expanded-state-height: 64px;
+  --mat-expansion-header-indicator-color: var(--tx-lo);
+  --mat-expansion-header-hover-state-layer-color: var(--elevated);
+  --mat-expansion-header-focus-state-layer-color: var(--elevated);
+  --mat-expansion-actions-divider-color: var(--border-lo);
+
+  border: 1px solid var(--border);
+
+  // Material aplica su elevación con `.mat-expansion-panel:not([class*=mat-elevation-z])`;
+  // se iguala la especificidad para usar la sombra del design system.
+  &.mat-expansion-panel:not([class*='mat-elevation-z']) { box-shadow: var(--shadow-card); }
+}
+
+.panel-header {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; min-width: 0;
+  padding-right: 8px;
+}
+
+.card-icon {
+  flex-shrink: 0;
+  width: 32px; height: 32px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+  &.odoo     { background: rgba(113,75,201,0.15); color: #9b70eb; border: 1px solid rgba(113,75,201,0.3); }
+  &.infradoc { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-bd); }
+  &.vmware   { background: var(--vmware-bg); color: var(--vmware); border: 1px solid var(--vmware-bd); }
+}
+
+.card-title-group { flex: 1; min-width: 0; }
+.card-title { font-size: 14px; font-weight: 600; color: var(--tx-hi); }
+.card-desc  {
+  font-size: 11px; color: var(--tx-lo); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.status-badge {
+  flex-shrink: 0;
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 500;
+  &.ok  { background: var(--ok-bg);   color: var(--ok);   border: 1px solid var(--ok-bd);   }
+  &.err { background: var(--crit-bg); color: var(--crit); border: 1px solid var(--crit-bd); }
+  &.unk { background: rgba(84,98,114,0.15); color: var(--tx-md); border: 1px solid var(--border); }
+}
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.card-body { padding: 4px 0 8px; }
+
+mat-action-row {
+  display: flex; align-items: center; gap: 10px;
+  justify-content: flex-start;
+  padding: 14px 24px;
+  background: rgba(0,0,0,0.12);
+  button { white-space: nowrap; }
+}
+
+.last-updated { margin-left: auto; font-size: 11px; color: var(--tx-lo); }
