@@ -368,5 +368,14 @@ describe('AvControlFormComponent', () => {
       expect(component.statusBadgeClass(0)).toBe('badge--ok');
       expect(component.statusBadgeLabel(0)).toBe('OK');
     });
+    it('conserva salud y badge con el form deshabilitado (readOnly)', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ outdatedDevices: 1 });
+      component.readOnly = true;
+      component.ngOnChanges({ readOnly: new SimpleChange(false, true, false) });
+      expect(component.form.disabled).toBe(true);
+      expect(component.cardHealth(0)).toBe('warn');
+      expect(component.statusBadgeLabel(0)).toBe('Revisar');
+    });
   });
 });
