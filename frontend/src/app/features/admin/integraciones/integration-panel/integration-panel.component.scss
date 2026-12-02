@@ -36,7 +36,9 @@
 }
 
 .card-title-group { flex: 1; min-width: 0; }
-.card-title { font-size: 14px; font-weight: 600; color: var(--tx-hi); }
+// font-ui explícito: la clase global `.card-title` (typography.scss) usa font-mono,
+// y acá el título debe ir en la misma fuente que la descripción y los encabezados de tabla.
+.card-title { font-family: var(--font-ui); font-size: 14px; font-weight: 600; color: var(--tx-hi); }
 .card-desc  {
   font-size: 11px; color: var(--tx-lo); margin-top: 2px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

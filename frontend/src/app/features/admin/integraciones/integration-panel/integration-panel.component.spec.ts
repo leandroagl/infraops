@@ -103,6 +103,14 @@ describe('IntegrationPanelComponent', () => {
     expect(el.querySelector('.card-body .projected')).not.toBeNull();
   });
 
+  it('título y descripción usan la misma fuente que los encabezados de tabla (font-ui, título 600)', () => {
+    const title = getComputedStyle(el.querySelector('.card-title') as HTMLElement);
+    const desc  = getComputedStyle(el.querySelector('.card-desc') as HTMLElement);
+    expect(title.fontFamily).toContain('DM Sans');
+    expect(title.fontFamily).toBe(desc.fontFamily);
+    expect(title.fontWeight).toBe('600');
+  });
+
   it('arranca colapsado', async () => {
     expect(await (await loader.getHarness(MatExpansionPanelHarness)).isExpanded()).toBe(false);
   });
