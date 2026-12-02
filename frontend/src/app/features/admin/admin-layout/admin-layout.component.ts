@@ -1,9 +1,13 @@
 import { Component } from '@angular/core';
-import { Router } from '@angular/router';
 
-interface AdminTab {
+interface AdminNavItem {
   path: string;
   label: string;
+}
+
+interface AdminNavGroup {
+  label: string;
+  items: AdminNavItem[];
 }
 
 @Component({
@@ -12,23 +16,30 @@ interface AdminTab {
   styleUrl: './admin-layout.component.scss',
 })
 export class AdminLayoutComponent {
-  readonly tabs: AdminTab[] = [
-    { path: '/admin/users',          label: 'Usuarios'       },
-    { path: '/admin/integraciones',  label: 'Integraciones'  },
-    { path: '/admin/mantenimientos', label: 'Mantenimientos' },
-    { path: '/admin/vencimientos',   label: 'Vencimientos'   },
-    { path: '/admin/backups',        label: 'Backups'        },
-    { path: '/admin/red',           label: 'Alertas'        },
+  readonly groups: AdminNavGroup[] = [
+    {
+      label: 'Plataforma',
+      items: [{ path: '/admin/integraciones', label: 'Integraciones' }],
+    },
+    {
+      label: 'Automatización',
+      items: [
+        { path: '/admin/mantenimientos', label: 'Mantenimientos'   },
+        { path: '/admin/reglas-desvio',  label: 'Reglas de desvío' },
+        { path: '/admin/vencimientos',   label: 'Vencimientos'     },
+        { path: '/admin/alertas',        label: 'Alertas'          },
+      ],
+    },
+    {
+      label: 'Por cliente',
+      items: [
+        { path: '/admin/backups',     label: 'Backups'     },
+        { path: '/admin/sites-unifi', label: 'Sites UniFi' },
+      ],
+    },
+    {
+      label: 'Acceso',
+      items: [{ path: '/admin/users', label: 'Usuarios' }],
+    },
   ];
-
-  constructor(private router: Router) {}
-
-  isActive(path: string): boolean {
-    return this.router.isActive(path, {
-      paths: 'exact',
-      queryParams: 'ignored',
-      fragment: 'ignored',
-      matrixParams: 'ignored',
-    });
-  }
 }

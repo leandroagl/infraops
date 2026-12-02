@@ -12,7 +12,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatSortModule } from '@angular/material/sort';
-import { MatTabsModule } from '@angular/material/tabs';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -78,7 +77,6 @@ import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
     MatProgressBarModule,
     MatTableModule,
     MatSortModule,
-    MatTabsModule,
     MatDatepickerModule,
     MatNativeDateModule,
     MatCheckboxModule,
