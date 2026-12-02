@@ -141,7 +141,10 @@ Objeto con detalles propios de cada tipo (`{}` si no tiene). Claves por tipo:
 | NVR/DVR | `channels`, `storage`, `ports` |
 
 Confirmado 2026-12-01: los assets de tipo **UPS** ya vienen registrados con su propio tipo en la
-instancia. El resto (NAS, PDU) puede seguir cargándose como Server u Other.
+instancia. Desde esta actualización los **NAS** también vienen con su propio `asset_type=NAS`
+(antes se cargaban como Server u Other con `asset_make=QNAP`). InfraOps los detecta por tipo en
+`infrastructure.service.ts` (`type === 'nas' || make === 'qnap'`), así que la migración no rompe la
+generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir cargándose como Other.
 
 #### `asset_rmm` (nuevo en 26.12) — fuera de scope
 
