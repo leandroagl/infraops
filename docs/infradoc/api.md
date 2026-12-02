@@ -140,9 +140,8 @@ Objeto con detalles propios de cada tipo (`{}` si no tiene). Claves por tipo:
 | Camera | `resolution` |
 | NVR/DVR | `channels`, `storage`, `ports` |
 
-Verificado 2026-11-16: **casi vacío en la práctica** (1 de 868 assets tiene specs, un Server con
-`ram_gb`). No tomar decisiones de producto sobre `asset_specs` hasta que se cargue en ITFlow.
-En la instancia tampoco hay assets de tipo NAS, UPS ni PDU: se registran como Server u Other.
+Confirmado 2026-12-01: los assets de tipo **UPS** ya vienen registrados con su propio tipo en la
+instancia. El resto (NAS, PDU) puede seguir cargándose como Server u Other.
 
 #### `asset_rmm` (nuevo en 26.12) — fuera de scope
 
