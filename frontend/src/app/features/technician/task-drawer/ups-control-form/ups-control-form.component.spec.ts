@@ -135,4 +135,72 @@ describe('UpsControlFormComponent', () => {
     expect(saved).toBe(1);
     expect(notDone).toBe(true);
   });
+
+  describe('cardHealth', () => {
+    it('crit si la batería está a reemplazar', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'replace' });
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('crit si hay alarmas activas', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ alarmsPresent: true });
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('crit si la carga está sobrecargada', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ loadState: 'overloaded' });
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('crit si la comunicación está caída', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ commState: 'down' });
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('warn si la batería está degradada', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'degraded' });
+      expect(component.cardHealth(0)).toBe('warn');
+    });
+    it('crit gana sobre warn cuando coexisten', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'degraded', alarmsPresent: true });
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('ok cuando no hay desvíos', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'ok', alarmsPresent: false, loadState: 'ok', commState: 'ok' });
+      expect(component.cardHealth(0)).toBe('ok');
+    });
+    it('ok (sin datos) con la fila vacía', () => {
+      init(component, fixture);
+      expect(component.cardHealth(0)).toBe('ok');
+    });
+  });
+
+  describe('badge de estado', () => {
+    it('badge--neutral / "Sin datos" con la fila vacía', () => {
+      init(component, fixture);
+      expect(component.statusBadgeClass(0)).toBe('badge--neutral');
+      expect(component.statusBadgeLabel(0)).toBe('Sin datos');
+    });
+    it('badge--crit / "Crítico" ante un desvío crítico', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ alarmsPresent: true });
+      expect(component.statusBadgeClass(0)).toBe('badge--crit');
+      expect(component.statusBadgeLabel(0)).toBe('Crítico');
+    });
+    it('badge--warn / "Revisar" ante batería degradada', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'degraded' });
+      expect(component.statusBadgeClass(0)).toBe('badge--warn');
+      expect(component.statusBadgeLabel(0)).toBe('Revisar');
+    });
+    it('badge--ok / "OK" cuando todo está en parámetros', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'ok', alarmsPresent: false, loadState: 'ok', commState: 'ok' });
+      expect(component.statusBadgeClass(0)).toBe('badge--ok');
+      expect(component.statusBadgeLabel(0)).toBe('OK');
+    });
+  });
 });

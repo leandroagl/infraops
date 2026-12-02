@@ -13,11 +13,15 @@
       <div
         *ngFor="let _ of unitRows.controls; let i = index"
         class="ups-unit"
+        [ngClass]="{ 'is-warn': cardHealth(i) === 'warn', 'is-crit': cardHealth(i) === 'crit' }"
         [formGroupName]="i">
 
         <div class="ups-unit-hdr">
           <span class="ups-unit-name">{{ units[i].name }}</span>
           <div class="ups-unit-meta">
+            <span class="badge" [ngClass]="statusBadgeClass(i)">
+              <span class="dot"></span>{{ statusBadgeLabel(i) }}
+            </span>
             <span class="badge badge--neutral">{{ capacityLabel(units[i]) }}</span>
             <span class="badge badge--neutral"
                   matTooltip="Fecha de instalación de batería — referencia de InfraDoc">

@@ -49,6 +49,44 @@ export class UpsControlFormComponent implements OnChanges {
     return this.form.get('unitRows') as FormArray;
   }
 
+  // ── Salud de la card (guía visual; los desvíos reales los evalúa el backend) ─
+  cardHealth(i: number): 'ok' | 'warn' | 'crit' {
+    const v = this.unitRows.at(i)?.value ?? {};
+    if (
+      v.batteryState === 'replace' ||
+      v.alarmsPresent === true ||
+      v.loadState === 'overloaded' ||
+      v.commState === 'down'
+    ) {
+      return 'crit';
+    }
+    if (v.batteryState === 'degraded') return 'warn';
+    return 'ok';
+  }
+
+  private hasData(i: number): boolean {
+    const v = this.unitRows.at(i)?.value ?? {};
+    return (
+      v.batteryState != null ||
+      v.alarmsPresent != null ||
+      v.loadState != null ||
+      v.commState != null
+    );
+  }
+
+  statusBadgeClass(i: number): string {
+    if (!this.hasData(i)) return 'badge--neutral';
+    return `badge--${this.cardHealth(i)}`;
+  }
+
+  statusBadgeLabel(i: number): string {
+    if (!this.hasData(i)) return 'Sin datos';
+    const health = this.cardHealth(i);
+    if (health === 'crit') return 'Crítico';
+    if (health === 'warn') return 'Revisar';
+    return 'OK';
+  }
+
   // ── Referencia de InfraDoc (solo lectura) ───────────────────────────────────
   batteryInstalledLabel(unit: UpsAsset): string {
     if (!unit.batteryInstalled) return 'sin fecha';
