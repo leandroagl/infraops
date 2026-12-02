@@ -1,0 +1,31 @@
+<mat-expansion-panel class="integration-panel">
+  <mat-expansion-panel-header>
+    <div class="panel-header">
+      <div class="card-icon" [ngClass]="iconClass">{{ code }}</div>
+      <div class="card-title-group">
+        <div class="card-title">{{ heading }}</div>
+        <div class="card-desc" [attr.title]="description">{{ description }}</div>
+      </div>
+      <div class="status-badge" [ngClass]="{ ok: state.connectionStatus === 'ok', err: state.connectionStatus === 'error', unk: state.connectionStatus === 'unknown' }">
+        <span class="status-dot"></span>
+        {{ statusLabel }}
+      </div>
+    </div>
+  </mat-expansion-panel-header>
+
+  <div class="card-body">
+    <ng-content></ng-content>
+  </div>
+
+  <mat-action-row>
+    <button mat-stroked-button [disabled]="state.testing || state.saving" (click)="test.emit()">
+      <mat-spinner *ngIf="state.testing" diameter="14"></mat-spinner>
+      <span *ngIf="!state.testing">Probar conexión</span>
+    </button>
+    <button mat-flat-button color="primary" [disabled]="state.saving || state.testing" (click)="save.emit()">
+      <mat-spinner *ngIf="state.saving" diameter="14"></mat-spinner>
+      <span *ngIf="!state.saving">Guardar</span>
+    </button>
+    <span class="last-updated" *ngIf="state.updatedAt">{{ state.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ state.updatedBy ? ' · ' + state.updatedBy : '' }}</span>
+  </mat-action-row>
+</mat-expansion-panel>

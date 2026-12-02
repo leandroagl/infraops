@@ -4,427 +4,269 @@
     <p class="page-subtitle">Configuración de credenciales y endpoints. Los cambios toman efecto de inmediato.</p>
   </div>
 
-  <!-- ODOO -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon odoo">OD</div>
-      <div class="card-title-group">
-        <div class="card-title">Odoo</div>
-        <div class="card-desc">Gestión de tickets, hojas de tiempo y métricas de clientes</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: odoo.connectionStatus === 'ok', err: odoo.connectionStatus === 'error', unk: odoo.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ odoo.connectionStatus === 'ok' ? 'Conectado' : odoo.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="odooForm">
-      <div class="field full">
-        <label class="field-label">URL <span class="req">*</span></label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input matInput formControlName="url" placeholder="https://ondra.odoo.com" />
-        </mat-form-field>
-        <span class="field-hint">URL base de la instancia Odoo. Incluir protocolo (https://).</span>
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">Base de datos <span class="req">*</span></label>
+  <mat-accordion class="integrations-grid" displayMode="flat">
+    <!-- ODOO -->
+    <app-integration-panel code="OD" iconClass="odoo" heading="Odoo"
+      description="Gestión de tickets, hojas de tiempo y métricas de clientes"
+      [state]="odoo" (test)="testOdoo()" (save)="saveOdoo()">
+      <div class="form-body" [formGroup]="odooForm">
+        <div class="field full">
+          <label class="field-label">URL <span class="req">*</span></label>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="db" placeholder="nombre-db" />
+            <input matInput formControlName="url" placeholder="https://ondra.odoo.com" />
           </mat-form-field>
-          <span class="field-hint">Nombre exacto de la DB Odoo. Sensible a mayúsculas.</span>
+          <span class="field-hint">URL base de la instancia Odoo. Incluir protocolo (https://).</span>
         </div>
-        <div class="field">
-          <label class="field-label">Usuario <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="username" placeholder="bot@empresa.com" />
-          </mat-form-field>
-          <span class="field-hint">Email del usuario bot que crea tickets y timesheets.</span>
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">Base de datos <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="db" placeholder="nombre-db" />
+            </mat-form-field>
+            <span class="field-hint">Nombre exacto de la DB Odoo. Sensible a mayúsculas.</span>
+          </div>
+          <div class="field">
+            <label class="field-label">Usuario <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="username" placeholder="bot@empresa.com" />
+            </mat-form-field>
+            <span class="field-hint">Email del usuario bot que crea tickets y timesheets.</span>
+          </div>
         </div>
-      </div>
-      <div class="field full">
-        <label class="field-label">API Key <span class="req">*</span></label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input matInput formControlName="apiKey" [type]="showOdooApiKey ? 'text' : 'password'" />
-          <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleOdooApiKey()">
-            <svg *ngIf="!showOdooApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg *ngIf="showOdooApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-          </button>
-        </mat-form-field>
-        <span class="field-hint">Clave generada en Odoo → Config → Técnico → API Keys. Dejar vacío para no modificar.</span>
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">ID Equipo Mantenimientos (Odoo)</label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput type="number" formControlName="helpdeskTeamId" placeholder="7" />
-          </mat-form-field>
-          <span class="field-hint">ID del equipo helpdesk de mantenimientos en Odoo.</span>
-        </div>
-        <div class="field">
-          <label class="field-label">ID Equipo Soporte (Odoo)</label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput type="number" formControlName="supportHelpdeskTeamId" placeholder="2" />
-          </mat-form-field>
-          <span class="field-hint">ID del equipo helpdesk de soporte en Odoo. El dashboard agrega ambos equipos.</span>
-        </div>
-      </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="odoo.testing || odoo.saving" (click)="testOdoo()">
-        <mat-spinner *ngIf="odoo.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!odoo.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="odoo.saving || odoo.testing" (click)="saveOdoo()">
-        <mat-spinner *ngIf="odoo.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!odoo.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="odoo.updatedAt">{{ odoo.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ odoo.updatedBy ? ' · ' + odoo.updatedBy : '' }}</span>
-    </div>
-  </div>
-
-  <!-- INFRADOC -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon infradoc">ID</div>
-      <div class="card-title-group">
-        <div class="card-title">InfraDoc</div>
-        <div class="card-desc">Inventario de infraestructura por cliente, consultado en tiempo real</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: infradoc.connectionStatus === 'ok', err: infradoc.connectionStatus === 'error', unk: infradoc.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ infradoc.connectionStatus === 'ok' ? 'Conectado' : infradoc.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="infradocForm">
-      <div class="field full">
-        <label class="field-label">URL <span class="req">*</span></label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input matInput formControlName="url" placeholder="https://infradoc.empresa.com:6443" />
-        </mat-form-field>
-        <span class="field-hint">Endpoint de la API de InfraDoc. Incluir puerto si corresponde.</span>
-      </div>
-      <div class="field full">
-        <label class="field-label">API Key <span class="req">*</span></label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input matInput formControlName="apiKey" [type]="showInfradocApiKey ? 'text' : 'password'" />
-          <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleInfradocApiKey()">
-            <svg *ngIf="!showInfradocApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg *ngIf="showInfradocApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-          </button>
-        </mat-form-field>
-        <span class="field-hint">Token de autenticación para la API de InfraDoc. Dejar vacío para no modificar.</span>
-      </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="infradoc.testing || infradoc.saving" (click)="testInfraDoc()">
-        <mat-spinner *ngIf="infradoc.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!infradoc.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="infradoc.saving || infradoc.testing" (click)="saveInfraDoc()">
-        <mat-spinner *ngIf="infradoc.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!infradoc.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="infradoc.updatedAt">{{ infradoc.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ infradoc.updatedBy ? ' · ' + infradoc.updatedBy : '' }}</span>
-    </div>
-  </div>
-
-  <!-- VMWARE -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon vmware">VM</div>
-      <div class="card-title-group">
-        <div class="card-title">VMware ESXi</div>
-        <div class="card-desc">Credenciales para health checks de hosts ESXi de clientes</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: vmware.connectionStatus === 'ok', err: vmware.connectionStatus === 'error', unk: vmware.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ vmware.connectionStatus === 'ok' ? 'Guardado' : vmware.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="vmwareForm">
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">Usuario <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="username" placeholder="ondra-read" />
-          </mat-form-field>
-          <span class="field-hint">Usuario de solo lectura en los hosts ESXi. Debe existir en todos los hosts monitoreados.</span>
-        </div>
-        <div class="field">
-          <label class="field-label">Contraseña <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="password" [type]="showVmwarePassword ? 'text' : 'password'" />
-            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleVmwarePassword()">
-              <svg *ngIf="!showVmwarePassword" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg *ngIf="showVmwarePassword"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-            </button>
-          </mat-form-field>
-          <span class="field-hint">Contraseña del usuario de lectura. Dejar vacío para no modificar.</span>
-        </div>
-      </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="vmware.testing || vmware.saving" (click)="testVmware()">
-        <mat-spinner *ngIf="vmware.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!vmware.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="vmware.saving || vmware.testing" (click)="saveVmware()">
-        <mat-spinner *ngIf="vmware.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!vmware.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="vmware.updatedAt">{{ vmware.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ vmware.updatedBy ? ' · ' + vmware.updatedBy : '' }}</span>
-    </div>
-  </div>
-
-  <!-- VEEAM -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon vmware">VB</div>
-      <div class="card-title-group">
-        <div class="card-title">Veeam Backup &amp; Replication</div>
-        <div class="card-desc">Credenciales globales para conectar con los servidores Veeam de clientes</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: veeam.connectionStatus === 'ok', err: veeam.connectionStatus === 'error', unk: veeam.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ veeam.connectionStatus === 'ok' ? 'Guardado' : veeam.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="veeamForm">
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">Usuario <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="username" placeholder="ondra-veeam" />
-          </mat-form-field>
-          <span class="field-hint">Usuario administrador de Veeam B&amp;R. Debe existir en todos los servidores monitoreados.</span>
-        </div>
-        <div class="field">
-          <label class="field-label">Contraseña <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="password" [type]="showVeeamPassword ? 'text' : 'password'" />
-            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleVeeamPassword()">
-              <svg *ngIf="!showVeeamPassword" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg *ngIf="showVeeamPassword"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-            </button>
-          </mat-form-field>
-          <span class="field-hint">Contraseña del usuario Veeam. Dejar vacío para no modificar.</span>
-        </div>
-      </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="veeam.testing || veeam.saving" (click)="testVeeam()">
-        <mat-spinner *ngIf="veeam.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!veeam.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="veeam.saving || veeam.testing" (click)="saveVeeam()">
-        <mat-spinner *ngIf="veeam.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!veeam.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="veeam.updatedAt">{{ veeam.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ veeam.updatedBy ? ' · ' + veeam.updatedBy : '' }}</span>
-    </div>
-  </div>
-
-  <!-- JETBACKUP -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon vmware">JB</div>
-      <div class="card-title-group">
-        <div class="card-title">JetBackup</div>
-        <div class="card-desc">Conexión al WHM de ONDRA para monitorear los jobs de backup de hosting</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: jetbackup.connectionStatus === 'ok', err: jetbackup.connectionStatus === 'error', unk: jetbackup.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ jetbackup.connectionStatus === 'ok' ? 'Conectado' : jetbackup.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="jetbackupForm">
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">URL del WHM <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="url" placeholder="https://servidor.ondra.com.ar:2087" />
-          </mat-form-field>
-          <span class="field-hint">Dirección del WHM con el puerto (2087). Sin ruta: se agrega /cgi/addons/jetbackup5/api.cgi.</span>
-        </div>
-        <div class="field">
-          <label class="field-label">Usuario <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="username" placeholder="root" />
-          </mat-form-field>
-          <span class="field-hint">Usuario dueño del API token en WHM.</span>
-        </div>
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">API token <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="apiKey" [type]="showJetbackupApiKey ? 'text' : 'password'" />
-            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleJetbackupApiKey()">
-              <svg *ngIf="!showJetbackupApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg *ngIf="showJetbackupApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-            </button>
-          </mat-form-field>
-          <span class="field-hint">Token generado en WHM → Manage API Tokens. Dejar sin cambios para no modificar.</span>
-        </div>
-      </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="jetbackup.testing || jetbackup.saving" (click)="testJetbackup()">
-        <mat-spinner *ngIf="jetbackup.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!jetbackup.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="jetbackup.saving || jetbackup.testing" (click)="saveJetbackup()">
-        <mat-spinner *ngIf="jetbackup.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!jetbackup.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="jetbackup.updatedAt">{{ jetbackup.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ jetbackup.updatedBy ? ' · ' + jetbackup.updatedBy : '' }}</span>
-    </div>
-  </div>
-
-  <!-- ACRONIS -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon vmware">AC</div>
-      <div class="card-title-group">
-        <div class="card-title">Acronis Cyber Protect</div>
-        <div class="card-desc">Conexión a la nube de Acronis para monitorear los backups de los servidores de clientes</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: acronis.connectionStatus === 'ok', err: acronis.connectionStatus === 'error', unk: acronis.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ acronis.connectionStatus === 'ok' ? 'Conectado' : acronis.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="acronisForm">
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">URL del datacenter <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="baseUrl" placeholder="https://eu2-cloud.acronis.com" />
-          </mat-form-field>
-          <span class="field-hint">Datacenter asignado al registrar el API client. Sin ruta.</span>
-        </div>
-      </div>
-      <div class="field-row">
-        <div class="field">
-          <label class="field-label">Client ID <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="clientId" [type]="showAcronisClientId ? 'text' : 'password'" />
-            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleAcronisClientId()">
-              <svg *ngIf="!showAcronisClientId" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg *ngIf="showAcronisClientId"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-            </button>
-          </mat-form-field>
-        </div>
-        <div class="field">
-          <label class="field-label">Client secret <span class="req">*</span></label>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="clientSecret" [type]="showAcronisClientSecret ? 'text' : 'password'" />
-            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleAcronisClientSecret()">
-              <svg *ngIf="!showAcronisClientSecret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg *ngIf="showAcronisClientSecret"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-            </button>
-          </mat-form-field>
-          <span class="field-hint">API client de alcance partner/MSP. Dejar sin cambios para no modificar.</span>
-        </div>
-      </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="acronis.testing || acronis.saving" (click)="testAcronis()">
-        <mat-spinner *ngIf="acronis.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!acronis.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="acronis.saving || acronis.testing" (click)="saveAcronis()">
-        <mat-spinner *ngIf="acronis.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!acronis.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="acronis.updatedAt">{{ acronis.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ acronis.updatedBy ? ' · ' + acronis.updatedBy : '' }}</span>
-    </div>
-  </div>
-
-  <!-- UNIFI SITE MANAGER (Cloud API) -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon vmware">UF</div>
-      <div class="card-title-group">
-        <div class="card-title">UniFi Site Manager</div>
-        <div class="card-desc">API key global para acceder a los sites de clientes en api.ui.com</div>
-      </div>
-      <div class="status-badge" [ngClass]="{ ok: unifi.connectionStatus === 'ok', err: unifi.connectionStatus === 'error', unk: unifi.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ unifi.connectionStatus === 'ok' ? 'Conectado' : unifi.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
-      </div>
-    </div>
-    <div class="card-body" [formGroup]="unifiForm">
-      <div class="field-row">
-        <div class="field">
+        <div class="field full">
           <label class="field-label">API Key <span class="req">*</span></label>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <input matInput formControlName="apiKey" [type]="showUnifiApiKey ? 'text' : 'password'" />
-            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleUnifiApiKey()">
-              <svg *ngIf="!showUnifiApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg *ngIf="showUnifiApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            <input matInput formControlName="apiKey" [type]="showOdooApiKey ? 'text' : 'password'" />
+            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleOdooApiKey()">
+              <svg *ngIf="!showOdooApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg *ngIf="showOdooApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
             </button>
           </mat-form-field>
-          <span class="field-hint">API key de la cuenta UniFi Site Manager de ONDRA. Dejar sin cambios para no modificar.</span>
+          <span class="field-hint">Clave generada en Odoo → Config → Técnico → API Keys. Dejar vacío para no modificar.</span>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">ID Equipo Mantenimientos (Odoo)</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput type="number" formControlName="helpdeskTeamId" placeholder="7" />
+            </mat-form-field>
+            <span class="field-hint">ID del equipo helpdesk de mantenimientos en Odoo.</span>
+          </div>
+          <div class="field">
+            <label class="field-label">ID Equipo Soporte (Odoo)</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput type="number" formControlName="supportHelpdeskTeamId" placeholder="2" />
+            </mat-form-field>
+            <span class="field-hint">ID del equipo helpdesk de soporte en Odoo. El dashboard agrega ambos equipos.</span>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="unifi.testing || unifi.saving" (click)="testUnifi()">
-        <mat-spinner *ngIf="unifi.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!unifi.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="unifi.saving || unifi.testing" (click)="saveUnifi()">
-        <mat-spinner *ngIf="unifi.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!unifi.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="unifi.updatedAt">{{ unifi.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ unifi.updatedBy ? ' · ' + unifi.updatedBy : '' }}</span>
-    </div>
-  </div>
+    </app-integration-panel>
 
-  <!-- UNIFI LOCAL SERVER (Network Application API) -->
-  <div class="integration-card">
-    <div class="card-header">
-      <div class="card-icon vmware">UL</div>
-      <div class="card-title-group">
-        <div class="card-title">UniFi Network — Servidor local</div>
-        <div class="card-desc">API del servidor UniFi de ONDRA para consultar dispositivos de sites gestionados localmente</div>
+    <!-- INFRADOC -->
+    <app-integration-panel code="ID" iconClass="infradoc" heading="InfraDoc"
+      description="Inventario de infraestructura por cliente, consultado en tiempo real"
+      [state]="infradoc" (test)="testInfraDoc()" (save)="saveInfraDoc()">
+      <div class="form-body" [formGroup]="infradocForm">
+        <div class="field full">
+          <label class="field-label">URL <span class="req">*</span></label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput formControlName="url" placeholder="https://infradoc.empresa.com:6443" />
+          </mat-form-field>
+          <span class="field-hint">Endpoint de la API de InfraDoc. Incluir puerto si corresponde.</span>
+        </div>
+        <div class="field full">
+          <label class="field-label">API Key <span class="req">*</span></label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput formControlName="apiKey" [type]="showInfradocApiKey ? 'text' : 'password'" />
+            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleInfradocApiKey()">
+              <svg *ngIf="!showInfradocApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg *ngIf="showInfradocApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </mat-form-field>
+          <span class="field-hint">Token de autenticación para la API de InfraDoc. Dejar vacío para no modificar.</span>
+        </div>
       </div>
-      <div class="status-badge" [ngClass]="{ ok: unifiLocal.connectionStatus === 'ok', err: unifiLocal.connectionStatus === 'error', unk: unifiLocal.connectionStatus === 'unknown' }">
-        <span class="status-dot"></span>
-        {{ unifiLocal.connectionStatus === 'ok' ? 'Conectado' : unifiLocal.connectionStatus === 'error' ? 'Error' : 'Sin probar' }}
+    </app-integration-panel>
+
+    <!-- VMWARE -->
+    <app-integration-panel code="VM" iconClass="vmware" heading="VMware ESXi"
+      description="Credenciales para health checks de hosts ESXi de clientes"
+      [state]="vmware" okLabel="Guardado" (test)="testVmware()" (save)="saveVmware()">
+      <div class="form-body" [formGroup]="vmwareForm">
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">Usuario <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="username" placeholder="ondra-read" />
+            </mat-form-field>
+            <span class="field-hint">Usuario de solo lectura en los hosts ESXi. Debe existir en todos los hosts monitoreados.</span>
+          </div>
+          <div class="field">
+            <label class="field-label">Contraseña <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="password" [type]="showVmwarePassword ? 'text' : 'password'" />
+              <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleVmwarePassword()">
+                <svg *ngIf="!showVmwarePassword" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg *ngIf="showVmwarePassword"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </mat-form-field>
+            <span class="field-hint">Contraseña del usuario de lectura. Dejar vacío para no modificar.</span>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="card-body" [formGroup]="unifiLocalForm">
-      <div class="field full">
-        <label class="field-label">URL del servidor <span class="req">*</span></label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input matInput formControlName="url" placeholder="https://192.168.1.1" />
-        </mat-form-field>
-        <span class="field-hint">IP o hostname del servidor UniFi Network Application de ONDRA. Incluir protocolo (https://).</span>
+    </app-integration-panel>
+
+    <!-- VEEAM -->
+    <app-integration-panel code="VB" iconClass="vmware" heading="Veeam Backup &amp; Replication"
+      description="Credenciales globales para conectar con los servidores Veeam de clientes"
+      [state]="veeam" okLabel="Guardado" (test)="testVeeam()" (save)="saveVeeam()">
+      <div class="form-body" [formGroup]="veeamForm">
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">Usuario <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="username" placeholder="ondra-veeam" />
+            </mat-form-field>
+            <span class="field-hint">Usuario administrador de Veeam B&amp;R. Debe existir en todos los servidores monitoreados.</span>
+          </div>
+          <div class="field">
+            <label class="field-label">Contraseña <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="password" [type]="showVeeamPassword ? 'text' : 'password'" />
+              <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleVeeamPassword()">
+                <svg *ngIf="!showVeeamPassword" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg *ngIf="showVeeamPassword"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </mat-form-field>
+            <span class="field-hint">Contraseña del usuario Veeam. Dejar vacío para no modificar.</span>
+          </div>
+        </div>
       </div>
-      <div class="field full">
-        <label class="field-label">API Key <span class="req">*</span></label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input matInput formControlName="apiKey" [type]="showUnifiLocalApiKey ? 'text' : 'password'" />
-          <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleUnifiLocalApiKey()">
-            <svg *ngIf="!showUnifiLocalApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg *ngIf="showUnifiLocalApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-          </button>
-        </mat-form-field>
-        <span class="field-hint">API key generado en el servidor UniFi local (Settings → System → API). Dejar vacío para no modificar.</span>
+    </app-integration-panel>
+
+    <!-- JETBACKUP -->
+    <app-integration-panel code="JB" iconClass="vmware" heading="JetBackup"
+      description="Conexión al WHM de ONDRA para monitorear los jobs de backup de hosting"
+      [state]="jetbackup" (test)="testJetbackup()" (save)="saveJetbackup()">
+      <div class="form-body" [formGroup]="jetbackupForm">
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">URL del WHM <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="url" placeholder="https://servidor.ondra.com.ar:2087" />
+            </mat-form-field>
+            <span class="field-hint">Dirección del WHM con el puerto (2087). Sin ruta: se agrega /cgi/addons/jetbackup5/api.cgi.</span>
+          </div>
+          <div class="field">
+            <label class="field-label">Usuario <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="username" placeholder="root" />
+            </mat-form-field>
+            <span class="field-hint">Usuario dueño del API token en WHM.</span>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">API token <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="apiKey" [type]="showJetbackupApiKey ? 'text' : 'password'" />
+              <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleJetbackupApiKey()">
+                <svg *ngIf="!showJetbackupApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg *ngIf="showJetbackupApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </mat-form-field>
+            <span class="field-hint">Token generado en WHM → Manage API Tokens. Dejar sin cambios para no modificar.</span>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="card-actions">
-      <button mat-stroked-button [disabled]="unifiLocal.testing || unifiLocal.saving" (click)="testUnifiLocal()">
-        <mat-spinner *ngIf="unifiLocal.testing" diameter="14"></mat-spinner>
-        <span *ngIf="!unifiLocal.testing">Probar conexión</span>
-      </button>
-      <button mat-flat-button color="primary" [disabled]="unifiLocal.saving || unifiLocal.testing" (click)="saveUnifiLocal()">
-        <mat-spinner *ngIf="unifiLocal.saving" diameter="14"></mat-spinner>
-        <span *ngIf="!unifiLocal.saving">Guardar</span>
-      </button>
-      <span class="last-updated" *ngIf="unifiLocal.updatedAt">{{ unifiLocal.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ unifiLocal.updatedBy ? ' · ' + unifiLocal.updatedBy : '' }}</span>
-    </div>
-  </div>
+    </app-integration-panel>
+
+    <!-- ACRONIS -->
+    <app-integration-panel code="AC" iconClass="vmware" heading="Acronis Cyber Protect"
+      description="Conexión a la nube de Acronis para monitorear los backups de los servidores de clientes"
+      [state]="acronis" (test)="testAcronis()" (save)="saveAcronis()">
+      <div class="form-body" [formGroup]="acronisForm">
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">URL del datacenter <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="baseUrl" placeholder="https://eu2-cloud.acronis.com" />
+            </mat-form-field>
+            <span class="field-hint">Datacenter asignado al registrar el API client. Sin ruta.</span>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">Client ID <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="clientId" [type]="showAcronisClientId ? 'text' : 'password'" />
+              <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleAcronisClientId()">
+                <svg *ngIf="!showAcronisClientId" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg *ngIf="showAcronisClientId"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </mat-form-field>
+          </div>
+          <div class="field">
+            <label class="field-label">Client secret <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="clientSecret" [type]="showAcronisClientSecret ? 'text' : 'password'" />
+              <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleAcronisClientSecret()">
+                <svg *ngIf="!showAcronisClientSecret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg *ngIf="showAcronisClientSecret"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </mat-form-field>
+            <span class="field-hint">API client de alcance partner/MSP. Dejar sin cambios para no modificar.</span>
+          </div>
+        </div>
+      </div>
+    </app-integration-panel>
+
+    <!-- UNIFI SITE MANAGER (Cloud API) -->
+    <app-integration-panel code="UF" iconClass="vmware" heading="UniFi Site Manager"
+      description="API key global para acceder a los sites de clientes en api.ui.com"
+      [state]="unifi" (test)="testUnifi()" (save)="saveUnifi()">
+      <div class="form-body" [formGroup]="unifiForm">
+        <div class="field-row">
+          <div class="field">
+            <label class="field-label">API Key <span class="req">*</span></label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input matInput formControlName="apiKey" [type]="showUnifiApiKey ? 'text' : 'password'" />
+              <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleUnifiApiKey()">
+                <svg *ngIf="!showUnifiApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg *ngIf="showUnifiApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </mat-form-field>
+            <span class="field-hint">API key de la cuenta UniFi Site Manager de ONDRA. Dejar sin cambios para no modificar.</span>
+          </div>
+        </div>
+      </div>
+    </app-integration-panel>
+
+    <!-- UNIFI LOCAL SERVER (Network Application API) -->
+    <app-integration-panel code="UL" iconClass="vmware" heading="UniFi Network — Servidor local"
+      description="API del servidor UniFi de ONDRA para consultar dispositivos de sites gestionados localmente"
+      [state]="unifiLocal" (test)="testUnifiLocal()" (save)="saveUnifiLocal()">
+      <div class="form-body" [formGroup]="unifiLocalForm">
+        <div class="field full">
+          <label class="field-label">URL del servidor <span class="req">*</span></label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput formControlName="url" placeholder="https://192.168.1.1" />
+          </mat-form-field>
+          <span class="field-hint">IP o hostname del servidor UniFi Network Application de ONDRA. Incluir protocolo (https://).</span>
+        </div>
+        <div class="field full">
+          <label class="field-label">API Key <span class="req">*</span></label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput formControlName="apiKey" [type]="showUnifiLocalApiKey ? 'text' : 'password'" />
+            <button matSuffix mat-icon-button type="button" (mousedown)="$event.preventDefault()" (click)="toggleUnifiLocalApiKey()">
+              <svg *ngIf="!showUnifiLocalApiKey" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg *ngIf="showUnifiLocalApiKey"  width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </mat-form-field>
+          <span class="field-hint">API key generado en el servidor UniFi local (Settings → System → API). Dejar vacío para no modificar.</span>
+        </div>
+      </div>
+    </app-integration-panel>
+  </mat-accordion>
 </div>

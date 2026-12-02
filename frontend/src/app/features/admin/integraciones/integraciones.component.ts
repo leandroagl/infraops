@@ -7,20 +7,9 @@ import {
   JetbackupIntegrationConfigDto, AcronisIntegrationConfigDto, UnifiIntegrationConfigDto, UnifiLocalIntegrationConfigDto,
 } from '../../../core/services/integration-config.service';
 
+import { initCard } from './integration-card-state';
+
 const MASK = '••••••••';
-type ConnectionStatus = 'ok' | 'error' | 'unknown';
-
-interface CardState {
-  loading: boolean; saving: boolean; testing: boolean;
-  connectionStatus: ConnectionStatus; connectionMessage: string;
-  updatedAt: Date | null; updatedBy: string | null;
-}
-
-const initCard = (): CardState => ({
-  loading: true, saving: false, testing: false,
-  connectionStatus: 'unknown', connectionMessage: '',
-  updatedAt: null, updatedBy: null,
-});
 
 @Component({
   selector: 'app-integraciones',
