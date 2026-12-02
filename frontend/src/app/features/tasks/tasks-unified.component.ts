@@ -13,7 +13,7 @@ import { UserRole } from '../../core/models/auth.models';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { TaskCreateDialogComponent } from '../admin/tasks/task-create-dialog/task-create-dialog.component';
+import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';

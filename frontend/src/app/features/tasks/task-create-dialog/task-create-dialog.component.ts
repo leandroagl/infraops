@@ -3,15 +3,15 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { forkJoin, Subscription } from 'rxjs';
-import { Client } from '../../../../core/models/client.models';
-import { Technician } from '../../../../core/models/technician.models';
-import { TaskType, TaskTypeConfigDto } from '../../../../core/models/task.models';
-import { ClientInfrastructure } from '../../../../core/models/infradoc.models';
-import { ClientsService } from '../../../../core/services/clients.service';
-import { TechniciansService } from '../../../../core/services/technicians.service';
-import { TasksService } from '../../../../core/services/tasks.service';
-import { InfradocService } from '../../../../core/services/infradoc.service';
-import { TaskConfigService } from '../../../../core/services/task-config.service';
+import { Client } from '../../../core/models/client.models';
+import { Technician } from '../../../core/models/technician.models';
+import { TaskType, TaskTypeConfigDto } from '../../../core/models/task.models';
+import { ClientInfrastructure } from '../../../core/models/infradoc.models';
+import { ClientsService } from '../../../core/services/clients.service';
+import { TechniciansService } from '../../../core/services/technicians.service';
+import { TasksService } from '../../../core/services/tasks.service';
+import { InfradocService } from '../../../core/services/infradoc.service';
+import { TaskConfigService } from '../../../core/services/task-config.service';
 
 @Component({
   selector: 'app-task-create-dialog',
