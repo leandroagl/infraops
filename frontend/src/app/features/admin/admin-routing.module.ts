@@ -6,6 +6,7 @@ import { IntegracionesComponent } from './integraciones/integraciones.component'
 import { TaskConfigComponent } from './task-config/task-config.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
+import { DeviationRulesComponent } from './deviation-rules/deviation-rules.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
 import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
 
@@ -17,6 +18,7 @@ const routes: Routes = [
       { path: 'users',            component: UsersComponent               },
       { path: 'integraciones',    component: IntegracionesComponent       },
       { path: 'mantenimientos',   component: TaskConfigComponent          },
+      { path: 'reglas-desvio',    component: DeviationRulesComponent      },
       { path: 'vencimientos',     component: NotificationsConfigComponent },
       { path: 'backups',          component: BackupsConfigComponent       },
       { path: 'alertas',          component: AlertsConfigComponent        },
