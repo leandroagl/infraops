@@ -359,7 +359,8 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
   **Patrón de diseño obligatorio:** KPI strip, tablas, chips de estado y estructura visual
   deben seguir exactamente el mismo patrón que `/tasks` y `/notifications`. Ante cualquier
   duda de estilo, referirse a esos módulos primero.
-- `/admin` — Panel Admin: Usuarios, Sync, Integraciones, Mantenimientos (config. por tipo de
+- `/admin` — Panel Admin: Usuarios, Integraciones (incluye "Sincronizar ahora" en InfraDoc:
+  fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h), Mantenimientos (config. por tipo de
   tarea), Vencimientos (config. de creación automática de tickets por tipo),
   Backups (config. por cliente con columna Tipo: Veeam = host + puerto + habilitado; JetBackup =
   uno o más jobs elegidos del WHM, los ya asignados se muestran como "ya configurado").

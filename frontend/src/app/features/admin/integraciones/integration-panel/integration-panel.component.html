@@ -26,6 +26,7 @@
       <mat-spinner *ngIf="state.saving" diameter="14"></mat-spinner>
       <span *ngIf="!state.saving">Guardar</span>
     </button>
+    <ng-content select="[panelActions]"></ng-content>
     <span class="last-updated" *ngIf="state.updatedAt">{{ state.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ state.updatedBy ? ' · ' + state.updatedBy : '' }}</span>
   </mat-action-row>
 </mat-expansion-panel>

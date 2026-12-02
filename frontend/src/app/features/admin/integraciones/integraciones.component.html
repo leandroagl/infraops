@@ -87,6 +87,12 @@
           <span class="field-hint">Token de autenticación para la API de InfraDoc. Dejar vacío para no modificar.</span>
         </div>
       </div>
+      <!-- Clientes y partners de Odoo se sincronizan solos cada 4h; esto fuerza la corrida -->
+      <button panelActions mat-stroked-button class="sync-now-btn" type="button"
+        [disabled]="syncing" (click)="syncNow()">
+        <mat-spinner *ngIf="syncing" diameter="14"></mat-spinner>
+        <span *ngIf="!syncing">Sincronizar ahora</span>
+      </button>
     </app-integration-panel>
 
     <!-- VMWARE -->

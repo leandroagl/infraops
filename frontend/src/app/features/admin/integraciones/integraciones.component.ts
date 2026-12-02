@@ -1,11 +1,13 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { concatMap, map } from 'rxjs';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   IntegrationConfigService, OdooConfigDto, InfraDocConfigDto, VmwareConfigDto, VeeamIntegrationConfigDto,
   JetbackupIntegrationConfigDto, AcronisIntegrationConfigDto, UnifiIntegrationConfigDto, UnifiLocalIntegrationConfigDto,
 } from '../../../core/services/integration-config.service';
+import { SyncService } from '../../../core/services/sync.service';
 
 import { initCard } from './integration-card-state';
 
@@ -38,6 +40,8 @@ export class IntegracionesComponent implements OnInit {
   unifi     = initCard();
   unifiLocal = initCard();
 
+  syncing = false;
+
   showAcronisClientId     = false;
   showAcronisClientSecret = false;
   showOdooApiKey       = false;
@@ -62,6 +66,7 @@ export class IntegracionesComponent implements OnInit {
     private readonly fb: FormBuilder,
     private readonly svc: IntegrationConfigService,
     private readonly snackBar: MatSnackBar,
+    private readonly syncService: SyncService,
   ) {
     this.odooForm     = this.fb.group({
       url: [''], db: [''], username: [''], apiKey: [MASK],
@@ -139,6 +144,36 @@ export class IntegracionesComponent implements OnInit {
         this.unifiLocal.loading   = false;
         this.unifiLocal.updatedAt = d.updatedAt;
         this.unifiLocal.updatedBy = d.updatedBy;
+      },
+    });
+  }
+
+  /** Fuerza el sync que el backend ya corre solo cada 4h:
+   * clientes desde InfraDoc y luego emparejamiento con partners de Odoo por CUIT. */
+  syncNow(): void {
+    this.syncing = true;
+    let failedStep: 'clients' | 'odoo' = 'clients';
+    this.syncService.syncClients().pipe(
+      concatMap(clients => {
+        failedStep = 'odoo';
+        return this.syncService.syncOdooPartners().pipe(map(odoo => ({ clients, odoo })));
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: ({ clients, odoo }) => {
+        this.syncing = false;
+        this.snackBar.open(
+          `Clientes: ${clients.created} creados · ${clients.updated} actualizados · ${clients.archived} archivados`
+            + ` — Odoo: ${odoo.matched}/${odoo.total} emparejados`,
+          '', { duration: 5000 },
+        );
+      },
+      error: (e: { error?: { message?: string } }) => {
+        this.syncing = false;
+        const fallback = failedStep === 'clients'
+          ? 'Error al sincronizar clientes desde InfraDoc'
+          : 'Error al sincronizar partners de Odoo';
+        this.snackBar.open(e?.error?.message ?? fallback, '', { duration: 5000 });
       },
     });
   }

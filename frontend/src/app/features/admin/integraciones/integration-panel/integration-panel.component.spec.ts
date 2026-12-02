@@ -18,6 +18,7 @@ import { CardState, initCard } from '../integration-card-state';
       [state]="state" [okLabel]="okLabel"
       (test)="tested = tested + 1" (save)="saved = saved + 1">
       <span class="projected">x</span>
+      <span panelActions class="projected-action">accion</span>
     </app-integration-panel>
   `,
 })
@@ -101,6 +102,11 @@ describe('IntegrationPanelComponent', () => {
 
   it('proyecta el contenido dentro del panel', () => {
     expect(el.querySelector('.card-body .projected')).not.toBeNull();
+  });
+
+  it('proyecta las acciones extra [panelActions] en la barra de acciones, no en el body', () => {
+    expect(el.querySelector('mat-action-row .projected-action')).not.toBeNull();
+    expect(el.querySelector('.card-body .projected-action')).toBeNull();
   });
 
   it('título y descripción usan la misma fuente que los encabezados de tabla (font-ui, título 600)', () => {

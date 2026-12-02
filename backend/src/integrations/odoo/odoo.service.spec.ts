@@ -204,6 +204,27 @@ describe('OdooService', () => {
     });
   });
 
+  describe('scheduledPartnersSync', () => {
+    it('ejecuta syncPartners', async () => {
+      clientRepo.find.mockResolvedValue([makeClient()]);
+      odooRpc.callKw.mockResolvedValue([makeOdooPartner()]);
+
+      await service.scheduledPartnersSync();
+
+      expect(clientRepo.update).toHaveBeenCalledWith(
+        'client-uuid-1',
+        expect.objectContaining({ odooPartnerId: 101 }),
+      );
+    });
+
+    it('no propaga el error si Odoo no responde', async () => {
+      clientRepo.find.mockResolvedValue([]);
+      odooRpc.callKw.mockRejectedValue(new Error('Connection refused'));
+
+      await expect(service.scheduledPartnersSync()).resolves.toBeUndefined();
+    });
+  });
+
   describe('syncUsers', () => {
     it('actualiza odooUserId del usuario cuando email coincide', async () => {
       userRepo.find.mockResolvedValue([makeUser()]);
