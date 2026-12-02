@@ -81,8 +81,8 @@ export function typeBadge(type: TaskType): string {
     ROUTER_MAINTENANCE:         'badge--net',
     TERMINAL_MAINTENANCE:       'badge--purple',
     SITE_VISIT:                 'badge--purple',
-    AV_CONTROL:                 'badge--neutral',
-    UPS_CONTROL:                'badge--neutral',
+    AV_CONTROL:                 'badge--av',
+    UPS_CONTROL:                'badge--ups',
     ENDPOINT_INVENTORY:         'badge--neutral',
     EXPIRATION_CONTROL:         'badge--warn',
   };

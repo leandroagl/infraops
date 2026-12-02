@@ -67,6 +67,14 @@
     background: var(--net-bg);    color: var(--net);    border: 1px solid var(--net-bd);
     .dot { background: var(--net);    }
   }
+  &--ups {
+    background: var(--ups-bg);    color: var(--ups);    border: 1px solid var(--ups-bd);
+    .dot { background: var(--ups);    }
+  }
+  &--av {
+    background: var(--av-bg);     color: var(--av);     border: 1px solid var(--av-bd);
+    .dot { background: var(--av);     }
+  }
   &--na {
     background: transparent;
     color: var(--tx-lo);
