@@ -5,7 +5,3 @@ export interface Technician {
   createdAt: string;
   user: Omit<User, 'technicianId'>;
 }
-
-export interface AssignTechnicianPayload {
-  userId: string;
-}
