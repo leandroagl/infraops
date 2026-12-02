@@ -4,9 +4,9 @@
     <p class="page-subtitle">Configuración de credenciales y endpoints. Los cambios toman efecto de inmediato.</p>
   </div>
 
-  <mat-accordion class="integrations-grid">
+  <mat-accordion class="integrations-grid" displayMode="flat">
     <!-- ODOO -->
-    <app-integration-panel code="OD" iconClass="odoo" title="Odoo"
+    <app-integration-panel code="OD" iconClass="odoo" heading="Odoo"
       description="Gestión de tickets, hojas de tiempo y métricas de clientes"
       [state]="odoo" (test)="testOdoo()" (save)="saveOdoo()">
       <div class="form-body" [formGroup]="odooForm">
@@ -64,7 +64,7 @@
     </app-integration-panel>
 
     <!-- INFRADOC -->
-    <app-integration-panel code="ID" iconClass="infradoc" title="InfraDoc"
+    <app-integration-panel code="ID" iconClass="infradoc" heading="InfraDoc"
       description="Inventario de infraestructura por cliente, consultado en tiempo real"
       [state]="infradoc" (test)="testInfraDoc()" (save)="saveInfraDoc()">
       <div class="form-body" [formGroup]="infradocForm">
@@ -90,7 +90,7 @@
     </app-integration-panel>
 
     <!-- VMWARE -->
-    <app-integration-panel code="VM" iconClass="vmware" title="VMware ESXi"
+    <app-integration-panel code="VM" iconClass="vmware" heading="VMware ESXi"
       description="Credenciales para health checks de hosts ESXi de clientes"
       [state]="vmware" okLabel="Guardado" (test)="testVmware()" (save)="saveVmware()">
       <div class="form-body" [formGroup]="vmwareForm">
@@ -118,7 +118,7 @@
     </app-integration-panel>
 
     <!-- VEEAM -->
-    <app-integration-panel code="VB" iconClass="vmware" title="Veeam Backup &amp; Replication"
+    <app-integration-panel code="VB" iconClass="vmware" heading="Veeam Backup &amp; Replication"
       description="Credenciales globales para conectar con los servidores Veeam de clientes"
       [state]="veeam" okLabel="Guardado" (test)="testVeeam()" (save)="saveVeeam()">
       <div class="form-body" [formGroup]="veeamForm">
@@ -146,7 +146,7 @@
     </app-integration-panel>
 
     <!-- JETBACKUP -->
-    <app-integration-panel code="JB" iconClass="vmware" title="JetBackup"
+    <app-integration-panel code="JB" iconClass="vmware" heading="JetBackup"
       description="Conexión al WHM de ONDRA para monitorear los jobs de backup de hosting"
       [state]="jetbackup" (test)="testJetbackup()" (save)="saveJetbackup()">
       <div class="form-body" [formGroup]="jetbackupForm">
@@ -183,7 +183,7 @@
     </app-integration-panel>
 
     <!-- ACRONIS -->
-    <app-integration-panel code="AC" iconClass="vmware" title="Acronis Cyber Protect"
+    <app-integration-panel code="AC" iconClass="vmware" heading="Acronis Cyber Protect"
       description="Conexión a la nube de Acronis para monitorear los backups de los servidores de clientes"
       [state]="acronis" (test)="testAcronis()" (save)="saveAcronis()">
       <div class="form-body" [formGroup]="acronisForm">
@@ -223,7 +223,7 @@
     </app-integration-panel>
 
     <!-- UNIFI SITE MANAGER (Cloud API) -->
-    <app-integration-panel code="UF" iconClass="vmware" title="UniFi Site Manager"
+    <app-integration-panel code="UF" iconClass="vmware" heading="UniFi Site Manager"
       description="API key global para acceder a los sites de clientes en api.ui.com"
       [state]="unifi" (test)="testUnifi()" (save)="saveUnifi()">
       <div class="form-body" [formGroup]="unifiForm">
@@ -244,7 +244,7 @@
     </app-integration-panel>
 
     <!-- UNIFI LOCAL SERVER (Network Application API) -->
-    <app-integration-panel code="UL" iconClass="vmware" title="UniFi Network — Servidor local"
+    <app-integration-panel code="UL" iconClass="vmware" heading="UniFi Network — Servidor local"
       description="API del servidor UniFi de ONDRA para consultar dispositivos de sites gestionados localmente"
       [state]="unifiLocal" (test)="testUnifiLocal()" (save)="saveUnifiLocal()">
       <div class="form-body" [formGroup]="unifiLocalForm">

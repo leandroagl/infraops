@@ -9,7 +9,7 @@ import { CardState } from '../integration-card-state';
 export class IntegrationPanelComponent {
   @Input({ required: true }) code!: string;
   @Input() iconClass: 'odoo' | 'infradoc' | 'vmware' = 'vmware';
-  @Input({ required: true }) title!: string;
+  @Input({ required: true }) heading!: string;
   @Input() description = '';
   @Input({ required: true }) state!: CardState;
   @Input() okLabel = 'Conectado';

@@ -97,6 +97,18 @@ describe('IntegracionesComponent', () => {
     expect(await ps[1].isExpanded()).toBe(true);
   });
 
+  it('el panel expandido no suma margen de espaciado (queda alineado con su hermano de fila)', async () => {
+    const ps = await panels();
+    await ps[1].expand();
+    const panelEl: HTMLElement = fixture.nativeElement.querySelectorAll('mat-expansion-panel')[1];
+    expect(panelEl.classList.contains('mat-expansion-panel-spacing')).toBe(false);
+  });
+
+  it('los paneles no tienen atributo title en el host (evita tooltip nativo en todo el panel)', () => {
+    const hosts: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('app-integration-panel');
+    hosts.forEach(h => expect(h.getAttribute('title')).toBeNull());
+  });
+
   it("VMware muestra 'Guardado' cuando la prueba da ok", () => {
     comp.testVmware();
     fixture.detectChanges();

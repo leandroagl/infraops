@@ -3,7 +3,7 @@
     <div class="panel-header">
       <div class="card-icon" [ngClass]="iconClass">{{ code }}</div>
       <div class="card-title-group">
-        <div class="card-title">{{ title }}</div>
+        <div class="card-title">{{ heading }}</div>
         <div class="card-desc" [attr.title]="description">{{ description }}</div>
       </div>
       <div class="status-badge" [ngClass]="{ ok: state.connectionStatus === 'ok', err: state.connectionStatus === 'error', unk: state.connectionStatus === 'unknown' }">

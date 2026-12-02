@@ -14,7 +14,7 @@ import { CardState, initCard } from '../integration-card-state';
 @Component({
   template: `
     <app-integration-panel
-      code="OD" iconClass="odoo" title="Odoo" description="Gestión de tickets"
+      code="OD" iconClass="odoo" heading="Odoo" description="Gestión de tickets"
       [state]="state" [okLabel]="okLabel"
       (test)="tested = tested + 1" (save)="saved = saved + 1">
       <span class="projected">x</span>
