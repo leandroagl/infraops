@@ -114,6 +114,23 @@ export class OdooService {
     return { matched, unmatched, total: odooPartners.length };
   }
 
+  /** Corre 10 min después del sync de clientes con InfraDoc (cada 4h, en
+   * ClientsService) para emparejar por CUIT los clientes recién creados. */
+  @Cron('10 */4 * * *')
+  async scheduledPartnersSync(): Promise<void> {
+    try {
+      const result = await this.syncPartners();
+      this.logger.log(
+        `Sync periódico de partners completado: ${result.matched}/${result.total} emparejados`,
+      );
+    } catch (err: unknown) {
+      this.logger.error(
+        'Sync periódico de partners fallido — Odoo puede no estar disponible',
+        err,
+      );
+    }
+  }
+
   async syncUsers(): Promise<OdooSyncResult> {
     const [odooUsers, localUsers] = await Promise.all([
       this.systemRpc.callKw<OdooUser[]>(

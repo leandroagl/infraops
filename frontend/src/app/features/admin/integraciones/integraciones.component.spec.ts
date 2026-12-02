@@ -14,6 +14,7 @@ import { of, throwError } from 'rxjs';
 import { IntegracionesComponent } from './integraciones.component';
 import { IntegrationPanelComponent } from './integration-panel/integration-panel.component';
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
+import { SyncService } from '../../../core/services/sync.service';
 
 const MASK = '••••••••';
 
@@ -30,6 +31,7 @@ describe('IntegracionesComponent', () => {
   let fixture: ComponentFixture<IntegracionesComponent>;
   let comp: IntegracionesComponent;
   let mockSvc: jasmine.SpyObj<IntegrationConfigService>;
+  let mockSync: jasmine.SpyObj<SyncService>;
 
   beforeEach(async () => {
     mockSvc = jasmine.createSpyObj('IntegrationConfigService', [
@@ -67,10 +69,17 @@ describe('IntegracionesComponent', () => {
     mockSvc.patchUnifiLocal.and.returnValue(of(unifiLocalBase));
     mockSvc.testUnifiLocal.and.returnValue(of({ ok: true, message: 'OK' }));
 
+    mockSync = jasmine.createSpyObj('SyncService', ['syncClients', 'syncOdooPartners']);
+    mockSync.syncClients.and.returnValue(of({ created: 2, updated: 1, archived: 0, unchanged: 30, syncedAt: '2026-12-02T10:00:00Z' }));
+    mockSync.syncOdooPartners.and.returnValue(of({ matched: 32, unmatched: ['X'], total: 33 }));
+
     await TestBed.configureTestingModule({
       declarations: [IntegracionesComponent, IntegrationPanelComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatExpansionModule],
-      providers: [{ provide: IntegrationConfigService, useValue: mockSvc }],
+      providers: [
+        { provide: IntegrationConfigService, useValue: mockSvc },
+        { provide: SyncService, useValue: mockSync },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(IntegracionesComponent);
     comp = fixture.componentInstance;
@@ -120,6 +129,50 @@ describe('IntegracionesComponent', () => {
     fixture.detectChanges();
     expect(badgeOf(0).classList.contains('ok')).toBe(true);
     expect(badgeOf(0).textContent?.trim()).toBe('Conectado');
+  });
+
+  describe('sincronizar ahora (InfraDoc → clientes, luego partners Odoo)', () => {
+    it('el botón está en la barra de acciones del panel InfraDoc', () => {
+      const infradocPanel: HTMLElement = fixture.nativeElement.querySelectorAll('app-integration-panel')[1];
+      const btn = infradocPanel.querySelector('mat-action-row .sync-now-btn');
+      expect(btn).not.toBeNull();
+      expect(btn?.textContent).toContain('Sincronizar ahora');
+    });
+
+    it('corre clientes y después partners, y resume el resultado en un snackbar', () => {
+      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+
+      comp.syncNow();
+
+      expect(mockSync.syncClients).toHaveBeenCalled();
+      expect(mockSync.syncOdooPartners).toHaveBeenCalled();
+      expect(comp.syncing).toBe(false);
+      expect(openSpy).toHaveBeenCalledWith(
+        'Clientes: 2 creados · 1 actualizados · 0 archivados — Odoo: 32/33 emparejados',
+        '', jasmine.any(Object),
+      );
+    });
+
+    it('si falla el sync de clientes no llama a Odoo y muestra el error', () => {
+      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+      mockSync.syncClients.and.returnValue(throwError(() => ({ error: { message: 'Sync ejecutado recientemente.' } })));
+
+      comp.syncNow();
+
+      expect(mockSync.syncOdooPartners).not.toHaveBeenCalled();
+      expect(comp.syncing).toBe(false);
+      expect(openSpy).toHaveBeenCalledWith('Sync ejecutado recientemente.', '', jasmine.any(Object));
+    });
+
+    it('si falla Odoo muestra un mensaje por defecto', () => {
+      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+      mockSync.syncOdooPartners.and.returnValue(throwError(() => ({})));
+
+      comp.syncNow();
+
+      expect(comp.syncing).toBe(false);
+      expect(openSpy).toHaveBeenCalledWith('Error al sincronizar partners de Odoo', '', jasmine.any(Object));
+    });
   });
 
   it('tiene mecanismo de cleanup de subscripciones (DestroyRef)', () => {
