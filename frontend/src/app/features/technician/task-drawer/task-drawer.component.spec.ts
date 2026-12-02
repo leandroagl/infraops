@@ -1123,7 +1123,7 @@ describe('TaskDrawerComponent — template tests', () => {
       declarations: [TaskDrawerComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
-        { provide: InfradocService, useValue: { getClientInfrastructure: () => of(null), getSecurityLicenses: () => of([]) } },
+        { provide: InfradocService, useValue: { getClientInfrastructure: () => of(null), getSecurityLicenses: () => of([]), getUpsAssets: () => of([]) } },
         { provide: MaintenanceLogsService, useValue: { create: () => of({}), update: () => of({}), get: () => throwError(() => ({ status: 404 })) } },
         { provide: TasksService, useValue: { updateStatus: () => of({}) } },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(false) }) } },
@@ -1222,11 +1222,16 @@ describe('TaskDrawerComponent — template tests', () => {
       expect(btn).toBeTruthy();
     });
 
-    it('should render disabled "Completar" for UPS_CONTROL', () => {
+    it('should render "Completar control" for UPS_CONTROL', () => {
       setupWithType('UPS_CONTROL');
-      const btn = findButton('Completar');
+      const btn = findButton('Completar control');
       expect(btn).toBeTruthy();
-      expect(btn!.disabled).toBe(true);
+    });
+
+    it('should render "Guardar progreso" button for UPS_CONTROL', () => {
+      setupWithType('UPS_CONTROL');
+      const btn = findButton('Guardar progreso');
+      expect(btn).toBeTruthy();
     });
 
     it('should render read-only footer with "Cerrar" only when task is DONE', () => {

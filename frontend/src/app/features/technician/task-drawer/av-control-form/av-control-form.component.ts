@@ -90,6 +90,40 @@ export class AvControlFormComponent implements OnChanges {
     return (this.licenses[i]?.licenseType ?? '').toLowerCase() === 'user';
   }
 
+  // ── Salud de la card (peor de las señales que ya muestra el resumen) ───────────
+
+  cardHealth(i: number): 'ok' | 'warn' | 'crit' {
+    if (this.usageState(i) === 'crit') return 'crit';
+    const offline  = this.toCount(this.licenseRows.at(i).get('offlineDevices')?.value) ?? 0;
+    const outdated = this.toCount(this.licenseRows.at(i).get('outdatedDevices')?.value) ?? 0;
+    if (this.usageState(i) === 'warn' || offline > 0 || outdated > 0) return 'warn';
+    return 'ok';
+  }
+
+  private hasData(i: number): boolean {
+    const v = this.licenseRows.at(i)?.value ?? {};
+    return (
+      v.devicesInConsole != null ||
+      v.offlineDevices != null ||
+      v.outdatedDevices != null ||
+      v.decommissionedRemoved != null ||
+      v.quarantineCleaned != null
+    );
+  }
+
+  statusBadgeClass(i: number): string {
+    if (!this.hasData(i)) return 'badge--neutral';
+    return `badge--${this.cardHealth(i)}`;
+  }
+
+  statusBadgeLabel(i: number): string {
+    if (!this.hasData(i)) return 'Sin datos';
+    const health = this.cardHealth(i);
+    if (health === 'crit') return 'Crítico';
+    if (health === 'warn') return 'Revisar';
+    return 'OK';
+  }
+
   // ── Coloreo de conteos ────────────────────────────────────────────────────────
 
   countClass(value: unknown, bad: string): string {

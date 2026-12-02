@@ -64,10 +64,23 @@
 }
 
 .av-lic {
-  background: var(--card);
+  background: transparent;
   border: 1px solid var(--border);
+  border-left: 3px solid var(--av);
   border-radius: var(--radius);
   overflow: hidden;
+
+  &.is-warn {
+    border-color: var(--warn-bd);
+    border-left-color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 3%, transparent);
+  }
+
+  &.is-crit {
+    border-color: var(--crit-bd);
+    border-left-color: var(--crit);
+    background: color-mix(in srgb, var(--crit) 3%, transparent);
+  }
 }
 
 .av-lic-hdr {

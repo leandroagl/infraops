@@ -86,8 +86,7 @@ export class MaintenanceFormComponent implements OnChanges {
   }
 
   get isUnsupported(): boolean {
-    return this.task?.type === 'UPS_CONTROL'
-      || this.task?.type === 'ENDPOINT_INVENTORY';
+    return this.task?.type === 'ENDPOINT_INVENTORY';
   }
 
   get isNotesOnlyType(): boolean {

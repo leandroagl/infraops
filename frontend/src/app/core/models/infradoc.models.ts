@@ -31,3 +31,14 @@ export interface SecurityLicense {
   seats: number | null;
   expiresAt: string | null;
 }
+
+// Asset de tipo UPS de un cliente en InfraDoc. Solo lectura, en vivo, sin cachear —
+// alimenta el control de UPS (UPS_CONTROL). batteryInstalled/watts/va vienen de
+// asset_specs y pueden ser null. Espejo de backend InfrastructureService.UpsAsset.
+export interface UpsAsset {
+  assetId: number;
+  name: string;
+  batteryInstalled: string | null;
+  watts: number | null;
+  va: number | null;
+}

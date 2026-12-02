@@ -1,5 +1,5 @@
 import { TaskType } from '../../tasks/task-type.enum';
-import { AvControlPayload, QnapPayload, VeeamBackupPayload, WindowsDomainPayload } from '../log-item.interface';
+import { AvControlPayload, QnapPayload, UpsControlPayload, VeeamBackupPayload, WindowsDomainPayload } from '../log-item.interface';
 import {
   maxLicenseUsagePct,
   minLicenseUsagePct,
@@ -8,6 +8,12 @@ import {
 } from './av.signals';
 import { DeviationSignal } from './deviation-signal.interface';
 import { anyDiskWithError, maxUsedSpacePct } from './qnap.signals';
+import {
+  anyAlarmPresent,
+  anyBatteryToReplace,
+  anyUpsCommDown,
+  anyUpsOverloaded,
+} from './ups.signals';
 import { anyVmWithoutBackup } from './veeam.signals';
 import {
   anyDcWithDnsIssue,
@@ -70,6 +76,32 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       label: 'Algún DC con SYSVOL con problemas',
       valueType: 'boolean',
       compute: (payload: WindowsDomainPayload) => anyDcWithSysvolIssue(payload),
+    },
+  ],
+  [TaskType.UPS_CONTROL]: [
+    {
+      key: 'anyBatteryToReplace',
+      label: 'Alguna UPS con batería a reemplazar',
+      valueType: 'boolean',
+      compute: (payload: UpsControlPayload) => anyBatteryToReplace(payload),
+    },
+    {
+      key: 'anyAlarmPresent',
+      label: 'Alguna UPS con alarma activa',
+      valueType: 'boolean',
+      compute: (payload: UpsControlPayload) => anyAlarmPresent(payload),
+    },
+    {
+      key: 'anyUpsOverloaded',
+      label: 'Alguna UPS sobrecargada',
+      valueType: 'boolean',
+      compute: (payload: UpsControlPayload) => anyUpsOverloaded(payload),
+    },
+    {
+      key: 'anyUpsCommDown',
+      label: 'Alguna UPS sin comunicación',
+      valueType: 'boolean',
+      compute: (payload: UpsControlPayload) => anyUpsCommDown(payload),
     },
   ],
   [TaskType.AV_CONTROL]: [

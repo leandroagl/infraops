@@ -120,6 +120,75 @@ describe('InfrastructureService', () => {
     });
   });
 
+  describe('getUpsAssets', () => {
+    const makeUps = (override: Partial<RawInfradocAsset> = {}): RawInfradocAsset =>
+      makeAsset({
+        asset_id: '20',
+        asset_name: 'UPS Rack Principal',
+        asset_type: 'UPS',
+        asset_make: 'APC',
+        asset_os: null,
+        asset_model: 'SMT1500',
+        ...override,
+      });
+
+    it('devuelve una entrada por asset tipo ups, deduplicando filas por interfaz', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([
+        makeUps({ asset_id: '20', interface_ip: '10.0.0.5' }),
+        makeUps({ asset_id: '20', interface_ip: '10.0.0.6' }),
+      ]);
+
+      const result = await service.getUpsAssets('uuid-1');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].assetId).toBe(20);
+      expect(result[0].name).toBe('UPS Rack Principal');
+    });
+
+    it('lee battery_installed/watts/va desde asset_specs', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([
+        makeUps({
+          asset_specs: { battery_installed: '2025-06-01', watts: 900, va: 1500 },
+        }),
+      ]);
+
+      const result = await service.getUpsAssets('uuid-1');
+
+      expect(result[0].batteryInstalled).toBe('2025-06-01');
+      expect(result[0].watts).toBe(900);
+      expect(result[0].va).toBe(1500);
+    });
+
+    it('deja batteryInstalled/watts/va en null cuando no hay asset_specs', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeUps({ asset_specs: null })]);
+
+      const result = await service.getUpsAssets('uuid-1');
+
+      expect(result[0].batteryInstalled).toBeNull();
+      expect(result[0].watts).toBeNull();
+      expect(result[0].va).toBeNull();
+    });
+
+    it('ignora assets que no son tipo ups', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([
+        makeUps({ asset_id: '20' }),
+        makeAsset({ asset_id: '21', asset_type: 'Server' }),
+      ]);
+
+      const result = await service.getUpsAssets('uuid-1');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].assetId).toBe(20);
+    });
+
+    it('devuelve [] si el cliente no tiene infradocId', async () => {
+      clientsService.findClientMeta.mockResolvedValue({ isInternal: true, infradocId: null });
+
+      await expect(service.getUpsAssets('uuid-1')).resolves.toEqual([]);
+      expect(infradocAssetsService.getAssets).not.toHaveBeenCalled();
+    });
+  });
+
   it('lanza NotFoundException si el cliente no existe en InfraOps', async () => {
     clientsService.findClientMeta.mockResolvedValue(null);
 
