@@ -51,6 +51,10 @@ describe('TaskConfigComponent', () => {
     fixture.detectChanges();
   });
 
+  it('no incluye las reglas de desvío', () => {
+    expect(fixture.nativeElement.querySelector('app-deviation-rules')).toBeNull();
+  });
+
   it('carga la config al iniciar', () => {
     expect(svc.getAll).toHaveBeenCalled();
     expect(component.loading).toBe(false);

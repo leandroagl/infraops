@@ -174,7 +174,16 @@ Más un campo de observaciones generales al final. El vencimiento de cada licenc
 
 Accesible para roles **ADMIN**, **TL** y **COORDINATOR**.
 
-El Panel Admin agrupa las secciones de gestión interna en pestañas: **Usuarios**, **Integraciones**, **Mantenimientos**, **Vencimientos**, **Backups** y **Alertas**. La gestión de tareas se hace desde la vista `/tasks` (ver sección anterior), y el listado de vencimientos desde `/notifications` (ver más abajo) — ambas accesibles desde la barra de navegación principal, no desde el Panel Admin.
+El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/admin` abre en Integraciones.
+
+| Grupo | Secciones |
+|---|---|
+| **Plataforma** | Integraciones (credenciales globales) |
+| **Automatización** | Mantenimientos, Reglas de desvío, Vencimientos, Alertas (tickets automáticos) |
+| **Por cliente** | Backups, Sites UniFi |
+| **Acceso** | Usuarios |
+
+ La gestión de tareas se hace desde la vista `/tasks` (ver sección anterior), y el listado de vencimientos desde `/notifications` (ver más abajo) — ambas accesibles desde la barra de navegación principal, no desde el Panel Admin.
 
 ### Usuarios
 
@@ -186,12 +195,7 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 
 ### Técnicos
 
-Gestión de los perfiles de técnico (solo **ADMIN** y **TL**).
-
-Cada técnico tiene un perfil separado del usuario que incluye sus datos de Odoo (employee ID, user ID) para poder asignarle tareas y registrar horas correctamente.
-
-- **Ver lista:** técnicos activos con usuario asociado
-- **Asignar técnico:** vincular un usuario existente con un perfil de técnico
+El perfil de técnico se crea automáticamente al crear un usuario con rol **TECHNICIAN** o al cambiarle el rol a TECHNICIAN. No hace falta darlo de alta aparte.
 
 ### Alertas de vencimiento (`/notifications`, accesible a todos los roles)
 
@@ -223,13 +227,29 @@ Lista de todos los ítems con fecha de vencimiento próxima o ya vencida en toda
 
 Para **ADMIN**, un ícono de engranaje en la barra superior abre la configuración de creación automática de tickets (ver "Configuración de Vencimientos" más abajo).
 
-### Configuración de Mantenimientos (Admin → pestaña **Mantenimientos**, solo ADMIN)
+### Configuración de Mantenimientos (Admin → Automatización → **Mantenimientos**, solo ADMIN)
 
 Configura, por tipo de tarea de mantenimiento, el tiempo predefinido que se imputa en Odoo al cerrar la tarea, los tags de Odoo que se aplican al ticket, y las descripciones de ticket y timesheet (si se dejan vacías, se usa el texto estándar de ese tipo de tarea).
 
 Para **Mantenimiento de hosts VMware/BMC** se configuran además los **hosts ONDRA**: servidores propios de ONDRA que se excluyen del mantenimiento de clientes y se asignan al cliente interno.
 
-### Configuración de Vencimientos (Admin → pestaña **Vencimientos**, solo ADMIN)
+### Reglas de desvío (Admin → Automatización → **Reglas de desvío**, solo ADMIN)
+
+Umbrales por tipo de tarea que disparan un **ticket sugerido** cuando un control detecta un desvío (ver "Desvíos" en Tipos de tarea). El técnico decide si confirma el ticket o lo descarta.
+
+### Tickets automáticos de alertas (Admin → Automatización → **Alertas**, solo ADMIN)
+
+Crea tickets en Odoo automáticamente a partir de las alertas de red de UniFi (vista `/alertas`). Se configura:
+
+- **Habilitar** la creación automática
+- **Severidades** que generan ticket
+- **Equipo Odoo** donde se abre el ticket
+
+### Sites UniFi (Admin → Por cliente → **Sites UniFi**, solo ADMIN)
+
+Asocia uno o más sites de UniFi a cada cliente, para que sus alertas aparezcan en `/alertas`. Las credenciales del controlador UniFi se configuran en Integraciones.
+
+### Configuración de Vencimientos (Admin → Automatización → **Vencimientos**, solo ADMIN)
 
 Controla la creación automática de tickets en Odoo para vencimientos próximos. Un cron corre todos los días a las 8am y revisa, **por tipo de vencimiento**, si hay algo dentro de la ventana configurada sin ticket creado todavía.
 
@@ -310,7 +330,7 @@ Las flechas de año permiten navegar al historial de años anteriores.
 
 ---
 
-### Configuración de Backups (Admin → pestaña **Backups**, solo ADMIN)
+### Configuración de Backups (Admin → Por cliente → **Backups**, solo ADMIN)
 
 Define qué backups monitorea la vista `/backups` para cada cliente. Hay dos tipos de backup, y un mismo cliente puede tener los dos (son ambientes distintos):
 

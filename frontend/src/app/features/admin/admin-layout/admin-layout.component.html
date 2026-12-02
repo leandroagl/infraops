@@ -1,13 +1,14 @@
 <div class="admin-layout">
-  <nav mat-tab-nav-bar [tabPanel]="tabPanel">
-    <a mat-tab-link
-       *ngFor="let tab of tabs"
-       [routerLink]="tab.path"
-       [active]="isActive(tab.path)">
-      {{ tab.label }}
-    </a>
+  <nav class="admin-nav">
+    <ng-container *ngFor="let group of groups">
+      <div class="admin-nav__group-label">{{ group.label }}</div>
+      <a *ngFor="let item of group.items"
+         class="admin-nav__item"
+         [routerLink]="item.path"
+         routerLinkActive="admin-nav__item--active">{{ item.label }}</a>
+    </ng-container>
   </nav>
-  <mat-tab-nav-panel #tabPanel>
+  <main class="admin-content">
     <router-outlet></router-outlet>
-  </mat-tab-nav-panel>
+  </main>
 </div>

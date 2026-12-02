@@ -8,11 +8,6 @@
 2. En el campo **Técnico asignado** seleccionar el nuevo técnico del select
 3. Confirmar — el cambio es inmediato
 
-## Gestión de perfiles de técnico (ADMIN)
+## Perfiles de técnico
 
-Panel Admin → Técnicos.
-
-Cada técnico tiene un perfil con sus datos de Odoo (employee ID, user ID) para poder asignarle tareas y registrar horas correctamente.
-
-- **Ver lista:** técnicos activos con usuario asociado
-- **Asignar técnico:** vincular un usuario existente con un perfil de técnico
+El perfil de técnico se crea automáticamente al crear un usuario con rol **TECHNICIAN** o al cambiarle el rol a TECHNICIAN (Panel Admin → Acceso → Usuarios). No hace falta darlo de alta aparte.
