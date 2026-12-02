@@ -369,8 +369,9 @@ La sincronización automática ocurre cada 4 horas. Usar este botón si se acaba
 
 Accesible solo para **ADMIN**. Permite configurar las credenciales y endpoints de los sistemas externos (Odoo, InfraDoc, VMware, Veeam y JetBackup) sin tocar el servidor. Los cambios toman efecto de inmediato.
 
-Cada sistema tiene su propio card con:
-- **Badge de estado:** Conectado · Error · Sin probar — se actualiza al presionar "Probar conexión"
+Los sistemas se muestran como paneles colapsables en dos columnas. Cerrado, cada panel muestra el nombre, una descripción y el **badge de estado** (Conectado · Error · Sin probar — se actualiza al presionar "Probar conexión"). Hacer click en el panel lo abre para ver y editar los campos; solo puede haber un panel abierto a la vez (abrir otro cierra el anterior).
+
+Dentro del panel abierto:
 - **Botón "Probar conexión":** verifica las credenciales actuales contra el sistema externo
 - **Botón "Guardar":** persiste la configuración en la base de datos (cifrada)
 - **Última actualización:** fecha, hora y usuario que realizó el último cambio

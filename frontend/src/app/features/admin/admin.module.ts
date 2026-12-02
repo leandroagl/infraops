@@ -20,6 +20,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { AdminRoutingModule } from './admin-routing.module';
 import { AdminLayoutComponent } from './admin-layout/admin-layout.component';
 import { UsersComponent } from './users/users.component';
@@ -30,6 +31,7 @@ import { AssignTechnicianDialogComponent } from './technicians/assign-technician
 import { SyncComponent } from './sync/sync.component';
 import { SharedModule } from '../../shared/shared.module';
 import { IntegracionesComponent } from './integraciones/integraciones.component';
+import { IntegrationPanelComponent } from './integraciones/integration-panel/integration-panel.component';
 import { TaskConfigComponent } from './task-config/task-config.component';
 import { TaskEditDialogComponent } from './task-config/task-edit-dialog/task-edit-dialog.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
@@ -52,6 +54,7 @@ import { NetworkSiteDialogComponent } from './network-config/network-site-dialog
     AssignTechnicianDialogComponent,
     SyncComponent,
     IntegracionesComponent,
+    IntegrationPanelComponent,
     TaskConfigComponent,
     TaskEditDialogComponent,
     NotificationsConfigComponent,
@@ -87,6 +90,7 @@ import { NetworkSiteDialogComponent } from './network-config/network-site-dialog
     MatIconModule,
     MatTooltipModule,
     MatSlideToggleModule,
+    MatExpansionModule,
     AdminRoutingModule,
     SharedModule,
   ],
