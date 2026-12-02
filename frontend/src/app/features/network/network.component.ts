@@ -16,7 +16,6 @@ export class NetworkComponent implements OnInit {
   selectedClient: ClientOfflineAlert | null = null;
   drawerOpen = false;
   loading = false;
-  filterClient = '';
   filterSeverity: AlertSeverity | '' = '';
   kpi = { total: 0, critical: 0, high: 0, affectedClients: 0 };
 
@@ -49,7 +48,6 @@ export class NetworkComponent implements OnInit {
   applyFilters(): void {
     const grouped = this.groupByClient(this.allAlerts);
     this.dataSource.data = grouped.filter(c => {
-      if (this.filterClient && !c.clientName.toLowerCase().includes(this.filterClient.toLowerCase())) return false;
       if (this.filterSeverity && c.severity !== this.filterSeverity) return false;
       return true;
     });
@@ -80,12 +78,6 @@ export class NetworkComponent implements OnInit {
 
   toggleSeverity(severity: AlertSeverity): void {
     this.filterSeverity = this.filterSeverity === severity ? '' : severity;
-    this.applyFilters();
-  }
-
-  clearFilters(): void {
-    this.filterClient = '';
-    this.filterSeverity = '';
     this.applyFilters();
   }
 
