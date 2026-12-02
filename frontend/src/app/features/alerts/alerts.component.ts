@@ -2,15 +2,15 @@ import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { NetworkService } from '../../core/services/network.service';
-import type { NetworkAlert, ClientOfflineAlert, AlertSeverity } from '../../core/models/network.models';
+import { AlertsService } from '../../core/services/alerts.service';
+import type { NetworkAlert, ClientOfflineAlert, AlertSeverity } from '../../core/models/alerts.models';
 
 @Component({
-  selector: 'app-network',
-  templateUrl: './network.component.html',
-  styleUrl: './network.component.scss',
+  selector: 'app-alerts',
+  templateUrl: './alerts.component.html',
+  styleUrl: './alerts.component.scss',
 })
-export class NetworkComponent implements OnInit {
+export class AlertsComponent implements OnInit {
   dataSource = new MatTableDataSource<ClientOfflineAlert>([]);
   displayedColumns = ['clientName', 'severity', 'deviceCount', 'lastSeen'];
   selectedClient: ClientOfflineAlert | null = null;
@@ -23,7 +23,7 @@ export class NetworkComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor(
-    private readonly svc: NetworkService,
+    private readonly svc: AlertsService,
     private readonly snackBar: MatSnackBar,
   ) {}
 

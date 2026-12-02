@@ -97,6 +97,12 @@ describe('ShellComponent', () => {
     expect(logoutBtn).toBeFalsy();
   });
 
+  it('el ítem Alertas apunta a /alertas con icono alerts', () => {
+    const item = fixture.componentInstance.navItems.find(i => i.label === 'Alertas');
+    expect(item?.route).toBe('/alertas');
+    expect(item?.icon).toBe('alerts');
+  });
+
   it('goToProfile() navega a /profile', () => {
     const router = TestBed.inject(Router);
     fixture.componentInstance.goToProfile();

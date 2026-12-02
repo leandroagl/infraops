@@ -1,8 +1,8 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
-import { NetworkComponent } from './network.component';
+import { AlertsComponent } from './alerts.component';
 
-const routes: Routes = [{ path: '', component: NetworkComponent }];
+const routes: Routes = [{ path: '', component: AlertsComponent }];
 
 @NgModule({ imports: [RouterModule.forChild(routes)], exports: [RouterModule] })
-export class NetworkRoutingModule {}
+export class AlertsRoutingModule {}

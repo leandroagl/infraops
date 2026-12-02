@@ -87,9 +87,9 @@
   </div>
 
   <!-- Drawer -->
-  <app-network-alert-drawer
+  <app-alert-drawer
     *ngIf="drawerOpen && selectedClient"
     [client]="selectedClient"
     (drawerClosed)="closeDrawer()">
-  </app-network-alert-drawer>
+  </app-alert-drawer>
 </div>

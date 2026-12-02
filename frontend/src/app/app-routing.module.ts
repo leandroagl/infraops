@@ -42,10 +42,11 @@ const routes: Routes = [
           import('./features/backups/backups.module').then(m => m.BackupsModule),
       },
       {
-        path: 'network',
+        path: 'alertas',
         loadChildren: () =>
-          import('./features/network/network.module').then(m => m.NetworkModule),
+          import('./features/alerts/alerts.module').then(m => m.AlertsModule),
       },
+      { path: 'network', redirectTo: 'alertas', pathMatch: 'full' },
       {
         path: 'admin',
         canActivate: [AdminGuard],

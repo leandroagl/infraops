@@ -8,17 +8,17 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
-import { NetworkRoutingModule } from './network-routing.module';
-import { NetworkComponent } from './network.component';
-import { NetworkAlertDrawerComponent } from './components/network-alert-drawer/network-alert-drawer.component';
+import { AlertsRoutingModule } from './alerts-routing.module';
+import { AlertsComponent } from './alerts.component';
+import { AlertDrawerComponent } from './components/alert-drawer/alert-drawer.component';
 
 @NgModule({
-  declarations: [NetworkComponent, NetworkAlertDrawerComponent],
+  declarations: [AlertsComponent, AlertDrawerComponent],
   imports: [
     CommonModule, FormsModule,
     MatTableModule, MatButtonModule, MatFormFieldModule, MatInputModule,
     MatProgressBarModule, MatIconModule, MatSnackBarModule,
-    NetworkRoutingModule,
+    AlertsRoutingModule,
   ],
 })
-export class NetworkModule {}
+export class AlertsModule {}

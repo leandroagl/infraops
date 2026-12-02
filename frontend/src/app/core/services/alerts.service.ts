@@ -2,10 +2,10 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { AvailableUnifiSite, NetworkAlert, UnifiSiteConfig, UnifiAutoConfig, CreateUnifiSitesBulkRequest, UpdateUnifiSiteRequest } from '../models/network.models';
+import type { AvailableUnifiSite, NetworkAlert, UnifiSiteConfig, UnifiAutoConfig, CreateUnifiSitesBulkRequest, UpdateUnifiSiteRequest } from '../models/alerts.models';
 
 @Injectable({ providedIn: 'root' })
-export class NetworkService {
+export class AlertsService {
   private readonly base = `${environment.apiUrl}/unifi`;
 
   constructor(private readonly http: HttpClient) {}

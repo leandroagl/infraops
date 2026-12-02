@@ -3,10 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { FormBuilder, FormGroup } from '@angular/forms';
-import { NetworkService } from '../../../core/services/network.service';
+import { AlertsService } from '../../../core/services/alerts.service';
 import { NetworkSiteDialogComponent } from './network-site-dialog/network-site-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import type { UnifiSiteConfig, UnifiAutoConfig } from '../../../core/models/network.models';
+import type { UnifiSiteConfig, UnifiAutoConfig } from '../../../core/models/alerts.models';
 import type { NetworkSiteDialogData } from './network-site-dialog/network-site-dialog.component';
 
 @Component({
@@ -25,7 +25,7 @@ export class NetworkConfigComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor(
-    private readonly svc: NetworkService,
+    private readonly svc: AlertsService,
     private readonly dialog: MatDialog,
     private readonly snackBar: MatSnackBar,
     private readonly fb: FormBuilder,
