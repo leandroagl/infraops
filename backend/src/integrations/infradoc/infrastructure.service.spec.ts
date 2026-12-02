@@ -302,6 +302,26 @@ describe('InfrastructureService', () => {
     expect(result.windowsVMs).toHaveLength(0);
   });
 
+  // InfraDoc 26.12: los NAS ahora se registran con su propio asset_type=NAS.
+  // La detección debe agruparlos por tipo, no por marca (ya no dependen de make=QNAP).
+  it('agrupa asset_type=NAS en nas aunque la marca no sea QNAP', async () => {
+    infradocAssetsService.getAssets.mockResolvedValue([
+      makeAsset({
+        asset_id: '11',
+        asset_name: 'NAS-BACKUP',
+        asset_type: 'NAS',
+        asset_make: 'Synology',
+        asset_os: null,
+      }),
+    ]);
+
+    const result = await service.getClientInfrastructure('uuid-1');
+
+    expect(result.nas).toHaveLength(1);
+    expect(result.nas[0].name).toBe('NAS-BACKUP');
+    expect(result.esxiHosts).toHaveLength(0);
+  });
+
   it('agrupa Firewall/Router en routers', async () => {
     infradocAssetsService.getAssets.mockResolvedValue([
       makeAsset({
