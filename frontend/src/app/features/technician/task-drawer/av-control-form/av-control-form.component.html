@@ -22,11 +22,15 @@
       <div
         *ngFor="let _ of licenseRows.controls; let i = index"
         class="av-lic"
+        [ngClass]="{ 'is-warn': cardHealth(i) === 'warn', 'is-crit': cardHealth(i) === 'crit' }"
         [formGroupName]="i">
 
         <div class="av-lic-hdr">
           <span class="av-lic-name">{{ licenses[i].productName }}</span>
           <div class="av-lic-meta">
+            <span class="badge" [ngClass]="statusBadgeClass(i)">
+              <span class="dot"></span>{{ statusBadgeLabel(i) }}
+            </span>
             <span class="badge badge--neutral">{{ licenses[i].licenseType ?? 'tipo s/d' }}</span>
             <span class="badge" [ngClass]="expiryClass(licenses[i])"
                   matTooltip="Vencimiento — las alertas y tickets van por Vencimientos">

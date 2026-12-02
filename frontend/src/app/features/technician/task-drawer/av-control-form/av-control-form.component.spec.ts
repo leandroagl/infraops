@@ -311,4 +311,62 @@ describe('AvControlFormComponent', () => {
       expect(emitted).toBe(true);
     });
   });
+
+  describe('cardHealth', () => {
+    it('crit si el uso supera el 100%', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ devicesInConsole: 30 }); // 120% sobre 25
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('warn si hay equipos sin reportar', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ offlineDevices: 2 });
+      expect(component.cardHealth(0)).toBe('warn');
+    });
+    it('warn si hay equipos desactualizados', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ outdatedDevices: 1 });
+      expect(component.cardHealth(0)).toBe('warn');
+    });
+    it('crit gana sobre warn', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ devicesInConsole: 30, offlineDevices: 2 });
+      expect(component.cardHealth(0)).toBe('crit');
+    });
+    it('ok sin desvíos', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ devicesInConsole: 20, offlineDevices: 0, outdatedDevices: 0 }); // 80%
+      expect(component.cardHealth(0)).toBe('ok');
+    });
+    it('ok (sin datos) con la fila vacía', () => {
+      init(component, fixture);
+      expect(component.cardHealth(0)).toBe('ok');
+    });
+  });
+
+  describe('badge de estado', () => {
+    it('badge--neutral / "Sin datos" con la fila vacía', () => {
+      init(component, fixture);
+      expect(component.statusBadgeClass(0)).toBe('badge--neutral');
+      expect(component.statusBadgeLabel(0)).toBe('Sin datos');
+    });
+    it('badge--crit / "Crítico" ante uso excedido', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ devicesInConsole: 30 });
+      expect(component.statusBadgeClass(0)).toBe('badge--crit');
+      expect(component.statusBadgeLabel(0)).toBe('Crítico');
+    });
+    it('badge--warn / "Revisar" ante equipos desactualizados', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ outdatedDevices: 1 });
+      expect(component.statusBadgeClass(0)).toBe('badge--warn');
+      expect(component.statusBadgeLabel(0)).toBe('Revisar');
+    });
+    it('badge--ok / "OK" sin desvíos', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ devicesInConsole: 20, offlineDevices: 0, outdatedDevices: 0 });
+      expect(component.statusBadgeClass(0)).toBe('badge--ok');
+      expect(component.statusBadgeLabel(0)).toBe('OK');
+    });
+  });
 });
