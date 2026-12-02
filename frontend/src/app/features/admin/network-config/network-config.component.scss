@@ -1,11 +1,69 @@
-.nc-wrap { display: flex; flex-direction: column; gap: 32px; padding: 16px; }
-.nc-section { display: flex; flex-direction: column; gap: 12px; }
-.nc-section-header { display: flex; align-items: center; justify-content: space-between; }
-.nc-section-title { font-size: 13px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--tx-lo); }
-.nc-table { width: 100%; }
-.nc-empty { font-size: 13px; color: var(--tx-lo); padding: 8px 0; }
-.nc-auto-form { display: flex; flex-direction: column; gap: 12px; max-width: 400px; }
+.nc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 28px;
+}
+
+.nc-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.nc-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-lo);
+  background: var(--elevated);
+}
+
+.nc-card-title    { font-size: 15px; font-weight: 600; color: var(--tx-hi); margin: 0 0 4px; }
+.nc-card-subtitle { font-size: 12px; color: var(--tx-md); margin: 0; }
+
+.nc-loading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.nc-config-table {
+  width: 100%;
+
+  .mat-column-clientName { flex: 2; }
+  .mat-column-siteName   { flex: 2; }
+  .mat-column-isEnabled  { flex: 0 0 100px; }
+  .mat-column-actions    { flex: 0 0 110px; justify-content: flex-end; }
+}
+
+.client-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tx-hi);
+}
+
+.host-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--tx-md);
+}
+
+.nc-site-id { font-family: var(--font-mono); font-size: 11px; color: var(--tx-lo); margin-left: 6px; }
+
+.nc-empty {
+  padding: 48px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--tx-lo);
+  font-style: italic;
+}
+
+.nc-auto-form { display: flex; flex-direction: column; gap: 12px; max-width: 400px; padding: 16px 20px; }
 .nc-field-row { display: flex; flex-direction: column; gap: 4px; }
 .nc-label { font-size: 12px; color: var(--tx-lo); }
 .nc-actions { display: flex; gap: 8px; }
-.nc-site-id { font-size: 11px; color: var(--tx-lo); margin-left: 6px; }
