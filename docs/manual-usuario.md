@@ -174,7 +174,7 @@ Más un campo de observaciones generales al final. El vencimiento de cada licenc
 
 Accesible para roles **ADMIN**, **TL** y **COORDINATOR**.
 
-El Panel Admin agrupa las secciones de gestión interna en pestañas: **Usuarios**, **Sync**, **Integraciones**, **Mantenimientos**, **Vencimientos** y **Backups**. La gestión de tareas se hace desde la vista `/tasks` (ver sección anterior), y el listado de vencimientos desde `/notifications` (ver más abajo) — ambas accesibles desde la barra de navegación principal, no desde el Panel Admin.
+El Panel Admin agrupa las secciones de gestión interna en pestañas: **Usuarios**, **Integraciones**, **Mantenimientos**, **Vencimientos**, **Backups** y **Alertas**. La gestión de tareas se hace desde la vista `/tasks` (ver sección anterior), y el listado de vencimientos desde `/notifications` (ver más abajo) — ambas accesibles desde la barra de navegación principal, no desde el Panel Admin.
 
 ### Usuarios
 
@@ -359,9 +359,9 @@ Un cliente con Veeam y JetBackup muestra los jobs de ambos en el mismo detalle (
 
 ### Sincronización InfraDoc
 
-Permite forzar una sincronización manual del listado de clientes desde InfraDoc.
+La sincronización es automática y no requiere intervención: cada 4 horas InfraOps actualiza el listado de clientes desde InfraDoc y, 10 minutos después, los empareja por CUIT con los partners de Odoo.
 
-La sincronización automática ocurre cada 4 horas. Usar este botón si se acaba de agregar un cliente en InfraDoc y es necesario que aparezca en InfraOps de inmediato.
+Si se acaba de agregar un cliente en InfraDoc y hace falta que aparezca en InfraOps de inmediato, se puede forzar desde **Admin → Integraciones → InfraDoc → Sincronizar ahora**. Corre ambos pasos y muestra un resumen (clientes creados, actualizados y archivados, y cuántos quedaron emparejados con Odoo).
 
 ---
 
@@ -511,4 +511,4 @@ Sí. En la vista de Tareas, todos los roles pueden ver el ciclo completo. Los t�
 Una tarea escalada es aquella que el técnico no pudo resolver y fue derivada a un técnico senior. El ticket original en Odoo se reasigna; no se crea uno nuevo.
 
 **¿Cada cuánto se actualiza el inventario de InfraDoc?**
-Automáticamente cada 4 horas. Los administradores pueden forzar una sincronización manual desde Panel Admin → Sincronización.
+Automáticamente cada 4 horas. Los administradores pueden forzar una sincronización manual desde Panel Admin → Integraciones → InfraDoc → **Sincronizar ahora**.

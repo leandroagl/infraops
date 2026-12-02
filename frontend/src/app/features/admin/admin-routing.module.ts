@@ -2,7 +2,6 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AdminLayoutComponent } from './admin-layout/admin-layout.component';
 import { UsersComponent } from './users/users.component';
-import { SyncComponent } from './sync/sync.component';
 import { IntegracionesComponent } from './integraciones/integraciones.component';
 import { TaskConfigComponent } from './task-config/task-config.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
@@ -15,7 +14,6 @@ const routes: Routes = [
     component: AdminLayoutComponent,
     children: [
       { path: 'users',            component: UsersComponent               },
-      { path: 'sync',             component: SyncComponent                },
       { path: 'integraciones',    component: IntegracionesComponent       },
       { path: 'mantenimientos',   component: TaskConfigComponent          },
       { path: 'vencimientos',     component: NotificationsConfigComponent },
