@@ -116,15 +116,6 @@
   font-family: var(--font-ui);
 }
 
-// ── Filtro de cliente ─────────────────────────────────────────────────────────
-.net-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 24px 6px;
-  flex-shrink: 0;
-}
-
 // ── Content area (scrollable) ─────────────────────────────────────────────────
 .content-area {
   flex: 1;

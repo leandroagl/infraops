@@ -54,18 +54,6 @@
       </div>
     </div>
 
-    <!-- Filtro de cliente -->
-    <div class="net-filter-bar">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" style="width:220px">
-        <mat-label>Filtrar cliente</mat-label>
-        <input matInput [(ngModel)]="filterClient" (ngModelChange)="applyFilters()" />
-      </mat-form-field>
-      <button *ngIf="filterClient || filterSeverity" mat-button (click)="clearFilters()">
-        <mat-icon>close</mat-icon>
-        Limpiar filtros
-      </button>
-    </div>
-
     <!-- Content area -->
     <div class="content-area">
       <mat-table [dataSource]="dataSource" class="net-table">
