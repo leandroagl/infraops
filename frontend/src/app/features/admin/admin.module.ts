@@ -38,8 +38,9 @@ import { DeviationRulesComponent } from './deviation-rules/deviation-rules.compo
 import { DeviationRuleEditDialogComponent } from './deviation-rules/deviation-rule-edit-dialog/deviation-rule-edit-dialog.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
-import { NetworkConfigComponent } from './network-config/network-config.component';
-import { NetworkSiteDialogComponent } from './network-config/network-site-dialog/network-site-dialog.component';
+import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
+import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
 
 @NgModule({
   declarations: [
@@ -58,8 +59,9 @@ import { NetworkSiteDialogComponent } from './network-config/network-site-dialog
     DeviationRuleEditDialogComponent,
     BackupsConfigComponent,
     BackupsConfigDialogComponent,
-    NetworkConfigComponent,
-    NetworkSiteDialogComponent,
+    UnifiSitesComponent,
+    UnifiSiteDialogComponent,
+    AlertsConfigComponent,
   ],
   imports: [
     CommonModule,

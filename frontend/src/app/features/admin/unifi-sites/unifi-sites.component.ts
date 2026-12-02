@@ -2,43 +2,30 @@ import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { FormBuilder, FormGroup } from '@angular/forms';
 import { AlertsService } from '../../../core/services/alerts.service';
-import { NetworkSiteDialogComponent } from './network-site-dialog/network-site-dialog.component';
+import { UnifiSiteDialogComponent } from './unifi-site-dialog/unifi-site-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import type { UnifiSiteConfig, UnifiAutoConfig } from '../../../core/models/alerts.models';
-import type { NetworkSiteDialogData } from './network-site-dialog/network-site-dialog.component';
+import type { UnifiSiteConfig } from '../../../core/models/alerts.models';
+import type { UnifiSiteDialogData } from './unifi-site-dialog/unifi-site-dialog.component';
 
 @Component({
-  selector: 'app-network-config',
-  templateUrl: './network-config.component.html',
-  styleUrl: './network-config.component.scss',
+  selector: 'app-unifi-sites',
+  templateUrl: './unifi-sites.component.html',
+  styleUrl: './unifi-sites.component.scss',
 })
-export class NetworkConfigComponent implements OnInit {
+export class UnifiSitesComponent implements OnInit {
   sites: UnifiSiteConfig[] = [];
-  autoConfig: UnifiAutoConfig | null = null;
   loadingSites = false;
-  savingAuto = false;
-  autoForm: FormGroup;
   readonly siteCols = ['clientName', 'siteName', 'isEnabled', 'actions'];
-  readonly severityOptions = ['critical', 'high', 'medium', 'low'];
   private readonly destroyRef = inject(DestroyRef);
 
   constructor(
     private readonly svc: AlertsService,
     private readonly dialog: MatDialog,
     private readonly snackBar: MatSnackBar,
-    private readonly fb: FormBuilder,
-  ) {
-    this.autoForm = this.fb.group({
-      enabled: [false],
-      severities: [['critical']],
-      helpdeskTeamId: [null],
-      tagIds: [[]],
-    });
-  }
+  ) {}
 
-  ngOnInit(): void { this.loadSites(); this.loadAutoConfig(); }
+  ngOnInit(): void { this.loadSites(); }
 
   loadSites(): void {
     this.loadingSites = true;
@@ -48,21 +35,12 @@ export class NetworkConfigComponent implements OnInit {
     });
   }
 
-  loadAutoConfig(): void {
-    this.svc.getAutoConfig().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: cfg => {
-        this.autoConfig = cfg;
-        this.autoForm.patchValue(cfg);
-      },
-    });
-  }
-
   openSiteDialog(site?: UnifiSiteConfig): void {
-    const dialogData: NetworkSiteDialogData = {
+    const dialogData: UnifiSiteDialogData = {
       site: site ?? null,
       configuredSiteIds: this.sites.map(s => s.siteId),
     };
-    this.dialog.open(NetworkSiteDialogComponent, { data: dialogData, width: '520px' })
+    this.dialog.open(UnifiSiteDialogComponent, { data: dialogData, width: '520px' })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result: UnifiSiteConfig[] | null) => {
@@ -100,21 +78,5 @@ export class NetworkConfigComponent implements OnInit {
           if (idx !== -1) this.sites[idx] = { ...this.sites[idx], isEnabled: updated.isEnabled };
         },
       });
-  }
-
-  saveAutoConfig(): void {
-    this.savingAuto = true;
-    this.svc.patchAutoConfig(this.autoForm.value as UnifiAutoConfig).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: cfg => {
-        this.autoConfig = cfg;
-        this.autoForm.patchValue(cfg);
-        this.savingAuto = false;
-        this.snackBar.open('Configuración guardada', 'Cerrar', { duration: 3000 });
-      },
-      error: () => {
-        this.savingAuto = false;
-        this.snackBar.open('Error al guardar', 'Cerrar', { duration: 3000 });
-      },
-    });
   }
 }

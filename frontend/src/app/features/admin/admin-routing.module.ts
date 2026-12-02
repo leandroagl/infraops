@@ -6,7 +6,8 @@ import { IntegracionesComponent } from './integraciones/integraciones.component'
 import { TaskConfigComponent } from './task-config/task-config.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
-import { NetworkConfigComponent } from './network-config/network-config.component';
+import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
 
 const routes: Routes = [
   {
@@ -18,7 +19,9 @@ const routes: Routes = [
       { path: 'mantenimientos',   component: TaskConfigComponent          },
       { path: 'vencimientos',     component: NotificationsConfigComponent },
       { path: 'backups',          component: BackupsConfigComponent       },
-      { path: 'red',             component: NetworkConfigComponent        },
+      { path: 'alertas',          component: AlertsConfigComponent        },
+      { path: 'sites-unifi',      component: UnifiSitesComponent          },
+      { path: 'red',              redirectTo: 'alertas',                  pathMatch: 'full' },
       { path: '',                 redirectTo: 'users',                    pathMatch: 'full' },
     ],
   },

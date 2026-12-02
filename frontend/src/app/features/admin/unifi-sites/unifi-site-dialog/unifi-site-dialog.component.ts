@@ -8,17 +8,17 @@ import { ClientsService } from '../../../../core/services/clients.service';
 import { Client } from '../../../../core/models/client.models';
 import type { AvailableUnifiSite, UnifiSiteConfig } from '../../../../core/models/alerts.models';
 
-export interface NetworkSiteDialogData {
+export interface UnifiSiteDialogData {
   site: UnifiSiteConfig | null;
   configuredSiteIds: string[];
 }
 
 @Component({
-  selector: 'app-network-site-dialog',
-  templateUrl: './network-site-dialog.component.html',
-  styleUrl: './network-site-dialog.component.scss',
+  selector: 'app-unifi-site-dialog',
+  templateUrl: './unifi-site-dialog.component.html',
+  styleUrl: './unifi-site-dialog.component.scss',
 })
-export class NetworkSiteDialogComponent implements OnInit {
+export class UnifiSiteDialogComponent implements OnInit {
   saving = false;
   clients: Client[] = [];
   availableSites: AvailableUnifiSite[] = [];
@@ -37,8 +37,8 @@ export class NetworkSiteDialogComponent implements OnInit {
     private readonly svc: AlertsService,
     private readonly clientsSvc: ClientsService,
     private readonly snackBar: MatSnackBar,
-    private readonly dialogRef: MatDialogRef<NetworkSiteDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) readonly data: NetworkSiteDialogData,
+    private readonly dialogRef: MatDialogRef<UnifiSiteDialogComponent>,
+    @Inject(MAT_DIALOG_DATA) readonly data: UnifiSiteDialogData,
   ) {}
 
   get isEdit(): boolean { return !!this.data.site; }
