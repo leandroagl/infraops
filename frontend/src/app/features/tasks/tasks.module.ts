@@ -38,7 +38,7 @@ import { RouterFormComponent } from '../technician/task-drawer/router-form/route
 import { RouterDeviceCardComponent } from '../technician/task-drawer/router-form/router-device-card/router-device-card.component';
 import { EsxiHostCardComponent } from '../technician/task-drawer/server-host-form/esxi-host-card/esxi-host-card.component';
 import { BmcHostCardComponent } from '../technician/task-drawer/server-host-form/bmc-host-card/bmc-host-card.component';
-import { TaskCreateDialogComponent } from '../admin/tasks/task-create-dialog/task-create-dialog.component';
+import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 
 @NgModule({
   declarations: [

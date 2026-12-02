@@ -12,7 +12,6 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatSortModule } from '@angular/material/sort';
-import { MatTabsModule } from '@angular/material/tabs';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -26,8 +25,6 @@ import { AdminLayoutComponent } from './admin-layout/admin-layout.component';
 import { UsersComponent } from './users/users.component';
 import { UserFormDialogComponent } from './users/user-form-dialog/user-form-dialog.component';
 import { PasswordDisplayDialogComponent } from './users/password-display-dialog/password-display-dialog.component';
-import { TechniciansComponent } from './technicians/technicians.component';
-import { AssignTechnicianDialogComponent } from './technicians/assign-technician-dialog/assign-technician-dialog.component';
 import { SharedModule } from '../../shared/shared.module';
 import { IntegracionesComponent } from './integraciones/integraciones.component';
 import { IntegrationPanelComponent } from './integraciones/integration-panel/integration-panel.component';
@@ -40,8 +37,9 @@ import { DeviationRulesComponent } from './deviation-rules/deviation-rules.compo
 import { DeviationRuleEditDialogComponent } from './deviation-rules/deviation-rule-edit-dialog/deviation-rule-edit-dialog.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
-import { NetworkConfigComponent } from './network-config/network-config.component';
-import { NetworkSiteDialogComponent } from './network-config/network-site-dialog/network-site-dialog.component';
+import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
+import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
 
 @NgModule({
   declarations: [
@@ -49,8 +47,6 @@ import { NetworkSiteDialogComponent } from './network-config/network-site-dialog
     UsersComponent,
     UserFormDialogComponent,
     PasswordDisplayDialogComponent,
-    TechniciansComponent,
-    AssignTechnicianDialogComponent,
     IntegracionesComponent,
     IntegrationPanelComponent,
     TaskConfigComponent,
@@ -62,8 +58,9 @@ import { NetworkSiteDialogComponent } from './network-config/network-site-dialog
     DeviationRuleEditDialogComponent,
     BackupsConfigComponent,
     BackupsConfigDialogComponent,
-    NetworkConfigComponent,
-    NetworkSiteDialogComponent,
+    UnifiSitesComponent,
+    UnifiSiteDialogComponent,
+    AlertsConfigComponent,
   ],
   imports: [
     CommonModule,
@@ -80,7 +77,6 @@ import { NetworkSiteDialogComponent } from './network-config/network-site-dialog
     MatProgressBarModule,
     MatTableModule,
     MatSortModule,
-    MatTabsModule,
     MatDatepickerModule,
     MatNativeDateModule,
     MatCheckboxModule,

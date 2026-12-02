@@ -5,17 +5,60 @@
 
 .admin-layout {
   display: flex;
-  flex-direction: column;
   height: 100%;
 }
 
-nav[mat-tab-nav-bar] {
-  width: 100%;
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 200px;
+  padding: 12px 0;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
 }
 
-mat-tab-nav-panel {
+// Label de sección del design system: 9px · uppercase · letter-spacing 0.8px
+.admin-nav__group-label {
+  padding: 14px 18px 6px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--tx-lo);
+
+  &:first-child { padding-top: 4px; }
+}
+
+// Mismo patrón visual que .client-nav-item del shell
+.admin-nav__item {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 10px;
+  margin: 0 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-decoration: none;
+  color: var(--tx-md);
+  font-size: 12px;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+  transition: color var(--transition), background var(--transition);
+
+  &:hover {
+    background: var(--hover);
+    color: var(--tx-hi);
+  }
+
+  &--active {
+    background: var(--accent-bg);
+    border-color: var(--accent-bd);
+    color: var(--accent);
+  }
+}
+
+.admin-content {
   flex: 1;
-  min-height: 0;
+  min-width: 0;
   overflow-y: auto;
-  display: block;
 }

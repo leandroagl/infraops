@@ -1,0 +1,38 @@
+<div class="ac-page">
+
+  <div class="ac-card">
+    <div class="ac-card-header">
+      <div>
+        <h2 class="ac-card-title">Tickets automáticos</h2>
+        <p class="ac-card-subtitle">Creación automática de tickets en Odoo según la severidad de las alertas de red.</p>
+      </div>
+    </div>
+
+    <form [formGroup]="autoForm" class="ac-auto-form">
+      <div class="ac-field-row">
+        <mat-checkbox formControlName="enabled">Habilitar creación automática de tickets</mat-checkbox>
+      </div>
+      <div class="ac-field-row">
+        <label class="ac-label">Severidades que crean ticket</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select formControlName="severities" multiple>
+            <mat-option *ngFor="let s of severityOptions" [value]="s">{{ s }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <div class="ac-field-row">
+        <label class="ac-label">Equipo Odoo (ID)</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input matInput formControlName="helpdeskTeamId" type="number" />
+        </mat-form-field>
+      </div>
+      <div class="ac-actions">
+        <button mat-flat-button color="primary" type="button" [disabled]="savingAuto" (click)="saveAutoConfig()">
+          <mat-spinner *ngIf="savingAuto" diameter="14"></mat-spinner>
+          <span *ngIf="!savingAuto">Guardar</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+</div>

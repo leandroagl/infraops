@@ -66,6 +66,17 @@ describe('GenerationTabComponent', () => {
     expect(component.canGenerate).toBe(false);
   });
 
+  it('el link a la config de tipos de tarea apunta a /admin/mantenimientos', () => {
+    schedulesService.getMonthlyPreview.and.returnValue(of({
+      ...basePreview,
+      taskTypesWithoutTags: ['WINDOWS_DOMAIN_MAINTENANCE'],
+    }));
+    fixture.detectChanges();
+
+    const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector('.footer-hint--warn a');
+    expect(link?.getAttribute('href')).toBe('/admin/mantenimientos');
+  });
+
   it('arma el array de labels legibles para tipos sin tags configurados', () => {
     schedulesService.getMonthlyPreview.and.returnValue(of({
       ...basePreview,

@@ -1,0 +1,68 @@
+<div class="us-page">
+
+  <div class="us-card">
+    <div class="us-card-header">
+      <div>
+        <h2 class="us-card-title">Sites por cliente</h2>
+        <p class="us-card-subtitle">Sites de UniFi asociados a cada cliente. Las credenciales se configuran en Integraciones.</p>
+      </div>
+      <button mat-flat-button color="primary" (click)="openSiteDialog()">
+        <mat-icon>add</mat-icon>
+        Agregar site
+      </button>
+    </div>
+
+    <div *ngIf="loadingSites" class="us-loading">
+      <mat-spinner [diameter]="32"></mat-spinner>
+    </div>
+
+    <mat-table *ngIf="!loadingSites" [dataSource]="sites" class="us-config-table">
+
+      <ng-container matColumnDef="clientName">
+        <mat-header-cell *matHeaderCellDef>Cliente</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <span class="client-name">{{ row.clientName }}</span>
+        </mat-cell>
+      </ng-container>
+
+      <ng-container matColumnDef="siteName">
+        <mat-header-cell *matHeaderCellDef>Site</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <span *ngIf="row.siteName; else onlyId">
+            {{ row.siteName }}
+            <code class="us-site-id">{{ row.siteId }}</code>
+          </span>
+          <ng-template #onlyId><code class="host-mono">{{ row.siteId }}</code></ng-template>
+        </mat-cell>
+      </ng-container>
+
+      <ng-container matColumnDef="isEnabled">
+        <mat-header-cell *matHeaderCellDef>Habilitado</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <mat-checkbox [checked]="row.isEnabled" (change)="toggleEnabled(row)"></mat-checkbox>
+        </mat-cell>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <mat-header-cell *matHeaderCellDef></mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <button mat-icon-button (click)="openSiteDialog(row)" matTooltip="Editar" aria-label="Editar site">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button color="warn" (click)="deleteSite(row)" matTooltip="Eliminar" aria-label="Eliminar site">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </mat-cell>
+      </ng-container>
+
+      <mat-header-row *matHeaderRowDef="siteCols"></mat-header-row>
+      <mat-row *matRowDef="let row; columns: siteCols;"></mat-row>
+
+    </mat-table>
+
+    <div *ngIf="!loadingSites && !sites.length" class="us-empty">
+      <span>No hay sites configurados. Agregá un site para comenzar.</span>
+    </div>
+  </div>
+
+</div>

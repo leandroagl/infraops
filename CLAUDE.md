@@ -153,7 +153,7 @@ registeredAt, notes?
 6. **Creación automática de tickets por vencimiento:** un cron diario (8am) revisa, por
    tipo de vencimiento, si hay ítems dentro de la ventana configurada sin ticket creado
    todavía, y abre un ticket en Odoo (sin técnico asignado) en el equipo configurado
-   para ese tipo. Se controla desde Admin → pestaña **Vencimientos**, con
+   para ese tipo. Se controla desde Admin → Automatización → **Vencimientos**, con
    habilitado/equipo/días/tags configurables por tipo — un tipo apagado nunca genera
    ticket, sin importar el resto de la config. Al activar un tipo por primera vez no se
    generan tickets para el backlog ya existente en ese momento, solo para lo que
@@ -359,12 +359,16 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
   **Patrón de diseño obligatorio:** KPI strip, tablas, chips de estado y estructura visual
   deben seguir exactamente el mismo patrón que `/tasks` y `/notifications`. Ante cualquier
   duda de estilo, referirse a esos módulos primero.
-- `/admin` — Panel Admin: Usuarios, Integraciones (incluye "Sincronizar ahora" en InfraDoc:
-  fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h), Mantenimientos (config. por tipo de
-  tarea), Vencimientos (config. de creación automática de tickets por tipo),
-  Backups (config. por cliente con columna Tipo: Veeam = host + puerto + habilitado; JetBackup =
-  uno o más jobs elegidos del WHM, los ya asignados se muestran como "ya configurado").
-  Las credenciales de ambos son globales y cifradas, en Integraciones
+- `/alertas` — Alertas de red UniFi por cliente (ex `/network`, redirige) con drawer de detalle y ticket Odoo
+- `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
+  - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
+    (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
+  - **Automatización:** Mantenimientos (config. por tipo de tarea), Reglas de desvío (`/admin/reglas-desvio`),
+    Vencimientos (creación automática de tickets por tipo), Alertas (`/admin/alertas`, tickets automáticos UniFi)
+  - **Por cliente:** Backups (columna Tipo: Veeam = host + puerto + habilitado; JetBackup = uno o más jobs
+    elegidos del WHM, los ya asignados se muestran como "ya configurado"), Sites UniFi (`/admin/sites-unifi`)
+  - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN)
+  Mapeos por cliente se centralizan en Admin, no en `/clients`. Sección nueva → ubicarla en el grupo que corresponda
 - `/clients` — Lista de clientes con horas de suscripción y detalle por cliente
 - `/docs` — Módulo de documentación integrada, contenido filtrado por rol
 - `/profile` — Perfil del usuario, cambio de contraseña, avatar upload

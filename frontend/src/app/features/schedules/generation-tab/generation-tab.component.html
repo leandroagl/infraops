@@ -64,7 +64,7 @@
   </span>
   <span class="footer-hint footer-hint--warn" *ngIf="!isFutureMonth && !preview?.wasGenerated && (preview?.taskTypesWithoutTags?.length ?? 0) > 0">
     Sin tags de Odoo en
-    <a routerLink="/admin/task-config">Configuración de tipos de tarea</a>:
+    <a routerLink="/admin/mantenimientos">Configuración de tipos de tarea</a>:
     <span class="missing-type-chip" *ngFor="let label of taskTypesWithoutTagsLabels">{{ label }}</span>
   </span>
 </div>

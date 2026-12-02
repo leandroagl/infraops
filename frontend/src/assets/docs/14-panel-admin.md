@@ -4,15 +4,18 @@
 
 Acceso: barra lateral → Admin. Ruta: `/admin`.
 
-El panel admin agrupa toda la configuración del sistema en pestañas.
+El panel admin tiene un menú lateral con las secciones agrupadas por tipo. Al entrar abre en **Integraciones**.
+
+| Grupo | Secciones |
+|---|---|
+| **Plataforma** | Integraciones |
+| **Automatización** | Mantenimientos, Reglas de desvío, Vencimientos, Alertas |
+| **Por cliente** | Backups, Sites UniFi |
+| **Acceso** | Usuarios |
 
 ## Usuarios
 
 Gestión de usuarios internos de InfraOps. Ver sección **Gestión de usuarios** para el detalle completo.
-
-## Sync
-
-Sincronización manual de datos desde sistemas externos (Odoo, InfraDoc). Permite forzar una sincronización fuera del ciclo automático.
 
 ## Integraciones
 
@@ -27,9 +30,15 @@ Credenciales de conexión para los sistemas integrados:
 
 Cada card tiene un botón **"Probar conexión"** que verifica la conectividad sin guardar. Las credenciales se almacenan cifradas en la base de datos.
 
+En **InfraDoc**, el botón **"Sincronizar ahora"** fuerza el sync de clientes y partners de Odoo, que igual corre solo cada 4 horas.
+
 ## Mantenimientos
 
 Configuración por tipo de tarea: nombre de la tarea en Odoo, tiempo estimado en minutos, descripción del ticket y descripción para el timesheet. Se usa al abrir tickets en Odoo desde el flujo de mantenimiento.
+
+## Reglas de desvío
+
+Umbrales por tipo de tarea que disparan un **ticket sugerido** cuando un control detecta un desvío. El técnico decide si confirma el ticket o lo descarta.
 
 ## Vencimientos
 
@@ -44,6 +53,16 @@ Configuración de la creación automática de tickets por tipo de vencimiento:
 
 Al activar un tipo por primera vez, no se generan tickets para vencimientos ya existentes — solo para los que aparezcan a partir de ese momento.
 
+## Alertas
+
+Creación automática de tickets en Odoo a partir de las alertas de red de UniFi (vista **Alertas**):
+
+| Campo | Descripción |
+|---|---|
+| **Habilitar** | Activa la creación automática de tickets |
+| **Severidades** | Qué severidades de alerta generan ticket |
+| **Equipo Odoo** | Equipo de helpdesk donde se crea el ticket |
+
 ## Backups
 
 Configuración de la conexión al servidor Veeam de cada cliente:
@@ -55,3 +74,7 @@ Configuración de la conexión al servidor Veeam de cada cliente:
 | **Habilitado** | Si está desactivado, el cliente no aparece en la vista Backups |
 
 El botón **"Probar conexión"** verifica la conectividad con el servidor Veeam del cliente sin guardar.
+
+## Sites UniFi
+
+Asocia uno o más sites de UniFi a cada cliente, para que sus alertas aparezcan en la vista **Alertas**. Las credenciales del controlador UniFi se configuran en Integraciones.
