@@ -7,8 +7,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { MatExpansionPanelHarness } from '@angular/material/expansion/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { of, throwError } from 'rxjs';
 import { IntegracionesComponent } from './integraciones.component';
+import { IntegrationPanelComponent } from './integration-panel/integration-panel.component';
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
 
 const MASK = '••••••••';
@@ -64,13 +68,46 @@ describe('IntegracionesComponent', () => {
     mockSvc.testUnifiLocal.and.returnValue(of({ ok: true, message: 'OK' }));
 
     await TestBed.configureTestingModule({
-      declarations: [IntegracionesComponent],
-      imports: [NoopAnimationsModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule],
+      declarations: [IntegracionesComponent, IntegrationPanelComponent],
+      imports: [NoopAnimationsModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatExpansionModule],
       providers: [{ provide: IntegrationConfigService, useValue: mockSvc }],
     }).compileComponents();
     fixture = TestBed.createComponent(IntegracionesComponent);
     comp = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  const panels = () => TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(MatExpansionPanelHarness);
+  const badgeOf = (i: number): HTMLElement =>
+    fixture.nativeElement.querySelectorAll('app-integration-panel')[i].querySelector('.status-badge');
+
+  it('renderiza las 8 integraciones como paneles de acordeón', async () => {
+    expect((await panels()).length).toBe(8);
+  });
+
+  it('todos los paneles arrancan colapsados', async () => {
+    for (const p of await panels()) expect(await p.isExpanded()).toBe(false);
+  });
+
+  it('abrir un panel cierra el que estaba abierto', async () => {
+    const ps = await panels();
+    await ps[0].expand();
+    await ps[1].expand();
+    expect(await ps[0].isExpanded()).toBe(false);
+    expect(await ps[1].isExpanded()).toBe(true);
+  });
+
+  it("VMware muestra 'Guardado' cuando la prueba da ok", () => {
+    comp.testVmware();
+    fixture.detectChanges();
+    expect(badgeOf(2).textContent?.trim()).toBe('Guardado');
+  });
+
+  it('el badge de Odoo refleja el test aunque el panel esté colapsado', () => {
+    comp.testOdoo();
+    fixture.detectChanges();
+    expect(badgeOf(0).classList.contains('ok')).toBe(true);
+    expect(badgeOf(0).textContent?.trim()).toBe('Conectado');
   });
 
   it('tiene mecanismo de cleanup de subscripciones (DestroyRef)', () => {
