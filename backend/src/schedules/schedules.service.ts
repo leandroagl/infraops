@@ -60,6 +60,7 @@ const V1_TASK_TYPES: TaskType[] = [
   TaskType.VEEAM_BACKUP,
   TaskType.ROUTER_MAINTENANCE,
   TaskType.AV_CONTROL,
+  TaskType.UPS_CONTROL,
 ];
 
 const NON_CYCLICAL_TASK_TYPES: TaskType[] = [TaskType.EXPIRATION_CONTROL];

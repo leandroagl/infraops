@@ -28,6 +28,7 @@ const INFRA_ERROR_MESSAGES: Partial<Record<TaskType, string>> = {
   [TaskType.QNAP_MAINTENANCE]:           'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc',
   [TaskType.VEEAM_BACKUP]:               'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)',
   [TaskType.AV_CONTROL]:                 'El cliente no tiene licencias de antivirus (Security Software) en InfraDoc',
+  [TaskType.UPS_CONTROL]:                'El cliente no tiene equipos UPS registrados en InfraDoc',
 };
 
 const OPEN_STATUSES: TaskStatus[] = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
@@ -312,6 +313,15 @@ export class TasksService {
   private async validateInfrastructure(client: Client, type: TaskType): Promise<void> {
     if (type === TaskType.AV_CONTROL) {
       await this.validateSecurityLicenses(client);
+      return;
+    }
+
+    // Los UPS tienen tipo de asset propio en InfraDoc y su propio lector.
+    if (type === TaskType.UPS_CONTROL) {
+      const ups = await this.infrastructureService.getUpsAssets(client.id);
+      if (ups.length === 0) {
+        throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.UPS_CONTROL]);
+      }
       return;
     }
 

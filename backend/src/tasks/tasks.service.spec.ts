@@ -42,7 +42,7 @@ describe('TasksService', () => {
     postInternalNote: jest.Mock;
     assignTechnicianToTicket: jest.Mock;
   };
-  let infrastructureService: { getClientInfrastructure: jest.Mock };
+  let infrastructureService: { getClientInfrastructure: jest.Mock; getUpsAssets: jest.Mock };
   let infradocSoftwareService: { getSecurityLicenses: jest.Mock };
   let taskConfigService: { findOne: jest.Mock };
 
@@ -121,7 +121,7 @@ describe('TasksService', () => {
       postInternalNote: jest.fn().mockResolvedValue(undefined),
       assignTechnicianToTicket: jest.fn().mockResolvedValue(undefined),
     };
-    infrastructureService = { getClientInfrastructure: jest.fn() };
+    infrastructureService = { getClientInfrastructure: jest.fn(), getUpsAssets: jest.fn() };
     infradocSoftwareService = { getSecurityLicenses: jest.fn() };
     taskConfigService = {
       findOne: jest.fn().mockResolvedValue({ odooTagIds: [1] }),
@@ -591,6 +591,40 @@ describe('TasksService', () => {
         await expect(
           service.create({ ...createDto, type: TaskType.AV_CONTROL }),
         ).rejects.toThrow(ServiceUnavailableException);
+        expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('UPS_CONTROL', () => {
+      const ups = { assetId: 5, name: 'UPS Rack', batteryInstalled: null, watts: null, va: null };
+      const upsTask = { ...mockTask, type: TaskType.UPS_CONTROL, odooTicketId: 43 };
+
+      beforeEach(() => {
+        clientRepository.findOne.mockResolvedValue(mockClient);
+        technicianRepository.findOne.mockResolvedValue(mockTechnician);
+      });
+
+      it('crea la tarea si el cliente tiene UPS en InfraDoc', async () => {
+        infrastructureService.getUpsAssets.mockResolvedValue([ups]);
+        odooService.createTicket.mockResolvedValue(43);
+        taskRepository.create.mockReturnValue(upsTask);
+        taskRepository.save.mockResolvedValue(upsTask);
+        taskRepository.findOne.mockResolvedValue(upsTask);
+
+        await service.create({ ...createDto, type: TaskType.UPS_CONTROL });
+
+        expect(infrastructureService.getUpsAssets).toHaveBeenCalledWith('client-1');
+        expect(odooService.createTicket).toHaveBeenCalledWith('client-1', 'tech-1', TaskType.UPS_CONTROL);
+      });
+
+      it('lanza BadRequestException sin abrir ticket si el cliente no tiene UPS', async () => {
+        infrastructureService.getUpsAssets.mockResolvedValue([]);
+
+        await expect(
+          service.create({ ...createDto, type: TaskType.UPS_CONTROL }),
+        ).rejects.toThrow(
+          new BadRequestException('El cliente no tiene equipos UPS registrados en InfraDoc'),
+        );
         expect(odooService.createTicket).not.toHaveBeenCalled();
       });
     });
