@@ -27,6 +27,8 @@ export class UserFormDialogComponent implements OnInit {
     { value: 'TL',          label: 'Team Lead' },
     { value: 'COORDINATOR', label: 'Coordinador' },
     { value: 'TECHNICIAN',  label: 'Técnico' },
+    // Cuenta de pantalla (tele): solo dashboard, sesión de 365 días
+    { value: 'DISPLAY',     label: 'Pantalla (solo dashboard)' },
   ];
 
   constructor(

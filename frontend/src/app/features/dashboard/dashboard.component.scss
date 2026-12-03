@@ -61,6 +61,21 @@
   .error-icon { font-size: 20px; }
 }
 
+/* Franja de sesión expirada (modo pantalla): visible desde lejos, sin tapar los datos */
+.session-expired {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--crit-bg);
+  border-bottom: 1px solid var(--crit-bd);
+  color: var(--crit);
+  font-size: 14px;
+  font-weight: 600;
+  .error-icon { font-size: 18px; }
+  button { margin-left: auto; }
+}
+
 /* ── Page ───────────────────────────────────── */
 .page {
   flex: 1;

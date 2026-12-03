@@ -91,6 +91,32 @@ describe('AuthService', () => {
       expect(result.mustChangePassword).toBe(true);
     });
 
+    it('firma el token con vencimiento de 365 días para el rol DISPLAY', async () => {
+      userRepository.findOne.mockResolvedValue({
+        ...mockUser,
+        role: UserRole.DISPLAY,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      jwtService.sign.mockReturnValue('jwt-token');
+
+      await service.login(dto);
+
+      expect(jwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ role: UserRole.DISPLAY }),
+        { expiresIn: '365d' },
+      );
+    });
+
+    it('usa el vencimiento por defecto (sin opciones) para roles que no son DISPLAY', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      jwtService.sign.mockReturnValue('jwt-token');
+
+      await service.login(dto);
+
+      expect(jwtService.sign.mock.calls[0]).toHaveLength(1);
+    });
+
     it('lanza UnauthorizedException si el email no existe', async () => {
       userRepository.findOne.mockResolvedValue(null);
 

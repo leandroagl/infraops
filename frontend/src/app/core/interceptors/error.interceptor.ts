@@ -17,7 +17,9 @@ export class ErrorInterceptor implements HttpInterceptor {
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     return next.handle(req).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status === 401) {
+        // Una pantalla (tele) nunca salta al login por su cuenta: el dashboard muestra
+        // "sesión expirada" sobre los últimos datos y alguien la re-loguea a mano.
+        if (error.status === 401 && !this.auth.isDisplay()) {
           this.auth.logout();
         }
         return throwError(() => error);

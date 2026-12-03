@@ -41,6 +41,8 @@ export class AuthService {
 
   isAuthenticated(): boolean { return !!this.getToken(); }
 
+  isDisplay(): boolean { return this.getCurrentUser()?.role === 'DISPLAY'; }
+
   mustChangePassword(): boolean {
     return localStorage.getItem(this.MUST_CHANGE_PASS_KEY) === 'true';
   }

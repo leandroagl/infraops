@@ -15,6 +15,7 @@ const routes: Routes = [
     path: '',
     component: ShellComponent,
     canActivate: [AuthGuard],
+    canActivateChild: [AuthGuard],
     children: [
       {
         path: 'dashboard',

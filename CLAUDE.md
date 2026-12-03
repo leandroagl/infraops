@@ -28,6 +28,7 @@ que hoy se coordina manualmente en planillas.
 | Lau | Coordinadora del equipo | `COORDINATOR` |
 | Valen | Técnico SSR | `TECHNICIAN` |
 | Enzo, Tow, Santi, Gian | Técnicos JR | `TECHNICIAN` |
+| `ondrabot@ondra.com.ar` | Tele de la oficina (dashboard) | `DISPLAY` |
 
 ---
 
@@ -94,8 +95,14 @@ technicianId?: FK, isActive: boolean, createdAt
 
 ### UserRole (enum)
 ```typescript
-ADMIN | TL | TECHNICIAN | COORDINATOR
+ADMIN | TL | TECHNICIAN | COORDINATOR | DISPLAY
 ```
+
+**`DISPLAY` (pantallas/teles):** token de 365 días (el resto 24 h), revocable desactivando el usuario.
+Acceso **cerrado por defecto**: `JwtAuthGuard` responde 403 a DISPLAY salvo en endpoints marcados con
+`@DisplayAllowed()` (hoy `GET /dashboard/stats`, `POST /auth/logout`, `POST /auth/change-password`).
+En el frontend solo ve `/dashboard`, sin sidenav ni polling de notificaciones, y un 401 no lo expulsa
+al login (el dashboard muestra "Sesión expirada" sobre los últimos datos).
 
 ### Client
 ```typescript
@@ -372,7 +379,7 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
 - `/clients` — Lista de clientes con horas de suscripción y detalle por cliente
 - `/docs` — Módulo de documentación integrada, contenido filtrado por rol
 - `/profile` — Perfil del usuario, cambio de contraseña, avatar upload
-- `/dashboard` — Dashboard general (en desarrollo)
+- `/dashboard` — Dashboard operativo para la tele (único acceso del rol `DISPLAY`)
 
 ---
 

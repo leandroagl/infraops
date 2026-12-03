@@ -1,5 +1,7 @@
 import { Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats, DashboardHoursClient } from './dashboard.models';
 import { hoursBarState, HoursBarState } from '../../core/models/client.models';
@@ -12,6 +14,8 @@ import { hoursBarState, HoursBarState } from '../../core/models/client.models';
 export class DashboardComponent implements OnInit, OnDestroy {
   stats: DashboardStats | null = null;
   error = false;
+  // 401 en modo pantalla: el interceptor no expulsa al login, avisamos sobre los últimos datos
+  sessionExpired = false;
   clockTime = '';
   clockDate = '';
   isFullscreen = false;
@@ -22,7 +26,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private clockIntervalId?: ReturnType<typeof setInterval>;
   private loadSubscription?: Subscription;
 
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(
+    private readonly dashboardService: DashboardService,
+    private readonly auth: AuthService,
+  ) {}
 
   ngOnInit(): void {
     this.loadStats();
@@ -40,10 +47,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
   loadStats(): void {
     this.loadSubscription?.unsubscribe();
     this.loadSubscription = this.dashboardService.getStats().subscribe({
-      next: data => { this.stats = data; this.error = false; },
+      next: data => { this.stats = data; this.error = false; this.sessionExpired = false; },
       // TV siempre encendida: ante un error transitorio mantenemos el último dato en pantalla.
-      error: () => { this.error = true; },
+      error: (err: unknown) => {
+        this.error = true;
+        this.sessionExpired = err instanceof HttpErrorResponse && err.status === 401;
+      },
     });
+  }
+
+  reLogin(): void {
+    this.auth.logout();
   }
 
   // Pantalla completa "kiosco": al pedir fullscreen sobre el contenedor del dashboard,

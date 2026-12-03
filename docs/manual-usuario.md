@@ -14,12 +14,13 @@ Reemplaza las planillas Excel para hacer visible, trazable y medible el trabajo 
 
 ## Roles
 
-| Rol |
-|---|---|---|
-| **ADMIN** |
-| **TL** |
-| **COORDINATOR** |
-| **TECHNICIAN** |
+| Rol | Para quién |
+|---|---|
+| **ADMIN** | Socios, coordinación de operaciones y Technical Owner |
+| **TL** | Team Leader |
+| **COORDINATOR** | Coordinación del equipo |
+| **TECHNICIAN** | Técnicos |
+| **DISPLAY** (Pantalla) | Teles de la oficina: solo ven el dashboard (ver "Pantallas (teles)") |
 
 ---
 
@@ -196,6 +197,16 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 - **Ver lista:** todos los usuarios activos con su rol
 - **Nuevo usuario:** genera el usuario con contraseña temporal automática (se muestra una sola vez)
 - **Editar:** cambiar nombre, rol, estado activo
+
+### Pantallas (teles)
+
+Para mostrar el dashboard en una tele se usa un usuario con rol **Pantalla (solo dashboard)**, por ejemplo `ondrabot@ondra.com.ar`.
+
+- **Sesión de 365 días:** a diferencia del resto (24 h), la tele no se desloguea sola. El rol nuevo aplica desde el próximo login: después de cambiarle el rol, cerrá sesión en la tele y volvé a entrar.
+- **Solo dashboard:** no ve el menú lateral, la campana ni otras pantallas; cualquier otra dirección lo devuelve al dashboard.
+- **Si la sesión vence o se revoca:** la tele no salta al login. Sigue mostrando los últimos datos con una franja roja "Sesión expirada" y un botón **Iniciar sesión**. Si se corta la red o el servidor, muestra "reconectando…" y se recupera sola.
+- **Revocar el acceso:** desactivar el usuario en Admin → Usuarios corta la sesión de inmediato.
+- **Ojo con "Cerrar sesión":** cierra la sesión del usuario en **todos** los dispositivos. Si el mismo usuario está en dos teles, cerrar sesión en una deja la otra con "Sesión expirada".
 
 ### Técnicos
 

@@ -14,9 +14,13 @@ import { AppNotificationsService } from '../services/app-notifications.service';
 describe('ShellComponent', () => {
   let fixture: ComponentFixture<ShellComponent>;
   let clientSubject: BehaviorSubject<ClientSidenavContext | null>;
+  let displayMode: boolean;
+  let startPolling: jasmine.Spy;
 
   beforeEach(async () => {
     clientSubject = new BehaviorSubject<ClientSidenavContext | null>(null);
+    displayMode = false;
+    startPolling = jasmine.createSpy('startPolling');
 
     await TestBed.configureTestingModule({
       declarations: [ShellComponent],
@@ -28,7 +32,12 @@ describe('ShellComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { getCurrentUser: () => null, logout: jasmine.createSpy(), user$: of(null) },
+          useValue: {
+            getCurrentUser: () => null,
+            isDisplay: () => displayMode,
+            logout: jasmine.createSpy(),
+            user$: of(null),
+          },
         },
         {
           provide: SidenavContextService,
@@ -36,7 +45,7 @@ describe('ShellComponent', () => {
         },
         {
           provide: AppNotificationsService,
-          useValue: { startPolling: () => {}, stopPolling: () => {} },
+          useValue: { startPolling, stopPolling: () => {} },
         },
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -112,5 +121,36 @@ describe('ShellComponent', () => {
   it('renderiza app-user-avatar con los datos del usuario autenticado', () => {
     const avatarEl = fixture.debugElement.query(By.css('app-user-avatar'));
     expect(avatarEl).toBeTruthy();
+  });
+
+  it('inicia el polling de notificaciones para roles que no son DISPLAY', () => {
+    expect(startPolling).toHaveBeenCalled();
+  });
+
+  describe('modo pantalla (rol DISPLAY)', () => {
+    let displayFixture: ComponentFixture<ShellComponent>;
+
+    beforeEach(() => {
+      displayMode = true;
+      startPolling.calls.reset();
+      displayFixture = TestBed.createComponent(ShellComponent);
+      displayFixture.detectChanges();
+    });
+
+    it('no muestra el sidenav', () => {
+      expect(displayFixture.nativeElement.querySelector('mat-sidenav')).toBeFalsy();
+    });
+
+    it('no muestra la campana de notificaciones', () => {
+      expect(displayFixture.nativeElement.querySelector('app-notification-bell')).toBeFalsy();
+    });
+
+    it('no inicia el polling de notificaciones (el backend le responde 403)', () => {
+      expect(startPolling).not.toHaveBeenCalled();
+    });
+
+    it('sigue mostrando el contenido (router-outlet)', () => {
+      expect(displayFixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
+    });
   });
 });
