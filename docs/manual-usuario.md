@@ -168,6 +168,10 @@ Más un campo de observaciones generales al final. El vencimiento de cada licenc
 
 **Desvíos:** al guardar o completar, si algún valor supera los umbrales configurados en Admin (uso de licencias excedido o muy bajo, equipos sin reportar, equipos desactualizados) aparece un banner de **desvío**. El técnico decide **Confirmar y crear ticket** (abre un ticket en Odoo) o **Descartar**. Nunca se crea un ticket automáticamente.
 
+### Control de UPS
+
+Se genera junto con el resto del ciclo para los clientes que tienen al menos un equipo de tipo UPS registrado en InfraDoc; los clientes sin UPS se omiten. El formulario muestra una fila por cada UPS del cliente, leída en vivo de InfraDoc, y se controla estado de batería, alarmas, carga conectada y comunicación. Las anomalías se manejan como desvíos, igual que en el resto de los controles.
+
 ---
 
 ## Panel Admin
@@ -196,6 +200,8 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 ### Técnicos
 
 El perfil de técnico se crea automáticamente al crear un usuario con rol **TECHNICIAN** o al cambiarle el rol a TECHNICIAN. No hace falta darlo de alta aparte.
+
+Si a un técnico se le cambia el rol, conserva su perfil técnico con sus clientes asignados y su historial; si vuelve a ser TECHNICIAN, retoma el mismo perfil. Un usuario con historial como técnico no se puede eliminar: desactivalo.
 
 ### Alertas de vencimiento (`/notifications`, accesible a todos los roles)
 

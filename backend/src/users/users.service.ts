@@ -10,7 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
 import { join } from 'path';
-import { Not, Repository } from 'typeorm';
+import { Not, QueryFailedError, Repository } from 'typeorm';
 import { generateRandomPassword } from '../common/utils/password.util';
 import { Technician } from '../technicians/technician.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -109,21 +109,18 @@ export class UsersService {
     await this.userRepository.update(id, dto);
     const updated: User = { ...user, ...dto };
 
-    if (dto.role !== undefined && dto.role !== user.role) {
-      if (dto.role === UserRole.TECHNICIAN && !user.technicianId) {
-        const technician = await this.technicianRepository.save(
-          this.technicianRepository.create(),
-        );
-        await this.userRepository.update(id, { technicianId: technician.id });
-        updated.technicianId = technician.id;
-      } else if (dto.role !== UserRole.TECHNICIAN && user.technicianId) {
-        await this.userRepository.update(
-          { technicianId: user.technicianId },
-          { technicianId: null },
-        );
-        await this.technicianRepository.delete(user.technicianId);
-        updated.technicianId = null;
-      }
+    // Al dejar de ser TECHNICIAN el perfil técnico se conserva vinculado: tiene
+    // historial (schedules, tareas, logs) y se reutiliza si el rol vuelve.
+    if (
+      dto.role === UserRole.TECHNICIAN &&
+      dto.role !== user.role &&
+      !user.technicianId
+    ) {
+      const technician = await this.technicianRepository.save(
+        this.technicianRepository.create(),
+      );
+      await this.userRepository.update(id, { technicianId: technician.id });
+      updated.technicianId = technician.id;
     }
 
     return this.toResponse(updated);
@@ -180,12 +177,24 @@ export class UsersService {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    if (user.technicianId) {
-      await this.userRepository.update(
-        { technicianId: user.technicianId },
-        { technicianId: null },
-      );
-      await this.technicianRepository.delete(user.technicianId);
+    const technicianId = user.technicianId;
+    try {
+      await this.userRepository.manager.transaction(async (em) => {
+        if (technicianId) {
+          await em.update(User, { technicianId }, { technicianId: null });
+          await em.delete(Technician, technicianId);
+        }
+        await em.delete(User, id);
+      });
+    } catch (err) {
+      // FK NO ACTION: el perfil técnico tiene historial (schedules, tareas, logs).
+      // La transacción ya revirtió todo; el usuario queda intacto.
+      if (err instanceof QueryFailedError && (err.driverError as { code?: string })?.code === '23503') {
+        throw new ConflictException(
+          'El usuario tiene historial como técnico: desactivalo en lugar de eliminarlo',
+        );
+      }
+      throw err;
     }
 
     if (user.avatarPath) {
@@ -194,8 +203,6 @@ export class UsersService {
         { force: true },
       );
     }
-
-    await this.userRepository.delete(id);
   }
 
   async getMe(userId: string): Promise<UserResponse> {
