@@ -44,6 +44,19 @@ describe('AuthService', () => {
     expect(service).toBeTruthy();
   });
 
+  describe('isDisplay', () => {
+    it('devuelve true cuando el usuario logueado tiene rol DISPLAY', () => {
+      localStorage.setItem('user', JSON.stringify({ ...MOCK_RESPONSE.user, role: 'DISPLAY' }));
+      expect(service.isDisplay()).toBeTrue();
+    });
+
+    it('devuelve false para otros roles o sin usuario', () => {
+      expect(service.isDisplay()).toBeFalse();
+      localStorage.setItem('user', JSON.stringify(MOCK_RESPONSE.user));
+      expect(service.isDisplay()).toBeFalse();
+    });
+  });
+
   describe('login', () => {
     it('should POST credentials and store token + user', () => {
       service.login('pepe@ondra.com.ar', '1234').subscribe(res => {

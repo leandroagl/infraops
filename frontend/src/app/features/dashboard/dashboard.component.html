@@ -11,7 +11,8 @@
       <div class="topbar__refresh" *ngIf="stats">
         <div class="refresh-dot" [class.refresh-dot--err]="error"></div>
         <ng-container *ngIf="!error">{{ getLastRefreshedLabel(stats.refreshedAt) }}</ng-container>
-        <ng-container *ngIf="error">reconectando…</ng-container>
+        <ng-container *ngIf="error && !sessionExpired">reconectando…</ng-container>
+        <ng-container *ngIf="sessionExpired">sesión expirada</ng-container>
       </div>
       <div class="topbar__sep"></div>
       <div>
@@ -33,6 +34,13 @@
         </svg>
       </button>
     </div>
+  </div>
+
+  <!-- Sesión expirada (modo pantalla): se mantienen los últimos datos debajo -->
+  <div class="session-expired" *ngIf="sessionExpired">
+    <span class="error-icon">⚠</span>
+    <span>Sesión expirada — los datos no se están actualizando.</span>
+    <button mat-flat-button color="primary" type="button" (click)="reLogin()">Iniciar sesión</button>
   </div>
 
   <!-- Error state (solo si nunca hubo datos) -->

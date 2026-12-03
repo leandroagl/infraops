@@ -120,6 +120,11 @@ describe('UsersComponent', () => {
     it('TL → badge--srv',             () => expect(component.roleBadgeClass('TL')).toBe('badge--srv'));
     it('COORDINATOR → badge--purple', () => expect(component.roleBadgeClass('COORDINATOR')).toBe('badge--purple'));
     it('TECHNICIAN → badge--neutral', () => expect(component.roleBadgeClass('TECHNICIAN')).toBe('badge--neutral'));
+    it('DISPLAY → badge--neutral',    () => expect(component.roleBadgeClass('DISPLAY')).toBe('badge--neutral'));
+  });
+
+  describe('roleLabel()', () => {
+    it('DISPLAY → Pantalla', () => expect(component.roleLabel('DISPLAY')).toBe('Pantalla'));
   });
 
   describe('toggleStatus()', () => {

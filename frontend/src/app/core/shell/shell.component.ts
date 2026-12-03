@@ -37,6 +37,8 @@ export class ShellComponent implements OnInit {
 
   currentUser: AuthUser | null;
   clientContext: ClientSidenavContext | null = null;
+  // Modo pantalla (tele): sin sidenav ni notificaciones, solo el dashboard
+  readonly isDisplay: boolean;
 
   constructor(
     private readonly router: Router,
@@ -45,6 +47,7 @@ export class ShellComponent implements OnInit {
     private readonly appNotifications: AppNotificationsService,
   ) {
     this.currentUser = this.auth.getCurrentUser();
+    this.isDisplay = this.auth.isDisplay();
   }
 
   ngOnInit(): void {
@@ -61,8 +64,10 @@ export class ShellComponent implements OnInit {
         setTimeout(() => this.sidenavContainer?.updateContentMargins());
       });
 
-    this.appNotifications.startPolling();
-    this.destroyRef.onDestroy(() => this.appNotifications.stopPolling());
+    if (!this.isDisplay) {
+      this.appNotifications.startPolling();
+      this.destroyRef.onDestroy(() => this.appNotifications.stopPolling());
+    }
   }
 
   isActive(route: string): boolean {
