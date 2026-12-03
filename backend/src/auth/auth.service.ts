@@ -4,10 +4,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { User } from '../users/user.entity';
+import { UserRole } from '../users/user-role.enum';
 import { JwtPayload } from './auth.types';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
+
+const DISPLAY_TOKEN_TTL = '365d';
 
 @Injectable()
 export class AuthService {
@@ -38,8 +41,14 @@ export class AuthService {
       mustChangePassword: user.mustChangePassword,
     };
 
+    // Las pantallas (tele) no deben desloguearse a diario; se revocan desactivando el usuario
+    const accessToken =
+      user.role === UserRole.DISPLAY
+        ? this.jwtService.sign(payload, { expiresIn: DISPLAY_TOKEN_TTL })
+        : this.jwtService.sign(payload);
+
     return {
-      accessToken: this.jwtService.sign(payload),
+      accessToken,
       mustChangePassword: user.mustChangePassword,
       user: {
         id: user.id,

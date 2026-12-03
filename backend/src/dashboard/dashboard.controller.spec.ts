@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { DISPLAY_ALLOWED_KEY } from '../auth/decorators/display-allowed.decorator';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 import { DashboardStatsDto } from './dto/dashboard-stats.dto';
@@ -27,6 +28,12 @@ describe('DashboardController', () => {
     }).compile();
 
     controller = module.get(DashboardController);
+  });
+
+  it('GET /dashboard/stats está habilitado para el rol DISPLAY', () => {
+    expect(
+      Reflect.getMetadata(DISPLAY_ALLOWED_KEY, DashboardController.prototype.getStats),
+    ).toBe(true);
   });
 
   it('GET /dashboard/stats delegates to DashboardService.getStats and returns DashboardStatsDto', async () => {

@@ -1,4 +1,5 @@
-export type UserRole = 'ADMIN' | 'TL' | 'TECHNICIAN' | 'COORDINATOR';
+// DISPLAY: cuenta de pantalla (tele), solo ve el dashboard
+export type UserRole = 'ADMIN' | 'TL' | 'TECHNICIAN' | 'COORDINATOR' | 'DISPLAY';
 
 export interface AuthUser {
   id: string;

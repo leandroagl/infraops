@@ -9,6 +9,7 @@ import {
 import { AuthService } from './auth.service';
 import type { JwtPayload } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { DisplayAllowed } from './decorators/display-allowed.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
@@ -24,6 +25,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @DisplayAllowed()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('logout')
   async logout(@CurrentUser() user: JwtPayload): Promise<void> {
@@ -31,6 +33,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @DisplayAllowed()
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('change-password')
   async changePassword(

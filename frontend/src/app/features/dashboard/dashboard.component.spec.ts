@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -31,15 +33,20 @@ describe('DashboardComponent', () => {
   let fixture: ComponentFixture<DashboardComponent>;
   let component: DashboardComponent;
   let svc: jasmine.SpyObj<DashboardService>;
+  let auth: jasmine.SpyObj<AuthService>;
 
   beforeEach(async () => {
     svc = jasmine.createSpyObj('DashboardService', ['getStats']);
     svc.getStats.and.returnValue(of(mockStats));
+    auth = jasmine.createSpyObj('AuthService', ['logout']);
 
     await TestBed.configureTestingModule({
       declarations: [DashboardComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatTooltipModule],
-      providers: [{ provide: DashboardService, useValue: svc }],
+      providers: [
+        { provide: DashboardService, useValue: svc },
+        { provide: AuthService, useValue: auth },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardComponent);
@@ -71,6 +78,50 @@ describe('DashboardComponent', () => {
     expect(component.error).toBeTrue();
     expect(component.stats).toEqual(mockStats);
   }));
+
+  describe('sesión expirada (401)', () => {
+    const unauthorized = new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' });
+
+    it('marca sessionExpired ante un 401 y mantiene los últimos datos', fakeAsync(() => {
+      svc.getStats.and.returnValue(throwError(() => unauthorized));
+      component.loadStats();
+      tick();
+      expect(component.sessionExpired).toBeTrue();
+      expect(component.stats).toEqual(mockStats);
+    }));
+
+    it('no marca sessionExpired ante errores de red o del backend', fakeAsync(() => {
+      svc.getStats.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+      component.loadStats();
+      tick();
+      expect(component.sessionExpired).toBeFalse();
+      expect(component.error).toBeTrue();
+    }));
+
+    it('muestra el aviso de sesión expirada en pantalla', fakeAsync(() => {
+      svc.getStats.and.returnValue(throwError(() => unauthorized));
+      component.loadStats();
+      tick();
+      fixture.detectChanges();
+      const banner: HTMLElement | null = fixture.nativeElement.querySelector('.session-expired');
+      expect(banner?.textContent).toContain('Sesión expirada');
+    }));
+
+    it('reLogin() cierra la sesión para volver al login', () => {
+      component.reLogin();
+      expect(auth.logout).toHaveBeenCalled();
+    });
+
+    it('un refresh exitoso posterior limpia sessionExpired', fakeAsync(() => {
+      svc.getStats.and.returnValue(throwError(() => unauthorized));
+      component.loadStats();
+      tick();
+      svc.getStats.and.returnValue(of(mockStats));
+      component.loadStats();
+      tick();
+      expect(component.sessionExpired).toBeFalse();
+    }));
+  });
 
   it('updateClock produce formato HH:MM:SS', () => {
     component.updateClock();

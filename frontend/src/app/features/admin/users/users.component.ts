@@ -68,6 +68,7 @@ export class UsersComponent implements OnInit {
       TL:          'badge--srv',
       COORDINATOR: 'badge--purple',
       TECHNICIAN:  'badge--neutral',
+      DISPLAY:     'badge--neutral',
     };
     return map[role];
   }
@@ -78,6 +79,7 @@ export class UsersComponent implements OnInit {
       TL:          'Team Lead',
       COORDINATOR: 'Coordinador',
       TECHNICIAN:  'Técnico',
+      DISPLAY:     'Pantalla',
     };
     return labels[role];
   }

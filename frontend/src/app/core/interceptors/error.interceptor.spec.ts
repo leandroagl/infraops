@@ -40,6 +40,17 @@ describe('ErrorInterceptor', () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
   });
 
+  it('no llama a auth.logout() ante un 401 si el usuario es DISPLAY (pantalla)', () => {
+    spyOn(authService, 'logout');
+    spyOn(authService, 'isDisplay').and.returnValue(true);
+
+    http.get('/test').subscribe({ error: () => {} });
+    const req = httpMock.expectOne('/test');
+    req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
   it('should not call auth.logout() on other error statuses', () => {
     spyOn(authService, 'logout');
 
