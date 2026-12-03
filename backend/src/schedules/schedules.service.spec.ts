@@ -20,6 +20,7 @@ const V1_TYPES_FULLY_TAGGED = [
   TaskType.VEEAM_BACKUP,
   TaskType.ROUTER_MAINTENANCE,
   TaskType.AV_CONTROL,
+  TaskType.UPS_CONTROL,
 ].map(taskType => ({ taskType, odooTagIds: [1] }));
 
 describe('SchedulesService', () => {
@@ -206,6 +207,7 @@ describe('SchedulesService', () => {
         { taskType: TaskType.VEEAM_BACKUP,               odooTagIds: [1] },
         { taskType: TaskType.ROUTER_MAINTENANCE,         odooTagIds: [] },
         { taskType: TaskType.AV_CONTROL,                 odooTagIds: [1] },
+        { taskType: TaskType.UPS_CONTROL,                odooTagIds: [1] },
       ]);
 
       const result = await service.getMonthlyPreview(2026, 8);
@@ -321,7 +323,67 @@ describe('SchedulesService', () => {
       await jest.runAllTimersAsync();
       const result = await promise;
 
-      expect(result.tasksCreated).toBe(5);
+      expect(result.tasksCreated).toBe(6);
+      expect(result.tasksSkipped).toBe(1);
+      expect(result.errors).toEqual([]);
+      jest.useRealTimers();
+    });
+
+    it('genera también la tarea UPS_CONTROL del cliente', async () => {
+      jest.useFakeTimers();
+      const rules: Partial<ClientSchedule>[] = [
+        {
+          clientId: 'c-1',
+          scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN,
+          technicianId: 't-1',
+          isActive: true,
+          client: { name: 'A' } as Client,
+          technician: {} as Technician,
+        },
+      ];
+      scheduleRepo.find.mockResolvedValue(rules);
+      taskRepo.findOne.mockResolvedValue(null);
+      tasksService.create.mockResolvedValue({ id: 'task-1' });
+
+      const promise = service.generateMonth(2026, 8);
+      await jest.runAllTimersAsync();
+      await promise;
+
+      expect(tasksService.create).toHaveBeenCalledWith({
+        clientId: 'c-1',
+        technicianId: 't-1',
+        type: TaskType.UPS_CONTROL,
+        scheduledDate: '2026-08-01',
+      });
+      jest.useRealTimers();
+    });
+
+    it('omite en silencio UPS_CONTROL si el cliente no tiene UPS', async () => {
+      jest.useFakeTimers();
+      const rules: Partial<ClientSchedule>[] = [
+        {
+          clientId: 'c-1',
+          scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN,
+          technicianId: 't-1',
+          isActive: true,
+          client: { name: 'A' } as Client,
+          technician: {} as Technician,
+        },
+      ];
+      scheduleRepo.find.mockResolvedValue(rules);
+      taskRepo.findOne.mockResolvedValue(null);
+      tasksService.create.mockImplementation(async ({ type }: { type: TaskType }) => {
+        if (type === TaskType.UPS_CONTROL) {
+          throw new BadRequestException('El cliente no tiene equipos UPS registrados en InfraDoc');
+        }
+        return { id: 'task-1' };
+      });
+
+      const promise = service.generateMonth(2026, 8);
+      await jest.runAllTimersAsync();
+      const result = await promise;
+
+      expect(result.tasksCreated).toBe(6);
       expect(result.tasksSkipped).toBe(1);
       expect(result.errors).toEqual([]);
       jest.useRealTimers();
@@ -344,7 +406,7 @@ describe('SchedulesService', () => {
 
       const result = await service.generateMonth(2026, 8);
       expect(tasksService.create).not.toHaveBeenCalled();
-      expect(result.tasksSkipped).toBe(6); // V1_TASK_TYPES.length
+      expect(result.tasksSkipped).toBe(7); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
     });
 
@@ -363,7 +425,7 @@ describe('SchedulesService', () => {
 
       const result = await service.generateMonth(2026, 8);
       expect(tasksService.create).not.toHaveBeenCalled();
-      expect(result.tasksSkipped).toBe(6); // V1_TASK_TYPES.length
+      expect(result.tasksSkipped).toBe(7); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
     });
   });
