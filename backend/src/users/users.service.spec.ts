@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import * as fileType from 'file-type';
+import { QueryFailedError } from 'typeorm';
 import * as passwordUtil from '../common/utils/password.util';
 import { Technician } from '../technicians/technician.entity';
 import { User } from './user.entity';
@@ -268,7 +269,9 @@ describe('UsersService', () => {
       expect(result.technicianId).toBe('tech-new');
     });
 
-    it('auto-elimina perfil técnico si el rol cambia desde TECHNICIAN', async () => {
+    // El perfil técnico tiene historial (schedules, tareas, logs) con FK NO ACTION:
+    // borrarlo fallaba a mitad de camino y dejaba al técnico huérfano de su usuario.
+    it('conserva el perfil técnico y su vínculo si el rol cambia desde TECHNICIAN', async () => {
       const techUser = { ...mockUser, role: UserRole.TECHNICIAN, technicianId: 'tech-1' };
       userRepository.findOne.mockResolvedValueOnce(techUser);
       userRepository.findOne.mockResolvedValueOnce(null);
@@ -276,9 +279,22 @@ describe('UsersService', () => {
 
       const result = await service.update('user-1', 'admin-id', { role: UserRole.TL });
 
-      expect(techRepo.delete).toHaveBeenCalledWith('tech-1');
-      expect(userRepository.update).toHaveBeenCalledWith({ technicianId: 'tech-1' }, { technicianId: null });
-      expect(result.technicianId).toBeNull();
+      expect(techRepo.delete).not.toHaveBeenCalled();
+      expect(userRepository.update).toHaveBeenCalledTimes(1);
+      expect(userRepository.update).toHaveBeenCalledWith('user-1', { role: UserRole.TL });
+      expect(result.technicianId).toBe('tech-1');
+    });
+
+    it('reutiliza el perfil técnico existente si el rol vuelve a TECHNICIAN', async () => {
+      const exTech = { ...mockUser, role: UserRole.TL, technicianId: 'tech-1' };
+      userRepository.findOne.mockResolvedValueOnce(exTech);
+      userRepository.findOne.mockResolvedValueOnce(null);
+      userRepository.update.mockResolvedValue({ affected: 1 });
+
+      const result = await service.update('user-1', 'admin-id', { role: UserRole.TECHNICIAN });
+
+      expect(techRepo.save).not.toHaveBeenCalled();
+      expect(result.technicianId).toBe('tech-1');
     });
 
     it('no modifica perfil técnico si el rol no cambia a o desde TECHNICIAN', async () => {
@@ -355,13 +371,30 @@ describe('UsersService', () => {
   });
 
   describe('remove', () => {
+    let em: { update: jest.Mock; delete: jest.Mock };
+
+    beforeEach(() => {
+      em = {
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
+        delete: jest.fn().mockResolvedValue({ affected: 1 }),
+      };
+      (repo as any).manager = {
+        transaction: jest.fn((cb: (m: typeof em) => Promise<unknown>) => cb(em)),
+      };
+    });
+
+    const fkViolation = () =>
+      new QueryFailedError('DELETE FROM "technicians"', [], Object.assign(
+        new Error('violates foreign key constraint'),
+        { code: '23503' },
+      ));
+
     it('elimina el usuario', async () => {
       userRepository.findOne.mockResolvedValue(mockUser);
-      userRepository.delete.mockResolvedValue({ affected: 1 });
 
       await service.remove('user-1', 'admin-id');
 
-      expect(userRepository.delete).toHaveBeenCalledWith('user-1');
+      expect(em.delete).toHaveBeenCalledWith(User, 'user-1');
     });
 
     it('elimina el avatar del usuario si tiene uno', async () => {
@@ -369,7 +402,6 @@ describe('UsersService', () => {
         ...mockUser,
         avatarPath: 'uuid.jpg',
       });
-      userRepository.delete.mockResolvedValue({ affected: 1 });
       const rmSpy = jest
         .spyOn(require('fs/promises'), 'rm')
         .mockResolvedValue(undefined);
@@ -397,18 +429,41 @@ describe('UsersService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('auto-elimina el perfil técnico si el usuario es técnico antes de eliminarlo', async () => {
+    it('elimina el perfil técnico sin historial junto con el usuario, en una transacción', async () => {
       userRepository.findOne.mockResolvedValue({
         ...mockUser,
         technicianId: 'tech-1',
       });
-      userRepository.delete.mockResolvedValue({ affected: 1 });
 
       await service.remove('user-1', 'admin-id');
 
-      expect(userRepository.update).toHaveBeenCalledWith({ technicianId: 'tech-1' }, { technicianId: null });
-      expect(techRepo.delete).toHaveBeenCalledWith('tech-1');
-      expect(userRepository.delete).toHaveBeenCalledWith('user-1');
+      expect(em.update).toHaveBeenCalledWith(User, { technicianId: 'tech-1' }, { technicianId: null });
+      expect(em.delete).toHaveBeenCalledWith(Technician, 'tech-1');
+      expect(em.delete).toHaveBeenCalledWith(User, 'user-1');
+      expect(userRepository.update).not.toHaveBeenCalled();
+      expect(techRepo.delete).not.toHaveBeenCalled();
+    });
+
+    it('lanza ConflictException si el técnico tiene historial (FK) y no borra el avatar', async () => {
+      userRepository.findOne.mockResolvedValue({
+        ...mockUser,
+        technicianId: 'tech-1',
+        avatarPath: 'uuid.jpg',
+      });
+      em.delete.mockRejectedValueOnce(fkViolation());
+      const rmSpy = jest
+        .spyOn(require('fs/promises'), 'rm')
+        .mockResolvedValue(undefined);
+
+      await expect(service.remove('user-1', 'admin-id')).rejects.toThrow(ConflictException);
+      expect(rmSpy).not.toHaveBeenCalled();
+    });
+
+    it('propaga otros errores de base sin convertirlos', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      em.delete.mockRejectedValueOnce(new Error('connection lost'));
+
+      await expect(service.remove('user-1', 'admin-id')).rejects.toThrow('connection lost');
     });
   });
 
