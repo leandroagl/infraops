@@ -197,6 +197,8 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 
 El perfil de técnico se crea automáticamente al crear un usuario con rol **TECHNICIAN** o al cambiarle el rol a TECHNICIAN. No hace falta darlo de alta aparte.
 
+Si a un técnico se le cambia el rol, conserva su perfil técnico con sus clientes asignados y su historial; si vuelve a ser TECHNICIAN, retoma el mismo perfil. Un usuario con historial como técnico no se puede eliminar: desactivalo.
+
 ### Alertas de vencimiento (`/notifications`, accesible a todos los roles)
 
 Lista de todos los ítems con fecha de vencimiento próxima o ya vencida en toda la cartera de clientes. Se lee en vivo desde InfraDoc en cada visita, no se cachea nada.
