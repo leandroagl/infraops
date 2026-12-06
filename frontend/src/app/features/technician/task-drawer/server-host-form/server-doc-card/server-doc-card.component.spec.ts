@@ -148,4 +148,12 @@ describe('ServerDocCardComponent', () => {
     expect(text()).toContain('No se pudo leer InfraDoc');
     expect(component.entry).toBeNull();
   });
+
+  it('sin ficha todavía (cargando): no muestra "doc completa" ni el chip', () => {
+    render({ doc: null, hostName: 'host1.kemini' });
+
+    expect(text()).toContain('Cargando ficha InfraDoc');
+    expect(text()).not.toContain('doc completa');
+    expect(q('.fi--ok')).toBeNull();
+  });
 });

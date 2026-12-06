@@ -4,7 +4,7 @@
     <ng-container *ngFor="let host of infrastructure.esxiHosts">
 
       <!-- Ficha InfraDoc: en vivo, o lo guardado si la tarea está cerrada -->
-      <ng-container *ngIf="readOnly ? savedDocCheck.has(host.assetId) : true">
+      <ng-container *ngIf="showDocCard(host.assetId)">
         <div class="shf-section-lbl">Ficha InfraDoc</div>
         <app-server-doc-card
           [doc]="serverDocs.get(host.assetId) ?? null"

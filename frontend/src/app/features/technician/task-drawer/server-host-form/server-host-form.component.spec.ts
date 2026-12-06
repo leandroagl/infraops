@@ -515,4 +515,31 @@ describe('ServerHostFormComponent', () => {
       expect(component.savedDocCheck.get(1)?.missing).toEqual(['cpu']);
     });
   });
+
+  describe('showDocCard', () => {
+    it('muestra la card mientras carga la ficha', () => {
+      mockInfradoc.getServerDoc.and.returnValue(new Subject<ServerDoc[]>());
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+
+    it('oculta la card si la ficha cargó y el host no tiene datos (ej. cliente interno)', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([]));
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(false);
+    });
+
+    it('muestra la card con error de carga', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+
+    it('solo lectura: solo si hay docCheck guardado para el host', () => {
+      component.readOnly = true;
+      expect(component.showDocCard(1)).toBe(false);
+      component.savedDocCheck.set(1, { hostId: 1, hostName: 'esxi01', missing: [], warnings: [], checkedAt: 'x' });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+  });
 });

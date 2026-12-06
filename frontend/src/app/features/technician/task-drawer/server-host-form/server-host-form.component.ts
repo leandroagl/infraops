@@ -55,6 +55,7 @@ export class ServerHostFormComponent implements OnChanges {
   // Ficha InfraDoc (en vivo) y lo guardado en el log (solo lectura)
   serverDocs      = new Map<number, ServerDoc>();
   docLoadError    = false;
+  docLoading      = false;
   docProbes       = new Map<number, AccessProbe[]>();
   probingHosts    = new Set<number>();
   savedDocCheck   = new Map<number, DocCheckEntry>();
@@ -137,12 +138,20 @@ export class ServerHostFormComponent implements OnChanges {
   private loadServerDoc(): void {
     this.docLoadedForTask = this.task.id;
     this.docLoadError = false;
+    this.docLoading = true;
     this.infradocService.getServerDoc(this.task.clientId).subscribe({
       next: (docs) => {
         this.serverDocs = new Map(docs.map(d => [d.assetId, d]));
+        this.docLoading = false;
       },
-      error: () => { this.docLoadError = true; },
+      error: () => { this.docLoadError = true; this.docLoading = false; },
     });
+  }
+
+  /** Card visible: cargando, con error o con ficha (en vivo); solo con docCheck guardado (lectura). */
+  showDocCard(assetId: number): boolean {
+    if (this.readOnly) return this.savedDocCheck.has(assetId);
+    return this.docLoading || this.docLoadError || this.serverDocs.has(assetId);
   }
 
   onProbe(assetId: number): void {

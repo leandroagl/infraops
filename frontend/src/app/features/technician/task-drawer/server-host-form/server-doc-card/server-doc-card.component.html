@@ -1,4 +1,4 @@
-<div class="fi" [class.fi--ok]="!loadError && gapCount === 0" [class.fi--err]="loadError">
+<div class="fi" [class.fi--ok]="!loadError && !isLoading && gapCount === 0" [class.fi--err]="loadError || isLoading">
 
   <div class="fi-hdr">
     <div class="fi-dot"></div>
@@ -11,10 +11,11 @@
       </span>
       <span class="fi-sub" *ngIf="isSavedView">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
       <span class="fi-sub" *ngIf="loadError">No se pudo leer InfraDoc</span>
+      <span class="fi-sub" *ngIf="isLoading">Cargando ficha InfraDoc…</span>
     </div>
     <span class="badge badge--win" *ngIf="doc?.kind === 'hyperv'">Hyper-V</span>
     <span class="badge badge--neutral" *ngIf="isSavedView">Solo lectura</span>
-    <ng-container *ngIf="!loadError">
+    <ng-container *ngIf="!loadError && !isLoading">
       <span class="badge badge--warn" *ngIf="gapCount > 0">doc incompleta · {{ gapCount }}</span>
       <span class="badge badge--ok" *ngIf="gapCount === 0">doc completa</span>
       <button mat-icon-button type="button" class="fi-toggle" (click)="toggle()"

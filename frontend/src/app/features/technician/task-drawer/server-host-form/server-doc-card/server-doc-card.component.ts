@@ -58,6 +58,11 @@ export class ServerDocCardComponent implements OnChanges {
     }
   }
 
+  /** En vivo, todavía sin ficha ni error: no se puede afirmar nada sobre la documentación. */
+  get isLoading(): boolean {
+    return !this.isSavedView && !this.loadError && !this.doc;
+  }
+
   get isSavedView(): boolean {
     return this.readOnly && !!this.saved;
   }
