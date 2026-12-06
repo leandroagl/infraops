@@ -1,15 +1,23 @@
 import { Component, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { catchError, forkJoin, of } from 'rxjs';
 import { DeviationRulesService } from '../../../core/services/deviation-rules.service';
+import { ClientsService } from '../../../core/services/clients.service';
 import { HelpdeskTagDto, IntegrationConfigService } from '../../../core/services/integration-config.service';
 import {
   DeviationCatalogGroup,
   DeviationCatalogSignal,
+  DeviationOverrideView,
   UpsertDeviationRulePayload,
 } from '../../../core/models/deviation-rule.models';
+import { Client } from '../../../core/models/client.models';
 import { TaskType } from '../../../core/models/task.models';
 import { typeLabel } from '../../../shared/utils/task-labels';
+import {
+  DeviationTextsDialogComponent,
+  DeviationTextsDialogData,
+} from './deviation-texts-dialog/deviation-texts-dialog.component';
 
 const TYPE_COLORS: Partial<Record<TaskType, string>> = {
   QNAP_MAINTENANCE: 'var(--nas)',
@@ -27,6 +35,8 @@ const TYPE_COLORS: Partial<Record<TaskType, string>> = {
 export class DeviationRulesComponent implements OnInit {
   groups: DeviationCatalogGroup[] = [];
   tags: HelpdeskTagDto[] = [];
+  clients: Client[] = [];
+  private expanded = new Set<string>();
   supportTeamName: string | null = null;
   loading = true;
   saved = false;
@@ -34,6 +44,8 @@ export class DeviationRulesComponent implements OnInit {
   constructor(
     private rulesSvc: DeviationRulesService,
     private integrationSvc: IntegrationConfigService,
+    private clientsSvc: ClientsService,
+    private dialog: MatDialog,
     private snackBar: MatSnackBar,
   ) {}
 
@@ -43,10 +55,12 @@ export class DeviationRulesComponent implements OnInit {
       odoo: this.integrationSvc.getOdoo().pipe(catchError(() => of(null))),
       teams: this.integrationSvc.getHelpdeskTeams().pipe(catchError(() => of([]))),
       tags: this.integrationSvc.getHelpdeskTags().pipe(catchError(() => of([]))),
+      clients: this.clientsSvc.getAll().pipe(catchError(() => of([] as Client[]))),
     }).subscribe({
-      next: ({ catalog, odoo, teams, tags }) => {
+      next: ({ catalog, odoo, teams, tags, clients }) => {
         this.groups = catalog;
         this.tags = tags;
+        this.clients = [...clients].sort((a, b) => a.name.localeCompare(b.name));
         const teamId = odoo?.supportHelpdeskTeamId ?? null;
         this.supportTeamName = teamId ? (teams.find(t => t.id === teamId)?.name ?? `#${teamId}`) : null;
         this.loading = false;
@@ -103,6 +117,34 @@ export class DeviationRulesComponent implements OnInit {
         this.showError(err?.error?.message ?? 'No se pudieron guardar los tags.');
       },
     });
+  }
+
+  isExpanded(group: DeviationCatalogGroup, s: DeviationCatalogSignal): boolean {
+    return this.expanded.has(`${group.taskType}:${s.key}`);
+  }
+
+  toggleOverrides(group: DeviationCatalogGroup, s: DeviationCatalogSignal): void {
+    const id = `${group.taskType}:${s.key}`;
+    if (this.expanded.has(id)) this.expanded.delete(id);
+    else this.expanded.add(id);
+  }
+
+  onOverridesChange(group: DeviationCatalogGroup, s: DeviationCatalogSignal, overrides: DeviationOverrideView[]): void {
+    const current = this.groups.find(g => g.taskType === group.taskType)?.signals.find(x => x.key === s.key) ?? s;
+    this.replaceSignal(group.taskType, { ...current, overrides });
+    this.saved = true;
+  }
+
+  openTexts(group: DeviationCatalogGroup, s: DeviationCatalogSignal): void {
+    const data: DeviationTextsDialogData = { taskType: group.taskType, signal: s, groupLabel: this.typeLabel(group.taskType) };
+    this.dialog
+      .open(DeviationTextsDialogComponent, { data, width: '620px' })
+      .afterClosed()
+      .subscribe((updated: DeviationCatalogSignal | undefined) => {
+        if (!updated) return;
+        this.replaceSignal(group.taskType, updated);
+        this.saved = true;
+      });
   }
 
   /** Reemplazo inmutable de una señal dentro de su grupo. */

@@ -1,0 +1,23 @@
+<h2 mat-dialog-title>{{ signalText }}</h2>
+
+<mat-dialog-content [formGroup]="form">
+  <p class="dt-sub">{{ data.groupLabel }} · textos del ticket en Odoo</p>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Título del ticket</mat-label>
+    <input matInput formControlName="ticketTitle" [placeholder]="data.signal.defaultTicketTitle" />
+    <mat-hint>Vacío = predeterminado. Variables: {{ '{cliente}' }} {{ '{tipo}' }} {{ '{señal}' }} {{ '{valor}' }} {{ '{umbral}' }}</mat-hint>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dt-gap">
+    <mat-label>Descripción del ticket</mat-label>
+    <textarea matInput formControlName="ticketDescription" rows="6" [placeholder]="data.signal.defaultTicketDescription"></textarea>
+    <mat-hint>Texto plano: línea en blanco separa párrafos y "- " arma listas. Vacío = predeterminada. Al final se agrega la señal, el valor y el umbral.</mat-hint>
+  </mat-form-field>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="restoreDefaults()" [disabled]="saving">Restaurar predeterminados</button>
+  <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving">Guardar</button>
+</mat-dialog-actions>

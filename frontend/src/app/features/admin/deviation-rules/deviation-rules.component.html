@@ -65,7 +65,28 @@
 
         <div class="dr-meta">
           <span *ngIf="hasCustomText(s)" class="dr-badge dr-badge--custom">texto propio</span>
+          <button
+            mat-button
+            class="dr-exc-btn"
+            [class.dr-exc-btn--has]="s.overrides.length > 0"
+            (click)="toggleOverrides(g, s)"
+          >
+            {{ s.overrides.length === 0 ? 'Excepciones' : s.overrides.length === 1 ? '1 excepción' : s.overrides.length + ' excepciones' }}
+          </button>
         </div>
+
+        <button mat-icon-button (click)="openTexts(g, s)" [attr.aria-label]="'Textos del ticket de ' + s.label">
+          <mat-icon>edit</mat-icon>
+        </button>
+
+        <app-deviation-overrides-panel
+          *ngIf="isExpanded(g, s)"
+          class="dr-overrides"
+          [taskType]="g.taskType"
+          [signal]="s"
+          [clients]="clients"
+          (overridesChange)="onOverridesChange(g, s, $event)"
+        ></app-deviation-overrides-panel>
       </div>
     </section>
   </ng-container>

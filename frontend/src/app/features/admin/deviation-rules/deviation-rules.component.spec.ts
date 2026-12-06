@@ -59,6 +59,7 @@ describe('DeviationRulesComponent', () => {
   let svc: jasmine.SpyObj<DeviationRulesService>;
   let integration: jasmine.SpyObj<IntegrationConfigService>;
   let snackBar: MatSnackBar;
+  let dialog: jasmine.SpyObj<MatDialog>;
 
   async function setup(supportTeamId: number | null = 2): Promise<void> {
     svc = jasmine.createSpyObj('DeviationRulesService', ['getCatalog', 'upsertRule', 'updateTypeTags']);
@@ -67,6 +68,7 @@ describe('DeviationRulesComponent', () => {
     integration.getOdoo.and.returnValue(of({ supportHelpdeskTeamId: supportTeamId } as any));
     integration.getHelpdeskTeams.and.returnValue(of([{ id: 2, name: 'Soporte' }]));
     integration.getHelpdeskTags.and.returnValue(of([{ id: 16, name: 'QNAP' }]));
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
     const clients = jasmine.createSpyObj('ClientsService', ['getAll']);
     clients.getAll.and.returnValue(of([]));
 
@@ -80,7 +82,7 @@ describe('DeviationRulesComponent', () => {
         { provide: DeviationRulesService, useValue: svc },
         { provide: IntegrationConfigService, useValue: integration },
         { provide: ClientsService, useValue: clients },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: dialog },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -189,5 +191,41 @@ describe('DeviationRulesComponent', () => {
     component.saveTags(component.groups[0], [99]);
     expect(component.groups[0].tagIds).toEqual([16]);
     expect(snackBar.open).toHaveBeenCalled();
+  });
+
+  it('openTexts abre el dialog y reemplaza la señal al cerrar con cambios', async () => {
+    await setup();
+    const g = component.groups[0];
+    const updated = signal({ ticketTitle: 'Nuevo' });
+    dialog.open.and.returnValue({ afterClosed: () => of(updated) } as any);
+    component.openTexts(g, g.signals[1]);
+    expect(dialog.open).toHaveBeenCalled();
+    expect(component.groups[0].signals[1].ticketTitle).toBe('Nuevo');
+  });
+
+  it('openTexts cancelado no cambia nada', async () => {
+    await setup();
+    const g = component.groups[0];
+    const before = component.groups;
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as any);
+    component.openTexts(g, g.signals[1]);
+    expect(component.groups).toBe(before);
+  });
+
+  it('onOverridesChange reemplaza las excepciones de la señal', async () => {
+    await setup();
+    const g = component.groups[0];
+    const list = [{ id: 'ov-1', clientId: 'c1', clientName: 'ACME', enabled: false, thresholdNumber: null }];
+    component.onOverridesChange(g, g.signals[1], list);
+    expect(component.groups[0].signals[1].overrides).toEqual(list);
+  });
+
+  it('toggleOverrides expande y colapsa el panel de una señal', async () => {
+    await setup();
+    const g = component.groups[0];
+    component.toggleOverrides(g, g.signals[1]);
+    expect(component.isExpanded(g, g.signals[1])).toBe(true);
+    component.toggleOverrides(g, g.signals[1]);
+    expect(component.isExpanded(g, g.signals[1])).toBe(false);
   });
 });

@@ -85,7 +85,7 @@ svg {
 
 .dr-row {
   display: grid;
-  grid-template-columns: 48px 1fr auto auto;
+  grid-template-columns: 48px 1fr auto 40px;
   align-items: center;
   gap: 10px;
   padding: 8px 16px;
@@ -127,3 +127,16 @@ svg {
 }
 
 .dr-badge--custom { background: var(--accent-bg); color: var(--accent); }
+
+.dr-exc-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--tx-lo);
+}
+
+.dr-exc-btn--has { color: var(--warn); }
+
+.dr-overrides {
+  grid-column: 2 / -1;
+  margin: 4px 0 6px;
+}
