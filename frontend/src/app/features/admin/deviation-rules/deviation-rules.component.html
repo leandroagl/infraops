@@ -1,71 +1,74 @@
-<div class="dr-card">
-  <div class="dr-card-header">
+<div class="dr-page">
+  <div class="dr-header">
     <div>
-      <h2 class="dr-card-title">Reglas de desvío</h2>
-      <p class="dr-card-subtitle">Umbrales que disparan un ticket sugerido cuando un control detecta un desvío</p>
+      <h2 class="dr-title">Reglas de desvío</h2>
+      <p class="dr-subtitle">Cuando un control cumple la condición, el drawer sugiere crear un ticket en Odoo</p>
     </div>
-    <button mat-stroked-button (click)="openCreate()">
-      <mat-icon>add</mat-icon>
-      Nueva regla
-    </button>
+    <span *ngIf="saved" class="dr-saved">
+      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+      Cambios guardados
+    </span>
   </div>
 
-  <mat-table [dataSource]="rules" class="deviation-rules-table">
+  <ng-container *ngIf="!loading">
+    <div *ngIf="supportTeamName; else noTeam" class="dr-route">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
+      <span>Los tickets de desvío se abren en el equipo <b>{{ supportTeamName }}</b></span>
+      <a routerLink="/admin/integraciones">Cambiar en Integraciones →</a>
+    </div>
+    <ng-template #noTeam>
+      <div class="dr-route dr-route--warn">
+        <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+        <span>Configurá el equipo de Soporte en Integraciones</span>
+        <a routerLink="/admin/integraciones">Ir a Integraciones →</a>
+      </div>
+    </ng-template>
 
-    <ng-container matColumnDef="taskType">
-      <mat-header-cell *matHeaderCellDef>Tipo de tarea</mat-header-cell>
-      <mat-cell *matCellDef="let row">{{ taskTypeLabel(row.taskType) }}</mat-cell>
-    </ng-container>
+    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group">
+      <div class="dr-group-hd">
+        <span class="dr-dot" [style.background]="typeColor(g.taskType)"></span>
+        <span class="dr-group-title">{{ typeLabel(g.taskType) }}</span>
+        <span class="dr-group-count">{{ activeCount(g) }} de {{ g.signals.length }} activas</span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-tags-field">
+          <mat-label>Tags</mat-label>
+          <mat-select multiple [value]="g.tagIds" (selectionChange)="saveTags(g, $event.value)">
+            <mat-option *ngFor="let t of tags" [value]="t.id">{{ t.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
 
-    <ng-container matColumnDef="signal">
-      <mat-header-cell *matHeaderCellDef>Señal</mat-header-cell>
-      <mat-cell *matCellDef="let row">{{ signalLabel(row) }}</mat-cell>
-    </ng-container>
+      <div *ngFor="let s of g.signals; trackBy: trackSignal" class="dr-row" [class.dr-row--off]="!s.enabled">
+        <mat-slide-toggle
+          [checked]="s.enabled"
+          (change)="toggleSignal(g, s, $event.checked)"
+          [attr.aria-label]="s.label"
+        ></mat-slide-toggle>
 
-    <ng-container matColumnDef="operator">
-      <mat-header-cell *matHeaderCellDef>Operador</mat-header-cell>
-      <mat-cell *matCellDef="let row">{{ operatorLabel(row.operator) }}</mat-cell>
-    </ng-container>
+        <div class="dr-phrase">
+          <ng-container *ngIf="s.valueType === 'number' && s.phrase; else boolLabel">
+            <span>{{ s.phrase.before }}</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-threshold-field">
+              <input
+                matInput
+                type="number"
+                #thr
+                [value]="s.thresholdNumber"
+                (change)="onThresholdChange(g, s, thr)"
+                (keydown.enter)="thr.blur()"
+                [attr.aria-label]="'Umbral ' + s.label"
+              />
+            </mat-form-field>
+            <span class="dr-unit">{{ s.phrase.after }}</span>
+          </ng-container>
+          <ng-template #boolLabel><span>{{ s.label }}</span></ng-template>
+        </div>
 
-    <ng-container matColumnDef="threshold">
-      <mat-header-cell *matHeaderCellDef>Umbral</mat-header-cell>
-      <mat-cell *matCellDef="let row">{{ thresholdDisplay(row) }}</mat-cell>
-    </ng-container>
+        <div class="dr-meta">
+          <span *ngIf="hasCustomText(s)" class="dr-badge dr-badge--custom">texto propio</span>
+        </div>
+      </div>
+    </section>
+  </ng-container>
 
-    <ng-container matColumnDef="enabled">
-      <mat-header-cell *matHeaderCellDef>Habilitada</mat-header-cell>
-      <mat-cell *matCellDef="let row">
-        <span *ngIf="row.enabled" class="badge badge--ok">Sí</span>
-        <span *ngIf="!row.enabled" class="badge badge--neutral">No</span>
-      </mat-cell>
-    </ng-container>
-
-    <ng-container matColumnDef="team">
-      <mat-header-cell *matHeaderCellDef>Equipo Odoo</mat-header-cell>
-      <mat-cell *matCellDef="let row">{{ row.helpdeskTeamId ?? '—' }}</mat-cell>
-    </ng-container>
-
-    <ng-container matColumnDef="tags">
-      <mat-header-cell *matHeaderCellDef>Tags</mat-header-cell>
-      <mat-cell *matCellDef="let row">
-        <span *ngFor="let id of row.tagIds" class="tag-badge">{{ id }}</span>
-        <span *ngIf="row.tagIds.length === 0" class="time-unset">—</span>
-      </mat-cell>
-    </ng-container>
-
-    <ng-container matColumnDef="actions">
-      <mat-header-cell *matHeaderCellDef></mat-header-cell>
-      <mat-cell *matCellDef="let row">
-        <button mat-icon-button (click)="openEdit(row)" aria-label="Editar regla">
-          <mat-icon>edit</mat-icon>
-        </button>
-        <button mat-icon-button (click)="deleteRule(row)" aria-label="Eliminar regla">
-          <mat-icon>delete</mat-icon>
-        </button>
-      </mat-cell>
-    </ng-container>
-
-    <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-    <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
-  </mat-table>
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
 </div>
