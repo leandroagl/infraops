@@ -78,3 +78,32 @@ export interface AssetIp {
   ip: string | null;
   locationId: number | null;
 }
+
+export type RouterKind = 'mikrotik' | 'unifi' | 'other';
+
+export type RouterDocField = 'make' | 'model' | 'firmware' | 'purchase' | 'ip' | 'url' | 'haPeer';
+
+export interface RouterDocEntry {
+  assetId: number;
+  name: string;
+  kind: RouterKind;
+  make: string | null;
+  model: string | null;
+  firmware: string | null;
+  purchaseDate: string | null;
+  ip: string | null;
+  url: string | null;
+  haRole?: 'master' | 'backup';
+  locationId: number | null;
+  missing: RouterDocField[];
+  warnings: 'HA_UNTAGGED'[];
+  infradocUrl: string;
+}
+
+/** Par HA MikroTik de una sede; un lado null = par incompleto. */
+export interface HaPairDoc {
+  locationId: number | null;
+  locationName: string;
+  master: RouterDocEntry | null;
+  backup: RouterDocEntry | null;
+}
