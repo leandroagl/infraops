@@ -38,10 +38,12 @@ export interface ServerDoc {
   infradocUrl: string;
 }
 
+export type ProbeError = 'timeout' | 'refused' | 'dns' | 'tls' | 'other';
+
 export interface AccessProbe {
   kind: 'vmware' | 'bmc';
   port: number;
   reachable: boolean;
   ms: number | null;
-  error?: 'timeout' | 'refused' | 'dns' | 'tls' | 'other';
+  error?: ProbeError;
 }

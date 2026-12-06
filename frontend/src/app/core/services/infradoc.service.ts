@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ClientInfrastructure, SecurityLicense, UpsAsset } from '../models/infradoc.models';
 import { AccessProbe, ServerDoc } from '../models/server-doc.models';
+import { RouterDoc, RouterProbe } from '../models/router-doc.models';
 
 @Injectable({ providedIn: 'root' })
 export class InfradocService {
@@ -37,6 +38,20 @@ export class InfradocService {
   probeAccess(assetId: number): Observable<AccessProbe[]> {
     return this.http.post<AccessProbe[]>(
       `${environment.apiUrl}/infradoc/assets/${assetId}/probe-access`,
+      {},
+    );
+  }
+
+  getRouterDoc(clientId: string): Observable<RouterDoc> {
+    return this.http.get<RouterDoc>(
+      `${environment.apiUrl}/infradoc/clients/${clientId}/router-doc`,
+    );
+  }
+
+  // Solo el id: el backend lee el CNAME de InfraDoc.
+  probeRouterAccess(assetId: number): Observable<RouterProbe> {
+    return this.http.post<RouterProbe>(
+      `${environment.apiUrl}/infradoc/assets/${assetId}/probe-router-access`,
       {},
     );
   }

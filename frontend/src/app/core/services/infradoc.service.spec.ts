@@ -36,4 +36,23 @@ describe('InfradocService — ficha de servidores', () => {
     expect(req.request.body).toEqual({});
     req.flush([]);
   });
+
+  it('getRouterDoc hace GET a /infradoc/clients/:id/router-doc', () => {
+    let result: unknown;
+    service.getRouterDoc('c-1').subscribe((r: unknown) => (result = r));
+
+    const req = http.expectOne(`${environment.apiUrl}/infradoc/clients/c-1/router-doc`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ routers: [], haPairs: [] });
+    expect(result).toEqual({ routers: [], haPairs: [] });
+  });
+
+  it('probeRouterAccess hace POST a /infradoc/assets/:id/probe-router-access sin URL en el body', () => {
+    service.probeRouterAccess(15).subscribe();
+
+    const req = http.expectOne(`${environment.apiUrl}/infradoc/assets/15/probe-router-access`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush({ assetId: 15, reachable: true, ms: 10, resolvedIp: '1.1.1.1' });
+  });
 });
