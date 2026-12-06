@@ -106,6 +106,10 @@
         </td>
         <td>
           <span class="badge" [ngClass]="statusBadge(task)">{{ statusLabel(task) }}</span>
+          <span *ngIf="showDocChip(task)" class="badge badge--warn doc-chip"
+                matTooltip="Faltantes de documentación en InfraDoc detectados en el mantenimiento">
+            doc incompleta · {{ task.docGapCount }}
+          </span>
         </td>
         <td>
           <span class="col-ticket" [class.col-ticket--none]="!task.odooTicketId">

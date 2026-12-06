@@ -270,4 +270,29 @@ describe('CycleTableComponent', () => {
       expect(component.deviationBadgeTooltip(task)).toBe('');
     });
   });
+
+  describe('chip doc incompleta', () => {
+    const rowWith = (status: Task['status'], docGapCount: number | null) => {
+      component.groups = [{ clientId: 'c1', clientName: 'ACME', tasks: [{ ...makeTask('t9', 'c1', 'tech1', status), docGapCount }] }];
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.task-row') as HTMLElement;
+    };
+
+    it('DONE con docGapCount 3 muestra "doc incompleta · 3"', () => {
+      expect(rowWith('DONE', 3).textContent).toContain('doc incompleta · 3');
+    });
+
+    it('ESCALATED con faltantes también muestra el chip', () => {
+      expect(rowWith('ESCALATED', 1).textContent).toContain('doc incompleta · 1');
+    });
+
+    it('PENDING con faltantes no muestra el chip', () => {
+      expect(rowWith('PENDING', 3).textContent).not.toContain('doc incompleta');
+    });
+
+    it('DONE con 0 o null no muestra el chip', () => {
+      expect(rowWith('DONE', 0).textContent).not.toContain('doc incompleta');
+      expect(rowWith('DONE', null).textContent).not.toContain('doc incompleta');
+    });
+  });
 });

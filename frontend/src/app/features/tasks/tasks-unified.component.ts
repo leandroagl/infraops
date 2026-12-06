@@ -37,6 +37,7 @@ export class TasksUnifiedComponent implements OnInit {
   clientFilter: string | null = null;
   typeFilter: TaskType | null = null;
   statusFilter: TaskStatus | null = null;
+  docIncompleteFilter = false;
   unassignedFilter = false;
   deviationBadges: Record<string, DeviationBadge | null> = {};
 
@@ -60,6 +61,16 @@ export class TasksUnifiedComponent implements OnInit {
     { value: 'ESCALATED',   label: 'Escalado' },
     { value: 'NOT_DONE',    label: 'No realizado' },
   ];
+
+  /** Opciones del filtro de Estado de la tabla: los estados + "Doc incompleta" (doc_gap_count > 0). */
+  readonly cycleStatusOptions: { value: string; label: string }[] = [
+    ...this.taskStatuses,
+    { value: 'DOC_INCOMPLETE', label: 'Doc incompleta' },
+  ];
+
+  get cycleStatusFilter(): string | null {
+    return this.docIncompleteFilter ? 'DOC_INCOMPLETE' : this.statusFilter;
+  }
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly load$ = new Subject<void>();
@@ -93,7 +104,8 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   get hasActiveFilters(): boolean {
-    return !!(this.clientFilter || this.typeFilter || this.statusFilter || this.techFilter || this.unassignedFilter);
+    return !!(this.clientFilter || this.typeFilter || this.statusFilter || this.techFilter || this.unassignedFilter
+      || this.docIncompleteFilter);
   }
 
   /** Ciclo cerrado si el mes/año seleccionado es anterior al actual */
@@ -166,6 +178,7 @@ export class TasksUnifiedComponent implements OnInit {
         if (this.clientFilter) filters.clientId = this.clientFilter;
         if (this.typeFilter)   filters.type     = this.typeFilter;
         if (this.statusFilter) filters.status   = this.statusFilter;
+        if (this.docIncompleteFilter) filters.docIncomplete = true;
         return this.tasksService.getAll(filters);
       }),
       takeUntilDestroyed(this.destroyRef),
@@ -222,7 +235,8 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   onStatusFilterChange(status: string | null): void {
-    this.statusFilter = status as TaskStatus | null;
+    this.docIncompleteFilter = status === 'DOC_INCOMPLETE';
+    this.statusFilter = this.docIncompleteFilter ? null : status as TaskStatus | null;
     this.selectedTask = null;
     this.load();
   }
@@ -258,6 +272,7 @@ export class TasksUnifiedComponent implements OnInit {
     this.clientFilter    = null;
     this.typeFilter      = null;
     this.statusFilter    = null;
+    this.docIncompleteFilter = false;
     this.techFilter      = null;
     this.unassignedFilter = false;
     this.selectedTask    = null;

@@ -198,6 +198,26 @@ describe('TasksUnifiedComponent', () => {
     );
   });
 
+  it('onStatusFilterChange("DOC_INCOMPLETE") filtra por docIncomplete sin status', () => {
+    component.onStatusFilterChange('DOC_INCOMPLETE');
+    expect(component.statusFilter).toBeNull();
+    expect(component.docIncompleteFilter).toBe(true);
+    const last = tasksServiceSpy.getAll.calls.mostRecent().args[0]!;
+    expect(last.docIncomplete).toBe(true);
+    expect(last.status).toBeUndefined();
+  });
+
+  it('elegir otro estado apaga el filtro de doc incompleta', () => {
+    component.onStatusFilterChange('DOC_INCOMPLETE');
+    component.onStatusFilterChange('DONE');
+    expect(component.docIncompleteFilter).toBe(false);
+    expect(tasksServiceSpy.getAll.calls.mostRecent().args[0]!.docIncomplete).toBeUndefined();
+  });
+
+  it('cycleStatusOptions suma la opción Doc incompleta', () => {
+    expect(component.cycleStatusOptions.at(-1)).toEqual({ value: 'DOC_INCOMPLETE', label: 'Doc incompleta' });
+  });
+
   it('onStatusFilterChange con null limpia statusFilter', () => {
     component.statusFilter = 'DONE';
     component.onStatusFilterChange(null);
