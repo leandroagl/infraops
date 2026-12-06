@@ -115,6 +115,7 @@ overallStatus: 'green' | 'yellow' | 'red';
     snapshotTotal: number;
     snapshots: Array<{ vmName: string; count: number; oldestDays: number }>;
     toolsNotOk: number;
+    names?: string[];
   };
   network: {
     vswitchErrors: string[];
