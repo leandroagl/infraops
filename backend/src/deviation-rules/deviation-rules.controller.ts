@@ -1,21 +1,22 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseEnumPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { TaskType } from '../tasks/task-type.enum';
 import { UserRole } from '../users/user-role.enum';
-import { CreateDeviationRuleDto } from './dto/create-deviation-rule.dto';
-import { UpdateDeviationRuleDto } from './dto/update-deviation-rule.dto';
-import { DeviationRule } from './deviation-rule.entity';
-import { AvailableDeviationSignal, DeviationRulesService } from './deviation-rules.service';
+import {
+  AvailableDeviationSignal,
+  DeviationCatalogGroup,
+  DeviationCatalogSignal,
+  DeviationOverrideView,
+  DeviationRulesService,
+} from './deviation-rules.service';
+import { CreateDeviationOverrideDto } from './dto/create-deviation-override.dto';
+import { UpdateDeviationOverrideDto } from './dto/update-deviation-override.dto';
+import { UpdateDeviationTypeTagsDto } from './dto/update-deviation-type-tags.dto';
+import { UpsertDeviationRuleDto } from './dto/upsert-deviation-rule.dto';
+
+const taskTypePipe = new ParseEnumPipe(TaskType);
 
 @Controller('deviation-rules')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -23,31 +24,49 @@ import { AvailableDeviationSignal, DeviationRulesService } from './deviation-rul
 export class DeviationRulesController {
   constructor(private readonly deviationRulesService: DeviationRulesService) {}
 
-  @Get()
-  findAll(): Promise<DeviationRule[]> {
-    return this.deviationRulesService.findAll();
-  }
-
   @Get('signals')
   getAvailableSignals(): AvailableDeviationSignal[] {
     return this.deviationRulesService.getAvailableSignals();
   }
 
-  @Post()
-  create(@Body() dto: CreateDeviationRuleDto): Promise<DeviationRule> {
-    return this.deviationRulesService.create(dto);
+  @Get('catalog')
+  getCatalog(): Promise<DeviationCatalogGroup[]> {
+    return this.deviationRulesService.getCatalog();
   }
 
-  @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() dto: UpdateDeviationRuleDto,
-  ): Promise<DeviationRule> {
-    return this.deviationRulesService.update(id, dto);
+  @Put('types/:taskType/tags')
+  updateTypeTags(
+    @Param('taskType', taskTypePipe) taskType: TaskType,
+    @Body() dto: UpdateDeviationTypeTagsDto,
+  ): Promise<{ taskType: TaskType; tagIds: number[] }> {
+    return this.deviationRulesService.updateTypeTags(taskType, dto.tagIds);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string): Promise<void> {
-    return this.deviationRulesService.remove(id);
+  @Patch('overrides/:id')
+  updateOverride(@Param('id') id: string, @Body() dto: UpdateDeviationOverrideDto): Promise<DeviationOverrideView> {
+    return this.deviationRulesService.updateOverride(id, dto);
+  }
+
+  @Delete('overrides/:id')
+  removeOverride(@Param('id') id: string): Promise<void> {
+    return this.deviationRulesService.removeOverride(id);
+  }
+
+  @Put(':taskType/:signalKey')
+  upsertRule(
+    @Param('taskType', taskTypePipe) taskType: TaskType,
+    @Param('signalKey') signalKey: string,
+    @Body() dto: UpsertDeviationRuleDto,
+  ): Promise<DeviationCatalogSignal> {
+    return this.deviationRulesService.upsertRule(taskType, signalKey, dto);
+  }
+
+  @Post(':taskType/:signalKey/overrides')
+  createOverride(
+    @Param('taskType', taskTypePipe) taskType: TaskType,
+    @Param('signalKey') signalKey: string,
+    @Body() dto: CreateDeviationOverrideDto,
+  ): Promise<DeviationOverrideView> {
+    return this.deviationRulesService.createOverride(taskType, signalKey, dto);
   }
 }

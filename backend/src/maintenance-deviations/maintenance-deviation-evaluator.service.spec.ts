@@ -6,29 +6,23 @@ import { Task } from '../tasks/task.entity';
 import { QnapPayload } from '../maintenance-logs/log-item.interface';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { DeviationOperator } from '../deviation-rules/deviation-operator.enum';
-import { DeviationRule } from '../deviation-rules/deviation-rule.entity';
-import { DeviationRulesService } from '../deviation-rules/deviation-rules.service';
+import { DeviationRulesService, EffectiveDeviationRule } from '../deviation-rules/deviation-rules.service';
+import { getDeviationSignals } from '../maintenance-logs/deviation-signals/deviation-signals.registry';
 import { MaintenanceDeviationEvaluatorService } from './maintenance-deviation-evaluator.service';
 import { MaintenanceDeviation } from './maintenance-deviation.entity';
 import { MaintenanceDeviationStatus } from './maintenance-deviation-status.enum';
 
-function rule(overrides: Partial<DeviationRule> = {}): DeviationRule {
+function effective(overrides: Partial<EffectiveDeviationRule> & { taskType?: TaskType; signalKey?: string } = {}): EffectiveDeviationRule {
+  const { taskType = TaskType.QNAP_MAINTENANCE, signalKey = 'maxUsedSpacePct', ...rest } = overrides;
   return {
-    id: 'rule-1',
-    taskType: TaskType.QNAP_MAINTENANCE,
-    signalKey: 'maxUsedSpacePct',
-    operator: DeviationOperator.GT,
+    ruleId: 'rule-1',
+    signal: getDeviationSignals(taskType).find((s) => s.key === signalKey)!,
     thresholdNumber: 90,
-    thresholdBoolean: null,
-    enabled: true,
-    helpdeskTeamId: 7,
-    tagIds: [3],
+    tagIds: [16],
     ticketTitle: null,
     ticketDescription: null,
-    createdAt: new Date('2026-01-01'),
-    updatedAt: new Date('2026-01-01'),
-    ...overrides,
-  } as DeviationRule;
+    ...rest,
+  };
 }
 
 function task(overrides: Partial<Task> = {}): Task {
@@ -86,7 +80,7 @@ function qnapPayload(overrides: Partial<QnapPayload['qnap'][number]> = {}): Qnap
 describe('MaintenanceDeviationEvaluatorService', () => {
   let service: MaintenanceDeviationEvaluatorService;
   let deviationRepo: any;
-  let deviationRulesService: { findAll: jest.Mock };
+  let deviationRulesService: { getEffectiveRules: jest.Mock };
 
   beforeEach(async () => {
     deviationRepo = {
@@ -94,7 +88,7 @@ describe('MaintenanceDeviationEvaluatorService', () => {
       create: jest.fn((data) => data),
       save: jest.fn(async (e) => e),
     };
-    deviationRulesService = { findAll: jest.fn() };
+    deviationRulesService = { getEffectiveRules: jest.fn().mockResolvedValue([]) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -107,105 +101,89 @@ describe('MaintenanceDeviationEvaluatorService', () => {
     service = module.get(MaintenanceDeviationEvaluatorService);
   });
 
-  it('crea una detección PENDING cuando la señal matchea la regla', async () => {
-    deviationRulesService.findAll.mockResolvedValue([rule()]);
+  it('pide las reglas efectivas para el tipo y el cliente de la tarea', async () => {
+    await service.evaluate(log(qnapPayload()), task());
+    expect(deviationRulesService.getEffectiveRules).toHaveBeenCalledWith(TaskType.QNAP_MAINTENANCE, 'client-1');
+  });
+
+  it('crea una detección PENDING con el snapshot de la regla efectiva', async () => {
+    deviationRulesService.getEffectiveRules.mockResolvedValue([
+      effective({ ticketTitle: 'T', ticketDescription: 'D' }),
+    ]);
 
     const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 95 })), task());
 
     expect(result).toHaveLength(1);
-    expect(result[0].status).toBe(MaintenanceDeviationStatus.PENDING);
-    expect(result[0].detectedValueNumber).toBe(95);
-    expect(result[0].signalKey).toBe('maxUsedSpacePct');
-    expect(result[0].taskId).toBe('task-1');
-    expect(result[0].logId).toBe('log-1');
-    expect(result[0].ruleId).toBe('rule-1');
-    expect(result[0].helpdeskTeamId).toBe(7);
-    expect(result[0].tagIds).toEqual([3]);
-    expect(result[0].ticketTitle).toBeNull();
-    expect(result[0].ticketDescription).toBeNull();
+    expect(result[0]).toMatchObject({
+      status: MaintenanceDeviationStatus.PENDING,
+      logId: 'log-1',
+      taskId: 'task-1',
+      ruleId: 'rule-1',
+      taskType: TaskType.QNAP_MAINTENANCE,
+      signalKey: 'maxUsedSpacePct',
+      operator: DeviationOperator.GTE,
+      thresholdNumber: 90,
+      thresholdBoolean: null,
+      detectedValueNumber: 95,
+      detectedValueBoolean: null,
+      helpdeskTeamId: null,
+      tagIds: [16],
+      ticketTitle: 'T',
+      ticketDescription: 'D',
+    });
     expect(deviationRepo.save).toHaveBeenCalled();
   });
 
-  it('copia ticketTitle y ticketDescription de la regla a la detección', async () => {
-    deviationRulesService.findAll.mockResolvedValue([
-      rule({ ticketTitle: 'Espacio QNAP crítico', ticketDescription: 'El NAS superó el umbral.' }),
-    ]);
-
-    const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 95 })), task());
-
-    expect(result[0].ticketTitle).toBe('Espacio QNAP crítico');
-    expect(result[0].ticketDescription).toBe('El NAS superó el umbral.');
+  it('numérica usa el operador del registry: maxUsedSpacePct 90 con umbral 90 dispara (gte)', async () => {
+    deviationRulesService.getEffectiveRules.mockResolvedValue([effective({ thresholdNumber: 90 })]);
+    const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 90 })), task());
+    expect(result).toHaveLength(1);
   });
 
-  it('no crea nada cuando la señal no matchea la regla', async () => {
-    deviationRulesService.findAll.mockResolvedValue([rule()]);
-
+  it('no crea nada cuando la señal no supera el umbral', async () => {
+    deviationRulesService.getEffectiveRules.mockResolvedValue([effective()]);
     const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 50 })), task());
-
     expect(result).toHaveLength(0);
     expect(deviationRepo.save).not.toHaveBeenCalled();
   });
 
-  it('no evalúa una regla si la señal devuelve null (sin datos)', async () => {
-    deviationRulesService.findAll.mockResolvedValue([rule()]);
-    const emptyPayload: QnapPayload = { type: 'QNAP_MAINTENANCE', qnap: [] };
-
-    const result = await service.evaluate(log(emptyPayload), task());
-
+  it('no evalúa si la señal devuelve null (sin datos)', async () => {
+    deviationRulesService.getEffectiveRules.mockResolvedValue([effective()]);
+    const result = await service.evaluate(log({ type: 'QNAP_MAINTENANCE', qnap: [] }), task());
     expect(result).toHaveLength(0);
-    expect(deviationRepo.save).not.toHaveBeenCalled();
   });
 
   it('no duplica si ya existe una detección para ese log + señal', async () => {
-    deviationRulesService.findAll.mockResolvedValue([rule()]);
+    deviationRulesService.getEffectiveRules.mockResolvedValue([effective()]);
     deviationRepo.findOne.mockResolvedValue({ id: 'existing' });
-
     const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 95 })), task());
-
-    expect(result).toHaveLength(0);
-    expect(deviationRepo.save).not.toHaveBeenCalled();
-  });
-
-  it('ignora las reglas deshabilitadas', async () => {
-    deviationRulesService.findAll.mockResolvedValue([rule({ enabled: false })]);
-
-    const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 95 })), task());
-
     expect(result).toHaveLength(0);
   });
 
-  it('ignora reglas de otro taskType', async () => {
-    deviationRulesService.findAll.mockResolvedValue([
-      rule({ taskType: TaskType.VEEAM_BACKUP, signalKey: 'anyVmWithoutBackup', operator: DeviationOperator.EQ, thresholdBoolean: true, thresholdNumber: null }),
-    ]);
-
-    const result = await service.evaluate(log(qnapPayload({ usedSpaceGB: 95 })), task());
-
-    expect(result).toHaveLength(0);
-  });
-
-  it('matchea una señal booleana con thresholdBoolean', async () => {
-    deviationRulesService.findAll.mockResolvedValue([
-      rule({
-        taskType: TaskType.VEEAM_BACKUP,
-        signalKey: 'anyVmWithoutBackup',
-        operator: DeviationOperator.EQ,
-        thresholdBoolean: true,
-        thresholdNumber: null,
-      }),
+  it('booleana dispara cuando compute devuelve true', async () => {
+    deviationRulesService.getEffectiveRules.mockResolvedValue([
+      effective({ taskType: TaskType.VEEAM_BACKUP, signalKey: 'anyVmWithoutBackup', thresholdNumber: null }),
     ]);
     const veeamPayload = {
       type: 'VEEAM_BACKUP' as const,
       notes: null,
       vms: [{ vmName: 'VM1', coverage: 'no_backup' as const, fullsInMonth: null }],
     };
-
     const result = await service.evaluate(
       log(veeamPayload as any, { taskId: 'task-2' }),
       task({ id: 'task-2', type: TaskType.VEEAM_BACKUP }),
     );
-
     expect(result).toHaveLength(1);
     expect(result[0].detectedValueBoolean).toBe(true);
+    expect(result[0].operator).toBe(DeviationOperator.EQ);
+    expect(result[0].thresholdBoolean).toBeNull();
+  });
+
+  it('booleana no dispara cuando compute devuelve false', async () => {
+    deviationRulesService.getEffectiveRules.mockResolvedValue([
+      effective({ signalKey: 'anyDiskWithError', thresholdNumber: null }),
+    ]);
+    const result = await service.evaluate(log(qnapPayload({ disksWithError: [] })), task());
+    expect(result).toHaveLength(0);
   });
 });

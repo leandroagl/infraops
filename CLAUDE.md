@@ -389,7 +389,7 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
-  - **Automatización:** Mantenimientos (config. por tipo de tarea), Reglas de desvío (`/admin/reglas-desvio`),
+  - **Automatización:** Mantenimientos (config. por tipo de tarea), Reglas de desvío (`/admin/reglas-desvio`, catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
     Vencimientos (creación automática de tickets por tipo), Alertas (`/admin/alertas`, tickets automáticos UniFi)
   - **Por cliente:** Backups (columna Tipo: Veeam = host + puerto + habilitado; JetBackup = uno o más jobs
     elegidos del WHM, los ya asignados se muestran como "ya configurado"), Sites UniFi (`/admin/sites-unifi`)

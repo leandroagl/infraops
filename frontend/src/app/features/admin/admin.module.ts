@@ -34,7 +34,8 @@ import { NotificationsConfigComponent } from './notifications-config/notificatio
 import { NotificationsTypeEditDialogComponent } from './notifications-config/type-edit-dialog/notifications-type-edit-dialog.component';
 import { UrgentTicketsDialogComponent } from './notifications-config/urgent-tickets-dialog/urgent-tickets-dialog.component';
 import { DeviationRulesComponent } from './deviation-rules/deviation-rules.component';
-import { DeviationRuleEditDialogComponent } from './deviation-rules/deviation-rule-edit-dialog/deviation-rule-edit-dialog.component';
+import { DeviationOverridesPanelComponent } from './deviation-rules/deviation-overrides-panel/deviation-overrides-panel.component';
+import { DeviationTextsDialogComponent } from './deviation-rules/deviation-texts-dialog/deviation-texts-dialog.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
@@ -55,7 +56,8 @@ import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
     NotificationsTypeEditDialogComponent,
     UrgentTicketsDialogComponent,
     DeviationRulesComponent,
-    DeviationRuleEditDialogComponent,
+    DeviationOverridesPanelComponent,
+    DeviationTextsDialogComponent,
     BackupsConfigComponent,
     BackupsConfigDialogComponent,
     UnifiSitesComponent,

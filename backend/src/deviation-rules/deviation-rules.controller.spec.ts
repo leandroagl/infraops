@@ -1,17 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TaskType } from '../tasks/task-type.enum';
-import { DeviationOperator } from './deviation-operator.enum';
+import { UserRole } from '../users/user-role.enum';
 import { DeviationRulesController } from './deviation-rules.controller';
 import { DeviationRulesService } from './deviation-rules.service';
 
 describe('DeviationRulesController', () => {
   let controller: DeviationRulesController;
   const service = {
-    findAll: jest.fn(),
     getAvailableSignals: jest.fn(),
-    create: jest.fn(),
-    update: jest.fn(),
-    remove: jest.fn(),
+    getCatalog: jest.fn(),
+    upsertRule: jest.fn(),
+    updateTypeTags: jest.fn(),
+    createOverride: jest.fn(),
+    updateOverride: jest.fn(),
+    removeOverride: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -24,11 +26,6 @@ describe('DeviationRulesController', () => {
     jest.clearAllMocks();
   });
 
-  it('GET /deviation-rules delega en el service', async () => {
-    service.findAll.mockResolvedValue([{ id: 'r1' }]);
-    expect(await controller.findAll()).toEqual([{ id: 'r1' }]);
-  });
-
   it('GET /deviation-rules/signals delega en el service', () => {
     service.getAvailableSignals.mockReturnValue([
       { taskType: TaskType.QNAP_MAINTENANCE, key: 'maxUsedSpacePct', label: '...', valueType: 'number' },
@@ -36,30 +33,36 @@ describe('DeviationRulesController', () => {
     expect(controller.getAvailableSignals()).toHaveLength(1);
   });
 
-  it('POST /deviation-rules delega en el service', async () => {
-    const dto = {
-      taskType: TaskType.QNAP_MAINTENANCE,
-      signalKey: 'maxUsedSpacePct',
-      operator: DeviationOperator.GT,
-      thresholdNumber: 90,
-    };
-    service.create.mockResolvedValue({ id: 'r1', ...dto });
-    expect(await controller.create(dto)).toEqual({ id: 'r1', ...dto });
-    expect(service.create).toHaveBeenCalledWith(dto);
+  it('GET catalog delega', async () => {
+    service.getCatalog.mockResolvedValue([]);
+    expect(await controller.getCatalog()).toEqual([]);
   });
 
-  it('PATCH /deviation-rules/:id delega en el service', async () => {
-    service.update.mockResolvedValue({ id: 'r1', enabled: false });
-    expect(await controller.update('r1', { enabled: false })).toEqual({
-      id: 'r1',
-      enabled: false,
-    });
-    expect(service.update).toHaveBeenCalledWith('r1', { enabled: false });
+  it('PUT :taskType/:signalKey delega', async () => {
+    await controller.upsertRule(TaskType.QNAP_MAINTENANCE, 'maxUsedSpacePct', { enabled: true });
+    expect(service.upsertRule).toHaveBeenCalledWith(TaskType.QNAP_MAINTENANCE, 'maxUsedSpacePct', { enabled: true });
   });
 
-  it('DELETE /deviation-rules/:id delega en el service', async () => {
-    service.remove.mockResolvedValue(undefined);
-    await controller.remove('r1');
-    expect(service.remove).toHaveBeenCalledWith('r1');
+  it('PUT types/:taskType/tags delega', async () => {
+    await controller.updateTypeTags(TaskType.QNAP_MAINTENANCE, { tagIds: [1] });
+    expect(service.updateTypeTags).toHaveBeenCalledWith(TaskType.QNAP_MAINTENANCE, [1]);
+  });
+
+  it('POST overrides delega', async () => {
+    const dto = { clientId: 'c1', enabled: true };
+    await controller.createOverride(TaskType.QNAP_MAINTENANCE, 'maxUsedSpacePct', dto);
+    expect(service.createOverride).toHaveBeenCalledWith(TaskType.QNAP_MAINTENANCE, 'maxUsedSpacePct', dto);
+  });
+
+  it('PATCH y DELETE overrides/:id delegan', async () => {
+    await controller.updateOverride('ov-1', { enabled: false });
+    expect(service.updateOverride).toHaveBeenCalledWith('ov-1', { enabled: false });
+    await controller.removeOverride('ov-1');
+    expect(service.removeOverride).toHaveBeenCalledWith('ov-1');
+  });
+
+  it('exige rol ADMIN en toda la clase', () => {
+    const roles = Reflect.getMetadata('roles', DeviationRulesController);
+    expect(roles).toEqual([UserRole.ADMIN]);
   });
 });

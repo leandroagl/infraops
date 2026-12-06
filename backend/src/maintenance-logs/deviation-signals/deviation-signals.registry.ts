@@ -1,3 +1,4 @@
+import { DeviationOperator } from '../../deviation-rules/deviation-operator.enum';
 import { TaskType } from '../../tasks/task-type.enum';
 import { AvControlPayload, QnapPayload, UpsControlPayload, VeeamBackupPayload, WindowsDomainPayload } from '../log-item.interface';
 import {
@@ -35,6 +36,9 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       key: 'maxUsedSpacePct',
       label: '% de espacio usado (máximo entre dispositivos)',
       valueType: 'number',
+      operator: DeviationOperator.GTE,
+      phrase: { before: 'Espacio usado llega a', after: '% o más' },
+      defaultThreshold: 90,
       compute: (payload: QnapPayload) => maxUsedSpacePct(payload),
     },
   ],
@@ -109,24 +113,36 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       key: 'maxLicenseUsagePct',
       label: '% de uso de licencias (máximo entre licencias)',
       valueType: 'number',
+      operator: DeviationOperator.GT,
+      phrase: { before: 'Uso de licencias supera', after: '%' },
+      defaultThreshold: 95,
       compute: (payload: AvControlPayload) => maxLicenseUsagePct(payload),
     },
     {
       key: 'minLicenseUsagePct',
       label: '% de uso de licencias (mínimo entre licencias)',
       valueType: 'number',
+      operator: DeviationOperator.LT,
+      phrase: { before: 'Uso de licencias menor a', after: '%' },
+      defaultThreshold: 50,
       compute: (payload: AvControlPayload) => minLicenseUsagePct(payload),
     },
     {
       key: 'totalOfflineDevices',
       label: 'Equipos sin reportar a la consola',
       valueType: 'number',
+      operator: DeviationOperator.GT,
+      phrase: { before: 'Más de', after: 'equipos sin reportar a la consola' },
+      defaultThreshold: 3,
       compute: (payload: AvControlPayload) => totalOfflineDevices(payload),
     },
     {
       key: 'totalOutdatedDevices',
       label: 'Equipos con bases desactualizadas',
       valueType: 'number',
+      operator: DeviationOperator.GT,
+      phrase: { before: 'Más de', after: 'equipos con bases desactualizadas' },
+      defaultThreshold: 0,
       compute: (payload: AvControlPayload) => totalOutdatedDevices(payload),
     },
   ],
@@ -134,4 +150,11 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
 
 export function getDeviationSignals(taskType: TaskType): DeviationSignal<unknown>[] {
   return DEVIATION_SIGNALS[taskType] ?? [];
+}
+
+/** Tipos de tarea con al menos una señal, en el orden del registry. */
+export function getDeviationTaskTypes(): TaskType[] {
+  return (Object.keys(DEVIATION_SIGNALS) as TaskType[]).filter(
+    (t) => (DEVIATION_SIGNALS[t] ?? []).length > 0,
+  );
 }

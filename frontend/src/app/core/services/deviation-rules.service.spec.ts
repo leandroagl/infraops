@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { DeviationRulesService } from './deviation-rules.service';
-import { AvailableDeviationSignal, DeviationRuleDto } from '../models/deviation-rule.models';
+import { AvailableDeviationSignal, DeviationCatalogGroup } from '../models/deviation-rule.models';
 import { environment } from '../../../environments/environment';
 
 describe('DeviationRulesService', () => {
@@ -19,12 +19,6 @@ describe('DeviationRulesService', () => {
   });
   afterEach(() => http.verify());
 
-  it('getAll hace GET a /deviation-rules', () => {
-    const mock: DeviationRuleDto[] = [];
-    service.getAll().subscribe(r => expect(r).toEqual(mock));
-    http.expectOne(base).flush(mock);
-  });
-
   it('getAvailableSignals hace GET a /deviation-rules/signals', () => {
     const mock: AvailableDeviationSignal[] = [
       { taskType: 'QNAP_MAINTENANCE', key: 'maxUsedSpacePct', label: '% usado', valueType: 'number' },
@@ -33,27 +27,51 @@ describe('DeviationRulesService', () => {
     http.expectOne(`${base}/signals`).flush(mock);
   });
 
-  it('create hace POST a /deviation-rules', () => {
-    const payload = { taskType: 'QNAP_MAINTENANCE' as const, signalKey: 'maxUsedSpacePct', operator: 'gt' as const, thresholdNumber: 90 };
-    service.create(payload).subscribe();
-    const req = http.expectOne(base);
+  it('getCatalog hace GET a /deviation-rules/catalog', () => {
+    const mock: DeviationCatalogGroup[] = [];
+    service.getCatalog().subscribe(r => expect(r).toEqual(mock));
+    const req = http.expectOne(`${base}/catalog`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mock);
+  });
+
+  it('upsertRule hace PUT a /deviation-rules/:taskType/:signalKey', () => {
+    service.upsertRule('QNAP_MAINTENANCE', 'maxUsedSpacePct', { thresholdNumber: 85 }).subscribe();
+    const req = http.expectOne(`${base}/QNAP_MAINTENANCE/maxUsedSpacePct`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ thresholdNumber: 85 });
+    req.flush({});
+  });
+
+  it('updateTypeTags hace PUT a /deviation-rules/types/:taskType/tags', () => {
+    service.updateTypeTags('QNAP_MAINTENANCE', [16]).subscribe();
+    const req = http.expectOne(`${base}/types/QNAP_MAINTENANCE/tags`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ tagIds: [16] });
+    req.flush({});
+  });
+
+  it('createOverride hace POST a /deviation-rules/:taskType/:signalKey/overrides', () => {
+    const payload = { clientId: 'c1', enabled: true, thresholdNumber: 92 };
+    service.createOverride('QNAP_MAINTENANCE', 'maxUsedSpacePct', payload).subscribe();
+    const req = http.expectOne(`${base}/QNAP_MAINTENANCE/maxUsedSpacePct/overrides`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(payload);
     req.flush({});
   });
 
-  it('update hace PATCH a /deviation-rules/:id', () => {
-    service.update('rule-1', { enabled: false }).subscribe();
-    const req = http.expectOne(`${base}/rule-1`);
+  it('updateOverride hace PATCH a /deviation-rules/overrides/:id', () => {
+    service.updateOverride('abc', { enabled: false }).subscribe();
+    const req = http.expectOne(`${base}/overrides/abc`);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ enabled: false });
     req.flush({});
   });
 
-  it('remove hace DELETE a /deviation-rules/:id', () => {
-    service.remove('rule-1').subscribe();
-    const req = http.expectOne(`${base}/rule-1`);
+  it('removeOverride hace DELETE a /deviation-rules/overrides/:id', () => {
+    service.removeOverride('abc').subscribe();
+    const req = http.expectOne(`${base}/overrides/abc`);
     expect(req.request.method).toBe('DELETE');
-    req.flush({});
+    req.flush(null);
   });
 });
