@@ -82,7 +82,11 @@ export class TasksService {
       baseWhere['technicianId'] = filters.technicianId;
     }
     if (filters.type) baseWhere['type'] = filters.type;
-    if (filters.docIncomplete) baseWhere['docGapCount'] = MoreThan(0);
+    // El chip "doc incompleta" solo existe en tareas cerradas: el filtro respeta lo mismo.
+    if (filters.docIncomplete) {
+      baseWhere['docGapCount'] = MoreThan(0);
+      baseWhere['status'] = In([TaskStatus.DONE, TaskStatus.ESCALATED]);
+    }
 
     let where: Record<string, unknown> | Record<string, unknown>[] = baseWhere;
 
