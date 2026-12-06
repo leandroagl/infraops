@@ -10,42 +10,49 @@ export interface AvailableDeviationSignal {
   valueType: DeviationSignalValueType;
 }
 
-export interface DeviationRuleDto {
+export interface DeviationOverrideView {
   id: string;
-  taskType: TaskType;
-  signalKey: string;
-  operator: DeviationOperator;
-  thresholdNumber: number | null;
-  thresholdBoolean: boolean | null;
+  clientId: string;
+  clientName: string;
   enabled: boolean;
-  helpdeskTeamId: number | null;
-  tagIds: number[];
+  thresholdNumber: number | null;
+}
+
+export interface DeviationCatalogSignal {
+  key: string;
+  label: string;
+  valueType: DeviationSignalValueType;
+  operator: DeviationOperator | null;
+  phrase: { before: string; after: string } | null;
+  enabled: boolean;
+  thresholdNumber: number | null;
   ticketTitle: string | null;
   ticketDescription: string | null;
-  createdAt: string;
-  updatedAt: string;
+  defaultTicketTitle: string;
+  defaultTicketDescription: string;
+  overrides: DeviationOverrideView[];
 }
 
-export interface CreateDeviationRulePayload {
+export interface DeviationCatalogGroup {
   taskType: TaskType;
-  signalKey: string;
-  operator: DeviationOperator;
-  thresholdNumber?: number;
-  thresholdBoolean?: boolean;
+  tagIds: number[];
+  signals: DeviationCatalogSignal[];
+}
+
+export interface UpsertDeviationRulePayload {
   enabled?: boolean;
-  helpdeskTeamId?: number | null;
-  tagIds?: number[];
+  thresholdNumber?: number;
   ticketTitle?: string | null;
   ticketDescription?: string | null;
 }
 
-export interface UpdateDeviationRulePayload {
-  operator?: DeviationOperator;
-  thresholdNumber?: number | null;
-  thresholdBoolean?: boolean | null;
+export interface CreateDeviationOverridePayload {
+  clientId: string;
+  enabled: boolean;
+  thresholdNumber?: number;
+}
+
+export interface UpdateDeviationOverridePayload {
   enabled?: boolean;
-  helpdeskTeamId?: number | null;
-  tagIds?: number[];
-  ticketTitle?: string | null;
-  ticketDescription?: string | null;
+  thresholdNumber?: number | null;
 }
