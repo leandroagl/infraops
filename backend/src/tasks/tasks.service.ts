@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, IsNull, Repository } from 'typeorm';
+import { Between, In, IsNull, MoreThan, Repository } from 'typeorm';
 import { Client } from '../clients/client.entity';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { Technician } from '../technicians/technician.entity';
@@ -82,6 +82,7 @@ export class TasksService {
       baseWhere['technicianId'] = filters.technicianId;
     }
     if (filters.type) baseWhere['type'] = filters.type;
+    if (filters.docIncomplete) baseWhere['docGapCount'] = MoreThan(0);
 
     let where: Record<string, unknown> | Record<string, unknown>[] = baseWhere;
 

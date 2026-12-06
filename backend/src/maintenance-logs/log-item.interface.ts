@@ -116,11 +116,26 @@ export interface EsxiHostEntry {
   notes?: string;
 }
 
+/**
+ * Resultado del control de documentación de un host. Solo claves de campo, códigos de aviso,
+ * puertos y resultados: nunca valores de InfraDoc (regla 3). Los nombres de VM en `missing`
+ * ('vm:<nombre>') vienen de ESXi, no de InfraDoc.
+ */
+export interface DocCheckEntry {
+  hostId: number;
+  hostName: string;
+  missing: string[];
+  warnings: string[];
+  probes?: { kind: 'vmware' | 'bmc'; port: number; reachable: boolean }[];
+  checkedAt: string;
+}
+
 export interface ServerHostPayload {
   type: 'SERVER_HOST_MAINTENANCE';
   esxiHosts: EsxiHostEntry[];
   windowsHosts?: WindowsServerEntry[];
   bmc?: BmcEntry[];
+  docCheck?: DocCheckEntry[];
   notes?: string;
 }
 

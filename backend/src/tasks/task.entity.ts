@@ -53,6 +53,10 @@ export class Task {
   @Column({ name: 'expiration_type', type: 'varchar', nullable: true, default: null })
   expirationType: string | null;
 
+  // Faltantes de documentación InfraDoc del último log de servidores. NULL = sin control de doc.
+  @Column({ name: 'doc_gap_count', type: 'int', nullable: true, default: null })
+  docGapCount: number | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

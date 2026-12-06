@@ -13,6 +13,7 @@ import { MaintenanceDeviationEvaluatorService } from '../maintenance-deviations/
 import { CreateLogDto } from './dto/create-log.dto';
 import { UpdateLogDto } from './dto/update-log.dto';
 import { MaintenanceLog } from './maintenance-log.entity';
+import { docGapCountOf } from './doc-gap-count';
 
 @Injectable()
 export class MaintenanceLogsService {
@@ -50,6 +51,7 @@ export class MaintenanceLogsService {
       notes: dto.notes ?? null,
     });
     const saved = await this.logRepository.save(log);
+    await this.syncDocGapCount(taskId, dto.payload);
     const loaded = await this.loadLog(saved.id);
     await this.deviationEvaluator.evaluate(loaded, task);
     return loaded;
@@ -86,11 +88,18 @@ export class MaintenanceLogsService {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await this.logRepository.update(log.id, updateData as any);
+    if (dto.payload !== undefined) await this.syncDocGapCount(taskId, dto.payload);
     const loaded = await this.loadLog(log.id);
     if (dto.payload !== undefined) {
       await this.deviationEvaluator.evaluate(loaded, task);
     }
     return loaded;
+  }
+
+  // Solo pisa el conteo si el payload trae control de documentación.
+  private async syncDocGapCount(taskId: string, payload: unknown): Promise<void> {
+    const docGapCount = docGapCountOf(payload);
+    if (docGapCount !== null) await this.taskRepository.update(taskId, { docGapCount });
   }
 
   private async loadLog(id: string): Promise<MaintenanceLog> {
