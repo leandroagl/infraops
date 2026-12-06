@@ -21,6 +21,28 @@ export class DeviationRulesCatalog1793300000000 implements MigrationInterface {
       GROUP BY "task_type"
     `);
 
+    // Comparar el equipo de las reglas con el de Soporte y dejarlo en el log del deploy.
+    // No corta la migración: el entrypoint corre migraciones con set -e y el backend quedaría caído.
+    const [teams] = await queryRunner.query(`
+      SELECT
+        (SELECT "support_helpdesk_team_id" FROM "odoo_config" LIMIT 1) AS "support",
+        ARRAY(SELECT DISTINCT "helpdesk_team_id" FROM "deviation_rules"
+              WHERE "helpdesk_team_id" IS NOT NULL ORDER BY 1) AS "rules"
+    `);
+    const ruleTeams: number[] = teams?.rules ?? [];
+    const support: number | null = teams?.support ?? null;
+    if (ruleTeams.length > 0 && (ruleTeams.length > 1 || (support !== null && support !== ruleTeams[0]))) {
+      console.warn(
+        `[DeviationRulesCatalog] ATENCIÓN: las reglas de desvío usaban el equipo Odoo ${ruleTeams.join(', ')} ` +
+          `y el equipo de Soporte configurado es ${support ?? 'ninguno'}. Desde ahora los tickets de desvío van a ` +
+          `Soporte: revisar Admin → Integraciones → Odoo.`,
+      );
+    } else {
+      console.log(
+        `[DeviationRulesCatalog] Equipo de tickets de desvío: ${support ?? ruleTeams[0] ?? 'sin configurar'} (sin cambios).`,
+      );
+    }
+
     // Si Soporte no está configurado y todas las reglas usan el mismo equipo, ese es el de Soporte.
     await queryRunner.query(`
       UPDATE "odoo_config"
