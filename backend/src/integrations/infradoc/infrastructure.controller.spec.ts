@@ -5,6 +5,7 @@ import { InfrastructureController } from './infrastructure.controller';
 import { InfrastructureService } from './infrastructure.service';
 import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { ServerDocService } from './server-doc/server-doc.service';
+import { AccessProbeService } from './server-doc/access-probe.service';
 
 describe('InfrastructureController', () => {
   let controller: InfrastructureController;
@@ -14,6 +15,7 @@ describe('InfrastructureController', () => {
     getUpsAssets: jest.Mock;
   };
   let serverDocService: { getForClient: jest.Mock };
+  let accessProbeService: { probeAsset: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
     servers: [
@@ -45,12 +47,14 @@ describe('InfrastructureController', () => {
       getUpsAssets: jest.fn(),
     };
     serverDocService = { getForClient: jest.fn() };
+    accessProbeService = { probeAsset: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InfrastructureController],
       providers: [
         { provide: InfrastructureService, useValue: infrastructureService },
         { provide: ServerDocService, useValue: serverDocService },
+        { provide: AccessProbeService, useValue: accessProbeService },
         { provide: JwtAuthGuard, useValue: { canActivate: () => true } },
       ],
     }).compile();
@@ -130,6 +134,15 @@ describe('InfrastructureController', () => {
 
       expect(result).toEqual([{ assetId: 2 }]);
       expect(serverDocService.getForClient).toHaveBeenCalledWith('uuid-1');
+    });
+  });
+  describe('probeAccess', () => {
+    it('delega en AccessProbeService con el assetId', async () => {
+      const probes = [{ kind: 'bmc', port: 694, reachable: true, ms: 120 }];
+      accessProbeService.probeAsset.mockResolvedValue(probes);
+
+      await expect(controller.probeAccess(2)).resolves.toEqual(probes);
+      expect(accessProbeService.probeAsset).toHaveBeenCalledWith(2);
     });
   });
 });

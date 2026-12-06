@@ -1,8 +1,11 @@
 import {
   Controller,
   Get,
+  HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
@@ -10,6 +13,7 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { InfrastructureService, UpsAsset } from './infrastructure.service';
 import { SecurityLicense } from './infradoc-software.service';
 import { ServerDocService } from './server-doc/server-doc.service';
+import { AccessProbeDto, AccessProbeService } from './server-doc/access-probe.service';
 import { ServerDocDto } from './server-doc/server-doc.types';
 
 @Controller('infradoc')
@@ -18,6 +22,7 @@ export class InfrastructureController {
   constructor(
     private readonly infrastructureService: InfrastructureService,
     private readonly serverDocService: ServerDocService,
+    private readonly accessProbeService: AccessProbeService,
   ) {}
 
   @Get('clients/:clientId/infrastructure')
@@ -46,5 +51,14 @@ export class InfrastructureController {
     @Param('clientId', ParseUUIDPipe) clientId: string,
   ): Promise<ServerDocDto[]> {
     return this.serverDocService.getForClient(clientId);
+  }
+
+  // Recibe solo el id: las URLs se leen de InfraDoc en el backend (sin proxy abierto).
+  @Post('assets/:assetId/probe-access')
+  @HttpCode(200)
+  probeAccess(
+    @Param('assetId', ParseIntPipe) assetId: number,
+  ): Promise<AccessProbeDto[]> {
+    return this.accessProbeService.probeAsset(assetId);
   }
 }
