@@ -127,8 +127,4 @@ export class ServerDocCardComponent implements OnChanges {
   get liveWarnings(): string[] {
     return this.entry?.warnings ?? [];
   }
-
-  toggle(): void {
-    this.expanded = !this.expanded;
-  }
 }

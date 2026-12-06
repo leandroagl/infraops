@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ServerDoc } from '../../../../../core/models/server-doc.models';
 import { DocCheckEntry } from '../../../../../core/models/maintenance-log.models';
 import { buildDocCheckEntry, ServerDocCardComponent } from './server-doc-card.component';
+import { DocCardShellComponent } from '../../../../../shared/components/doc-card-shell/doc-card-shell.component';
 
 const makeDoc = (o: Partial<ServerDoc> = {}): ServerDoc => ({
   assetId: 2, name: 'host1.kemini', kind: 'esxi',
@@ -53,7 +54,7 @@ describe('ServerDocCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ServerDocCardComponent],
+      declarations: [ServerDocCardComponent, DocCardShellComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatIconModule],
     }).compileComponents();
     fixture = TestBed.createComponent(ServerDocCardComponent);

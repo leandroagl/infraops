@@ -1,0 +1,30 @@
+// Cáscara de ficha InfraDoc — ver docs/mockups/server-doc-check-v1.html y router-doc-check-v1.html
+@use 'doc-card-body';
+
+.fi {
+  border: 1px solid var(--warn-bd);
+  border-radius: 6px;
+  background: var(--card);
+  overflow: hidden;
+
+  &.fi--ok { border-color: var(--ok-bd); .fi-dot { background: var(--ok); } }
+  &.fi--err { border-color: var(--border); .fi-dot { background: var(--tx-lo); } }
+  &.fi--ha { border-color: var(--purple-bd); .fi-dot { background: var(--purple); } }
+}
+
+.fi-hdr { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; }
+.fi-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex-shrink: 0; }
+.fi-title { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
+.fi-name { font-size: 13px; font-weight: 500; color: var(--tx-hi); }
+.fi-sub { font-size: 11px; color: var(--tx-lo); }
+
+.fi-toggle svg { width: 14px; height: 14px; color: var(--tx-lo); transition: transform var(--transition); }
+.fi-toggle svg.flip { transform: rotate(180deg); }
+
+.fi-body {
+  border-top: 1px solid var(--border-lo);
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
