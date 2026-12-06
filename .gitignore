@@ -12,3 +12,7 @@ Thumbs.db
 # Tool artifacts
 .superpowers/
 infraops-obsidian/
+
+# Python
+__pycache__/
+*.pyc
