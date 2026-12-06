@@ -18,7 +18,7 @@ describe('InfrastructureService', () => {
   };
   let infradocAssetsService: {
     getAssets: jest.Mock;
-    getAssetInterfaces: jest.Mock;
+    getInterfaces: jest.Mock;
   };
   let taskConfigService: { findOne: jest.Mock };
   let infradocSoftwareService: { getSecurityLicenses: jest.Mock };
@@ -63,7 +63,7 @@ describe('InfrastructureService', () => {
     };
     infradocAssetsService = {
       getAssets: jest.fn().mockResolvedValue([]),
-      getAssetInterfaces: jest.fn().mockResolvedValue([]),
+      getInterfaces: jest.fn().mockResolvedValue([]),
     };
     taskConfigService = {
       findOne: jest
@@ -399,20 +399,12 @@ describe('InfrastructureService', () => {
   });
 
   it('propaga asset_uri y asset_uri_2 al mapear un server asset', async () => {
-    const rawServer = {
-      asset_id: '10', asset_name: 'ESXi-01', asset_type: 'server',
-      asset_make: null, asset_os: null, asset_model: null,
-      asset_description: null, interface_ip: '192.168.1.10',
-      interface_name: null,
-      asset_uri: 'https://esxi.cliente.com:344', asset_uri_2: 'https://esxi2.cliente.com:345',
-    };
-
-    infradocAssetsService.getAssets.mockResolvedValue([rawServer]);
-    infradocAssetsService.getAssetInterfaces.mockResolvedValue([rawServer]);
-    clientsService.findClientMeta.mockResolvedValue({
-      isInternal: false,
-      infradocId: 42,
-    });
+    infradocAssetsService.getAssets.mockResolvedValue([
+      makeAsset({
+        asset_id: '10', asset_type: 'server',
+        asset_uri: 'https://esxi.cliente.com:344', asset_uri_2: 'https://esxi2.cliente.com:345',
+      }),
+    ]);
 
     const result = await service.getClientInfrastructure('uuid-client');
     expect(result.esxiHosts[0].uri1).toBe('https://esxi.cliente.com:344');
@@ -420,7 +412,11 @@ describe('InfrastructureService', () => {
   });
 
   describe('BMC resolution', () => {
-    it('llama a getAssetInterfaces para cada servidor físico', async () => {
+    const iface = (name: string | null, ip: string | null, primary: '1' | '0') => ({
+      interface_id: Math.random().toString(), interface_name: name, interface_ip: ip, interface_primary: primary,
+    });
+
+    it('llama a getInterfaces para cada servidor físico', async () => {
       infradocAssetsService.getAssets.mockResolvedValue([
         makeAsset({ asset_id: '2', asset_type: 'Server' }),
         makeAsset({ asset_id: '3', asset_type: 'Server' }),
@@ -428,72 +424,41 @@ describe('InfrastructureService', () => {
 
       await service.getClientInfrastructure('uuid-1');
 
-      expect(infradocAssetsService.getAssetInterfaces).toHaveBeenCalledTimes(2);
-      expect(infradocAssetsService.getAssetInterfaces).toHaveBeenCalledWith(2);
-      expect(infradocAssetsService.getAssetInterfaces).toHaveBeenCalledWith(3);
+      expect(infradocAssetsService.getInterfaces).toHaveBeenCalledTimes(2);
+      expect(infradocAssetsService.getInterfaces).toHaveBeenCalledWith(2);
+      expect(infradocAssetsService.getInterfaces).toHaveBeenCalledWith(3);
     });
 
-    it('NO llama a getAssetInterfaces para Virtual Machines ni NAS ni Routers', async () => {
+    it('NO llama a getInterfaces para Virtual Machines ni NAS ni Routers', async () => {
       infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({
-          asset_id: '3',
-          asset_type: 'Virtual Machine',
-          asset_os: 'Windows Server 2019',
-          asset_make: null,
-        }),
-        makeAsset({
-          asset_id: '10',
-          asset_type: 'Other',
-          asset_make: 'QNAP',
-          asset_os: null,
-        }),
-        makeAsset({
-          asset_id: '1',
-          asset_type: 'Firewall/Router',
-          asset_os: null,
-        }),
+        makeAsset({ asset_id: '3', asset_type: 'Virtual Machine', asset_os: 'Windows Server 2019', asset_make: null }),
+        makeAsset({ asset_id: '10', asset_type: 'Other', asset_make: 'QNAP', asset_os: null }),
+        makeAsset({ asset_id: '1', asset_type: 'Firewall/Router', asset_os: null }),
       ]);
 
       await service.getClientInfrastructure('uuid-1');
 
-      expect(infradocAssetsService.getAssetInterfaces).not.toHaveBeenCalled();
+      expect(infradocAssetsService.getInterfaces).not.toHaveBeenCalled();
     });
 
-    it('popula bmcIp y bmcType cuando existe interfaz iLO', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '2', asset_type: 'Server' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: 'VMware', interface_ip: '192.168.0.104' }),
-        makeAsset({ interface_name: 'iLO', interface_ip: '192.168.0.200' }),
+    it('toma la interfaz no primaria como BMC (caso real: vmk0 + ILO)', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeAsset({ asset_id: '2', asset_type: 'Server' })]);
+      infradocAssetsService.getInterfaces.mockResolvedValue([
+        iface('vmk0', '192.168.0.104', '1'),
+        iface('ILO', '192.168.0.105', '0'),
       ]);
 
       const result = await service.getClientInfrastructure('uuid-1');
 
-      expect(result.esxiHosts[0].bmcIp).toBe('192.168.0.200');
-      expect(result.esxiHosts[0].bmcType).toBe('iLO');
+      expect(result.esxiHosts[0].bmcIp).toBe('192.168.0.105');
+      expect(result.esxiHosts[0].bmcType).toBe('ILO');
     });
 
-    it('popula bmcIp y bmcType cuando existe interfaz iDRAC', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '5', asset_type: 'Server' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: 'iDRAC', interface_ip: '10.0.0.50' }),
-      ]);
-
-      const result = await service.getClientInfrastructure('uuid-1');
-
-      expect(result.esxiHosts[0].bmcIp).toBe('10.0.0.50');
-      expect(result.esxiHosts[0].bmcType).toBe('iDRAC');
-    });
-
-    it('popula bmcIp y bmcType cuando existe interfaz xClarity (case-insensitive)', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '6', asset_type: 'Server' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: 'XClarity', interface_ip: '10.0.1.99' }),
+    it('conserva el nombre iDRAC / XClarity como bmcType', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeAsset({ asset_id: '5', asset_type: 'Server' })]);
+      infradocAssetsService.getInterfaces.mockResolvedValue([
+        iface('vmk0', '10.0.0.10', '1'),
+        iface('XClarity', '10.0.1.99', '0'),
       ]);
 
       const result = await service.getClientInfrastructure('uuid-1');
@@ -502,13 +467,22 @@ describe('InfrastructureService', () => {
       expect(result.esxiHosts[0].bmcType).toBe('XClarity');
     });
 
-    it('devuelve bmcIp null y bmcType null cuando no hay interfaz BMC', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '7', asset_type: 'Server' }),
+    it('interfaz no primaria sin nombre BMC: igual es BMC, bmcType null', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeAsset({ asset_id: '6', asset_type: 'Server' })]);
+      infradocAssetsService.getInterfaces.mockResolvedValue([
+        iface('vmk0', '10.0.0.10', '1'),
+        iface('eth1', '10.0.0.11', '0'),
       ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: 'VMware', interface_ip: '192.168.0.104' }),
-      ]);
+
+      const result = await service.getClientInfrastructure('uuid-1');
+
+      expect(result.esxiHosts[0].bmcIp).toBe('10.0.0.11');
+      expect(result.esxiHosts[0].bmcType).toBeNull();
+    });
+
+    it('devuelve bmcIp null y bmcType null cuando solo hay interfaz primaria', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeAsset({ asset_id: '7', asset_type: 'Server' })]);
+      infradocAssetsService.getInterfaces.mockResolvedValue([iface('vmk0', '192.168.0.104', '1')]);
 
       const result = await service.getClientInfrastructure('uuid-1');
 
@@ -516,62 +490,28 @@ describe('InfrastructureService', () => {
       expect(result.esxiHosts[0].bmcType).toBeNull();
     });
 
-    it('devuelve bmcIp null cuando la interfaz BMC existe pero no tiene IP', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '8', asset_type: 'Server' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: 'iLO', interface_ip: null }),
+    it('bmcIp null cuando la interfaz BMC no tiene IP, conserva el tipo', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeAsset({ asset_id: '8', asset_type: 'Server' })]);
+      infradocAssetsService.getInterfaces.mockResolvedValue([
+        iface('vmk0', '10.0.0.10', '1'),
+        iface('iLO', null, '0'),
       ]);
 
       const result = await service.getClientInfrastructure('uuid-1');
 
       expect(result.esxiHosts[0].bmcIp).toBeNull();
-      expect(result.esxiHosts[0].bmcType).toBe('iLO'); // type preserved even without IP
+      expect(result.esxiHosts[0].bmcType).toBe('iLO');
     });
 
-    it('popula bmcIp desde las filas de getAssets cuando getAssetInterfaces solo devuelve la interfaz primaria', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '2', asset_type: 'Server', interface_name: null,    interface_ip: '192.168.0.104' }),
-        makeAsset({ asset_id: '2', asset_type: 'Server', interface_name: 'iDRAC', interface_ip: '10.0.0.50' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: null, interface_ip: '192.168.0.104' }),
-      ]);
-
-      const result = await service.getClientInfrastructure('uuid-1');
-
-      expect(result.esxiHosts[0].bmcIp).toBe('10.0.0.50');
-      expect(result.esxiHosts[0].bmcType).toBe('iDRAC');
-    });
-
-    it('devuelve bmcIp null cuando getAssetInterfaces falla (degradación graceful)', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '10', asset_type: 'Server' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockRejectedValue(
-        new Error('InfraDoc timeout'),
-      );
+    it('devuelve bmcIp null cuando getInterfaces falla (degradación graceful)', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeAsset({ asset_id: '10', asset_type: 'Server' })]);
+      infradocAssetsService.getInterfaces.mockRejectedValue(new Error('InfraDoc timeout'));
 
       const result = await service.getClientInfrastructure('uuid-1');
 
       expect(result.esxiHosts).toHaveLength(1);
       expect(result.esxiHosts[0].bmcIp).toBeNull();
       expect(result.esxiHosts[0].bmcType).toBeNull();
-    });
-
-    it('toma la primera interfaz BMC cuando hay múltiples coincidencias', async () => {
-      infradocAssetsService.getAssets.mockResolvedValue([
-        makeAsset({ asset_id: '9', asset_type: 'Server' }),
-      ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([
-        makeAsset({ interface_name: 'iLO', interface_ip: '10.0.0.1' }),
-        makeAsset({ interface_name: 'iLO-2', interface_ip: '10.0.0.2' }),
-      ]);
-
-      const result = await service.getClientInfrastructure('uuid-1');
-
-      expect(result.esxiHosts[0].bmcIp).toBe('10.0.0.1');
     });
   });
 
@@ -712,7 +652,7 @@ describe('InfrastructureService', () => {
         mockRawServer('srv1-cloud.ondravirtual.com.ar', '1'),
         mockRawServer('srv-client.cliente.com', '2'),
       ]);
-      infradocAssetsService.getAssetInterfaces.mockResolvedValue([]);
+      infradocAssetsService.getInterfaces.mockResolvedValue([]);
 
       const result = await service.getClientInfrastructure('client-id');
 

@@ -46,6 +46,11 @@ export class CycleTableComponent {
     this.techFilterChange.emit(value);
   }
 
+  /** Chip "doc incompleta": solo en tareas cerradas con faltantes de documentación. */
+  showDocChip(task: Task): boolean {
+    return (task.status === 'DONE' || task.status === 'ESCALATED') && (task.docGapCount ?? 0) > 0;
+  }
+
   onStatusFilterChange(value: string | null): void {
     this.statusFilterChange.emit(value);
   }

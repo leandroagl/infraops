@@ -3,6 +3,22 @@
   <div class="shf-host-list">
     <ng-container *ngFor="let host of infrastructure.esxiHosts">
 
+      <!-- Ficha InfraDoc: en vivo, o lo guardado si la tarea está cerrada -->
+      <ng-container *ngIf="showDocCard(host.assetId)">
+        <div class="shf-section-lbl">Ficha InfraDoc</div>
+        <app-server-doc-card
+          [doc]="serverDocs.get(host.assetId) ?? null"
+          [saved]="savedDocCheck.get(host.assetId) ?? null"
+          [hostName]="host.name"
+          [esxiVmNames]="esxiVmNames(host.assetId)"
+          [probes]="docProbes.get(host.assetId) ?? null"
+          [probing]="probingHosts.has(host.assetId)"
+          [loadError]="docLoadError"
+          [readOnly]="readOnly"
+          (probe)="onProbe(host.assetId)"
+        ></app-server-doc-card>
+      </ng-container>
+
       <!-- VMware ESXi host -->
       <ng-container *ngIf="!isWindowsHost(host)">
         <div class="shf-section-lbl">VMware ESXi</div>

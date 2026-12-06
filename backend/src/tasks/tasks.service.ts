@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, IsNull, Repository } from 'typeorm';
+import { Between, In, IsNull, MoreThan, Repository } from 'typeorm';
 import { Client } from '../clients/client.entity';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { Technician } from '../technicians/technician.entity';
@@ -82,6 +82,11 @@ export class TasksService {
       baseWhere['technicianId'] = filters.technicianId;
     }
     if (filters.type) baseWhere['type'] = filters.type;
+    // El chip "doc incompleta" solo existe en tareas cerradas: el filtro respeta lo mismo.
+    if (filters.docIncomplete) {
+      baseWhere['docGapCount'] = MoreThan(0);
+      baseWhere['status'] = In([TaskStatus.DONE, TaskStatus.ESCALATED]);
+    }
 
     let where: Record<string, unknown> | Record<string, unknown>[] = baseWhere;
 

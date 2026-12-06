@@ -170,7 +170,17 @@ registeredAt, notes?
    inventario de InfraDoc, solo registra qué ticket propio ya se creó para cada
    vencimiento.
 
-7. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
+7. **Ficha InfraDoc en mantenimiento de servidores:** el drawer de `SERVER_HOST_MAINTENANCE` muestra
+   en vivo qué le falta a la ficha de cada servidor en InfraDoc (mínimo fijo: marca, modelo, SO, serie,
+   CPU/RAM/storage, compra, garantía, IP principal, IP BMC, URL VMware, URL BMC, VMs vinculadas) y
+   permite **Probar accesos** (el backend lee las URLs de InfraDoc por `assetId`, nunca recibe una URL).
+   URLs clasificadas por puerto: VMware **344–348**, BMC **693–699**, pareja `bmc = vmware + 350`.
+   Windows = SO "windows…"; **Hyper-V** = tag `Hyper-V` en InfraDoc. El log guarda `docCheck` (solo
+   claves de campo, avisos y resultados de accesos: **excepción acotada a la regla 3**, como
+   `expiration_tickets`) y setea `tasks.doc_gap_count` → chip "doc incompleta · N" y filtro en `/tasks`.
+   No es un TaskStatus ni bloquea el cierre.
+
+8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
    en PostgreSQL. No crear tablas separadas por tipo de control.
 
 ---
@@ -358,6 +368,7 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
 
 ### Vistas definidas
 - `/tasks` — Vista unificada de tareas por ciclo (todos los roles, comportamiento varía por rol)
+  — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
 - `/notifications` — Vencimientos: licencias, garantías, dominios y certificados próximos a
   vencer, con indicador de ticket automático ya creado en Odoo
 - `/backups` — Monitoreo de backups (Veeam y JetBackup) por cliente: grid de cards con semáforo +

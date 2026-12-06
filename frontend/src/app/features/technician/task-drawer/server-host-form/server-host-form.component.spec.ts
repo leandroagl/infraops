@@ -3,6 +3,18 @@ import { ServerHostFormComponent } from './server-host-form.component';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import { BmcEntry, ServerHostPayload, VmwareHealthResult } from '../../../../core/models/maintenance-log.models';
 import { Task } from '../../../../core/models/task.models';
+import { ServerDoc } from '../../../../core/models/server-doc.models';
+
+const makeDoc = (o: Partial<ServerDoc> = {}): ServerDoc => ({
+  assetId: 1, name: 'esxi01', kind: 'esxi',
+  make: 'Dell', model: 'R740', os: 'VMware ESXi 8.0', serial: 'X1',
+  cpu: null, ramGb: '64', storage: 'RAID5',
+  purchaseDate: '2022-01-01', warrantyExpire: '2027-01-01',
+  primaryIp: '10.0.0.1', primaryIfaceName: 'vmk0', bmcIp: '10.0.0.2', bmcType: 'iDRAC',
+  vmwareUrl: { url: 'https://x:344', port: 344 }, bmcUrl: { url: 'https://x:694', port: 694 },
+  linkedVms: ['SQL02'], missing: ['cpu'], warnings: [], infradocUrl: 'https://doc/agent/asset.php',
+  ...o,
+});
 
 const makeTask = (): Task => ({
   id: '1', clientId: '10', technicianId: '2',
@@ -41,10 +53,15 @@ const MOCK_RESULT: VmwareHealthResult = {
 describe('ServerHostFormComponent', () => {
   let component: ServerHostFormComponent;
   let mockVmwareApi: { healthCheck: jasmine.Spy };
+  let mockInfradoc: { getServerDoc: jasmine.Spy; probeAccess: jasmine.Spy };
 
   beforeEach(() => {
     mockVmwareApi = { healthCheck: jasmine.createSpy('healthCheck') };
-    component = new ServerHostFormComponent(mockVmwareApi as any);
+    mockInfradoc = {
+      getServerDoc: jasmine.createSpy('getServerDoc').and.returnValue(of([])),
+      probeAccess: jasmine.createSpy('probeAccess').and.returnValue(of([])),
+    };
+    component = new ServerHostFormComponent(mockVmwareApi as any, mockInfradoc as any);
     component.task = makeTask();
     component.infrastructure = makeInfra();
     component.ngOnChanges({ infrastructure: {} as any });
@@ -424,6 +441,105 @@ describe('ServerHostFormComponent', () => {
       component.requestNotDone.subscribe(() => (emitted = true));
       component.submitNotDone();
       expect(emitted).toBe(true);
+    });
+  });
+
+  // ── Ficha InfraDoc ────────────────────────────────────────────────────────
+
+  describe('ficha InfraDoc', () => {
+    it('carga la ficha del cliente una sola vez al recibir la tarea', () => {
+      component.ngOnChanges({ task: {} as any });
+      component.ngOnChanges({ task: {} as any });
+
+      expect(mockInfradoc.getServerDoc).toHaveBeenCalledOnceWith('10');
+    });
+
+    it('guarda la ficha por assetId', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+
+      expect(component.serverDocs.get(1)?.name).toBe('esxi01');
+    });
+
+    it('si InfraDoc falla marca error y buildPayload omite docCheck', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+
+      expect(component.docLoadError).toBe(true);
+      expect(component.buildPayload().docCheck).toBeUndefined();
+    });
+
+    it('probar accesos llama probeAccess con el assetId y guarda el resultado', () => {
+      const probe$ = new Subject<any[]>();
+      mockInfradoc.probeAccess.and.returnValue(probe$);
+
+      component.onProbe(1);
+      expect(component.probingHosts.has(1)).toBe(true);
+
+      probe$.next([{ kind: 'bmc', port: 694, reachable: true, ms: 80 }]);
+      probe$.complete();
+
+      expect(mockInfradoc.probeAccess).toHaveBeenCalledWith(1);
+      expect(component.probingHosts.has(1)).toBe(false);
+      expect(component.docProbes.get(1)?.length).toBe(1);
+    });
+
+    it('esxiVmNames sale del control VMware del host', () => {
+      expect(component.esxiVmNames(1)).toBeNull();
+      component.vmwareResults.set(1, { ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } });
+      expect(component.esxiVmNames(1)).toEqual(['SQL02', 'NUEVA']);
+    });
+
+    it('buildPayload incluye docCheck con faltantes y VMs sin documentar', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      component.vmwareResults.set(1, { ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } });
+
+      const [entry] = component.buildPayload().docCheck!;
+
+      expect(entry.hostId).toBe(1);
+      expect(entry.hostName).toBe('esxi01');
+      expect(entry.missing).toEqual(['cpu', 'vm:NUEVA']);
+      expect(entry.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    });
+
+    it('en solo lectura no carga InfraDoc y restaura docCheck guardado', () => {
+      component.readOnly = true;
+      component.savedPayload = {
+        type: 'SERVER_HOST_MAINTENANCE', esxiHosts: [],
+        docCheck: [{ hostId: 1, hostName: 'esxi01', missing: ['cpu'], warnings: [], checkedAt: 'x' }],
+      };
+      component.ngOnChanges({ task: {} as any, readOnly: {} as any, savedPayload: {} as any });
+
+      expect(mockInfradoc.getServerDoc).not.toHaveBeenCalled();
+      expect(component.savedDocCheck.get(1)?.missing).toEqual(['cpu']);
+    });
+  });
+
+  describe('showDocCard', () => {
+    it('muestra la card mientras carga la ficha', () => {
+      mockInfradoc.getServerDoc.and.returnValue(new Subject<ServerDoc[]>());
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+
+    it('oculta la card si la ficha cargó y el host no tiene datos (ej. cliente interno)', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([]));
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(false);
+    });
+
+    it('muestra la card con error de carga', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+
+    it('solo lectura: solo si hay docCheck guardado para el host', () => {
+      component.readOnly = true;
+      expect(component.showDocCard(1)).toBe(false);
+      component.savedDocCheck.set(1, { hostId: 1, hostName: 'esxi01', missing: [], warnings: [], checkedAt: 'x' });
+      expect(component.showDocCard(1)).toBe(true);
     });
   });
 });

@@ -374,6 +374,33 @@ describe('TasksService', () => {
       const call = taskRepository.find.mock.calls[0][0];
       expect(call.where.technicianId).toMatchObject({ _type: 'isNull' });
     });
+
+    it('docIncomplete=true filtra tareas con docGapCount > 0', async () => {
+      taskRepository.find.mockResolvedValue([]);
+
+      await service.findAll({ docIncomplete: true });
+
+      const call = taskRepository.find.mock.calls[0][0];
+      expect(call.where.docGapCount).toMatchObject({ _type: 'moreThan', _value: 0 });
+    });
+
+    it('docIncomplete=true solo trae tareas cerradas (DONE / ESCALATED)', async () => {
+      taskRepository.find.mockResolvedValue([]);
+
+      await service.findAll({ docIncomplete: true });
+
+      const call = taskRepository.find.mock.calls[0][0];
+      expect(call.where.status).toMatchObject({ _type: 'in', _value: [TaskStatus.DONE, TaskStatus.ESCALATED] });
+    });
+
+    it('sin docIncomplete no filtra por docGapCount', async () => {
+      taskRepository.find.mockResolvedValue([]);
+
+      await service.findAll({});
+
+      const call = taskRepository.find.mock.calls[0][0];
+      expect(call.where.docGapCount).toBeUndefined();
+    });
   });
 
   describe('create', () => {

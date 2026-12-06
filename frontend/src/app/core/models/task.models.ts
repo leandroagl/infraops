@@ -28,6 +28,7 @@ export interface Task {
   completedDate: string | null;
   odooTicketId: number | null;
   expirationType: string | null;
+  docGapCount?: number | null;
   notes?: string | null;
   createdAt: string;
   client?: { id: string; name: string };

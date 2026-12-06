@@ -1,8 +1,10 @@
+import { pickBmcInterface } from './server-doc/server-doc.rules';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClientsService } from '../../clients/clients.service';
 import {
   InfradocAssetsService,
   RawInfradocAsset,
+  RawInfradocInterface,
 } from './infradoc-assets.service';
 import {
   ClientInfrastructureDto,
@@ -105,15 +107,6 @@ export class InfrastructureService {
 
     const raw = await this.infradocAssetsService.getAssets(meta.infradocId);
 
-    // getAssets returns one row per interface (a server with iDRAC has 2 rows).
-    // Group them so we can use the raw rows as a fallback for BMC resolution.
-    const rawByAsset = new Map<string, RawInfradocAsset[]>();
-    for (const asset of raw) {
-      const group = rawByAsset.get(asset.asset_id) ?? [];
-      group.push(asset);
-      rawByAsset.set(asset.asset_id, group);
-    }
-
     const serverIds = [
       ...new Set(
         raw
@@ -122,32 +115,23 @@ export class InfrastructureService {
       ),
     ];
 
+    // assets/read trae solo la interfaz primaria: la del BMC llega por asset_interfaces.
     const settledResults = await Promise.allSettled(
-      serverIds.map((id) =>
-        this.infradocAssetsService.getAssetInterfaces(Number(id)),
-      ),
+      serverIds.map((id) => this.infradocAssetsService.getInterfaces(Number(id))),
     );
 
-    const interfaceArrays = settledResults.map((r) =>
-      r.status === 'fulfilled' ? r.value : [],
-    );
-
-    const bmcMap = new Map<
-      string,
-      { bmcIp: string | null; bmcType: string | null }
-    >();
-    const uriMap = new Map<
-      string,
-      { uri1: string | null; uri2: string | null }
-    >();
+    const bmcMap = new Map<string, { bmcIp: string | null; bmcType: string | null }>();
     serverIds.forEach((id, i) => {
-      // Merge getAssetInterfaces result with raw rows already in memory.
-      // This covers the case where getAssetInterfaces returns only the primary
-      // interface row while the BMC interface exists in the getAssets response.
-      const merged = [...interfaceArrays[i], ...(rawByAsset.get(id) ?? [])];
-      bmcMap.set(id, this.resolveBmc(merged));
-      uriMap.set(id, this.resolveVmwareUris(merged));
+      const r = settledResults[i];
+      bmcMap.set(id, this.resolveBmc(r.status === 'fulfilled' ? r.value : []));
     });
+
+    const uriMap = new Map<string, { uri1: string | null; uri2: string | null }>();
+    for (const asset of raw) {
+      if (!uriMap.has(asset.asset_id)) {
+        uriMap.set(asset.asset_id, { uri1: asset.asset_uri ?? null, uri2: asset.asset_uri_2 ?? null });
+      }
+    }
 
     const result = this.groupAssets(raw, bmcMap, uriMap);
     result.esxiHosts = result.esxiHosts.filter(
@@ -171,27 +155,17 @@ export class InfrastructureService {
     };
   }
 
-  private resolveVmwareUris(
-    interfaces: RawInfradocAsset[],
-  ): { uri1: string | null; uri2: string | null } {
-    const best = interfaces.find((i) => i.asset_uri || i.asset_uri_2);
-    return { uri1: best?.asset_uri ?? null, uri2: best?.asset_uri_2 ?? null };
-  }
-
-  private resolveBmc(interfaces: RawInfradocAsset[]): {
+  // La interfaz primaria es la de VMware/host; la del BMC la elige pickBmcInterface.
+  private resolveBmc(interfaces: RawInfradocInterface[]): {
     bmcIp: string | null;
     bmcType: string | null;
   } {
-    const BMC_PATTERNS = ['ilo', 'idrac', 'xclarity'];
-    const bmc = interfaces.find((iface) =>
-      BMC_PATTERNS.some((p) =>
-        (iface.interface_name ?? '').toLowerCase().includes(p),
-      ),
-    );
+    const bmc = pickBmcInterface(interfaces);
     if (!bmc) return { bmcIp: null, bmcType: null };
+    const name = bmc.interface_name ?? '';
     return {
       bmcIp: bmc.interface_ip || null,
-      bmcType: bmc.interface_name ?? null,
+      bmcType: /ilo|idrac|xclarity/i.test(name) ? name : null,
     };
   }
 

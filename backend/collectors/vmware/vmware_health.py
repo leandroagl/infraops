@@ -36,6 +36,55 @@ def overall_to_str(status) -> str:
     return mapping.get(status, "yellow")
 
 
+def collect_vms(vms_all) -> dict:
+    powered_on = powered_off = suspended = tools_not_ok = 0
+    snapshots = []
+    names = []
+
+    for vm in vms_all:
+        if not vm.config:
+            continue
+        names.append(vm.config.name)
+        state = vm.runtime.powerState
+        if state == vim.VirtualMachine.PowerState.poweredOn:
+            powered_on += 1
+        elif state == vim.VirtualMachine.PowerState.poweredOff:
+            powered_off += 1
+        elif state == vim.VirtualMachine.PowerState.suspended:
+            suspended += 1
+
+        tools = vm.guest.toolsStatus if vm.guest else None
+        if tools in (
+            vim.vm.GuestInfo.ToolsStatus.toolsNotInstalled,
+            vim.vm.GuestInfo.ToolsStatus.toolsNotRunning,
+        ):
+            tools_not_ok += 1
+
+        # snapshots
+        snap_info = vm.snapshot
+        if snap_info and snap_info.rootSnapshotList:
+            count, oldest = _count_snapshots(snap_info.rootSnapshotList)
+            if count:
+                now = datetime.now(timezone.utc)
+                oldest_dt = oldest.replace(tzinfo=timezone.utc) if oldest.tzinfo is None else oldest
+                days = (now - oldest_dt).days
+                snapshots.append({
+                    "vmName": vm.config.name,
+                    "count": count,
+                    "oldestDays": days,
+                })
+
+    return {
+        "poweredOn": powered_on,
+        "poweredOff": powered_off,
+        "suspended": suspended,
+        "snapshotTotal": sum(s["count"] for s in snapshots),
+        "snapshots": snapshots,
+        "toolsNotOk": tools_not_ok,
+        "names": names,
+    }
+
+
 def collect(si) -> dict:
     content = si.RetrieveContent()
     container = content.viewManager.CreateContainerView(
@@ -97,50 +146,7 @@ def collect(si) -> dict:
             "accessible": s.accessible,
         })
 
-    # ---- VMs ----
-    powered_on = powered_off = suspended = tools_not_ok = 0
-    snapshots = []
-
-    for vm in vms_all:
-        if not vm.config:
-            continue
-        state = vm.runtime.powerState
-        if state == vim.VirtualMachine.PowerState.poweredOn:
-            powered_on += 1
-        elif state == vim.VirtualMachine.PowerState.poweredOff:
-            powered_off += 1
-        elif state == vim.VirtualMachine.PowerState.suspended:
-            suspended += 1
-
-        tools = vm.guest.toolsStatus if vm.guest else None
-        if tools in (
-            vim.vm.GuestInfo.ToolsStatus.toolsNotInstalled,
-            vim.vm.GuestInfo.ToolsStatus.toolsNotRunning,
-        ):
-            tools_not_ok += 1
-
-        # snapshots
-        snap_info = vm.snapshot
-        if snap_info and snap_info.rootSnapshotList:
-            count, oldest = _count_snapshots(snap_info.rootSnapshotList)
-            if count:
-                now = datetime.now(timezone.utc)
-                oldest_dt = oldest.replace(tzinfo=timezone.utc) if oldest.tzinfo is None else oldest
-                days = (now - oldest_dt).days
-                snapshots.append({
-                    "vmName": vm.config.name,
-                    "count": count,
-                    "oldestDays": days,
-                })
-
-    vms_info = {
-        "poweredOn": powered_on,
-        "poweredOff": powered_off,
-        "suspended": suspended,
-        "snapshotTotal": sum(s["count"] for s in snapshots),
-        "snapshots": snapshots,
-        "toolsNotOk": tools_not_ok,
-    }
+    vms_info = collect_vms(vms_all)
 
     # ---- network ----
     vswitch_errors = []

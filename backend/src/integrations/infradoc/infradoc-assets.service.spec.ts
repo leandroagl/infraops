@@ -155,60 +155,72 @@ describe('InfradocAssetsService', () => {
     expect(result[0].asset_uri_2).toBeNull();
   });
 
-  describe('getAssetInterfaces', () => {
-    it('llama al endpoint con asset_id y devuelve array de interfaces', async () => {
-      const iface = {
-        ...makeRawAsset(),
-        interface_name: 'iLO',
-        interface_ip: '10.0.1.200',
-      };
-      httpService.get.mockReturnValue(
-        of(axiosRes({ success: 'True', count: 1, data: [iface] })),
-      );
+  describe('getAsset', () => {
+    it('busca por asset_id y devuelve el asset', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 1, data: [makeRawAsset()] })));
 
-      const result = await service.getAssetInterfaces(101);
+      const result = await service.getAsset(101);
 
-      expect(result).toHaveLength(1);
-      expect(result[0].interface_ip).toBe('10.0.1.200');
+      expect(result?.asset_id).toBe('101');
       expect(httpService.get).toHaveBeenCalledWith(
         expect.stringContaining('/api/v1/assets/read.php'),
+        expect.objectContaining({ params: expect.objectContaining({ asset_id: 101 }) }),
+      );
+    });
+
+    it('devuelve null si InfraDoc responde No resource', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'No resource (for this client)' })));
+
+      await expect(service.getAsset(101)).resolves.toBeNull();
+    });
+
+    it('devuelve null si el asset está archivado', async () => {
+      httpService.get.mockReturnValue(
+        of(axiosRes({ success: 'True', count: 1, data: [makeRawAsset({ asset_archived_at: '2026-07-30 09:01:19' })] })),
+      );
+
+      await expect(service.getAsset(101)).resolves.toBeNull();
+    });
+
+    it('lanza ServiceUnavailableException ante otro error', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
+
+      await expect(service.getAsset(101)).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('getInterfaces', () => {
+    it('llama a asset_interfaces/read.php con asset_id y header X-API-Key', async () => {
+      const ifaces = [
+        { interface_id: '2', interface_name: 'vmk0', interface_ip: '192.168.0.104', interface_primary: '1' },
+        { interface_id: '3', interface_name: 'ILO', interface_ip: '192.168.0.105', interface_primary: '0' },
+      ];
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 2, data: ifaces })));
+
+      const result = await service.getInterfaces(2);
+
+      expect(result).toEqual(ifaces);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'http://infradoc.test/api/v1/asset_interfaces/read.php',
         expect.objectContaining({
-          params: expect.objectContaining({ asset_id: 101 }),
+          headers: { 'X-API-Key': 'test-api-key' },
+          params: expect.objectContaining({ asset_id: 2 }),
         }),
       );
     });
 
-    it('devuelve array vacío cuando data no es array', async () => {
+    it('devuelve array vacío cuando InfraDoc responde No resource', async () => {
       httpService.get.mockReturnValue(
-        of(axiosRes({ success: 'True', count: 0, data: null })),
+        of(axiosRes({ success: 'False', message: 'No resource (for this client and company) with the specified parameter(s).' })),
       );
 
-      const result = await service.getAssetInterfaces(101);
-
-      expect(result).toEqual([]);
+      await expect(service.getInterfaces(2)).resolves.toEqual([]);
     });
 
-    it('lanza ServiceUnavailableException cuando InfraDoc devuelve success False', async () => {
-      httpService.get.mockReturnValue(
-        of(axiosRes({ success: 'False', message: 'Not found' })),
-      );
+    it('lanza ServiceUnavailableException ante otro error de InfraDoc', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
 
-      await expect(service.getAssetInterfaces(101)).rejects.toThrow(
-        ServiceUnavailableException,
-      );
-    });
-
-    it('excluye interfaces de un asset con asset_archived_at no nulo', async () => {
-      httpService.get.mockReturnValue(
-        of(axiosRes({
-          success: 'True', count: 1,
-          data: [makeRawAsset({ interface_name: 'iLO', asset_archived_at: '2026-07-30 09:01:19' })],
-        })),
-      );
-
-      const result = await service.getAssetInterfaces(101);
-
-      expect(result).toEqual([]);
+      await expect(service.getInterfaces(2)).rejects.toThrow(ServiceUnavailableException);
     });
   });
 });

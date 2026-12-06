@@ -27,7 +27,7 @@ describe('MaintenanceLogsService', () => {
     save: jest.Mock;
     update: jest.Mock;
   };
-  let taskRepository: { findOne: jest.Mock };
+  let taskRepository: { findOne: jest.Mock; update: jest.Mock };
   let userRepository: { findOne: jest.Mock };
   let deviationEvaluator: { evaluate: jest.Mock };
 
@@ -97,7 +97,7 @@ describe('MaintenanceLogsService', () => {
       save: jest.fn(),
       update: jest.fn(),
     };
-    taskRepository = { findOne: jest.fn() };
+    taskRepository = { findOne: jest.fn(), update: jest.fn() };
     userRepository = { findOne: jest.fn() };
     deviationEvaluator = { evaluate: jest.fn().mockResolvedValue([]) };
 
@@ -294,6 +294,60 @@ describe('MaintenanceLogsService', () => {
       await expect(
         service.update('nonexistent', { notes: 'test' }),
       ).rejects.toThrow('Tarea no encontrada');
+    });
+  });
+  describe('doc_gap_count', () => {
+    const serverPayload = {
+      type: 'SERVER_HOST_MAINTENANCE',
+      esxiHosts: [],
+      docCheck: [
+        { hostId: 1, hostName: 'a', missing: ['cpu', 'ram', 'storage'], warnings: [], checkedAt: 'x' },
+        { hostId: 2, hostName: 'b', missing: ['serial', 'vm:SQL02'], warnings: [], checkedAt: 'x' },
+      ],
+    } as unknown as MaintenanceLog['payload'];
+
+    it('create con docCheck setea docGapCount en la tarea', async () => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      logRepository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(mockLog);
+      userRepository.findOne.mockResolvedValue(mockUser);
+      logRepository.create.mockReturnValue(mockLog);
+      logRepository.save.mockResolvedValue(mockLog);
+
+      await service.create('task-1', { payload: serverPayload } as CreateLogDto, 'user-1');
+
+      expect(taskRepository.update).toHaveBeenCalledWith('task-1', { docGapCount: 5 });
+    });
+
+    it('create sin docCheck no toca la tarea', async () => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      logRepository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(mockLog);
+      userRepository.findOne.mockResolvedValue(mockUser);
+      logRepository.create.mockReturnValue(mockLog);
+      logRepository.save.mockResolvedValue(mockLog);
+
+      await service.create('task-1', createDto, 'user-1');
+
+      expect(taskRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('update con payload nuevo recalcula docGapCount', async () => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      logRepository.findOne.mockResolvedValueOnce(mockLog).mockResolvedValueOnce(mockLog);
+      logRepository.update.mockResolvedValue({ affected: 1 });
+
+      await service.update('task-1', { payload: serverPayload } as UpdateLogDto);
+
+      expect(taskRepository.update).toHaveBeenCalledWith('task-1', { docGapCount: 5 });
+    });
+
+    it('update con solo notes no toca docGapCount', async () => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      logRepository.findOne.mockResolvedValueOnce(mockLog).mockResolvedValueOnce(mockLog);
+      logRepository.update.mockResolvedValue({ affected: 1 });
+
+      await service.update('task-1', { notes: 'x' });
+
+      expect(taskRepository.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -29,4 +29,11 @@ describe('TasksService', () => {
     expect(req.request.body).toEqual({ technicianId: 'tech-1' });
     req.flush(expected);
   });
+
+  it('getAll con docIncomplete manda docIncomplete=true', () => {
+    service.getAll({ docIncomplete: true }).subscribe();
+    const req = httpMock.expectOne(r => r.url.endsWith('/tasks'));
+    expect(req.request.params.get('docIncomplete')).toBe('true');
+    req.flush([]);
+  });
 });

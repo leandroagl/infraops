@@ -115,6 +115,7 @@ overallStatus: 'green' | 'yellow' | 'red';
     snapshotTotal: number;
     snapshots: Array<{ vmName: string; count: number; oldestDays: number }>;
     toolsNotOk: number;
+    names?: string[];
   };
   network: {
     vswitchErrors: string[];
@@ -141,11 +142,22 @@ export interface ServerMaintenancePayload {
   notes?: string;
 }
 
+/** Resultado del control de documentación de un host (sin valores de InfraDoc, regla 3). */
+export interface DocCheckEntry {
+  hostId: number;
+  hostName: string;
+  missing: string[];          // claves DocField + 'vm:<nombre>' por VM de ESXi sin documentar
+  warnings: string[];         // códigos DocWarning
+  probes?: { kind: 'vmware' | 'bmc'; port: number; reachable: boolean }[];
+  checkedAt: string;
+}
+
 export interface ServerHostPayload {
   type: 'SERVER_HOST_MAINTENANCE';
   esxiHosts: EsxiHostEntry[];
   windowsHosts?: WindowsServerEntry[];
   bmc?: BmcEntry[];
+  docCheck?: DocCheckEntry[];
   notes?: string;
 }
 
