@@ -1,12 +1,24 @@
-import { DocCheckEntry } from './log-item.interface';
+import { DocCheckEntry, RouterDocCheck } from './log-item.interface';
 
 /**
- * Cantidad de faltantes de documentación de un log de mantenimiento de servidores.
+ * Cantidad de faltantes de documentación de un log de mantenimiento (servidores o routers).
  * null = el log no tiene control de documentación (otro tipo o anterior a la feature).
  */
 export function docGapCountOf(payload: unknown): number | null {
   if (!payload || typeof payload !== 'object') return null;
-  const p = payload as { type?: string; docCheck?: DocCheckEntry[] };
-  if (p.type !== 'SERVER_HOST_MAINTENANCE' || !Array.isArray(p.docCheck)) return null;
-  return p.docCheck.reduce((sum, e) => sum + (e.missing?.length ?? 0), 0);
+  const p = payload as { type?: string; docCheck?: unknown };
+
+  if (p.type === 'SERVER_HOST_MAINTENANCE') {
+    if (!Array.isArray(p.docCheck)) return null;
+    return (p.docCheck as DocCheckEntry[]).reduce((sum, e) => sum + (e.missing?.length ?? 0), 0);
+  }
+
+  if (p.type === 'ROUTER_MAINTENANCE') {
+    const doc = p.docCheck as RouterDocCheck | undefined;
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+    // Errores de coherencia (red superpuesta, IP repetida, HA misma IP) cuentan igual que faltantes.
+    return (doc.missing?.length ?? 0) + (doc.errors?.length ?? 0);
+  }
+
+  return null;
 }
