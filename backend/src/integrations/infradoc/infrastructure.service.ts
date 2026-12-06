@@ -1,3 +1,4 @@
+import { pickBmcInterface } from './server-doc/server-doc.rules';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClientsService } from '../../clients/clients.service';
 import {
@@ -154,12 +155,12 @@ export class InfrastructureService {
     };
   }
 
-  // La interfaz primaria es la de VMware/host; la otra es la del BMC.
+  // La interfaz primaria es la de VMware/host; la del BMC la elige pickBmcInterface.
   private resolveBmc(interfaces: RawInfradocInterface[]): {
     bmcIp: string | null;
     bmcType: string | null;
   } {
-    const bmc = interfaces.find((i) => i.interface_primary !== '1');
+    const bmc = pickBmcInterface(interfaces);
     if (!bmc) return { bmcIp: null, bmcType: null };
     const name = bmc.interface_name ?? '';
     return {

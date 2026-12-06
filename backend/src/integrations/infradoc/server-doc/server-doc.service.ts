@@ -4,7 +4,7 @@ import { IntegrationConfigService } from '../../../integration-config/integratio
 import { TaskConfigService } from '../../../task-config/task-config.service';
 import { TaskType } from '../../../tasks/task-type.enum';
 import { InfradocAssetsService, RawInfradocAsset, RawInfradocInterface } from '../infradoc-assets.service';
-import { classifyUrls, computeMissing, hostKind, normalizeBmcType } from './server-doc.rules';
+import { classifyUrls, computeMissing, hostKind, normalizeBmcType, pickBmcInterface } from './server-doc.rules';
 import { DocField, ServerDocDto } from './server-doc.types';
 
 const typeOf = (a: RawInfradocAsset) => (a.asset_type ?? '').trim().toLowerCase();
@@ -56,7 +56,7 @@ export class ServerDocService {
   ): ServerDocDto {
     const specs = s.asset_specs ?? {};
     const primary = ifaces?.find((i) => i.interface_primary === '1') ?? null;
-    const bmc = ifaces?.find((i) => i.interface_primary !== '1') ?? null;
+    const bmc = ifaces ? pickBmcInterface(ifaces) : null;
     const { vmwareUrl, bmcUrl, warnings } = classifyUrls(s.asset_uri, s.asset_uri_2);
     const hostName = s.asset_name.trim().toLowerCase();
 

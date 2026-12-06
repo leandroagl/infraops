@@ -1,3 +1,4 @@
+import { RawInfradocInterface } from '../infradoc-assets.service';
 import { ClassifiedUrl, DOC_FIELDS, DocField, DocWarning, HostKind, ServerDocDto } from './server-doc.types';
 
 // Convención de NAT de ONDRA: VMware 344–348 y BMC 693–699, en pareja (344↔694, 345↔695…).
@@ -62,6 +63,14 @@ export function classifyUrls(
 export function hostKind(os: string | null, tagNames: string[]): HostKind {
   if (!(os ?? '').trim().toLowerCase().startsWith('windows')) return 'esxi';
   return tagNames.some((t) => t.trim().toLowerCase() === 'hyper-v') ? 'hyperv' : 'windows';
+}
+
+const BMC_IFACE_NAME = /ilo|idrac|xclarity/i;
+
+/** Interfaz del BMC: la que se llama iLO/iDRAC/xClarity; si ninguna, la primera no primaria. */
+export function pickBmcInterface(ifaces: RawInfradocInterface[]): RawInfradocInterface | null {
+  const secondary = ifaces.filter((i) => i.interface_primary !== '1');
+  return secondary.find((i) => BMC_IFACE_NAME.test(i.interface_name ?? '')) ?? secondary[0] ?? null;
 }
 
 export function normalizeBmcType(raw: string | null): string | null {

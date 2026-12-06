@@ -1,4 +1,4 @@
-import { classifyUrls, computeMissing, hostKind, normalizeBmcType, parsePort } from './server-doc.rules';
+import { classifyUrls, computeMissing, hostKind, normalizeBmcType, parsePort, pickBmcInterface } from './server-doc.rules';
 import { ServerDocDto } from './server-doc.types';
 
 describe('server-doc rules', () => {
@@ -122,6 +122,24 @@ describe('server-doc rules', () => {
 
     it('Hyper-V sin VMs → linkedVms, sin vmwareUrl', () => {
       expect(computeMissing({ ...full, kind: 'hyperv', vmwareUrl: null, linkedVms: [] })).toEqual(['linkedVms']);
+    });
+  });
+
+  describe('pickBmcInterface', () => {
+    const iface = (name: string, primary: '0' | '1', ip = '10.0.0.1') =>
+      ({ interface_id: name, interface_name: name, interface_ip: ip, interface_primary: primary });
+
+    it('prefiere la interfaz con nombre de BMC aunque haya otra NIC secundaria', () => {
+      const r = pickBmcInterface([iface('vmk0', '1'), iface('vmk1', '0', '10.0.0.2'), iface('XClarity', '0', '10.0.0.3')]);
+      expect(r?.interface_ip).toBe('10.0.0.3');
+    });
+
+    it('sin nombre reconocible usa la primera no primaria', () => {
+      expect(pickBmcInterface([iface('vmk0', '1'), iface('eth1', '0', '10.0.0.2')])?.interface_ip).toBe('10.0.0.2');
+    });
+
+    it('solo la primaria → null', () => {
+      expect(pickBmcInterface([iface('vmk0', '1')])).toBeNull();
     });
   });
 });
