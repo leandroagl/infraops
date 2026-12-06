@@ -180,6 +180,47 @@ describe('network-doc rules', () => {
     });
   });
 
+  describe('redes tipo VPN (pool dentro de la LAN)', () => {
+    it('VPN con el mismo rango que una LAN de la misma sede → sin NET_OVERLAP (caso Covema)', () => {
+      const r = run(
+        [
+          net(18, { network_name: 'VLAN STAFF', network_type: 'LAN', network: '192.168.16.0/24', network_location_id: '12' }),
+          net(165, { network_name: 'VPN', network_type: 'VPN', network: '192.168.16.0/24', network_location_id: '12' }),
+        ],
+        { locations: [loc(12, 'Oficina Pilar')] },
+      );
+      expect(r.errors).toEqual([]);
+    });
+
+    it('VPN con el mismo rango en otra sede → sin aviso RANGE_REPEATED', () => {
+      const r = run(
+        [
+          net(1, { network_type: 'LAN', network: '192.168.16.0/24', network_location_id: '5' }),
+          net(2, { network_type: 'vpn', network: '192.168.16.0/24', network_location_id: '6' }),
+        ],
+        { locations: [loc(5, 'A'), loc(6, 'B')] },
+      );
+      expect(r.warnings.map((w) => w.code)).not.toContain('RANGE_REPEATED_OTHER_SITE');
+    });
+
+    it('VPN sigue pasando por los chequeos propios (máscara)', () => {
+      const r = run([net(1, { network_type: 'VPN', network: '10.8.0.0/24', network_subnet: '255.255.0.0' })]);
+      expect(keys(r.errors)).toEqual(['MASK_MISMATCH:net:1']);
+    });
+
+    it('dos LAN superpuestas siguen siendo error aunque haya una VPN', () => {
+      const r = run(
+        [
+          net(19, { network_name: 'VLAN Telefonía', network_type: 'LAN', network: '192.168.0.1/24', network_location_id: '12' }),
+          net(120, { network_name: 'Telefonia', network_type: 'LAN', network: '192.168.0.0/24', network_location_id: '0' }),
+          net(165, { network_type: 'VPN', network: '192.168.0.0/24', network_location_id: '12' }),
+        ],
+        { locations: [loc(12, 'Oficina Pilar')] },
+      );
+      expect(keys(r.errors)).toEqual(['NET_OVERLAP:net:19-120']);
+    });
+  });
+
   describe('faltantes', () => {
     it('LAN sin gateway → net:1:gateway', () => {
       const r = run([net(1, { network_type: 'LAN', network_primary_dns: '8.8.8.8', network_dhcp_range: '10.0.0.10-10.0.0.20' })]);

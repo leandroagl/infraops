@@ -141,8 +141,11 @@ export function computeNetworkFindings(input: ComputeInput): NetworkFindings {
     if (dhcp && !(inside(dhcp[0]) && inside(dhcp[1]))) errors.push(finding('DHCP_OUTSIDE', 'DHCP fuera de la red'));
   }
 
-  // Cruces entre pares de redes válidas
-  const crossable = parsed.filter((n) => n.range && n.comparable);
+  // Cruces entre pares de redes válidas. Las redes tipo VPN quedan afuera: en MikroTik el pool
+  // de la VPN vive dentro del rango de la LAN a propósito (decisión 2026-12-06, caso Covema).
+  const crossable = parsed.filter(
+    (n) => n.range && n.comparable && (n.raw.network_type ?? '').trim().toLowerCase() !== 'vpn',
+  );
   for (let i = 0; i < crossable.length; i++) {
     for (let j = i + 1; j < crossable.length; j++) {
       const a = crossable[i];

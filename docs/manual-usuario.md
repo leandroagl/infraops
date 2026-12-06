@@ -183,6 +183,7 @@ Las redes que el cliente tiene cargadas en InfraDoc, leídas en el momento y agr
 - **Errores (rojo, cuentan):** máscara que no coincide con el CIDR · gateway o rango DHCP fuera de la red · CIDR inválido · dos redes de la **misma sede** que se pisan · dos equipos de la misma sede con la **misma IP**.
 - **Avisos (amarillo, no cuentan):** red LAN sin DHCP (puede ser intencional) · el mismo rango en dos sedes distintas (no es error, pero impide una VPN site-to-site).
 - El gateway sale en **verde** cuando es la IP de un router del cliente.
+- Las redes tipo **VPN** no cuentan como superpuestas: en MikroTik el pool de la VPN vive dentro del rango de la LAN a propósito.
 
 #### Ficha InfraDoc de cada router
 

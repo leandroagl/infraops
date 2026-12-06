@@ -187,6 +187,8 @@ Campos de lectura: `network_id`, `network_name`, `network`, `network_vlan`, `net
   `Voice`, comparación exacta sin mayúsculas. "Default" es un nombre, no un tipo. `LAN_NO_DHCP` solo en `LAN`.
 - `network`: CIDR IPv4 (`192.168.10.0/24`); si no parsea, la red queda como `CIDR_INVALID` y no se cruza.
 - `network_dhcp_range`: solo se valida `a-b` / `a - b` con IPs completas; formatos abreviados (`.100-.200`) se ignoran.
+- `network_type = VPN` queda fuera de `NET_OVERLAP` y `RANGE_REPEATED_OTHER_SITE` (el pool MikroTik vive dentro
+  de la LAN; ej. Covema VPN 192.168.16.0/24 dentro de VLAN STAFF). Los chequeos propios de la red sí aplican.
 - `network_location_id` vacío o `0` = sin sede (al 2026-12-06: 65 de 164 redes).
 - Una red tipo `WAN` **o** un asset tipo `Modem/ONT` documentan la salida a internet del cliente.
 
