@@ -126,5 +126,15 @@ describe('router-doc-check', () => {
       expect(check.errors).toEqual([]);
       expect(Object.keys(check.labels).some(k => k.includes('net:'))).toBe(false);
     });
+
+    it('networkLoadError → marca networkUnavailable (el cierre no afirma "redes sin faltantes")', () => {
+      const check = buildRouterDocCheck(doc({ networkLoadError: true }), new Map(), NOW);
+      expect(check.networkUnavailable).toBe(true);
+    });
+
+    it('redes leídas → sin networkUnavailable', () => {
+      const check = buildRouterDocCheck(doc(), new Map(), NOW);
+      expect(check.networkUnavailable).toBeUndefined();
+    });
   });
 });

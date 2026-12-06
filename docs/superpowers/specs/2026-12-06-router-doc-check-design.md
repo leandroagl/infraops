@@ -387,3 +387,11 @@ En `features/technician/task-drawer/router-form/`:
 - Borradores legados se mapean a los toggles nuevos.
 
 Decidido por Leandro (2026-12-06): sin sede → regla "0/1 sede compara, 2+ sedes falta sede".
+
+## Decisiones posteriores (2026-12-06)
+
+- Las redes tipo **VPN** quedan fuera de `NET_OVERLAP` y `RANGE_REPEATED_OTHER_SITE` (caso Covema: el pool VPN
+  192.168.16.0/24 vive dentro de VLAN STAFF). Sus chequeos propios (máscara, gateway/DHCP) sí aplican.
+- Si al cerrar las redes no se pudieron leer, el `docCheck` lleva `networkUnavailable: true` y la tarea cerrada
+  muestra "No se pudo leer las redes al cerrar" en vez de "sin faltantes".
+- **Completar** espera a que cargue la ficha de InfraDoc (si no, se cerraría sin `docCheck` ni controles del par HA).

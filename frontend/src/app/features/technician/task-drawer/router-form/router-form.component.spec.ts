@@ -5,7 +5,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { of, throwError, Observable } from 'rxjs';
+import { NEVER, of, throwError, Observable } from 'rxjs';
 import { RouterFormComponent } from './router-form.component';
 import { RouterDeviceCardComponent } from './router-device-card/router-device-card.component';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
@@ -204,6 +204,21 @@ describe('RouterFormComponent', () => {
       component.submit();
 
       expect(emitted?.type).toBe('ROUTER_MAINTENANCE');
+    });
+  });
+
+  describe('ficha todavía cargando', () => {
+    beforeEach(() => init(makeInfra(), NEVER));
+
+    it('submit() no emite hasta que llega la ficha (si no, se cerraría sin docCheck)', () => {
+      let emitted = false;
+      component.requestComplete.subscribe(() => (emitted = true));
+      component.getRouterGroup(0).patchValue(MIKROTIK_OK);
+
+      component.submit();
+
+      expect(emitted).toBe(false);
+      expect(component.submitAttempted).toBe(true);
     });
   });
 

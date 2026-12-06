@@ -67,7 +67,8 @@
     </app-router-device-card>
   </div>
 
-  <div class="rf-invalid" *ngIf="submitAttempted && form.invalid && !readOnly">
+  <div class="rf-invalid" *ngIf="submitAttempted && docLoading && !readOnly">Esperá a que cargue la ficha de InfraDoc para completar.</div>
+  <div class="rf-invalid" *ngIf="submitAttempted && !docLoading && form.invalid && !readOnly">
     ✕ Completá todos los controles del checklist (y la versión instalada si actualizaste) para cerrar la tarea
   </div>
 

@@ -141,4 +141,17 @@ describe('NetworkDocCardComponent', () => {
     expect(text()).not.toContain('RT · Firmware');
     expect(text()).not.toContain('Par HA · misma IP');
   });
+
+  it('solo lectura con networkUnavailable: avisa que no se pudo leer, sin chip ni "sin faltantes"', () => {
+    const saved: RouterDocCheck = {
+      missing: ['r:15:ip'], errors: [], warnings: [], labels: { 'r:15:ip': 'RT · IP' },
+      checkedAt: '2026-12-06T12:00:00Z', networkUnavailable: true,
+    };
+    render({ saved, readOnly: true });
+
+    expect(text()).toContain('No se pudo leer las redes al cerrar');
+    expect(text()).not.toContain('sin faltantes');
+    expect(text()).not.toContain('doc completa');
+    expect(text()).not.toContain('doc incompleta');
+  });
 });

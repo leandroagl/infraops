@@ -40,7 +40,7 @@ export class NetworkDocCardComponent implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     // Incompleta arranca abierta; completa, colapsada. Después decide el técnico.
     if (!this.initialized && (changes['doc'] || changes['saved']) && (this.doc || this.saved)) {
-      this.expanded = (this.gapCount ?? 0) > 0;
+      this.expanded = (this.gapCount ?? 0) > 0 || this.savedUnavailable;
       this.initialized = true;
     }
   }
@@ -57,13 +57,19 @@ export class NetworkDocCardComponent implements OnChanges {
     return !this.isSavedView && !this.failed && !this.doc;
   }
 
+  /** Al cerrar no se pudieron leer las redes: lo guardado no dice nada de ellas. */
+  get savedUnavailable(): boolean {
+    return this.isSavedView && !!this.saved!.networkUnavailable;
+  }
+
   get state(): DocCardState {
-    if (this.failed || this.isLoading) return 'err';
+    if (this.failed || this.isLoading || this.savedUnavailable) return 'err';
     return this.gapCount === 0 ? 'ok' : 'warn';
   }
 
   /** Faltantes + errores de red; null = no se puede afirmar nada (cargando / error). */
   get gapCount(): number | null {
+    if (this.savedUnavailable) return null;
     if (this.isSavedView) return this.savedMissing.length + this.savedErrors.length;
     if (this.failed || !this.doc) return null;
     return this.doc.networkMissing.length + this.doc.networkErrors.length;

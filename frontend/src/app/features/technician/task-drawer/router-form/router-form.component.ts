@@ -217,6 +217,8 @@ export class RouterFormComponent implements OnChanges {
 
   submit(): void {
     this.submitAttempted = true;
+    // Sin esperar la ficha se cerraría sin docCheck ni controles del par HA.
+    if (this.docLoading) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

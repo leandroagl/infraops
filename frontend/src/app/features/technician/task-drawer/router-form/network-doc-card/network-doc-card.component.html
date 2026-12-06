@@ -23,7 +23,8 @@
     <div class="fi-notes" *ngIf="savedWarnings.length">
       <div class="fi-note" *ngFor="let k of savedWarnings">⚠ {{ savedLabel(k) }}</div>
     </div>
-    <span class="hint" *ngIf="!savedMissing.length && !savedErrors.length && !savedWarnings.length">
+    <span class="hint" *ngIf="savedUnavailable">No se pudo leer las redes al cerrar</span>
+    <span class="hint" *ngIf="!savedUnavailable && !savedMissing.length && !savedErrors.length && !savedWarnings.length">
       Redes sin faltantes ni errores al cerrar
     </span>
   </ng-container>

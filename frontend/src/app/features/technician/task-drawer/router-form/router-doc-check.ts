@@ -61,5 +61,7 @@ export function buildRouterDocCheck(
     }
   }
 
-  return { missing, errors, warnings, labels, checkedAt };
+  const check: RouterDocCheck = { missing, errors, warnings, labels, checkedAt };
+  if (doc.networkLoadError) check.networkUnavailable = true;
+  return check;
 }

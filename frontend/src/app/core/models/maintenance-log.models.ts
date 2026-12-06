@@ -112,6 +112,8 @@ export interface RouterDocCheck {
   warnings: string[];
   labels: Record<string, string>;
   checkedAt: string;
+  /** La ficha de redes no se pudo leer al cerrar: sin claves de red, no afirmar "sin faltantes". */
+  networkUnavailable?: true;
 }
 
 export type BmcAlertCategory = 'fan' | 'psu' | 'temperatura' | 'cpu' | 'memoria' | 'storage' | 'nic' | 'sistema';

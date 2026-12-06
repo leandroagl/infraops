@@ -182,7 +182,8 @@ registeredAt, notes?
    **Routers (`ROUTER_MAINTENANCE`):** mismo patrón con ficha de router (marca, modelo, firmware, compra, IP;
    URL solo UniFi y HA), **par HA MikroTik** por tags `HA Master`/`HA Backup` (probe de CNAME por `assetId`,
    error si ambos resuelven a la misma IP) y **ficha de redes del cliente por sede** (faltantes + errores de
-   coherencia: máscara, gateway/DHCP fuera de red, superposición e IP repetida en la misma sede). Su
+   coherencia: máscara, gateway/DHCP fuera de red, superposición e IP repetida en la misma sede; las redes tipo
+   VPN no entran en los cruces porque el pool MikroTik vive dentro de la LAN). Su
    `docCheck` guarda claves + etiquetas con nombres, nunca IPs ni CIDR (misma excepción acotada);
    `doc_gap_count` = faltantes + errores. El checklist de red (toggles) es obligatorio para completar y no
    suma al chip.
