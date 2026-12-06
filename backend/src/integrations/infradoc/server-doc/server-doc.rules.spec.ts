@@ -55,6 +55,14 @@ describe('server-doc rules', () => {
       expect(classifyUrls('https://host.com', null).warnings).toEqual(['URL_UNCLASSIFIED']);
     });
 
+    it('URL sin esquema se devuelve con https:// para que el link abra', () => {
+      expect(classifyUrls('1.2.3.4:694', 'host.cliente.com:344')).toEqual({
+        bmcUrl: { url: 'https://1.2.3.4:694', port: 694 },
+        vmwareUrl: { url: 'https://host.cliente.com:344', port: 344 },
+        warnings: [],
+      });
+    });
+
     it('BMC solo con puerto 693 → BMC_PORT_CONVENTION', () => {
       expect(classifyUrls('https://x:693', null).warnings).toEqual(['BMC_PORT_CONVENTION']);
     });

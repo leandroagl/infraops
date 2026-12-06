@@ -6,11 +6,16 @@ const BMC_PORTS = { min: 693, max: 699 };
 const BMC_PORT_OFFSET = 350;
 const FIRST_STANDARD_BMC_PORT = 694;
 
+/** InfraDoc a veces guarda la URL sin esquema ("1.2.3.4:694"): se asume https. */
+export function withScheme(uri: string): string {
+  const t = uri.trim();
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`;
+}
+
 export function parsePort(uri: string): number | null {
   if (!uri?.trim()) return null;
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(uri.trim()) ? uri.trim() : `https://${uri.trim()}`;
   try {
-    const port = new URL(withScheme).port;
+    const port = new URL(withScheme(uri)).port;
     return port ? Number(port) : null;
   } catch {
     return null;
@@ -32,10 +37,10 @@ export function classifyUrls(
     if (!uri?.trim()) return;
     const port = parsePort(uri);
     if (port !== null && inRange(port, VMWARE_PORTS) && !vmwareUrl) {
-      vmwareUrl = { url: uri, port };
+      vmwareUrl = { url: withScheme(uri), port };
       vmwareSlot = slot;
     } else if (port !== null && inRange(port, BMC_PORTS) && !bmcUrl) {
-      bmcUrl = { url: uri, port };
+      bmcUrl = { url: withScheme(uri), port };
     } else {
       unclassified = true;
     }
