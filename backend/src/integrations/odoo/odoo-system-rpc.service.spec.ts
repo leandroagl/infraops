@@ -69,6 +69,34 @@ describe('OdooSystemRpcService', () => {
     expect(mockMethodCall).toHaveBeenCalledTimes(4); // 2 auth + 2 data
   });
 
+  it('llamadas paralelas sin uid comparten una sola autenticación', async () => {
+    mockMethodCall.mockImplementation((m, _p, cb) => setImmediate(() => cb(null, m === 'authenticate' ? 7 : [])));
+    await Promise.all(Array.from({ length: 10 }, () => service.callKw('m', 'search_read', [[]], {})));
+    const auths = mockMethodCall.mock.calls.filter(([m]) => m === 'authenticate');
+    expect(auths).toHaveLength(1);
+  });
+
+  it(`no tiene más de ${OdooSystemRpcService.MAX_CONCURRENT} llamadas a Odoo en vuelo a la vez (evita el 429)`, async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    mockMethodCall.mockImplementation((m, _p, cb) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      setImmediate(() => { inFlight--; cb(null, m === 'authenticate' ? 7 : []); });
+    });
+    await Promise.all(Array.from({ length: 13 }, () => service.callKw('m', 'search_read', [[]], {})));
+    expect(maxInFlight).toBeLessThanOrEqual(OdooSystemRpcService.MAX_CONCURRENT);
+    expect(mockMethodCall.mock.calls.filter(([m]) => m === 'execute_kw')).toHaveLength(13);
+  });
+
+  it('libera el cupo cuando una llamada falla', async () => {
+    mockMethodCall.mockImplementation((m, _p, cb) =>
+      setImmediate(() => (m === 'authenticate' ? cb(null, 7) : cb(new Error('net'), null))));
+    const results = await Promise.allSettled(
+      Array.from({ length: OdooSystemRpcService.MAX_CONCURRENT * 3 }, () => service.callKw('m', 'search_read', [[]], {})));
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+  });
+
   it('lanza ServiceUnavailableException en error de red', async () => {
     mockMethodCall
       .mockImplementationOnce((_m, _p, cb) => cb(null, 7))

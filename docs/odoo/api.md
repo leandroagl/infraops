@@ -52,6 +52,12 @@ Código: `backend/src/scripts/odoo-explore*.ts`. Llamadas reales del backend: `o
    `res_model = 'helpdesk.ticket'` y `res_id`.
 6. **`helpdesk.sla.status` por ticket:** un ticket tiene un registro por cada SLA aplicable. Para saber qué
    SLA vence, filtrar por `reached_datetime = false` y `deadline < ahora`.
+7. **Rate limit de Odoo SaaS (HTTP 429):** ante ráfagas de requests Odoo responde una página HTML
+   ("Rate limit exceeded") en vez de XML; la lib `xmlrpc` la intenta parsear y falla con
+   `Unknown XML-RPC tag 'TITLE'`. Con ~15 llamadas paralelas ya aparece. Mitigación: `rpcCall` reintenta
+   el 429 con backoff (1s/2s/4s) y `OdooSystemRpcService` limita a `MAX_CONCURRENT` (4) llamadas en vuelo
+   y comparte una sola autenticación. Cualquier otra respuesta no-200 con HTML se reporta como
+   `Odoo respondió HTTP <status>`.
 
 ## Modelos
 
