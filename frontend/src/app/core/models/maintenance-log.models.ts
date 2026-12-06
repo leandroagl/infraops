@@ -70,12 +70,50 @@ export interface VeeamSection {
   uncoveredVMs: number[];
 }
 
+export interface RouterChecks {
+  firmware: 'up_to_date' | 'updated' | 'pending';
+  backup: 'yes' | 'no';
+  vpnDisabledUsers?: 'none' | 'removed' | 'remaining';     // solo MikroTik
+  natOpenNoAddressList?: 'none' | 'found';                 // solo MikroTik
+  dualIsp: 'yes' | 'no' | 'single';
+}
+
 export interface RouterEntry {
   routerId: number;
   routerName: string;
-  firmwareUpdated: boolean;
+  /** Legado (logs anteriores al checklist): reemplazados por `checks`. */
+  firmwareUpdated?: boolean;
+  backupDone?: boolean;
   firmwareVersion?: string;
-  backupDone: boolean;
+  kind?: 'mikrotik' | 'unifi' | 'other';
+  haRole?: 'master' | 'backup';
+  checks?: RouterChecks;
+}
+
+export interface HaPairChecks {
+  vrrpRoles: 'ok' | 'problem';
+  priority: 'ok' | 'problem';
+  sameVersion: 'ok' | 'problem';
+  syncScript: 'ok' | 'errors' | 'none';
+}
+
+export interface HaPairEntry {
+  masterId: number;
+  backupId: number;
+  checks: HaPairChecks;
+  /** Resultado del probe de CNAME, sin la IP (regla 3). */
+  probes?: { assetId: number; reachable: boolean; sameIp: boolean }[];
+}
+
+/** Resultado del control de ficha de routers y redes: claves + etiquetas, nunca valores de InfraDoc. */
+export interface RouterDocCheck {
+  missing: string[];
+  errors: string[];
+  warnings: string[];
+  labels: Record<string, string>;
+  checkedAt: string;
+  /** La ficha de redes no se pudo leer al cerrar: sin claves de red, no afirmar "sin faltantes". */
+  networkUnavailable?: true;
 }
 
 export type BmcAlertCategory = 'fan' | 'psu' | 'temperatura' | 'cpu' | 'memoria' | 'storage' | 'nic' | 'sistema';
@@ -170,6 +208,8 @@ export interface WindowsDomainPayload {
 export interface RouterMaintenancePayload {
   type: 'ROUTER_MAINTENANCE';
   router: RouterEntry[];
+  haPairs?: HaPairEntry[];
+  docCheck?: RouterDocCheck;
   notes?: string;
 }
 

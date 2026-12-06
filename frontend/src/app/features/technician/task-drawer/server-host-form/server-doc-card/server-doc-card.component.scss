@@ -1,99 +1,20 @@
-// Ficha InfraDoc — ver docs/mockups/server-doc-check-v1.html
-.fi {
-  border: 1px solid var(--warn-bd);
-  border-radius: 6px;
-  background: var(--card);
-  overflow: hidden;
+// Ficha InfraDoc de servidor — ver docs/mockups/server-doc-check-v1.html
+// Cáscara (header, chip, colapsar) en shared/components/doc-card-shell.
+@use '../../../../../shared/components/doc-card-shell/doc-card-body';
 
-  &.fi--ok { border-color: var(--ok-bd); .fi-dot { background: var(--ok); } }
-  &.fi--err { border-color: var(--border); .fi-dot { background: var(--tx-lo); } }
-}
-
-.fi-hdr { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; }
-.fi-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex-shrink: 0; }
-.fi-title { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 2px; }
-.fi-name { font-size: 13px; font-weight: 500; color: var(--tx-hi); }
 .fi-sub { font-size: 11px; color: var(--tx-lo); .miss { color: var(--crit); } }
 
-.fi-toggle svg { width: 14px; height: 14px; color: var(--tx-lo); transition: transform var(--transition); }
-.fi-toggle svg.flip { transform: rotate(180deg); }
-
-.fi-body {
-  border-top: 1px solid var(--border-lo);
-  padding: 10px 14px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.fi-row { display: grid; grid-template-columns: 62px 1fr; gap: 10px; align-items: start; }
 .fi-row-lbl {
-  font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;
-  color: var(--tx-lo); padding-top: 3px;
   &.lbl--vmware { color: var(--vmware); }
   &.lbl--bmc { color: var(--bmc); }
   &.lbl--win { color: var(--win); }
 }
-
-.fi-vals { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.kv { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.kv-k { font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--tx-lo); }
-.kv-v {
-  font-size: 12px; color: var(--tx-hi);
-  &.mono { font-family: var(--font-mono); font-size: 11px; }
-  &.miss { color: var(--crit); font-weight: 600; }
-  &.na { color: var(--tx-lo); font-style: italic; }
-}
-.mono { font-family: var(--font-mono); }
-
-.acc { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.acc-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.acc-url {
-  font-family: var(--font-mono); font-size: 11px; color: var(--accent); text-decoration: none;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;
-  &:hover { text-decoration: underline; }
-}
-
-.probe {
-  display: inline-flex; align-items: center; gap: 5px; font-size: 11px;
-  .probe-dot { width: 6px; height: 6px; border-radius: 50%; }
-  &.probe--ok { color: var(--ok); .probe-dot { background: var(--ok); } }
-  &.probe--fail { color: var(--crit); .probe-dot { background: var(--crit); } }
-  &.probe--idle { color: var(--tx-lo); .probe-dot { background: var(--tx-lo); } }
-}
-.probe-ms { font-family: var(--font-mono); font-size: 10px; color: var(--tx-lo); }
 
 .vm-cmp {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px;
   .n { font-family: var(--font-mono); }
   .sep { color: var(--tx-lo); }
 }
-.hint { font-size: 11px; color: var(--tx-lo); }
-.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
-.miss-chip {
-  font-size: 10px; padding: 1px 6px; border-radius: 3px;
-  background: var(--crit-bg); color: var(--crit); border: 1px solid var(--crit-bd);
-}
 
-.fi-notes {
-  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
-  border-radius: var(--radius-sm); background: var(--warn-bg); border: 1px solid var(--warn-bd);
-}
-.fi-note { font-size: 11px; color: var(--warn); }
-
-.fi-actions {
-  display: flex; align-items: center; gap: 8px; justify-content: flex-end;
-  svg { width: 13px; height: 13px; margin-left: 4px; vertical-align: middle; }
-}
-.fi-probe-btn svg { margin: 0 6px 0 0; }
-.fi-link { color: var(--tx-md); font-size: 11px; }
-
-.badge {
-  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 3px;
-  font-size: 10px; font-weight: 600; letter-spacing: 0.4px; white-space: nowrap;
-}
-.badge--ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
-.badge--warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); }
-.badge--neutral { background: var(--neutral-bg); color: var(--tx-md); border: 1px solid var(--neutral-bd); }
 .badge--win { background: var(--win-bg); color: var(--win); border: 1px solid var(--win-bd); }
 .badge--bmc { background: var(--bmc-bg); color: var(--bmc); border: 1px solid var(--bmc-bd); }

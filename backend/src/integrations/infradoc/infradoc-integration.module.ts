@@ -10,6 +10,7 @@ import { InfrastructureController } from './infrastructure.controller';
 import { InfrastructureService } from './infrastructure.service';
 import { ServerDocService } from './server-doc/server-doc.service';
 import { AccessProbeService } from './server-doc/access-probe.service';
+import { RouterDocService } from './router-doc/router-doc.service';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { AccessProbeService } from './server-doc/access-probe.service';
     TaskConfigModule,
   ],
   controllers: [InfrastructureController],
-  providers: [InfrastructureService, InfradocAssetsService, InfradocSoftwareService, ServerDocService, AccessProbeService],
+  providers: [InfrastructureService, InfradocAssetsService, InfradocSoftwareService, ServerDocService, AccessProbeService, RouterDocService],
   exports: [InfrastructureService, InfradocSoftwareService],
 })
 export class InfradocIntegrationModule {}

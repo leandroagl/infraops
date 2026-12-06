@@ -29,6 +29,15 @@
   margin-top: -8px;
 }
 
+.rf-invalid {
+  font-size: 11px;
+  color: var(--crit);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--crit-bg);
+  border: 1px solid var(--crit-bd);
+}
+
 mat-form-field.rf-notes-field {
   width: 100%;
   --mdc-outlined-text-field-container-color:        var(--elevated);

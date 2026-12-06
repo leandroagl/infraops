@@ -1,0 +1,117 @@
+<app-doc-card-shell
+  [title]="title"
+  [subtitle]="isSavedView ? null : subtitle"
+  [state]="state"
+  [gapCount]="gapCount"
+  [collapsible]="gapCount !== null"
+  [readOnlyBadge]="isSavedView"
+  [expanded]="expanded"
+  (expandedChange)="expanded = $event">
+
+  <span sub class="fi-sub" *ngIf="isSavedView">Registrado al cerrar</span>
+  <span badges class="badge badge--ha" *ngIf="pair">HA</span>
+  <span badges class="badge" *ngIf="kindBadge && !pair"
+        [class.badge--unifi]="kindBadge === 'UniFi'" [class.badge--neutral]="kindBadge === 'MikroTik'">{{ kindBadge }}</span>
+
+  <!-- ── Solo lectura: lo guardado en el log ── -->
+  <ng-container *ngIf="isSavedView">
+    <div class="fi-row" *ngIf="savedLabels!.length; else savedOk">
+      <span class="fi-row-lbl">Faltaban</span>
+      <div class="chips"><span class="chip-crit" *ngFor="let l of savedLabels">{{ l }}</span></div>
+    </div>
+    <ng-template #savedOk><span class="hint">Ficha completa al cerrar</span></ng-template>
+  </ng-container>
+
+  <!-- ── En vivo ── -->
+  <ng-container *ngIf="hasLive && !isSavedView">
+
+    <!-- Router suelto -->
+    <ng-container *ngIf="entry">
+      <div class="fi-row">
+        <span class="fi-row-lbl">Equipo</span>
+        <ng-container *ngTemplateOutlet="vals; context: { r: entry }"></ng-container>
+      </div>
+      <div class="fi-row" *ngIf="entry.kind === 'unifi'">
+        <span class="fi-row-lbl lbl--unifi">Site</span>
+        <div class="acc-line">
+          <a class="acc-url" *ngIf="entry.url; else noUrl" [href]="urlHref(entry.url)" target="_blank" rel="noopener">{{ entry.url }}</a>
+          <ng-template #noUrl><span class="kv-v miss">URL falta</span></ng-template>
+          <span class="badge badge--neutral">site manager</span>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- Par HA -->
+    <div class="fi-row" *ngFor="let s of sides">
+      <span class="fi-row-lbl lbl--ha">{{ s.role }}</span>
+      <div class="acc" *ngIf="s.router as r; else noPeer">
+        <ng-container *ngTemplateOutlet="vals; context: { r: r }"></ng-container>
+        <div class="acc-line">
+          <ng-container *ngIf="r.url; else noCname">
+            <a class="acc-url" [href]="urlHref(r.url)" target="_blank" rel="noopener">{{ r.url }}</a>
+            <ng-container *ngIf="probeFor(r) as p; else idle">
+              <span class="probe" [class.probe--ok]="p.reachable" [class.probe--fail]="!p.reachable">
+                <span class="probe-dot"></span>
+                <ng-container *ngIf="p.reachable">responde{{ p.resolvedIp ? ' · ' + p.resolvedIp : '' }}{{ p.ms !== null ? ' · ' + p.ms + ' ms' : '' }}</ng-container>
+                <ng-container *ngIf="!p.reachable">no responde{{ p.error === 'dns' ? ' · el CNAME no resuelve' : (p.resolvedIp ? ' · ' + p.resolvedIp : '') }}</ng-container>
+              </span>
+            </ng-container>
+            <ng-template #idle>
+              <span class="probe probe--idle"><span class="probe-dot"></span>{{ probing ? 'probando…' : 'sin probar' }}</span>
+            </ng-template>
+          </ng-container>
+          <ng-template #noCname><span class="kv-v miss">URL (CNAME) falta</span></ng-template>
+        </div>
+      </div>
+      <ng-template #noPeer>
+        <span class="kv-v miss">falta · taguear el otro router con HA {{ s.role }} en InfraDoc</span>
+      </ng-template>
+    </div>
+
+    <div class="fi-errs" *ngIf="sameIp">
+      <div class="fi-err">✕ Master y backup resuelven a la misma IP: el CNAME de uno no apunta a su propio router (no-ip)</div>
+    </div>
+
+    <div class="fi-notes" *ngIf="untagged.length">
+      <div class="fi-note" *ngFor="let r of untagged">
+        ⚠ {{ r.name }} parece HA por la descripción pero no tiene tag HA Master/Backup en InfraDoc
+      </div>
+    </div>
+
+    <div class="fi-actions" *ngIf="!readOnly">
+      <a mat-button class="fi-link" *ngFor="let r of routers" [href]="r.infradocUrl" target="_blank" rel="noopener">
+        {{ pair ? r.name : 'Abrir en InfraDoc' }}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+        </svg>
+      </a>
+      <button mat-stroked-button type="button" class="fi-probe-btn" *ngIf="pair" [disabled]="!canProbe" (click)="onProbe()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>
+        </svg>
+        {{ probing ? 'Probando…' : 'Probar accesos' }}
+      </button>
+    </div>
+  </ng-container>
+</app-doc-card-shell>
+
+<!-- Valores de la ficha del equipo -->
+<ng-template #vals let-r="r">
+  <div class="fi-vals">
+    <ng-container *ngTemplateOutlet="kv; context: { k: 'Firmware', v: r.firmware, f: 'firmware', r: r }"></ng-container>
+    <ng-container *ngTemplateOutlet="kv; context: { k: 'Compra', v: r.purchaseDate, f: 'purchase', r: r }"></ng-container>
+    <ng-container *ngTemplateOutlet="kv; context: { k: 'IP', v: r.ip, f: 'ip', r: r }"></ng-container>
+    <ng-container *ngIf="isMissing(r, 'make') || isMissing(r, 'model')">
+      <ng-container *ngTemplateOutlet="kv; context: { k: 'Marca / modelo', v: null, f: isMissing(r, 'make') ? 'make' : 'model', r: r }"></ng-container>
+    </ng-container>
+  </div>
+</ng-template>
+
+<ng-template #kv let-k="k" let-v="v" let-f="f" let-r="r">
+  <div class="kv">
+    <span class="kv-k">{{ k }}</span>
+    <span class="kv-v mono" *ngIf="v">{{ v }}</span>
+    <span class="kv-v miss" *ngIf="!v && isMissing(r, f)">falta</span>
+    <span class="kv-v na" *ngIf="!v && !isMissing(r, f)">sin datos</span>
+  </div>
+</ng-template>

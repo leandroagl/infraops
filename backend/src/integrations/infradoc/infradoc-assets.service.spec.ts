@@ -223,4 +223,79 @@ describe('InfradocAssetsService', () => {
       await expect(service.getInterfaces(2)).rejects.toThrow(ServiceUnavailableException);
     });
   });
+
+  describe('getNetworks', () => {
+    const rawNet = (override: Record<string, unknown> = {}) => ({
+      network_id: '1',
+      network_name: 'LAN',
+      network: '192.168.1.0/24',
+      network_archived_at: null,
+      ...override,
+    });
+
+    it('llama a networks/read.php con client_id y header X-API-Key', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 1, data: [rawNet()] })));
+
+      const result = await service.getNetworks(42);
+
+      expect(result).toHaveLength(1);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'http://infradoc.test/api/v1/networks/read.php',
+        expect.objectContaining({
+          headers: { 'X-API-Key': 'test-api-key' },
+          params: expect.objectContaining({ client_id: 42 }),
+        }),
+      );
+    });
+
+    it('excluye redes archivadas', async () => {
+      httpService.get.mockReturnValue(
+        of(axiosRes({ success: 'True', data: [rawNet(), rawNet({ network_id: '2', network_archived_at: '2026-01-01' })] })),
+      );
+
+      const result = await service.getNetworks(42);
+
+      expect(result.map((n) => n.network_id)).toEqual(['1']);
+    });
+
+    it('devuelve array vacío cuando InfraDoc responde No resource', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'No resource (for this client)' })));
+
+      await expect(service.getNetworks(42)).resolves.toEqual([]);
+    });
+
+    it('lanza ServiceUnavailableException ante otro error', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
+
+      await expect(service.getNetworks(42)).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('getLocations', () => {
+    it('llama a locations/read.php con client_id', async () => {
+      const locs = [{ location_id: '5', location_name: 'Central' }];
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', data: locs })));
+
+      await expect(service.getLocations(42)).resolves.toEqual(locs);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'http://infradoc.test/api/v1/locations/read.php',
+        expect.objectContaining({
+          headers: { 'X-API-Key': 'test-api-key' },
+          params: expect.objectContaining({ client_id: 42 }),
+        }),
+      );
+    });
+
+    it('devuelve array vacío cuando InfraDoc responde No resource', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'No resource' })));
+
+      await expect(service.getLocations(42)).resolves.toEqual([]);
+    });
+
+    it('lanza ServiceUnavailableException ante otro error', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
+
+      await expect(service.getLocations(42)).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
 });

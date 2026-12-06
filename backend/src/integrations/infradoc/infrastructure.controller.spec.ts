@@ -6,6 +6,7 @@ import { InfrastructureService } from './infrastructure.service';
 import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { ServerDocService } from './server-doc/server-doc.service';
 import { AccessProbeService } from './server-doc/access-probe.service';
+import { RouterDocService } from './router-doc/router-doc.service';
 
 describe('InfrastructureController', () => {
   let controller: InfrastructureController;
@@ -15,7 +16,8 @@ describe('InfrastructureController', () => {
     getUpsAssets: jest.Mock;
   };
   let serverDocService: { getForClient: jest.Mock };
-  let accessProbeService: { probeAsset: jest.Mock };
+  let accessProbeService: { probeAsset: jest.Mock; probeRouterAsset: jest.Mock };
+  let routerDocService: { getForClient: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
     servers: [
@@ -47,7 +49,8 @@ describe('InfrastructureController', () => {
       getUpsAssets: jest.fn(),
     };
     serverDocService = { getForClient: jest.fn() };
-    accessProbeService = { probeAsset: jest.fn() };
+    accessProbeService = { probeAsset: jest.fn(), probeRouterAsset: jest.fn() };
+    routerDocService = { getForClient: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InfrastructureController],
@@ -55,6 +58,7 @@ describe('InfrastructureController', () => {
         { provide: InfrastructureService, useValue: infrastructureService },
         { provide: ServerDocService, useValue: serverDocService },
         { provide: AccessProbeService, useValue: accessProbeService },
+        { provide: RouterDocService, useValue: routerDocService },
         { provide: JwtAuthGuard, useValue: { canActivate: () => true } },
       ],
     }).compile();
@@ -136,6 +140,15 @@ describe('InfrastructureController', () => {
       expect(serverDocService.getForClient).toHaveBeenCalledWith('uuid-1');
     });
   });
+  describe('getRouterDoc', () => {
+    it('delega en RouterDocService con el clientId', async () => {
+      const dto = { routers: [], haPairs: [] };
+      routerDocService.getForClient.mockResolvedValue(dto);
+
+      await expect(controller.getRouterDoc('uuid-1')).resolves.toBe(dto);
+      expect(routerDocService.getForClient).toHaveBeenCalledWith('uuid-1');
+    });
+  });
   describe('probeAccess', () => {
     it('delega en AccessProbeService con el assetId', async () => {
       const probes = [{ kind: 'bmc', port: 694, reachable: true, ms: 120 }];
@@ -143,6 +156,15 @@ describe('InfrastructureController', () => {
 
       await expect(controller.probeAccess(2)).resolves.toEqual(probes);
       expect(accessProbeService.probeAsset).toHaveBeenCalledWith(2);
+    });
+  });
+  describe('probeRouterAccess', () => {
+    it('delega en AccessProbeService.probeRouterAsset con el assetId', async () => {
+      const probe = { assetId: 15, reachable: true, ms: 80, resolvedIp: '181.1.1.10' };
+      accessProbeService.probeRouterAsset.mockResolvedValue(probe);
+
+      await expect(controller.probeRouterAccess(15)).resolves.toEqual(probe);
+      expect(accessProbeService.probeRouterAsset).toHaveBeenCalledWith(15);
     });
   });
 });

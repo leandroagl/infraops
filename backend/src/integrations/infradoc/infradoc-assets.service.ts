@@ -2,6 +2,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { RawInfradocLocation, RawInfradocNetwork } from './router-doc/router-doc.types';
 
 export interface RawInfradocAsset {
   asset_id: string;
@@ -21,6 +22,7 @@ export interface RawInfradocAsset {
   asset_purchase_date?: string | null;
   asset_warranty_expire?: string | null;
   asset_client_id?: string;
+  asset_location_id?: string | null;
   tags?: { tag_name: string }[] | null;
 }
 
@@ -105,6 +107,37 @@ export class InfradocAssetsService {
     }
     const data = response.data.data;
     return Array.isArray(data) ? (data as RawInfradocInterface[]) : [];
+  }
+
+  async getNetworks(infradocClientId: number): Promise<RawInfradocNetwork[]> {
+    const networks = await this.readClientList<RawInfradocNetwork>('networks', infradocClientId);
+    return networks.filter((n) => !n.network_archived_at);
+  }
+
+  async getLocations(infradocClientId: number): Promise<RawInfradocLocation[]> {
+    return this.readClientList<RawInfradocLocation>('locations', infradocClientId);
+  }
+
+  /** `<endpoint>/read.php?client_id=X`; 'No resource' → []; otro error → 503. */
+  private async readClientList<T>(endpoint: string, infradocClientId: number): Promise<T[]> {
+    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    if (!baseUrl || !apiKey) {
+      throw new Error('URL y API key de InfraDoc no configuradas');
+    }
+    const response = await firstValueFrom(
+      this.httpService.get(`${baseUrl}/api/v1/${endpoint}/read.php`, {
+        headers: { 'X-API-Key': apiKey },
+        params: { client_id: infradocClientId, limit: 500 },
+      }),
+    );
+
+    if (response.data.success !== 'True') {
+      const msg: string = response.data.message ?? '';
+      if (msg.includes('No resource')) return [];
+      throw new ServiceUnavailableException(`InfraDoc API error: ${msg}`);
+    }
+    const data = response.data.data;
+    return Array.isArray(data) ? (data as T[]) : [];
   }
 
   // Un asset archivado en InfraDoc equivale a eliminado para InfraOps — nunca

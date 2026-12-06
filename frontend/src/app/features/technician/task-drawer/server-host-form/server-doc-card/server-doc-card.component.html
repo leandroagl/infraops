@@ -1,34 +1,26 @@
-<div class="fi" [class.fi--ok]="!loadError && !isLoading && gapCount === 0" [class.fi--err]="loadError || isLoading">
+<app-doc-card-shell
+  [title]="title"
+  [state]="loadError || isLoading ? 'err' : gapCount === 0 ? 'ok' : 'warn'"
+  [gapCount]="loadError || isLoading ? null : gapCount"
+  [collapsible]="!loadError && !isLoading"
+  [readOnlyBadge]="isSavedView"
+  [expanded]="expanded && (isSavedView || !!doc)"
+  (expandedChange)="expanded = $event">
 
-  <div class="fi-hdr">
-    <div class="fi-dot"></div>
-    <div class="fi-title">
-      <span class="fi-name">{{ title }}</span>
-      <span class="fi-sub" *ngIf="doc">
-        <span [class.miss]="isMissing('make')">{{ doc.make ?? 'Marca falta' }}</span>
-        <span [class.miss]="isMissing('model')"> {{ doc.model ?? 'modelo falta' }}</span>
-        · <span [class.miss]="isMissing('os')">{{ doc.os ?? 'SO falta' }}</span>
-      </span>
-      <span class="fi-sub" *ngIf="isSavedView">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
-      <span class="fi-sub" *ngIf="loadError">No se pudo leer InfraDoc</span>
-      <span class="fi-sub" *ngIf="isLoading">Cargando ficha InfraDoc…</span>
-    </div>
-    <span class="badge badge--win" *ngIf="doc?.kind === 'hyperv'">Hyper-V</span>
-    <span class="badge badge--neutral" *ngIf="isSavedView">Solo lectura</span>
-    <ng-container *ngIf="!loadError && !isLoading">
-      <span class="badge badge--warn" *ngIf="gapCount > 0">doc incompleta · {{ gapCount }}</span>
-      <span class="badge badge--ok" *ngIf="gapCount === 0">doc completa</span>
-      <button mat-icon-button type="button" class="fi-toggle" (click)="toggle()"
-              [attr.aria-label]="expanded ? 'Colapsar ficha' : 'Expandir ficha'">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="expanded">
-          <path d="M6 9l6 6 6-6"/>
-        </svg>
-      </button>
-    </ng-container>
-  </div>
+  <ng-container ngProjectAs="[sub]">
+    <span class="fi-sub" *ngIf="doc">
+      <span [class.miss]="isMissing('make')">{{ doc.make ?? 'Marca falta' }}</span>
+      <span [class.miss]="isMissing('model')"> {{ doc.model ?? 'modelo falta' }}</span>
+      · <span [class.miss]="isMissing('os')">{{ doc.os ?? 'SO falta' }}</span>
+    </span>
+    <span class="fi-sub" *ngIf="isSavedView">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
+    <span class="fi-sub" *ngIf="loadError">No se pudo leer InfraDoc</span>
+    <span class="fi-sub" *ngIf="isLoading">Cargando ficha InfraDoc…</span>
+  </ng-container>
+  <span badges class="badge badge--win" *ngIf="doc?.kind === 'hyperv'">Hyper-V</span>
 
   <!-- ── Solo lectura: lo guardado en el log ── -->
-  <div class="fi-body" *ngIf="expanded && isSavedView">
+  <ng-container *ngIf="isSavedView">
     <div class="fi-row" *ngIf="saved!.missing.length">
       <span class="fi-row-lbl">Faltaban</span>
       <div class="chips">
@@ -47,10 +39,10 @@
     <div class="fi-notes" *ngIf="saved!.warnings.length">
       <div class="fi-note" *ngFor="let w of saved!.warnings">⚠ {{ warningText(w) }}</div>
     </div>
-  </div>
+  </ng-container>
 
   <!-- ── En vivo ── -->
-  <div class="fi-body" *ngIf="expanded && doc && !isSavedView">
+  <ng-container *ngIf="doc && !isSavedView">
 
     <div class="fi-row">
       <span class="fi-row-lbl">Hardware</span>
@@ -140,8 +132,8 @@
         {{ probing ? 'Probando…' : 'Probar accesos' }}
       </button>
     </div>
-  </div>
-</div>
+  </ng-container>
+</app-doc-card-shell>
 
 <!-- Valor de la ficha: dato, "falta" o "sin datos" -->
 <ng-template #kv let-k="k" let-v="v" let-f="f" let-mono="mono">

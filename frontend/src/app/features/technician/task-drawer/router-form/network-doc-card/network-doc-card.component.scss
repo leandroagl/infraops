@@ -1,0 +1,40 @@
+// Ficha de redes del cliente — ver docs/mockups/router-doc-check-v1.html
+@use '../../../../../shared/components/doc-card-shell/doc-card-body';
+
+.fi-sub { font-size: 11px; color: var(--tx-lo); }
+
+.net-sede {
+  font-size: 10px; font-weight: 600; color: var(--tx-md); text-transform: uppercase; letter-spacing: 0.6px;
+  display: flex; align-items: center; gap: 6px; margin-top: 2px;
+  &::after { content: ''; flex: 1; border-top: 1px solid var(--border-lo); }
+}
+
+// mat-table compacta: mismos tamaños que el mockup
+.net-tbl {
+  width: 100%;
+  background: transparent;
+  --mat-table-row-item-container-height: 0;
+  --mat-table-header-container-height: 0;
+  --mat-table-background-color: transparent;
+
+  th.mat-mdc-header-cell {
+    font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--tx-lo); font-weight: 600;
+    padding: 3px 6px 4px 0; border-bottom: 1px solid var(--border-lo);
+  }
+  td.mat-mdc-cell {
+    font-family: var(--font-mono); font-size: 10.5px; padding: 5px 6px 5px 0;
+    border-bottom: 1px solid var(--border-lo); vertical-align: top; color: var(--tx-hi); white-space: nowrap;
+  }
+  td.cell-name { font-family: var(--font-ui); font-size: 12px; }
+  .t {
+    display: block; font-family: var(--font-ui); font-size: 9px; color: var(--tx-lo);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .t-miss { color: var(--crit); font-weight: 600; }
+  td.cell-bad { color: var(--crit); font-weight: 700; }
+  td.cell-miss { color: var(--crit); font-family: var(--font-ui); font-weight: 600; font-size: 11px; }
+  td.cell-soft { color: var(--warn); font-family: var(--font-ui); font-size: 11px; }
+  td.cell-gw-rt { color: var(--ok); }
+}
+
+.net-wan.cell-miss { color: var(--crit); font-weight: 600; font-size: 11px; }

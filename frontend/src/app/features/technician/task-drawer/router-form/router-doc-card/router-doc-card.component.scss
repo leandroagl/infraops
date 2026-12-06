@@ -1,0 +1,12 @@
+// Ficha InfraDoc de router / par HA — ver docs/mockups/router-doc-check-v1.html
+@use '../../../../../shared/components/doc-card-shell/doc-card-body';
+
+.fi-sub { font-size: 11px; color: var(--tx-lo); }
+
+.fi-row-lbl {
+  &.lbl--ha { color: var(--purple); }
+  &.lbl--unifi { color: var(--accent); }
+}
+
+.badge--ha { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple-bd); }
+.badge--unifi { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-bd); }

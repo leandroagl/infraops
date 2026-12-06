@@ -31,4 +31,32 @@ describe('docGapCountOf', () => {
     expect(docGapCountOf(null)).toBeNull();
     expect(docGapCountOf('x')).toBeNull();
   });
+
+  describe('ROUTER_MAINTENANCE', () => {
+    const docCheck = (missing: string[], errors: string[]) => ({
+      missing, errors, warnings: ['LAN_NO_DHCP:net:3'], labels: {}, checkedAt: '2026-12-06T00:00:00Z',
+    });
+
+    it('null si el payload de routers no tiene docCheck', () => {
+      expect(docGapCountOf({ type: 'ROUTER_MAINTENANCE', router: [] })).toBeNull();
+    });
+
+    it('cuenta faltantes + errores, no avisos', () => {
+      expect(
+        docGapCountOf({
+          type: 'ROUTER_MAINTENANCE',
+          router: [],
+          docCheck: docCheck(['wan'], ['NET_OVERLAP:net:1-2', 'HA_SAME_IP:15-16']),
+        }),
+      ).toBe(3);
+    });
+
+    it('0 con docCheck sin faltantes ni errores', () => {
+      expect(docGapCountOf({ type: 'ROUTER_MAINTENANCE', router: [], docCheck: docCheck([], []) })).toBe(0);
+    });
+
+    it('null si docCheck no es objeto (log corrupto)', () => {
+      expect(docGapCountOf({ type: 'ROUTER_MAINTENANCE', router: [], docCheck: [] })).toBeNull();
+    });
+  });
 });

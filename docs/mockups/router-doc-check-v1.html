@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Router / Firewall v1 — Ficha InfraDoc + redes + checklist</title>
+<style>
+:root {
+  --base:#0a0d12; --surface:#111418; --card:#181d24; --elevated:#1e242e; --hover:#252c38;
+  --border-lo:rgba(255,255,255,0.06); --border:rgba(255,255,255,0.10); --border-md:rgba(255,255,255,0.18);
+  --tx-hi:#e8eaf0; --tx-md:#8896a4; --tx-lo:#546272;
+  --crit:#f44336; --crit-bg:rgba(244,67,54,.12); --crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300; --warn-bg:rgba(255,179,0,.12);  --warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;   --ok-bg:rgba(67,217,138,.12);   --ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a; --neutral-bg:rgba(84,110,122,.14); --neutral-bd:rgba(84,110,122,.28);
+  --accent:#4dd0e1; --accent-bg:rgba(77,208,225,.12); --accent-bd:rgba(77,208,225,.30);
+  --mtk:#f87171; --mtk-bg:rgba(248,113,113,.10); --mtk-bd:rgba(248,113,113,.24);
+  --unifi:#60a5fa; --unifi-bg:rgba(96,165,250,.10); --unifi-bd:rgba(96,165,250,.24);
+  --ha:#c084fc; --ha-bg:rgba(192,132,252,.10); --ha-bd:rgba(192,132,252,.26);
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-mono:'Space Mono','Courier New',monospace;
+  --radius:8px; --radius-sm:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--base);font-family:var(--font-ui);color:var(--tx-hi);font-size:13px;padding:32px;}
+.mono{font-family:var(--font-mono);}
+
+.page-title{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--tx-lo);
+  margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid var(--border-lo);}
+.page-subtitle{font-size:11px;color:var(--tx-md);margin-bottom:32px;}
+.demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,470px));gap:32px;align-items:start;}
+.col-lbl{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);margin-bottom:14px;}
+
+.drawer{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;display:flex;flex-direction:column;gap:8px;}
+.section-lbl{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);}
+.sep{margin-top:10px;}
+
+/* badges */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:3px;
+  font-size:10px;font-weight:600;letter-spacing:0.4px;white-space:nowrap;}
+.badge--ok  {background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd);}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd);}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);}
+.badge--neutral{background:var(--neutral-bg);color:var(--tx-md);border:1px solid var(--neutral-bd);}
+.badge--mtk{background:var(--mtk-bg);color:var(--mtk);border:1px solid var(--mtk-bd);}
+.badge--unifi{background:var(--unifi-bg);color:var(--unifi);border:1px solid var(--unifi-bd);}
+.badge--ha{background:var(--ha-bg);color:var(--ha);border:1px solid var(--ha-bd);}
+
+/* ── Ficha (mismo patrón que servidores) ── */
+.fi{border:1px solid var(--warn-bd);border-radius:6px;background:var(--card);overflow:hidden;}
+.fi--ok{border-color:var(--ok-bd);}
+.fi--ha{border-color:var(--ha-bd);}
+.fi-hdr{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;}
+.fi-dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex-shrink:0;}
+.fi--ok .fi-dot{background:var(--ok);}
+.fi--ha .fi-dot{background:var(--ha);}
+.fi-title{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px;}
+.fi-name{font-size:13px;font-weight:500;}
+.fi-sub{font-size:11px;color:var(--tx-lo);}
+.fi-caret{color:var(--tx-lo);font-size:11px;}
+.fi-body{border-top:1px solid var(--border-lo);padding:10px 14px 12px;display:flex;flex-direction:column;gap:9px;}
+
+.fi-row{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:start;}
+.fi-row-lbl{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);padding-top:3px;}
+.fi-row-lbl--ha{color:var(--ha);}
+.fi-row-lbl--unifi{color:var(--unifi);}
+.fi-vals{display:flex;flex-wrap:wrap;gap:4px 14px;}
+.kv{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.kv-k{font-size:9px;text-transform:uppercase;letter-spacing:0.6px;color:var(--tx-lo);}
+.kv-v{font-size:12px;color:var(--tx-hi);}
+.kv-v.mono{font-size:11px;}
+.kv-v.miss{color:var(--crit);font-weight:600;}
+.kv-v.na{color:var(--tx-lo);font-style:italic;}
+
+.acc{display:flex;flex-direction:column;gap:4px;width:100%;}
+.acc-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.acc-url{font-family:var(--font-mono);font-size:11px;color:var(--accent);text-decoration:none;}
+.probe{display:inline-flex;align-items:center;gap:5px;font-size:11px;}
+.probe-dot{width:6px;height:6px;border-radius:50%;}
+.probe--ok   {color:var(--ok);}   .probe--ok .probe-dot{background:var(--ok);}
+.probe--fail {color:var(--crit);} .probe--fail .probe-dot{background:var(--crit);}
+.probe--idle {color:var(--tx-lo);}.probe--idle .probe-dot{background:var(--tx-lo);}
+.probe-ms{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo);}
+
+.chips{display:flex;flex-wrap:wrap;gap:4px;}
+.chip-crit{font-family:var(--font-mono);font-size:10px;padding:1px 6px;border-radius:3px;
+  background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);}
+
+.fi-notes{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--radius-sm);
+  background:var(--warn-bg);border:1px solid var(--warn-bd);}
+.fi-note{font-size:11px;color:var(--warn);display:flex;gap:6px;}
+.fi-note b{font-weight:600;}
+.fi-errs{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--radius-sm);
+  background:var(--crit-bg);border:1px solid var(--crit-bd);}
+.fi-err{font-size:11px;color:var(--crit);display:flex;gap:6px;}
+.fi-err b{font-weight:600;}
+
+.fi-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;}
+.btn-stroked{background:transparent;color:var(--tx-hi);border:1px solid var(--border-md);border-radius:4px;
+  padding:5px 12px;font-size:12px;font-family:var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+.btn-stroked svg{width:13px;height:13px;}
+.btn-link{color:var(--tx-md);font-size:11px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}
+.btn-link svg{width:12px;height:12px;}
+.fi-checked{font-size:10px;color:var(--tx-lo);margin-right:auto;}
+
+/* ── Redes del cliente ── */
+.net-sede{font-size:10px;font-weight:600;color:var(--tx-md);text-transform:uppercase;letter-spacing:0.6px;
+  display:flex;align-items:center;gap:6px;margin-top:2px;}
+.net-sede::after{content:'';flex:1;border-top:1px solid var(--border-lo);}
+.net-tbl{width:100%;border-collapse:collapse;}
+.net-tbl th{font-size:9px;text-transform:uppercase;letter-spacing:0.6px;color:var(--tx-lo);font-weight:600;
+  text-align:left;padding:3px 6px 4px 0;border-bottom:1px solid var(--border-lo);}
+.net-tbl td{font-family:var(--font-mono);font-size:10.5px;padding:5px 6px 5px 0;border-bottom:1px solid var(--border-lo);
+  vertical-align:top;color:var(--tx-hi);white-space:nowrap;}
+.net-tbl td.name{font-family:var(--font-ui);font-size:12px;}
+.net-tbl td .t{display:block;font-family:var(--font-ui);font-size:9px;color:var(--tx-lo);text-transform:uppercase;letter-spacing:0.5px;}
+.net-tbl td.bad{color:var(--crit);font-weight:700;}
+.net-tbl td.miss{color:var(--crit);font-family:var(--font-ui);font-weight:600;font-size:11px;}
+.net-tbl td.soft{color:var(--warn);font-family:var(--font-ui);font-size:11px;}
+.net-tbl td.gw-rt{color:var(--ok);}
+
+/* ── Checklist (mat-button-toggle en Angular) ── */
+.ck{border:1px solid var(--border);border-radius:6px;background:var(--card);padding:10px 14px;display:flex;flex-direction:column;gap:2px;}
+.ck-hdr{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.ck-hdr .fi-name{flex:1;}
+.ck-item{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--border-lo);}
+.ck-item:first-of-type{border-top:none;}
+.ck-q{font-size:12px;color:var(--tx-hi);}
+.ck-help{grid-column:1 / -1;font-size:10.5px;color:var(--tx-lo);display:flex;gap:5px;align-items:baseline;}
+.ck-help code{font-family:var(--font-mono);font-size:10px;color:var(--tx-md);background:var(--elevated);
+  padding:0 4px;border-radius:3px;}
+.tg{display:inline-flex;border:1px solid var(--border-md);border-radius:4px;overflow:hidden;}
+.tg span{font-size:10.5px;padding:3px 8px;color:var(--tx-md);border-left:1px solid var(--border-md);cursor:pointer;}
+.tg span:first-child{border-left:none;}
+.tg span.on-ok{background:var(--ok-bg);color:var(--ok);font-weight:600;}
+.tg span.on-crit{background:var(--crit-bg);color:var(--crit);font-weight:600;}
+.tg span.on-warn{background:var(--warn-bg);color:var(--warn);font-weight:600;}
+.tg span.on-na{background:var(--neutral-bg);color:var(--tx-hi);font-weight:600;}
+.ck-ver{grid-column:1 / -1;display:flex;gap:8px;align-items:center;}
+.fake-field{border:1px solid var(--border-md);border-radius:4px;height:28px;padding:0 10px;display:flex;align-items:center;
+  font-family:var(--font-mono);font-size:11px;color:var(--tx-hi);min-width:120px;}
+.fake-field small{font-family:var(--font-ui);font-size:9px;color:var(--tx-lo);margin-right:8px;text-transform:uppercase;}
+.ck-ticket{grid-column:1 / -1;font-size:10.5px;color:var(--crit);display:flex;gap:6px;align-items:center;}
+.ck-ticket .badge{font-size:9px;}
+
+.existing{border:1px dashed var(--border);border-radius:6px;padding:10px 14px;background:transparent;
+  display:flex;align-items:center;gap:8px;color:var(--tx-lo);font-size:12px;}
+.existing .dot{width:8px;height:8px;border-radius:50%;}
+
+.notes{margin-top:40px;border-top:1px solid var(--border-lo);padding-top:20px;display:grid;
+  grid-template-columns:1fr 1fr 1fr;gap:32px;max-width:1480px;}
+.notes h4{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);margin-bottom:8px;font-weight:600;}
+.notes p, .notes li{font-size:12px;color:var(--tx-md);line-height:1.7;}
+.notes ul{padding-left:16px;}
+.notes strong{color:var(--tx-hi);font-weight:500;}
+</style>
+</head>
+<body>
+
+<div class="page-title">Router / Firewall v1 — mockup · drawer de ROUTER_MAINTENANCE</div>
+<div class="page-subtitle">Ficha InfraDoc por router · par HA MikroTik · ficha de redes del cliente por sede · checklist con "dónde mirar" para juniors</div>
+
+<div class="demo-grid">
+
+  <!-- ══ Col 1: Par HA MikroTik ══ -->
+  <div>
+    <div class="col-lbl">MikroTik HA · ficha de ambos + par + checklist</div>
+    <div class="drawer">
+
+      <div class="section-lbl">Ficha InfraDoc</div>
+
+      <!-- Par HA -->
+      <div class="fi fi--ha">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">Par HA · Sede Central</span>
+            <span class="fi-sub">2× MikroTik CCR2116-12G-4S+ · VRRP</span>
+          </div>
+          <span class="badge badge--ha">HA</span>
+          <span class="badge badge--warn">doc incompleta · 2</span>
+          <span class="fi-caret">▴</span>
+        </div>
+        <div class="fi-body">
+
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--ha">Master</span>
+            <div class="acc">
+              <div class="fi-vals">
+                <div class="kv"><span class="kv-k">Firmware</span><span class="kv-v mono">7.16.1</span></div>
+                <div class="kv"><span class="kv-k">Compra</span><span class="kv-v mono">2024-02-11</span></div>
+                <div class="kv"><span class="kv-k">IP</span><span class="kv-v mono">192.168.10.2</span></div>
+              </div>
+              <div class="acc-line">
+                <a class="acc-url" href="#">cliente-master.ondravirtual.com.ar</a>
+                <span class="probe probe--ok"><span class="probe-dot"></span>responde <span class="probe-ms">181.x.x.10 · 85 ms</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--ha">Backup</span>
+            <div class="acc">
+              <div class="fi-vals">
+                <div class="kv"><span class="kv-k">Firmware</span><span class="kv-v miss">falta</span></div>
+                <div class="kv"><span class="kv-k">Compra</span><span class="kv-v miss">falta</span></div>
+                <div class="kv"><span class="kv-k">IP</span><span class="kv-v mono">192.168.10.3</span></div>
+              </div>
+              <div class="acc-line">
+                <a class="acc-url" href="#">cliente-backup.ondravirtual.com.ar</a>
+                <span class="probe probe--ok"><span class="probe-dot"></span>responde <span class="probe-ms">181.x.x.10 · 90 ms</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="fi-errs">
+            <div class="fi-err">✕ <span><b>Master y backup resuelven a la misma IP</b>: el CNAME del backup no apunta a su propio router (no-ip)</span></div>
+          </div>
+
+          <div class="fi-actions">
+            <span class="fi-checked">Probado hace 1 min</span>
+            <a class="btn-link" href="#">Abrir en InfraDoc
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a>
+            <button class="btn-stroked">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
+              Probar accesos</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-lbl sep">Controles del par HA</div>
+      <div class="ck">
+        <div class="ck-item">
+          <span class="ck-q">Roles VRRP correctos (master = MASTER, backup = BACKUP)</span>
+          <span class="tg"><span class="on-ok">OK</span><span>Problema</span></span>
+          <span class="ck-help">↳ <span>Winbox <code>Interfaces → VRRP</code> · flag <code>R</code> solo en el master. Los dos con <code>R</code> = split-brain</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Prioridad del master mayor que la del backup</span>
+          <span class="tg"><span class="on-ok">OK</span><span>Problema</span></span>
+          <span class="ck-help">↳ <span><code>Interfaces → VRRP → Priority</code> en ambos</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Misma versión de RouterOS en ambos</span>
+          <span class="tg"><span>OK</span><span class="on-crit">Problema</span></span>
+          <span class="ck-help">↳ <span><code>System → Packages</code> en ambos</span></span>
+          <span class="ck-ticket">✕ Registrar en ticket Odoo antes de resolver <span class="badge badge--crit">#4821</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Script de sync de config sin errores</span>
+          <span class="tg"><span class="on-ok">OK</span><span>Con errores</span><span>Sin script</span></span>
+          <span class="ck-help">↳ <span><code>Log</code> filtrado por topic <code>script</code> · <code>System → Scheduler</code>: última ejecución</span></span>
+        </div>
+      </div>
+
+      <div class="section-lbl sep">Checklist por router</div>
+      <div class="ck">
+        <div class="ck-hdr">
+          <span class="fi-name">Master</span>
+          <span class="badge badge--mtk">MikroTik</span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Firmware actualizado</span>
+          <span class="tg"><span class="on-ok">Al día</span><span>Actualizado</span><span>Pendiente</span></span>
+          <span class="ck-help">↳ <span><code>System → Packages → Check For Updates</code> (canal stable)</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Backup de configuración realizado</span>
+          <span class="tg"><span class="on-ok">Sí</span><span>No</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Usuarios VPN deshabilitados</span>
+          <span class="tg"><span>Ninguno</span><span class="on-warn">Eliminados</span><span>Quedan</span></span>
+          <span class="ck-help">↳ <span><code>PPP → Secrets</code> · filas grises (disabled) = cuentas de bajas</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">NAT abiertos al mundo sin address-list</span>
+          <span class="tg"><span class="on-ok">Ninguno</span><span>Hay</span></span>
+          <span class="ck-help">↳ <span><code>IP → Firewall → NAT</code> · dstnat sin <code>src-address-list</code></span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Ambos proveedores activos</span>
+          <span class="tg"><span class="on-ok">Sí</span><span>No</span><span>1 solo ISP</span></span>
+          <span class="ck-help">↳ <span><code>IP → Routes</code> · las default routes de cada WAN activas (no en gris)</span></span>
+        </div>
+      </div>
+      <div class="existing"><span class="dot" style="background:var(--mtk)"></span>Backup · mismo checklist (colapsado)</div>
+
+    </div>
+  </div>
+
+  <!-- ══ Col 2: Redes + UniFi ══ -->
+  <div>
+    <div class="col-lbl">Ficha de redes del cliente · gateway UniFi</div>
+    <div class="drawer">
+
+      <div class="section-lbl">Redes del cliente · InfraDoc</div>
+      <div class="fi">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">5 redes · 2 sedes</span>
+            <span class="fi-sub">gateway, DNS, DHCP, WAN y conflictos de IP</span>
+          </div>
+          <span class="badge badge--warn">doc incompleta · 5</span>
+          <span class="fi-caret">▴</span>
+        </div>
+        <div class="fi-body">
+
+          <div class="net-sede">Sede Central</div>
+          <table class="net-tbl">
+            <tr><th>Red</th><th>CIDR / VLAN</th><th>Gateway</th><th>DHCP</th><th>DNS</th></tr>
+            <tr><td class="name">LAN<span class="t">LAN</span></td><td>192.168.10.0/24</td>
+                <td class="gw-rt">192.168.10.1</td><td>.100–.200</td><td>192.168.10.5</td></tr>
+            <tr><td class="name">Cámaras<span class="t">LAN · vlan 20</span></td><td class="bad">192.168.20.0/24<br>255.255.255.128</td>
+                <td>192.168.20.1</td><td class="soft">sin DHCP</td><td class="miss">falta</td></tr>
+            <tr><td class="name">Default<span class="t">LAN</span></td><td class="bad">192.168.10.0/24</td>
+                <td>192.168.10.1</td><td>.100–.200</td><td>192.168.10.5</td></tr>
+            <tr><td class="name">WAN<span class="t">WAN</span></td><td colspan="4" class="miss">falta · documentar red WAN o Modem/ONT por proveedor</td></tr>
+          </table>
+
+          <div class="net-sede">Sucursal Norte</div>
+          <table class="net-tbl">
+            <tr><th>Red</th><th>CIDR / VLAN</th><th>Gateway</th><th>DHCP</th><th>DNS</th></tr>
+            <tr><td class="name">LAN<span class="t">LAN</span></td><td>192.168.10.0/24</td>
+                <td class="bad">192.168.11.1</td><td>.50–.150</td><td>8.8.8.8</td></tr>
+            <tr><td class="name">WAN Telecom<span class="t">WAN</span></td><td>200.x.x.0/29</td>
+                <td>200.x.x.1</td><td>—</td><td>—</td></tr>
+          </table>
+
+          <div class="fi-errs">
+            <div class="fi-err">✕ <span><b>Máscara</b> 255.255.255.128 no coincide con /24 · Cámaras</span></div>
+            <div class="fi-err">✕ <span><b>Redes superpuestas</b> en Sede Central: LAN y Default (192.168.10.0/24)</span></div>
+            <div class="fi-err">✕ <span><b>Gateway fuera de la red</b>: 192.168.11.1 no está en 192.168.10.0/24 · Sucursal Norte</span></div>
+            <div class="fi-err">✕ <span><b>IP repetida</b> 192.168.10.13 en Sede Central: <span class="mono">Portero Puerta</span> y <span class="mono">SRV-FS</span></span></div>
+          </div>
+          <div class="fi-notes">
+            <div class="fi-note">⚠ <span>Cámaras sin DHCP cargado (puede ser intencional)</span></div>
+            <div class="fi-note">⚠ <span>Sucursal Norte repite 192.168.10.0/24 de Sede Central · no es error entre sedes, pero impide una VPN site-to-site</span></div>
+          </div>
+
+          <div class="fi-actions">
+            <a class="btn-link" href="#">Abrir redes en InfraDoc
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-lbl sep">Ficha InfraDoc · UniFi</div>
+      <div class="fi">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">UDM Pro · Sucursal Norte</span>
+            <span class="fi-sub">Ubiquiti UDM Pro · UniFi OS 4.1</span>
+          </div>
+          <span class="badge badge--unifi">UniFi</span>
+          <span class="badge badge--warn">doc incompleta · 1</span>
+          <span class="fi-caret">▴</span>
+        </div>
+        <div class="fi-body">
+          <div class="fi-row">
+            <span class="fi-row-lbl">Equipo</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">Firmware</span><span class="kv-v mono">4.1.13</span></div>
+              <div class="kv"><span class="kv-k">Compra</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">IP</span><span class="kv-v mono">192.168.10.1</span></div>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--unifi">Site</span>
+            <div class="acc-line">
+              <a class="acc-url" href="#">unifi.ui.com/consoles/…/network</a>
+              <span class="badge badge--neutral">site manager</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ck">
+        <div class="ck-item">
+          <span class="ck-q">Firmware actualizado</span>
+          <span class="tg"><span class="on-ok">Al día</span><span>Actualizado</span><span>Pendiente</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Backup de configuración realizado</span>
+          <span class="tg"><span class="on-ok">Sí</span><span>No</span></span>
+        </div>
+        <div class="ck-item">
+          <span class="ck-q">Ambos proveedores activos</span>
+          <span class="tg"><span>Sí</span><span>No</span><span class="on-na">1 solo ISP</span></span>
+        </div>
+        <div class="ck-help" style="padding-top:6px;border-top:1px solid var(--border-lo);">↳ <span>UniFi: VRRP/HA, usuarios VPN y NAT no aplican (lo gestiona el controller)</span></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ Col 3: completo / cerrado ══ -->
+  <div>
+    <div class="col-lbl">Router simple · doc completa · colapsada</div>
+    <div class="drawer">
+
+      <div class="section-lbl">Ficha InfraDoc</div>
+      <div class="fi fi--ok">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">Mikrotik</span>
+            <span class="fi-sub">MikroTik RB2011UiAS · RouterOS 7.15.3</span>
+          </div>
+          <span class="badge badge--mtk">MikroTik</span>
+          <span class="badge badge--ok">doc completa</span>
+          <span class="fi-caret">▾</span>
+        </div>
+      </div>
+      <div class="existing"><span class="dot" style="background:var(--mtk)"></span>Checklist por router (como col. 1)</div>
+
+      <div class="col-lbl" style="margin-top:24px;">Tarea cerrada · solo lo guardado en el log</div>
+      <div class="fi" style="opacity:.92;">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">Router / Firewall · Sede Central</span>
+            <span class="fi-sub">Registrado al cerrar · 2026-12-04 16:20</span>
+          </div>
+          <span class="badge badge--neutral">Solo lectura</span>
+          <span class="badge badge--warn">doc incompleta · 7</span>
+        </div>
+        <div class="fi-body">
+          <div class="fi-row">
+            <span class="fi-row-lbl">Faltaban</span>
+            <div class="chips">
+              <span class="chip-crit">Backup: firmware</span><span class="chip-crit">Backup: compra</span>
+              <span class="chip-crit">Cámaras: DNS</span><span class="chip-crit">WAN</span>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl">Errores</span>
+            <div class="chips">
+              <span class="chip-crit">máscara</span><span class="chip-crit">superpuestas</span><span class="chip-crit">IP repetida</span>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--ha">HA</span>
+            <div class="acc">
+              <span class="probe probe--fail"><span class="probe-dot"></span>CNAME backup = misma IP que master</span>
+              <span class="probe probe--fail"><span class="probe-dot"></span>RouterOS distinto en el par · ticket #4821</span>
+              <span class="probe probe--ok"><span class="probe-dot"></span>VRRP OK · sync sin errores</span>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl">Checklist</span>
+            <div class="acc">
+              <span class="probe probe--ok"><span class="probe-dot"></span>firmware al día · backup OK · NAT OK · 2 ISP activos</span>
+              <span class="probe" style="color:var(--warn)"><span class="probe-dot" style="background:var(--warn)"></span>3 usuarios VPN deshabilitados eliminados</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lbl" style="margin-top:24px;">Lista de tareas · chip compartido con servidores</div>
+      <div class="ck" style="flex-direction:row;align-items:center;gap:8px;">
+        <span class="fi-name" style="flex:1">Cliente X · Router / Firewall</span>
+        <span class="badge badge--ok">DONE</span>
+        <span class="badge badge--warn">doc incompleta · 7</span>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <div>
+    <h4>Ficha del router</h4>
+    <ul>
+      <li><strong>Mínimo:</strong> marca, modelo, firmware (<span class="mono">asset_os</span>), compra, IP. Sin serie ni garantía.</li>
+      <li><strong>URL:</strong> UniFi → link al site manager (solo presencia, sin probar). MikroTik HA → CNAME por router, obligatorio y probado. MikroTik simple → no aplica.</li>
+      <li><strong>Par HA:</strong> se arma con tag <span class="mono">HA Master</span> / <span class="mono">HA Backup</span> en InfraDoc (hoy está en la descripción). Error si master y backup resuelven a la misma IP.</li>
+      <li>Fase 2 (fuera): colector MikroTik → pool VPN vs IPs fijas, VRRP, versión, NAT; datos UniFi vía integración existente.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Ficha de redes</h4>
+    <ul>
+      <li>Una por cliente, agrupada por <strong>sede</strong> (<span class="mono">network_location_id</span>).</li>
+      <li><strong>Faltantes (rojo):</strong> LAN sin gateway o DNS · cliente sin WAN/Modem-ONT documentado.</li>
+      <li><strong>Errores (rojo, cuentan):</strong> máscara ≠ CIDR · gateway/DHCP fuera de la red · redes superpuestas en la misma sede · IP repetida entre equipos de la misma sede.</li>
+      <li><strong>Avisos (no cuentan):</strong> LAN sin DHCP · mismo rango repetido entre sedes.</li>
+      <li>Router con IP = gateway de alguna red → gateway en verde.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Checklist y abierto para el spec</h4>
+    <ul>
+      <li>Toggles = <span class="mono">mat-button-toggle-group</span>. Cada ítem con su línea "↳ dónde mirar" (Winbox).</li>
+      <li>Resultado negativo → aviso "Registrar en ticket Odoo" (regla 1), mismo patrón que el resto de controles.</li>
+      <li>"Sin script" de sync → aviso suave mientras se migra.</li>
+      <li><strong>Decidido:</strong> errores de redes suman al mismo chip "doc incompleta · N" (misma columna <span class="mono">doc_gap_count</span> y filtro).</li>
+      <li><strong>Decidido:</strong> la ficha de redes va una vez por cliente, arriba de los routers (ya hay una tarea ROUTER_MAINTENANCE por cliente).</li>
+    </ul>
+  </div>
+</div>
+
+</body>
+</html>

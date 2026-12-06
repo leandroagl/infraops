@@ -13,8 +13,9 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { InfrastructureService, UpsAsset } from './infrastructure.service';
 import { SecurityLicense } from './infradoc-software.service';
 import { ServerDocService } from './server-doc/server-doc.service';
-import { AccessProbeDto, AccessProbeService } from './server-doc/access-probe.service';
+import { AccessProbeDto, AccessProbeService, RouterProbeDto } from './server-doc/access-probe.service';
 import { ServerDocDto } from './server-doc/server-doc.types';
+import { RouterDocDto, RouterDocService } from './router-doc/router-doc.service';
 
 @Controller('infradoc')
 @UseGuards(JwtAuthGuard)
@@ -23,6 +24,7 @@ export class InfrastructureController {
     private readonly infrastructureService: InfrastructureService,
     private readonly serverDocService: ServerDocService,
     private readonly accessProbeService: AccessProbeService,
+    private readonly routerDocService: RouterDocService,
   ) {}
 
   @Get('clients/:clientId/infrastructure')
@@ -53,6 +55,13 @@ export class InfrastructureController {
     return this.serverDocService.getForClient(clientId);
   }
 
+  @Get('clients/:clientId/router-doc')
+  getRouterDoc(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+  ): Promise<RouterDocDto> {
+    return this.routerDocService.getForClient(clientId);
+  }
+
   // Recibe solo el id: las URLs se leen de InfraDoc en el backend (sin proxy abierto).
   @Post('assets/:assetId/probe-access')
   @HttpCode(200)
@@ -60,5 +69,14 @@ export class InfrastructureController {
     @Param('assetId', ParseIntPipe) assetId: number,
   ): Promise<AccessProbeDto[]> {
     return this.accessProbeService.probeAsset(assetId);
+  }
+
+  // Igual que probe-access: solo el id, la URL (CNAME) se lee de InfraDoc.
+  @Post('assets/:assetId/probe-router-access')
+  @HttpCode(200)
+  probeRouterAccess(
+    @Param('assetId', ParseIntPipe) assetId: number,
+  ): Promise<RouterProbeDto> {
+    return this.accessProbeService.probeRouterAsset(assetId);
   }
 }
