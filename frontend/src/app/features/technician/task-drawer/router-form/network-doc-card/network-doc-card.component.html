@@ -1,0 +1,87 @@
+<app-doc-card-shell
+  [title]="title"
+  [subtitle]="isSavedView ? null : subtitle"
+  [state]="state"
+  [gapCount]="gapCount"
+  [collapsible]="!failed && !isLoading"
+  [readOnlyBadge]="isSavedView"
+  [expanded]="expanded && (isSavedView || !!doc)"
+  (expandedChange)="expanded = $event">
+
+  <span sub class="fi-sub" *ngIf="isSavedView">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
+
+  <!-- ── Solo lectura: lo guardado en el log ── -->
+  <ng-container *ngIf="isSavedView">
+    <div class="fi-row" *ngIf="savedMissing.length">
+      <span class="fi-row-lbl">Faltaban</span>
+      <div class="chips"><span class="chip-crit" *ngFor="let k of savedMissing">{{ savedLabel(k) }}</span></div>
+    </div>
+    <div class="fi-row" *ngIf="savedErrors.length">
+      <span class="fi-row-lbl">Errores</span>
+      <div class="chips"><span class="chip-crit" *ngFor="let k of savedErrors">{{ savedLabel(k) }}</span></div>
+    </div>
+    <div class="fi-notes" *ngIf="savedWarnings.length">
+      <div class="fi-note" *ngFor="let k of savedWarnings">⚠ {{ savedLabel(k) }}</div>
+    </div>
+    <span class="hint" *ngIf="!savedMissing.length && !savedErrors.length && !savedWarnings.length">
+      Redes sin faltantes ni errores al cerrar
+    </span>
+  </ng-container>
+
+  <!-- ── En vivo ── -->
+  <ng-container *ngIf="doc && !isSavedView && !failed">
+    <span class="hint" *ngIf="!doc.networks.length">Sin redes documentadas en InfraDoc</span>
+
+    <ng-container *ngFor="let site of doc.networks">
+      <div class="net-sede">{{ site.locationName }}</div>
+      <table mat-table [dataSource]="site.networks" class="net-tbl">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Red</th>
+          <td mat-cell *matCellDef="let n" class="cell-name">
+            {{ n.name }}
+            <span class="t">{{ typeLabel(n) }}</span>
+            <span class="t t-miss" *ngIf="isMissing(n, 'location')">sede falta</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="cidr">
+          <th mat-header-cell *matHeaderCellDef>CIDR / VLAN</th>
+          <td mat-cell *matCellDef="let n" [class.cell-bad]="isBad(n, 'cidr')">
+            {{ n.cidr || '—' }}<ng-container *ngIf="isBad(n, 'cidr') && n.subnet"><br>{{ n.subnet }}</ng-container>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="gateway">
+          <th mat-header-cell *matHeaderCellDef>Gateway</th>
+          <td mat-cell *matCellDef="let n"
+              [class.cell-miss]="isMissing(n, 'gateway')"
+              [class.cell-bad]="isBad(n, 'gateway')"
+              [class.cell-gw-rt]="n.gatewayIsRouter && !isBad(n, 'gateway')">
+            {{ isMissing(n, 'gateway') ? 'falta' : (n.gateway ?? '—') }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="dhcp">
+          <th mat-header-cell *matHeaderCellDef>DHCP</th>
+          <td mat-cell *matCellDef="let n" [class.cell-bad]="isBad(n, 'dhcp')" [class.cell-soft]="hasNoDhcpWarning(n)">
+            {{ hasNoDhcpWarning(n) ? 'sin DHCP' : (n.dhcpRange ?? '—') }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="dns">
+          <th mat-header-cell *matHeaderCellDef>DNS</th>
+          <td mat-cell *matCellDef="let n" [class.cell-miss]="isMissing(n, 'dns')">
+            {{ isMissing(n, 'dns') ? 'falta' : (n.dns ?? '—') }}
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let n; columns: columns"></tr>
+      </table>
+    </ng-container>
+
+    <div class="net-wan cell-miss" *ngIf="wanMissing">WAN falta · documentar red WAN o Modem/ONT por proveedor</div>
+
+    <div class="fi-errs" *ngIf="doc.networkErrors.length">
+      <div class="fi-err" *ngFor="let e of doc.networkErrors">✕ {{ errorText(e) }}</div>
+    </div>
+    <div class="fi-notes" *ngIf="doc.networkWarnings.length">
+      <div class="fi-note" *ngFor="let w of doc.networkWarnings">⚠ {{ w.label }}</div>
+    </div>
+  </ng-container>
+</app-doc-card-shell>

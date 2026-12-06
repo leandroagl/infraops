@@ -36,6 +36,7 @@ import { UpsControlFormComponent } from '../technician/task-drawer/ups-control-f
 import { ServerHostFormComponent } from '../technician/task-drawer/server-host-form/server-host-form.component';
 import { RouterFormComponent } from '../technician/task-drawer/router-form/router-form.component';
 import { RouterDeviceCardComponent } from '../technician/task-drawer/router-form/router-device-card/router-device-card.component';
+import { NetworkDocCardComponent } from '../technician/task-drawer/router-form/network-doc-card/network-doc-card.component';
 import { EsxiHostCardComponent } from '../technician/task-drawer/server-host-form/esxi-host-card/esxi-host-card.component';
 import { BmcHostCardComponent } from '../technician/task-drawer/server-host-form/bmc-host-card/bmc-host-card.component';
 import { ServerDocCardComponent } from '../technician/task-drawer/server-host-form/server-doc-card/server-doc-card.component';
@@ -57,6 +58,7 @@ import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dial
     ServerHostFormComponent,
     RouterFormComponent,
     RouterDeviceCardComponent,
+    NetworkDocCardComponent,
     EsxiHostCardComponent,
     BmcHostCardComponent,
     ServerDocCardComponent,
