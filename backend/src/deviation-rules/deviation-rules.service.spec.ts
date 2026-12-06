@@ -1,228 +1,165 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { TaskType } from '../tasks/task-type.enum';
-import { DeviationOperator } from './deviation-operator.enum';
+import { DeviationRuleClientOverride } from './deviation-rule-client-override.entity';
 import { DeviationRule } from './deviation-rule.entity';
 import { DeviationRulesService } from './deviation-rules.service';
+import { DeviationTypeSettings } from './deviation-type-settings.entity';
+
+function rule(overrides: Partial<DeviationRule> = {}): DeviationRule {
+  return {
+    id: 'rule-1',
+    taskType: TaskType.QNAP_MAINTENANCE,
+    signalKey: 'maxUsedSpacePct',
+    enabled: true,
+    thresholdNumber: null,
+    ticketTitle: null,
+    ticketDescription: null,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
+    ...overrides,
+  } as DeviationRule;
+}
+
+function override(overrides: Partial<DeviationRuleClientOverride> = {}): DeviationRuleClientOverride {
+  return {
+    id: 'ov-1',
+    taskType: TaskType.QNAP_MAINTENANCE,
+    signalKey: 'maxUsedSpacePct',
+    clientId: 'client-1',
+    enabled: true,
+    thresholdNumber: null,
+    createdAt: new Date('2026-01-01'),
+    updatedAt: new Date('2026-01-01'),
+    ...overrides,
+  } as DeviationRuleClientOverride;
+}
 
 describe('DeviationRulesService', () => {
   let service: DeviationRulesService;
-  let repo: any;
+  let ruleRepo: any;
+  let typeRepo: any;
+  let overrideRepo: any;
+
+  const repoMock = () => ({
+    find: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn().mockResolvedValue(null),
+    create: jest.fn((data) => data),
+    save: jest.fn(async (e) => e),
+    remove: jest.fn(async (e) => e),
+  });
 
   beforeEach(async () => {
-    repo = {
-      find: jest.fn(),
-      findOne: jest.fn(),
-      create: jest.fn((data) => data),
-      save: jest.fn(async (e) => e),
-      remove: jest.fn(async (e) => e),
-    };
+    ruleRepo = repoMock();
+    typeRepo = repoMock();
+    overrideRepo = repoMock();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DeviationRulesService,
-        { provide: getRepositoryToken(DeviationRule), useValue: repo },
+        { provide: getRepositoryToken(DeviationRule), useValue: ruleRepo },
+        { provide: getRepositoryToken(DeviationTypeSettings), useValue: typeRepo },
+        { provide: getRepositoryToken(DeviationRuleClientOverride), useValue: overrideRepo },
       ],
     }).compile();
     service = module.get(DeviationRulesService);
   });
 
-  describe('findAll', () => {
-    it('devuelve todas las reglas', async () => {
-      repo.find.mockResolvedValue([{ id: 'r1' }]);
-      const result = await service.findAll();
-      expect(result).toEqual([{ id: 'r1' }]);
-    });
-  });
-
   describe('getAvailableSignals', () => {
     it('incluye las señales de QNAP_MAINTENANCE con su taskType', () => {
-      const signals = service.getAvailableSignals();
-      const qnap = signals.filter((s) => s.taskType === TaskType.QNAP_MAINTENANCE);
+      const qnap = service.getAvailableSignals().filter((s) => s.taskType === TaskType.QNAP_MAINTENANCE);
       expect(qnap.map((s) => s.key)).toEqual(['anyDiskWithError', 'maxUsedSpacePct']);
       expect(qnap[0].valueType).toBe('boolean');
     });
 
-    it('incluye la señal de VEEAM_BACKUP', () => {
-      const signals = service.getAvailableSignals();
-      const veeam = signals.filter((s) => s.taskType === TaskType.VEEAM_BACKUP);
-      expect(veeam.map((s) => s.key)).toEqual(['anyVmWithoutBackup']);
-    });
-
     it('no incluye tipos sin señales configuradas', () => {
-      const signals = service.getAvailableSignals();
-      expect(signals.some((s) => s.taskType === TaskType.TERMINAL_MAINTENANCE)).toBe(false);
+      expect(service.getAvailableSignals().some((s) => s.taskType === TaskType.TERMINAL_MAINTENANCE)).toBe(false);
     });
   });
 
-  describe('create', () => {
-    it('crea una regla numérica válida con defaults', async () => {
-      repo.findOne.mockResolvedValue(null);
+  describe('getEffectiveRules', () => {
+    const effective = () => service.getEffectiveRules(TaskType.QNAP_MAINTENANCE, 'client-1');
 
-      const result = await service.create({
-        taskType: TaskType.QNAP_MAINTENANCE,
-        signalKey: 'maxUsedSpacePct',
-        operator: DeviationOperator.GT,
-        thresholdNumber: 90,
+    it('sin fila en deviation_rules la señal no se devuelve', async () => {
+      expect(await effective()).toEqual([]);
+    });
+
+    it('fila habilitada sin umbral usa defaultThreshold del registry', async () => {
+      ruleRepo.find.mockResolvedValue([rule()]);
+      const [r] = await effective();
+      expect(r.signal.key).toBe('maxUsedSpacePct');
+      expect(r.thresholdNumber).toBe(90);
+      expect(r.ruleId).toBe('rule-1');
+    });
+
+    it('fila con umbral propio lo usa', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ thresholdNumber: 80 })]);
+      const [r] = await effective();
+      expect(r.thresholdNumber).toBe(80);
+    });
+
+    it('fila deshabilitada no se devuelve', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ enabled: false })]);
+      expect(await effective()).toEqual([]);
+    });
+
+    it('excepción con thresholdNumber pisa el umbral global para ese cliente', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ thresholdNumber: 80 })]);
+      overrideRepo.find.mockResolvedValue([override({ thresholdNumber: 95 })]);
+      const [r] = await effective();
+      expect(r.thresholdNumber).toBe(95);
+      expect(overrideRepo.find).toHaveBeenCalledWith({
+        where: { taskType: TaskType.QNAP_MAINTENANCE, clientId: 'client-1' },
       });
-
-      expect(result.enabled).toBe(true);
-      expect(result.tagIds).toEqual([]);
-      expect(result.ticketTitle).toBeNull();
-      expect(result.ticketDescription).toBeNull();
-      expect(repo.save).toHaveBeenCalled();
     });
 
-    it('persiste ticketTitle y ticketDescription al crear', async () => {
-      repo.findOne.mockResolvedValue(null);
-
-      const result = await service.create({
-        taskType: TaskType.QNAP_MAINTENANCE,
-        signalKey: 'maxUsedSpacePct',
-        operator: DeviationOperator.GT,
-        thresholdNumber: 90,
-        ticketTitle: 'Espacio QNAP crítico',
-        ticketDescription: 'El NAS superó el umbral de uso de disco.',
-      });
-
-      expect(result.ticketTitle).toBe('Espacio QNAP crítico');
-      expect(result.ticketDescription).toBe('El NAS superó el umbral de uso de disco.');
+    it('excepción con thresholdNumber null mantiene el umbral global', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ thresholdNumber: 80 })]);
+      overrideRepo.find.mockResolvedValue([override({ thresholdNumber: null })]);
+      const [r] = await effective();
+      expect(r.thresholdNumber).toBe(80);
     });
 
-    it('crea una regla booleana válida', async () => {
-      repo.findOne.mockResolvedValue(null);
-
-      const result = await service.create({
-        taskType: TaskType.VEEAM_BACKUP,
-        signalKey: 'anyVmWithoutBackup',
-        operator: DeviationOperator.EQ,
-        thresholdBoolean: true,
-      });
-
-      expect(result.thresholdBoolean).toBe(true);
+    it('excepción enabled=false excluye la señal solo para ese cliente', async () => {
+      ruleRepo.find.mockResolvedValue([rule()]);
+      overrideRepo.find.mockResolvedValue([override({ enabled: false })]);
+      expect(await effective()).toEqual([]);
     });
 
-    it('rechaza un signalKey que no existe para ese taskType', async () => {
-      await expect(
-        service.create({
-          taskType: TaskType.QNAP_MAINTENANCE,
-          signalKey: 'noExiste',
-          operator: DeviationOperator.GT,
-          thresholdNumber: 90,
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it('excepción para un cliente no habilita una regla global apagada', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ enabled: false })]);
+      overrideRepo.find.mockResolvedValue([override({ enabled: true, thresholdNumber: 50 })]);
+      expect(await effective()).toEqual([]);
     });
 
-    it('rechaza una señal numérica sin thresholdNumber', async () => {
-      await expect(
-        service.create({
-          taskType: TaskType.QNAP_MAINTENANCE,
-          signalKey: 'maxUsedSpacePct',
-          operator: DeviationOperator.GT,
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it('excepción sin fila global no habilita la señal', async () => {
+      overrideRepo.find.mockResolvedValue([override({ enabled: true })]);
+      expect(await effective()).toEqual([]);
     });
 
-    it('rechaza una señal booleana con un operador que no sea EQ', async () => {
-      await expect(
-        service.create({
-          taskType: TaskType.VEEAM_BACKUP,
-          signalKey: 'anyVmWithoutBackup',
-          operator: DeviationOperator.GT,
-          thresholdBoolean: true,
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it('booleana devuelve thresholdNumber null', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ signalKey: 'anyDiskWithError' })]);
+      const [r] = await effective();
+      expect(r.signal.key).toBe('anyDiskWithError');
+      expect(r.thresholdNumber).toBeNull();
     });
 
-    it('rechaza una señal booleana sin thresholdBoolean', async () => {
-      await expect(
-        service.create({
-          taskType: TaskType.VEEAM_BACKUP,
-          signalKey: 'anyVmWithoutBackup',
-          operator: DeviationOperator.EQ,
-        }),
-      ).rejects.toThrow(BadRequestException);
+    it('tagIds salen de deviation_type_settings; [] si no hay fila', async () => {
+      ruleRepo.find.mockResolvedValue([rule()]);
+      expect((await effective())[0].tagIds).toEqual([]);
+      typeRepo.findOne.mockResolvedValue({ taskType: TaskType.QNAP_MAINTENANCE, tagIds: [16] });
+      expect((await effective())[0].tagIds).toEqual([16]);
     });
 
-    it('rechaza si ya existe una regla para ese taskType + signalKey', async () => {
-      repo.findOne.mockResolvedValue({ id: 'existing' });
-
-      await expect(
-        service.create({
-          taskType: TaskType.QNAP_MAINTENANCE,
-          signalKey: 'maxUsedSpacePct',
-          operator: DeviationOperator.GT,
-          thresholdNumber: 90,
-        }),
-      ).rejects.toThrow(ConflictException);
-    });
-  });
-
-  describe('update', () => {
-    it('actualiza los campos provistos', async () => {
-      repo.findOne.mockResolvedValue({
-        id: 'r1',
-        taskType: TaskType.QNAP_MAINTENANCE,
-        signalKey: 'maxUsedSpacePct',
-        operator: DeviationOperator.GT,
-        thresholdNumber: 90,
-        thresholdBoolean: null,
-        enabled: true,
-        helpdeskTeamId: null,
-        tagIds: [],
-        ticketTitle: null,
-        ticketDescription: null,
-      });
-
-      const result = await service.update('r1', { thresholdNumber: 95, enabled: false });
-
-      expect(result.thresholdNumber).toBe(95);
-      expect(result.enabled).toBe(false);
+    it('copia ticketTitle y ticketDescription de la fila', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ ticketTitle: 'T', ticketDescription: 'D' })]);
+      const [r] = await effective();
+      expect(r.ticketTitle).toBe('T');
+      expect(r.ticketDescription).toBe('D');
     });
 
-    it('actualiza ticketTitle y ticketDescription', async () => {
-      repo.findOne.mockResolvedValue({
-        id: 'r1',
-        taskType: TaskType.QNAP_MAINTENANCE,
-        signalKey: 'maxUsedSpacePct',
-        operator: DeviationOperator.GT,
-        thresholdNumber: 90,
-        thresholdBoolean: null,
-        enabled: true,
-        helpdeskTeamId: null,
-        tagIds: [],
-        ticketTitle: null,
-        ticketDescription: null,
-      });
-
-      const result = await service.update('r1', {
-        ticketTitle: 'Nuevo título',
-        ticketDescription: 'Nueva descripción del ticket.',
-      });
-
-      expect(result.ticketTitle).toBe('Nuevo título');
-      expect(result.ticketDescription).toBe('Nueva descripción del ticket.');
-    });
-
-    it('lanza NotFoundException si la regla no existe', async () => {
-      repo.findOne.mockResolvedValue(null);
-      await expect(service.update('nope', { enabled: false })).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-  });
-
-  describe('remove', () => {
-    it('elimina la regla existente', async () => {
-      const existing = { id: 'r1' };
-      repo.findOne.mockResolvedValue(existing);
-      await service.remove('r1');
-      expect(repo.remove).toHaveBeenCalledWith(existing);
-    });
-
-    it('lanza NotFoundException si la regla no existe', async () => {
-      repo.findOne.mockResolvedValue(null);
-      await expect(service.remove('nope')).rejects.toThrow(NotFoundException);
+    it('ignora filas de señales que ya no existen en el registry', async () => {
+      ruleRepo.find.mockResolvedValue([rule({ signalKey: 'gone' })]);
+      expect(await effective()).toEqual([]);
     });
   });
 });

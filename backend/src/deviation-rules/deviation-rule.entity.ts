@@ -7,13 +7,16 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { TaskType } from '../tasks/task-type.enum';
-import { DeviationOperator } from './deviation-operator.enum';
 
-const numericTransformer = {
+export const numericTransformer = {
   to: (v: number | null) => v,
   from: (v: string | null) => (v === null ? null : parseFloat(v)),
 };
 
+/**
+ * Config editable de una señal del registry. La fila se crea la primera vez que se edita;
+ * sin fila, la señal está apagada y usa el umbral default del registry.
+ */
 @Entity('deviation_rules')
 @Unique('UQ_deviation_rules_task_signal', ['taskType', 'signalKey'])
 export class DeviationRule {
@@ -26,9 +29,6 @@ export class DeviationRule {
   @Column({ name: 'signal_key' })
   signalKey: string;
 
-  @Column({ type: 'enum', enum: DeviationOperator })
-  operator: DeviationOperator;
-
   @Column({
     name: 'threshold_number',
     type: 'numeric',
@@ -38,17 +38,8 @@ export class DeviationRule {
   })
   thresholdNumber: number | null;
 
-  @Column({ name: 'threshold_boolean', type: 'boolean', nullable: true, default: null })
-  thresholdBoolean: boolean | null;
-
   @Column({ default: true })
   enabled: boolean;
-
-  @Column({ name: 'helpdesk_team_id', type: 'int', nullable: true, default: null })
-  helpdeskTeamId: number | null;
-
-  @Column({ name: 'tag_ids', type: 'int', array: true, default: [] })
-  tagIds: number[];
 
   @Column({ name: 'ticket_title', type: 'text', nullable: true, default: null })
   ticketTitle: string | null;
