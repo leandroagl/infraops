@@ -1,76 +1,24 @@
-// ── Card root ──────────────────────────────────────────────────
+@use '../checklist';
+
 .rdc {
   border: 1px solid var(--border);
   border-left: 3px solid var(--net);
   border-radius: var(--radius-sm);
   padding: 10px 14px 12px 11px;
-  background: transparent;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-// ── Header ─────────────────────────────────────────────────────
-.rdc-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.rdc-hdr { display: flex; align-items: center; gap: 8px; }
+.rdc-identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rdc-device-name { font-size: 13px; font-weight: 500; color: var(--tx-hi); }
+.rdc-device-ip { font-size: 11px; color: var(--tx-lo); font-family: var(--font-mono); }
 
-// ── Identity ───────────────────────────────────────────────────
-.rdc-identity {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
+mat-form-field.ck-version { grid-column: 1 / -1; width: 200px; }
 
-.rdc-device-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--tx-hi);
-}
+.ck-na { padding-top: 6px; border-top: 1px solid var(--border-lo); }
 
-.rdc-device-ip {
-  font-size: 11px;
-  color: var(--tx-lo);
-  font-family: var(--font-mono);
-}
-
-// ── Section label ──────────────────────────────────────────────
-.rdc-section-lbl {
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--tx-lo);
-  margin-top: 4px;
-}
-
-// ── Form field ─────────────────────────────────────────────────
-mat-form-field.rdc-form-field {
-  width: 100%;
-  --mat-form-field-container-height:            32px;
-  --mat-form-field-container-vertical-padding:  6px;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
-  --mdc-outlined-text-field-hover-label-text-color: var(--tx-md);
-  --mdc-outlined-text-field-focus-label-text-color: var(--accent);
-}
-
-mat-form-field.rdc-version-field { margin-top: 4px; }
-
-// ── Checkbox ───────────────────────────────────────────────────
-mat-checkbox.rdc-check {
-  --mdc-checkbox-unselected-outline-color:        var(--border);
-  --mdc-checkbox-unselected-hover-outline-color:  var(--accent);
-  --mdc-checkbox-selected-icon-color:             var(--ok-bg);
-  --mdc-checkbox-selected-checkmark-color:        var(--ok);
-  --mdc-checkbox-selected-focus-icon-color:       var(--ok-bg);
-  --mdc-checkbox-selected-hover-icon-color:       var(--ok-bg);
-  --mdc-form-field-label-text-size:  11px;
-  --mdc-form-field-label-text-color: var(--tx-hi);
-  display: block;
+.ck-toggle .mat-button-toggle-checked.tg-neutral {
+  background: var(--neutral-bg); color: var(--tx-hi); font-weight: 600;
 }

@@ -1,8 +1,18 @@
-import { FormBuilder } from '@angular/forms';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { of, throwError, Observable } from 'rxjs';
 import { RouterFormComponent } from './router-form.component';
+import { RouterDeviceCardComponent } from './router-device-card/router-device-card.component';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import { RouterMaintenancePayload } from '../../../../core/models/maintenance-log.models';
+import { HaPairDoc, RouterDoc, RouterDocEntry, RouterProbe } from '../../../../core/models/router-doc.models';
 import { Task } from '../../../../core/models/task.models';
+import { InfradocService } from '../../../../core/services/infradoc.service';
 
 const makeTask = (): Task => ({
   id: '1', clientId: '10', technicianId: '2',
@@ -12,171 +22,323 @@ const makeTask = (): Task => ({
   createdAt: '2026-06-01T00:00:00.000Z',
 });
 
-const makeRouter = (overrides: Partial<InfraAsset> = {}): InfraAsset => ({
+const makeRouter = (o: Partial<InfraAsset> = {}): InfraAsset => ({
   assetId: 1, name: 'router-mikrotik', ip: '192.168.0.1',
   os: null, make: 'MikroTik', model: 'RB4011', bmcIp: null, bmcType: null,
-  uri1: null, uri2: null,
-  ...overrides,
+  uri1: null, uri2: null, ...o,
 });
 
 const makeInfra = (routers: InfraAsset[] = [makeRouter()]): ClientInfrastructure => ({
-  esxiHosts: [], windowsVMs: [], domainControllers: [], linuxVMs: [], nas: [],
-  routers,
+  esxiHosts: [], windowsVMs: [], domainControllers: [], linuxVMs: [], nas: [], routers,
 });
 
-describe('RouterFormComponent — pure unit tests', () => {
+const docEntry = (o: Partial<RouterDocEntry> = {}): RouterDocEntry => ({
+  assetId: 1, name: 'router-mikrotik', kind: 'mikrotik', make: 'Mikrotik', model: 'RB4011', firmware: '7.16',
+  purchaseDate: '2024-01-01', ip: '192.168.0.1', url: null, locationId: 3, missing: [], warnings: [],
+  infradocUrl: 'https://doc/x', ...o,
+});
+
+const haPair = (o: Partial<HaPairDoc> = {}): HaPairDoc => ({
+  locationId: 3, locationName: 'Central',
+  master: docEntry({ assetId: 15, name: 'RT-M', haRole: 'master', url: 'm.ddns.net' }),
+  backup: docEntry({ assetId: 16, name: 'RT-B', haRole: 'backup', url: 'b.ddns.net' }),
+  ...o,
+});
+
+const makeDoc = (o: Partial<RouterDoc> = {}): RouterDoc => ({
+  routers: [docEntry()], haPairs: [], networks: [], networkMissing: [], networkErrors: [], networkWarnings: [],
+  networkLoadError: false, ...o,
+});
+
+const MIKROTIK_OK = {
+  firmware: 'up_to_date', backup: 'yes', vpnDisabledUsers: 'none', natOpenNoAddressList: 'none', dualIsp: 'single',
+};
+
+describe('RouterFormComponent', () => {
   let component: RouterFormComponent;
+  let infradoc: { getRouterDoc: jasmine.Spy; probeRouterAccess: jasmine.Spy };
+
+  const init = (
+    infra: ClientInfrastructure = makeInfra(),
+    doc: Observable<RouterDoc> = of(makeDoc()),
+    opts: { readOnly?: boolean; saved?: RouterMaintenancePayload } = {},
+  ) => {
+    infradoc.getRouterDoc.and.returnValue(doc);
+    component.infrastructure = infra;
+    component.readOnly = opts.readOnly ?? false;
+    component.savedPayload = opts.saved ?? null;
+    component.ngOnChanges({ infrastructure: {} as never, task: {} as never });
+  };
 
   beforeEach(() => {
-    component = new RouterFormComponent(new FormBuilder());
+    infradoc = {
+      getRouterDoc: jasmine.createSpy('getRouterDoc').and.returnValue(of(makeDoc())),
+      probeRouterAccess: jasmine.createSpy('probeRouterAccess'),
+    };
+    component = new RouterFormComponent(new FormBuilder(), infradoc as unknown as InfradocService);
     component.task = makeTask();
   });
 
-  describe('buildForm()', () => {
-    it('crea un control por cada router en infrastructure', () => {
-      component.infrastructure = makeInfra([makeRouter(), makeRouter({ assetId: 2, name: 'fw-02' })]);
-      component.ngOnChanges({ infrastructure: {} as any });
+  describe('form', () => {
+    it('un grupo por router con los controles del checklist', () => {
+      init(makeInfra([makeRouter(), makeRouter({ assetId: 2, name: 'fw-02' })]));
       expect(component.routerControls.length).toBe(2);
+      expect(Object.keys(component.getRouterGroup(0).controls)).toEqual(
+        ['firmware', 'firmwareVersion', 'backup', 'vpnDisabledUsers', 'natOpenNoAddressList', 'dualIsp'],
+      );
     });
 
-    it('inicializa firmwareUpdated en false', () => {
-      component.infrastructure = makeInfra();
-      component.ngOnChanges({ infrastructure: {} as any });
-      expect(component.routerControls.at(0).get('firmwareUpdated')?.value).toBe(false);
+    it('carga la ficha del cliente en vivo', () => {
+      init();
+      expect(infradoc.getRouterDoc).toHaveBeenCalledWith('10');
+      expect(component.routerDoc).not.toBeNull();
     });
 
-    it('inicializa backupDone en false', () => {
-      component.infrastructure = makeInfra();
-      component.ngOnChanges({ infrastructure: {} as any });
-      expect(component.routerControls.at(0).get('backupDone')?.value).toBe(false);
+    it('MikroTik completo es válido; vacío no', () => {
+      init();
+      expect(component.form.invalid).toBe(true);
+      component.getRouterGroup(0).patchValue(MIKROTIK_OK);
+      expect(component.form.valid).toBe(true);
+    });
+
+    it('"Actualizado" exige versión instalada', () => {
+      init();
+      component.getRouterGroup(0).patchValue({ ...MIKROTIK_OK, firmware: 'updated' });
+      expect(component.form.invalid).toBe(true);
+      component.getRouterGroup(0).patchValue({ firmwareVersion: '7.16.2' });
+      expect(component.form.valid).toBe(true);
+    });
+
+    it('UniFi es válido sin VPN ni NAT', () => {
+      init(makeInfra([makeRouter({ make: 'Ubiquiti' })]), of(makeDoc({ routers: [docEntry({ kind: 'unifi' })] })));
+      component.getRouterGroup(0).patchValue({ firmware: 'up_to_date', backup: 'yes', dualIsp: 'yes' });
+      expect(component.form.valid).toBe(true);
+    });
+
+    it('par HA incompleto → sin controles de par (Review Focus 4)', () => {
+      init(makeInfra(), of(makeDoc({ haPairs: [haPair({ backup: null })] })));
+      expect(component.haPairControls.length).toBe(0);
+    });
+
+    it('par HA completo → un grupo con los 4 controles requeridos', () => {
+      init(makeInfra(), of(makeDoc({ haPairs: [haPair()] })));
+      expect(component.haPairControls.length).toBe(1);
+      component.getRouterGroup(0).patchValue(MIKROTIK_OK);
+      expect(component.form.invalid).toBe(true);
+      component.getHaPairGroup(0).patchValue({ vrrpRoles: 'ok', priority: 'ok', sameVersion: 'ok', syncScript: 'none' });
+      expect(component.form.valid).toBe(true);
     });
   });
 
   describe('buildPayload()', () => {
-    beforeEach(() => {
-      component.infrastructure = makeInfra();
-      component.ngOnChanges({ infrastructure: {} as any });
+    it('checks completos, sin firmwareUpdated/backupDone', () => {
+      init();
+      component.getRouterGroup(0).patchValue({ ...MIKROTIK_OK, firmware: 'updated', firmwareVersion: '7.16.2' });
+
+      const r = component.buildPayload().router[0];
+
+      expect(r).toEqual({
+        routerId: 1, routerName: 'router-mikrotik', kind: 'mikrotik', firmwareVersion: '7.16.2',
+        checks: { firmware: 'updated', backup: 'yes', vpnDisabledUsers: 'none', natOpenNoAddressList: 'none', dualIsp: 'single' },
+      });
+      expect('firmwareUpdated' in r).toBe(false);
     });
 
-    it('retorna payload con type ROUTER_MAINTENANCE', () => {
+    it('UniFi → checks sin VPN ni NAT', () => {
+      init(makeInfra([makeRouter({ make: 'Ubiquiti' })]), of(makeDoc({ routers: [docEntry({ kind: 'unifi' })] })));
+      component.getRouterGroup(0).patchValue({ firmware: 'up_to_date', backup: 'yes', dualIsp: 'yes' });
+
+      expect(component.buildPayload().router[0].checks).toEqual({ firmware: 'up_to_date', backup: 'yes', dualIsp: 'yes' });
+    });
+
+    it('incluye docCheck cuando la ficha cargó', () => {
+      init(makeInfra(), of(makeDoc({ networkMissing: [{ key: 'wan', label: 'WAN / Modem-ONT' }] })));
+      expect(component.buildPayload().docCheck?.missing).toEqual(['wan']);
+    });
+
+    it('par completo + probes con misma IP → HA_SAME_IP y probes con sameIp', () => {
+      init(makeInfra(), of(makeDoc({ haPairs: [haPair()] })));
+      const probe = (assetId: number): RouterProbe => ({ assetId, reachable: true, ms: 10, resolvedIp: '181.1.1.10' });
+      infradoc.probeRouterAccess.and.callFake((id: number) => of(probe(id)));
+      component.getHaPairGroup(0).patchValue({ vrrpRoles: 'ok', priority: 'ok', sameVersion: 'problem', syncScript: 'ok' });
+
+      component.probeHa([15, 16]);
       const payload = component.buildPayload();
-      expect(payload.type).toBe('ROUTER_MAINTENANCE');
+
+      expect(payload.docCheck!.errors).toContain('HA_SAME_IP:15-16');
+      expect(payload.haPairs).toEqual([{
+        masterId: 15, backupId: 16,
+        checks: { vrrpRoles: 'ok', priority: 'ok', sameVersion: 'problem', syncScript: 'ok' },
+        probes: [{ assetId: 15, reachable: true, sameIp: true }, { assetId: 16, reachable: true, sameIp: true }],
+      }]);
+      expect(JSON.stringify(payload)).not.toContain('181.1.1.10');
     });
 
-    it('mapea router con routerId y routerName del infrastructure', () => {
-      const payload = component.buildPayload();
-      expect(payload.router[0].routerId).toBe(1);
-      expect(payload.router[0].routerName).toBe('router-mikrotik');
+    it('haRole del router en el payload', () => {
+      init(makeInfra([makeRouter({ assetId: 15, name: 'RT-M' })]), of(makeDoc({ routers: [], haPairs: [haPair()] })));
+      expect(component.buildPayload().router[0].haRole).toBe('master');
     });
 
-    it('mapea firmwareUpdated y backupDone del form', () => {
-      component.routerControls.at(0).patchValue({ firmwareUpdated: true, backupDone: true });
-      const payload = component.buildPayload();
-      expect(payload.router[0].firmwareUpdated).toBe(true);
-      expect(payload.router[0].backupDone).toBe(true);
-    });
-
-    it('incluye firmwareVersion si no está vacío', () => {
-      component.routerControls.at(0).patchValue({ firmwareVersion: '7.14.2' });
-      const payload = component.buildPayload();
-      expect(payload.router[0].firmwareVersion).toBe('7.14.2');
-    });
-
-    it('omite firmwareVersion si está vacío', () => {
-      component.routerControls.at(0).patchValue({ firmwareVersion: '' });
-      const payload = component.buildPayload();
-      expect(payload.router[0].firmwareVersion).toBeUndefined();
-    });
-
-    it('incluye notes si no está vacío', () => {
+    it('notas: incluidas si hay, omitidas si vacías', () => {
+      init();
       component.form.patchValue({ notes: 'revisar config' });
       expect(component.buildPayload().notes).toBe('revisar config');
-    });
-
-    it('omite notes si está vacío', () => {
       component.form.patchValue({ notes: '' });
       expect(component.buildPayload().notes).toBeUndefined();
     });
   });
 
-  describe('patchFormFromPayload()', () => {
-    beforeEach(() => {
-      component.infrastructure = makeInfra();
-      component.ngOnChanges({ infrastructure: {} as any });
+  describe('getRouterDoc con error (Review Focus 2)', () => {
+    beforeEach(() => init(makeInfra(), throwError(() => new Error('boom'))));
+
+    it('marca el error y el payload no lleva docCheck', () => {
+      expect(component.docLoadError).toBe(true);
+      expect(component.buildPayload().docCheck).toBeUndefined();
     });
 
-    it('restaura firmwareUpdated y backupDone del payload guardado', () => {
-      const payload: RouterMaintenancePayload = {
-        type: 'ROUTER_MAINTENANCE',
-        router: [{ routerId: 1, routerName: 'router-mikrotik', firmwareUpdated: true, firmwareVersion: '7.14.2', backupDone: true }],
-      };
-      component.savedPayload = payload;
-      component.ngOnChanges({ infrastructure: {} as any });
-      expect(component.routerControls.at(0).get('firmwareUpdated')?.value).toBe(true);
-      expect(component.routerControls.at(0).get('firmwareVersion')?.value).toBe('7.14.2');
-      expect(component.routerControls.at(0).get('backupDone')?.value).toBe(true);
-    });
+    it('submit emite si el checklist está completo', () => {
+      let emitted: RouterMaintenancePayload | undefined;
+      component.requestComplete.subscribe(p => (emitted = p));
+      component.getRouterGroup(0).patchValue(MIKROTIK_OK);
 
-    it('ignora payload de otro tipo', () => {
-      component.savedPayload = { type: 'QNAP_MAINTENANCE', qnap: [] };
-      component.ngOnChanges({ infrastructure: {} as any });
-      expect(component.routerControls.at(0).get('firmwareUpdated')?.value).toBe(false);
-    });
-  });
+      component.submit();
 
-  describe('readOnly', () => {
-    it('deshabilita el form cuando readOnly = true', () => {
-      component.infrastructure = makeInfra();
-      component.readOnly = true;
-      component.ngOnChanges({ infrastructure: {} as any });
-      expect(component.form.disabled).toBe(true);
-    });
-
-    it('habilita el form cuando readOnly cambia a false', () => {
-      component.infrastructure = makeInfra();
-      component.readOnly = true;
-      component.ngOnChanges({ infrastructure: {} as any });
-      component.readOnly = false;
-      component.ngOnChanges({ readOnly: {} as any });
-      expect(component.form.disabled).toBe(false);
-    });
-  });
-
-  describe('getRouterGroup()', () => {
-    it('devuelve el FormGroup en el índice correcto del FormArray', () => {
-      component.infrastructure = makeInfra([makeRouter(), makeRouter({ assetId: 2, name: 'fw-02' })]);
-      component.ngOnChanges({ infrastructure: {} as any });
-      const group = component.getRouterGroup(1);
-      expect(group).toBeTruthy();
-      expect(group.get('firmwareUpdated')).not.toBeNull();
+      expect(emitted?.type).toBe('ROUTER_MAINTENANCE');
     });
   });
 
   describe('outputs', () => {
-    beforeEach(() => {
-      component.infrastructure = makeInfra();
-      component.ngOnChanges({ infrastructure: {} as any });
-    });
+    beforeEach(() => init());
 
-    it('submit() emite requestComplete con payload ROUTER_MAINTENANCE', () => {
-      let emitted: RouterMaintenancePayload | undefined;
-      component.requestComplete.subscribe(p => emitted = p);
+    it('submit() con un toggle vacío no emite y marca el intento', () => {
+      let emitted = false;
+      component.requestComplete.subscribe(() => (emitted = true));
+      component.getRouterGroup(0).patchValue({ ...MIKROTIK_OK, dualIsp: null });
+
       component.submit();
-      expect(emitted?.type).toBe('ROUTER_MAINTENANCE');
+
+      expect(emitted).toBe(false);
+      expect(component.submitAttempted).toBe(true);
     });
 
-    it('save() emite requestSave con payload ROUTER_MAINTENANCE', () => {
+    it('save() emite aunque falten controles', () => {
       let emitted: RouterMaintenancePayload | undefined;
-      component.requestSave.subscribe(p => emitted = p);
+      component.requestSave.subscribe(p => (emitted = p));
       component.save();
       expect(emitted?.type).toBe('ROUTER_MAINTENANCE');
     });
 
     it('submitNotDone() emite requestNotDone', () => {
       let emitted = false;
-      component.requestNotDone.subscribe(() => emitted = true);
+      component.requestNotDone.subscribe(() => (emitted = true));
       component.submitNotDone();
       expect(emitted).toBe(true);
+    });
+  });
+
+  describe('patchFormFromPayload()', () => {
+    it('restaura checks guardados', () => {
+      init(makeInfra(), of(makeDoc()), {
+        saved: { type: 'ROUTER_MAINTENANCE', router: [{ routerId: 1, routerName: 'r', checks: { ...MIKROTIK_OK } as never }] },
+      });
+      expect(component.getRouterGroup(0).getRawValue()).toEqual({ ...MIKROTIK_OK, firmwareVersion: '' });
+    });
+
+    it('legado: firmwareUpdated true → updated + versión; backupDone false → vacío', () => {
+      init(makeInfra(), of(makeDoc()), {
+        saved: {
+          type: 'ROUTER_MAINTENANCE',
+          router: [{ routerId: 1, routerName: 'r', firmwareUpdated: true, firmwareVersion: '7.14', backupDone: false }],
+        },
+      });
+      const g = component.getRouterGroup(0);
+      expect(g.get('firmware')!.value).toBe('updated');
+      expect(g.get('firmwareVersion')!.value).toBe('7.14');
+      expect(g.get('backup')!.value).toBeNull();
+    });
+
+    it('legado: backupDone true → yes', () => {
+      init(makeInfra(), of(makeDoc()), {
+        saved: { type: 'ROUTER_MAINTENANCE', router: [{ routerId: 1, routerName: 'r', firmwareUpdated: false, backupDone: true }] },
+      });
+      expect(component.getRouterGroup(0).get('backup')!.value).toBe('yes');
+      expect(component.getRouterGroup(0).get('firmware')!.value).toBeNull();
+    });
+
+    it('restaura controles del par cuando llega la ficha', () => {
+      init(makeInfra(), of(makeDoc({ haPairs: [haPair()] })), {
+        saved: {
+          type: 'ROUTER_MAINTENANCE', router: [],
+          haPairs: [{ masterId: 15, backupId: 16, checks: { vrrpRoles: 'ok', priority: 'problem', sameVersion: 'ok', syncScript: 'none' } }],
+        },
+      });
+      expect(component.getHaPairGroup(0).get('priority')!.value).toBe('problem');
+    });
+
+    it('ignora payload de otro tipo', () => {
+      init(makeInfra(), of(makeDoc()), { saved: { type: 'QNAP_MAINTENANCE', qnap: [] } as never });
+      expect(component.getRouterGroup(0).get('firmware')!.value).toBeNull();
+    });
+  });
+
+  describe('solo lectura (Review Focus 5)', () => {
+    it('payload legado sin docCheck: no llama getRouterDoc, form deshabilitado, sin fichas guardadas', () => {
+      init(makeInfra(), of(makeDoc()), {
+        readOnly: true,
+        saved: { type: 'ROUTER_MAINTENANCE', router: [{ routerId: 1, routerName: 'r', firmwareUpdated: true, backupDone: true }] },
+      });
+      expect(infradoc.getRouterDoc).not.toHaveBeenCalled();
+      expect(component.form.disabled).toBe(true);
+      expect(component.savedDocCheck).toBeNull();
+      expect(component.savedDocCards).toEqual([]);
+    });
+
+    it('con docCheck: arma las cards guardadas por par y por router', () => {
+      init(makeInfra([makeRouter({ assetId: 15, name: 'RT-M' }), makeRouter({ assetId: 16, name: 'RT-B' }), makeRouter({ assetId: 20, name: 'RT-X' })]),
+        of(makeDoc()), {
+          readOnly: true,
+          saved: {
+            type: 'ROUTER_MAINTENANCE',
+            router: [
+              { routerId: 15, routerName: 'RT-M', haRole: 'master' },
+              { routerId: 16, routerName: 'RT-B', haRole: 'backup' },
+              { routerId: 20, routerName: 'RT-X' },
+            ],
+            haPairs: [{ masterId: 15, backupId: 16, checks: { vrrpRoles: 'ok', priority: 'ok', sameVersion: 'ok', syncScript: 'ok' } }],
+            docCheck: {
+              missing: ['r:16:firmware', 'r:20:ip', 'wan'], errors: ['HA_SAME_IP:15-16'], warnings: [],
+              labels: { 'r:16:firmware': 'RT-B · Firmware', 'r:20:ip': 'RT-X · IP', wan: 'WAN', 'HA_SAME_IP:15-16': 'Par HA · misma IP' },
+              checkedAt: '2026-12-06T12:00:00Z',
+            },
+          },
+        });
+
+      expect(component.savedDocCards).toEqual([
+        { name: 'Par HA · RT-M / RT-B', labels: ['RT-B · Firmware', 'Par HA · misma IP'] },
+        { name: 'RT-X', labels: ['RT-X · IP'] },
+      ]);
+      expect(component.haPairControls.length).toBe(1);
+    });
+  });
+
+  describe('render', () => {
+    it('router de infraestructura ausente de la ficha → su checklist se muestra igual (Review Focus 3)', async () => {
+      await TestBed.configureTestingModule({
+        declarations: [RouterFormComponent, RouterDeviceCardComponent],
+        imports: [NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonToggleModule],
+        providers: [{ provide: InfradocService, useValue: infradoc }],
+        schemas: [NO_ERRORS_SCHEMA],
+      }).compileComponents();
+      infradoc.getRouterDoc.and.returnValue(of(makeDoc({ routers: [] })));
+      const fixture = TestBed.createComponent(RouterFormComponent);
+      fixture.componentInstance.task = makeTask();
+      fixture.componentInstance.infrastructure = makeInfra([makeRouter({ assetId: 99, name: 'RT-FANTASMA' })]);
+      fixture.componentInstance.ngOnChanges({ infrastructure: {} as never, task: {} as never });
+      fixture.detectChanges();
+
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('app-router-device-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0].textContent).toContain('RT-FANTASMA');
     });
   });
 });
