@@ -11,6 +11,7 @@ import { Task } from '../../../../core/models/task.models';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import {
   BmcEntry,
+  DocCheckEntry,
   EsxiHostEntry,
   MaintenancePayload,
   ServerHostPayload,
@@ -18,6 +19,9 @@ import {
   WindowsServerEntry,
 } from '../../../../core/models/maintenance-log.models';
 import { VmwareApiService } from '../../services/vmware-api.service';
+import { InfradocService } from '../../../../core/services/infradoc.service';
+import { AccessProbe, ServerDoc } from '../../../../core/models/server-doc.models';
+import { buildDocCheckEntry } from './server-doc-card/server-doc-card.component';
 
 type RowState = 'ok' | 'warn' | 'crit';
 
@@ -48,7 +52,18 @@ export class ServerHostFormComponent implements OnChanges {
   windowsControls = new Map<number, WindowsHostControls>();
   notesControl    = new FormControl('');
 
-  constructor(private readonly vmwareApiService: VmwareApiService) {}
+  // Ficha InfraDoc (en vivo) y lo guardado en el log (solo lectura)
+  serverDocs      = new Map<number, ServerDoc>();
+  docLoadError    = false;
+  docProbes       = new Map<number, AccessProbe[]>();
+  probingHosts    = new Set<number>();
+  savedDocCheck   = new Map<number, DocCheckEntry>();
+  private docLoadedForTask: string | null = null;
+
+  constructor(
+    private readonly vmwareApiService: VmwareApiService,
+    private readonly infradocService: InfradocService,
+  ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['infrastructure'] && this.infrastructure) {
@@ -71,6 +86,10 @@ export class ServerHostFormComponent implements OnChanges {
           c.restartScript.enable({ emitEvent: false });
         });
       }
+    }
+    if ((changes['task'] || changes['readOnly']) && this.task && !this.readOnly
+        && this.docLoadedForTask !== this.task.id) {
+      this.loadServerDoc();
     }
   }
 
@@ -115,6 +134,32 @@ export class ServerHostFormComponent implements OnChanges {
     });
   }
 
+  private loadServerDoc(): void {
+    this.docLoadedForTask = this.task.id;
+    this.docLoadError = false;
+    this.infradocService.getServerDoc(this.task.clientId).subscribe({
+      next: (docs) => {
+        this.serverDocs = new Map(docs.map(d => [d.assetId, d]));
+      },
+      error: () => { this.docLoadError = true; },
+    });
+  }
+
+  onProbe(assetId: number): void {
+    this.probingHosts.add(assetId);
+    this.infradocService.probeAccess(assetId).subscribe({
+      next: (probes) => {
+        this.docProbes.set(assetId, probes);
+        this.probingHosts.delete(assetId);
+      },
+      error: () => { this.probingHosts.delete(assetId); },
+    });
+  }
+
+  esxiVmNames(assetId: number): string[] | null {
+    return this.vmwareResults.get(assetId)?.vms.names ?? null;
+  }
+
   submit(): void {
     this.requestComplete.emit(this.buildPayload());
   }
@@ -150,6 +195,14 @@ export class ServerHostFormComponent implements OnChanges {
       ),
       notes: this.notesControl.value || undefined,
     };
+
+    const checkedAt = new Date().toISOString();
+    const docCheck = this.docLoadError ? [] : this.infrastructure.esxiHosts
+      .filter(h => this.serverDocs.has(h.assetId))
+      .map(h => buildDocCheckEntry(
+        this.serverDocs.get(h.assetId)!, this.esxiVmNames(h.assetId), this.docProbes.get(h.assetId) ?? null, checkedAt,
+      ));
+    if (docCheck.length > 0) payload.docCheck = docCheck;
 
     if (windowsHosts.length > 0) {
       payload.windowsHosts = windowsHosts.map((host): WindowsServerEntry => {
@@ -190,6 +243,7 @@ export class ServerHostFormComponent implements OnChanges {
     for (const bmc of (srv.bmc ?? [])) {
       this.bmcData.set(bmc.hostId, bmc);
     }
+    this.savedDocCheck = new Map((srv.docCheck ?? []).map(d => [d.hostId, d]));
     for (const win of (srv.windowsHosts ?? [])) {
       const ctrl = this.windowsControls.get(win.serverId);
       if (ctrl) {
