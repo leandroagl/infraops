@@ -154,6 +154,8 @@ generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir c
 
 - `tags`: array de objetos (`tag_name`, `tag_color`, …). El tag **`Hyper-V`** marca un Windows bare-metal
   que corre VMs (cargado en 3 servers del cliente 56 al 2026-12-06).
+- Tags **`HA Master`** / **`HA Backup`** (sin distinguir mayúsculas) en routers MikroTik de la misma sede
+  (`asset_location_id`) arman el par HA del mantenimiento de router. Su `asset_uri` es el CNAME (no-ip) de cada router.
 - `asset_specs.vm_host` de las VMs: id **o** nombre del host. Al 2026-12-06 solo 31 de 213 VMs lo tienen.
 - `asset_specs.cpu/ram_gb/storage` de los servers: cargados en 3 de 52 al 2026-12-06.
 - `asset_uri` / `asset_uri_2`: acceso externo NATeado (BMC 69x / VMware 34x).
@@ -178,6 +180,15 @@ Create: `client_id`, `network_name` y `network` (por ejemplo `192.168.30.0/24`) 
 Campos de lectura: `network_id`, `network_name`, `network`, `network_vlan`, `network_gateway`,
 `network_primary_dns`, `network_secondary_dns`, `network_dhcp_range`, `network_subnet`, `network_type`,
 `network_location_id`, `network_vendor_id`, `network_client_id`, `tags`, fechas.
+
+#### Campos que usa la ficha de redes (mantenimiento de router)
+
+- `network_type`: cuentan como **red de usuarios** (gateway y DNS obligatorios) `LAN`, `Guest`, `Wireless` y
+  `Voice`, comparación exacta sin mayúsculas. "Default" es un nombre, no un tipo. `LAN_NO_DHCP` solo en `LAN`.
+- `network`: CIDR IPv4 (`192.168.10.0/24`); si no parsea, la red queda como `CIDR_INVALID` y no se cruza.
+- `network_dhcp_range`: solo se valida `a-b` / `a - b` con IPs completas; formatos abreviados (`.100-.200`) se ignoran.
+- `network_location_id` vacío o `0` = sin sede (al 2026-12-06: 65 de 164 redes).
+- Una red tipo `WAN` **o** un asset tipo `Modem/ONT` documentan la salida a internet del cliente.
 
 ### Licencias (se llaman `software` en la API) `/software/`
 
@@ -292,11 +303,15 @@ Nuevos en 26.12 (tampoco usados salvo `asset_interfaces/read`): `racks`/`rack_un
 | Dato | Endpoint | Código |
 |---|---|---|
 | Clientes | `clients/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
-| Locations | `locations/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
+| Locations (sync) | `locations/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
 | Assets | `assets/read.php` | `backend/src/integrations/infradoc/infradoc-assets.service.ts` |
 | Interfaces (IP del BMC) | `asset_interfaces/read.php` | `InfradocAssetsService.getInterfaces` |
 | Ficha de servidores (`/infradoc/clients/:id/server-doc`) | `assets/read.php` + `asset_interfaces/read.php` | `ServerDocService` |
 | Prueba de accesos (`/infradoc/assets/:id/probe-access`) | `assets/read.php?asset_id` | `AccessProbeService` |
+| Redes del cliente | `networks/read.php?client_id` | `InfradocAssetsService.getNetworks` |
+| Sedes del cliente | `locations/read.php?client_id` | `InfradocAssetsService.getLocations` |
+| Ficha de routers y redes (`/infradoc/clients/:id/router-doc`) | `assets` + `networks` + `locations` | `RouterDocService` |
+| Probe de CNAME HA (`/infradoc/assets/:id/probe-router-access`) | `assets/read.php?asset_id` | `AccessProbeService.probeRouterAsset` |
 | Vencimientos (licencias, dominios, certificados, garantías) | `software`, `domains`, `certificates`, `assets` | `NotificationsService.getExpirations` |
 
 **Configuración:** los tres servicios obtienen la URL y la API key de `IntegrationConfigService`
