@@ -17,6 +17,11 @@ export interface RawInfradocAsset {
   asset_uri_2: string | null;
   asset_archived_at: string | null;
   asset_specs?: Record<string, unknown> | null;
+  asset_serial?: string | null;
+  asset_purchase_date?: string | null;
+  asset_warranty_expire?: string | null;
+  asset_client_id?: string;
+  tags?: { tag_name: string }[] | null;
 }
 
 export interface RawInfradocInterface {

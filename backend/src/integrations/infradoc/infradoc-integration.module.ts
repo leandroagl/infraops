@@ -8,6 +8,7 @@ import { InfradocAssetsService } from './infradoc-assets.service';
 import { InfradocSoftwareService } from './infradoc-software.service';
 import { InfrastructureController } from './infrastructure.controller';
 import { InfrastructureService } from './infrastructure.service';
+import { ServerDocService } from './server-doc/server-doc.service';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { InfrastructureService } from './infrastructure.service';
     TaskConfigModule,
   ],
   controllers: [InfrastructureController],
-  providers: [InfrastructureService, InfradocAssetsService, InfradocSoftwareService],
+  providers: [InfrastructureService, InfradocAssetsService, InfradocSoftwareService, ServerDocService],
   exports: [InfrastructureService, InfradocSoftwareService],
 })
 export class InfradocIntegrationModule {}
