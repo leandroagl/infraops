@@ -150,6 +150,15 @@ instancia. Desde esta actualización los **NAS** también vienen con su propio `
 `infrastructure.service.ts` (`type === 'nas' || make === 'qnap'`), así que la migración no rompe la
 generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir cargándose como Other.
 
+#### Campos que usa la ficha de servidores
+
+- `tags`: array de objetos (`tag_name`, `tag_color`, …). El tag **`Hyper-V`** marca un Windows bare-metal
+  que corre VMs (cargado en 3 servers del cliente 56 al 2026-12-06).
+- `asset_specs.vm_host` de las VMs: id **o** nombre del host. Al 2026-12-06 solo 31 de 213 VMs lo tienen.
+- `asset_specs.cpu/ram_gb/storage` de los servers: cargados en 3 de 52 al 2026-12-06.
+- `asset_uri` / `asset_uri_2`: acceso externo NATeado (BMC 69x / VMware 34x).
+- Link a un asset en la UI de ITFlow: `/agent/asset.php?client_id=X&asset_id=Y`.
+
 #### `asset_rmm` (nuevo en 26.12) — fuera de scope
 
 La lista y el filtro `asset_mac` traen `asset_rmm`: array con el estado del device en cada proveedor
@@ -286,6 +295,8 @@ Nuevos en 26.12 (tampoco usados salvo `asset_interfaces/read`): `racks`/`rack_un
 | Locations | `locations/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
 | Assets | `assets/read.php` | `backend/src/integrations/infradoc/infradoc-assets.service.ts` |
 | Interfaces (IP del BMC) | `asset_interfaces/read.php` | `InfradocAssetsService.getInterfaces` |
+| Ficha de servidores (`/infradoc/clients/:id/server-doc`) | `assets/read.php` + `asset_interfaces/read.php` | `ServerDocService` |
+| Prueba de accesos (`/infradoc/assets/:id/probe-access`) | `assets/read.php?asset_id` | `AccessProbeService` |
 | Vencimientos (licencias, dominios, certificados, garantías) | `software`, `domains`, `certificates`, `assets` | `NotificationsService.getExpirations` |
 
 **Configuración:** los tres servicios obtienen la URL y la API key de `IntegrationConfigService`
