@@ -1,6 +1,7 @@
 import { TaskType } from '../../tasks/task-type.enum';
 import { AvControlPayload, QnapPayload } from '../log-item.interface';
-import { getDeviationSignals } from './deviation-signals.registry';
+import { DeviationOperator } from '../../deviation-rules/deviation-operator.enum';
+import { getDeviationSignals, getDeviationTaskTypes } from './deviation-signals.registry';
 
 describe('deviation signals registry', () => {
   it('devuelve las señales de QNAP con sus keys esperadas', () => {
@@ -89,5 +90,41 @@ describe('deviation signals registry', () => {
     const anyError = signals.find((s) => s.key === 'anyDiskWithError')!;
     expect(anyError.compute(payload)).toBe(false);
     expect(anyError.valueType).toBe('boolean');
+  });
+
+  describe('catálogo', () => {
+    const all = () => Object.values(TaskType).flatMap((t) => getDeviationSignals(t));
+
+    it('toda señal numérica define operator, phrase y defaultThreshold', () => {
+      for (const s of all().filter((x) => x.valueType === 'number')) {
+        expect({ key: s.key, operator: s.operator }).toEqual({ key: s.key, operator: expect.any(String) });
+        expect(s.phrase?.before).toBeTruthy();
+        expect(s.phrase?.after).toBeTruthy();
+        expect(typeof s.defaultThreshold).toBe('number');
+      }
+    });
+
+    it('ninguna señal booleana define operator ni defaultThreshold', () => {
+      for (const s of all().filter((x) => x.valueType === 'boolean')) {
+        expect(s.operator).toBeUndefined();
+        expect(s.defaultThreshold).toBeUndefined();
+      }
+    });
+
+    it('maxUsedSpacePct usa gte con default 90', () => {
+      const s = getDeviationSignals(TaskType.QNAP_MAINTENANCE).find((x) => x.key === 'maxUsedSpacePct')!;
+      expect(s.operator).toBe(DeviationOperator.GTE);
+      expect(s.defaultThreshold).toBe(90);
+    });
+
+    it('getDeviationTaskTypes devuelve los tipos con señales en orden del registry', () => {
+      expect(getDeviationTaskTypes()).toEqual([
+        TaskType.QNAP_MAINTENANCE,
+        TaskType.VEEAM_BACKUP,
+        TaskType.WINDOWS_DOMAIN_MAINTENANCE,
+        TaskType.UPS_CONTROL,
+        TaskType.AV_CONTROL,
+      ]);
+    });
   });
 });
