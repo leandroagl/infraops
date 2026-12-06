@@ -665,7 +665,7 @@ export class OdooService {
     description: string,
   ): Promise<number> {
     if (!helpdeskTeamId) {
-      throw new BadRequestException('La regla de desvío no tiene equipo de Odoo configurado');
+      throw new BadRequestException('No hay equipo de Soporte configurado en Integraciones');
     }
 
     const partnerId = await this.resolvePartnerId(clientId);

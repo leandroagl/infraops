@@ -9,6 +9,15 @@ import { In, Repository } from 'typeorm';
 import { getDeviationSignals } from '../maintenance-logs/deviation-signals/deviation-signals.registry';
 import { Task } from '../tasks/task.entity';
 import { OdooService } from '../integrations/odoo/odoo.service';
+import { IntegrationConfigService } from '../integration-config/integration-config.service';
+import { plainTextToHtml } from '../task-config/plain-text-to-html';
+import {
+  DEFAULT_DEVIATION_TICKET_DESCRIPTION,
+  DEFAULT_DEVIATION_TICKET_TITLE,
+  DEVIATION_TASK_TYPE_LABELS,
+  DeviationTemplateVars,
+  renderDeviationTemplate,
+} from '../deviation-rules/deviation-ticket-defaults';
 import { MaintenanceDeviation } from './maintenance-deviation.entity';
 import { MaintenanceDeviationStatus } from './maintenance-deviation-status.enum';
 
@@ -20,6 +29,7 @@ export class MaintenanceDeviationsService {
     @InjectRepository(Task)
     private readonly taskRepo: Repository<Task>,
     private readonly odooService: OdooService,
+    private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
   findByTaskId(taskId: string): Promise<MaintenanceDeviation[]> {
@@ -58,23 +68,40 @@ export class MaintenanceDeviationsService {
     deviation: MaintenanceDeviation,
     userId: string,
   ): Promise<MaintenanceDeviation> {
-    const task = await this.taskRepo.findOne({ where: { id: deviation.taskId } });
+    const task = await this.taskRepo.findOne({ where: { id: deviation.taskId }, relations: ['client'] });
     if (!task) throw new NotFoundException('Tarea no encontrada');
 
-    const signal = getDeviationSignals(deviation.taskType).find(
-      (s) => s.key === deviation.signalKey,
-    );
-    const label = signal?.label ?? deviation.signalKey;
-    const value = deviation.detectedValueBoolean ?? deviation.detectedValueNumber;
+    const { supportHelpdeskTeamId } = await this.integrationConfigService.getOdooConfigDecrypted();
+    if (!supportHelpdeskTeamId) {
+      throw new BadRequestException('Configurá el equipo de Soporte en Integraciones');
+    }
 
-    const title = deviation.ticketTitle ?? `Desvío detectado: ${label}`;
-    const description = deviation.ticketDescription
-      ? `<p>${deviation.ticketDescription}</p><p>${label}: ${value}</p>`
-      : `<p>Desvío detectado en un control de mantenimiento.</p><p>${label}: ${value}</p>`;
+    const label =
+      getDeviationSignals(deviation.taskType).find((s) => s.key === deviation.signalKey)?.label ??
+      deviation.signalKey;
+    const value =
+      deviation.detectedValueBoolean !== null
+        ? (deviation.detectedValueBoolean ? 'Sí' : 'No')
+        : String(deviation.detectedValueNumber ?? '');
+    const threshold = deviation.thresholdNumber !== null ? String(deviation.thresholdNumber) : '';
+    const vars: DeviationTemplateVars = {
+      cliente: task.client?.name ?? '',
+      tipo: DEVIATION_TASK_TYPE_LABELS[deviation.taskType] ?? deviation.taskType,
+      'señal': label,
+      valor: value,
+      umbral: threshold,
+    };
+
+    const title = renderDeviationTemplate(deviation.ticketTitle ?? DEFAULT_DEVIATION_TICKET_TITLE, vars);
+    const intro = plainTextToHtml(
+      renderDeviationTemplate(deviation.ticketDescription ?? DEFAULT_DEVIATION_TICKET_DESCRIPTION, vars),
+    );
+    const signalLine = threshold ? `${label}: ${value} (umbral ${threshold})` : `${label}: ${value}`;
+    const description = `${intro}${plainTextToHtml(signalLine)}`;
 
     const odooTicketId = await this.odooService.createDeviationTicket(
       task.clientId,
-      deviation.helpdeskTeamId ?? 0,
+      supportHelpdeskTeamId,
       deviation.tagIds,
       title,
       description,
