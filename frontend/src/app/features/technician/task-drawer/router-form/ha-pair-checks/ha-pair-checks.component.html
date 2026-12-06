@@ -1,0 +1,15 @@
+<div class="ck" [formGroup]="group">
+  <div class="ck-item" *ngFor="let item of items">
+    <span class="ck-q">{{ item.question }}</span>
+    <mat-button-toggle-group class="ck-toggle" [formControlName]="item.control" [attr.aria-label]="item.question">
+      <mat-button-toggle *ngFor="let o of item.options" [value]="o.value" [ngClass]="tone(item, o.value)">
+        {{ o.label }}
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+    <span class="ck-help" *ngIf="item.help && !readOnly">↳ {{ item.help }}</span>
+    <span class="ck-ticket" *ngIf="isNegative(item)">✕ {{ ticketReminder }}</span>
+    <span class="ck-soft" *ngIf="item.control === 'syncScript' && valueOf(item) === 'none'">
+      ⚠ Sin script de sync todavía
+    </span>
+  </div>
+</div>

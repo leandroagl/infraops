@@ -19,6 +19,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTableModule } from '@angular/material/table';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { TasksRoutingModule } from './tasks-routing.module';
 import { TasksUnifiedComponent } from './tasks-unified.component';
 import { KpiStripComponent } from './kpi-strip/kpi-strip.component';
@@ -37,6 +38,8 @@ import { ServerHostFormComponent } from '../technician/task-drawer/server-host-f
 import { RouterFormComponent } from '../technician/task-drawer/router-form/router-form.component';
 import { RouterDeviceCardComponent } from '../technician/task-drawer/router-form/router-device-card/router-device-card.component';
 import { NetworkDocCardComponent } from '../technician/task-drawer/router-form/network-doc-card/network-doc-card.component';
+import { RouterDocCardComponent } from '../technician/task-drawer/router-form/router-doc-card/router-doc-card.component';
+import { HaPairChecksComponent } from '../technician/task-drawer/router-form/ha-pair-checks/ha-pair-checks.component';
 import { EsxiHostCardComponent } from '../technician/task-drawer/server-host-form/esxi-host-card/esxi-host-card.component';
 import { BmcHostCardComponent } from '../technician/task-drawer/server-host-form/bmc-host-card/bmc-host-card.component';
 import { ServerDocCardComponent } from '../technician/task-drawer/server-host-form/server-doc-card/server-doc-card.component';
@@ -59,6 +62,8 @@ import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dial
     RouterFormComponent,
     RouterDeviceCardComponent,
     NetworkDocCardComponent,
+    RouterDocCardComponent,
+    HaPairChecksComponent,
     EsxiHostCardComponent,
     BmcHostCardComponent,
     ServerDocCardComponent,
@@ -86,6 +91,7 @@ import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dial
     MatTooltipModule,
     MatMenuModule,
     MatTableModule,
+    MatButtonToggleModule,
     TasksRoutingModule,
     SharedModule,
   ],
