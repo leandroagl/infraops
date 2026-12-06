@@ -13,7 +13,7 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { InfrastructureService, UpsAsset } from './infrastructure.service';
 import { SecurityLicense } from './infradoc-software.service';
 import { ServerDocService } from './server-doc/server-doc.service';
-import { AccessProbeDto, AccessProbeService } from './server-doc/access-probe.service';
+import { AccessProbeDto, AccessProbeService, RouterProbeDto } from './server-doc/access-probe.service';
 import { ServerDocDto } from './server-doc/server-doc.types';
 import { RouterDocDto, RouterDocService } from './router-doc/router-doc.service';
 
@@ -69,5 +69,14 @@ export class InfrastructureController {
     @Param('assetId', ParseIntPipe) assetId: number,
   ): Promise<AccessProbeDto[]> {
     return this.accessProbeService.probeAsset(assetId);
+  }
+
+  // Igual que probe-access: solo el id, la URL (CNAME) se lee de InfraDoc.
+  @Post('assets/:assetId/probe-router-access')
+  @HttpCode(200)
+  probeRouterAccess(
+    @Param('assetId', ParseIntPipe) assetId: number,
+  ): Promise<RouterProbeDto> {
+    return this.accessProbeService.probeRouterAsset(assetId);
   }
 }

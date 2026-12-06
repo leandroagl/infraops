@@ -1,9 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HttpService } from '@nestjs/axios';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import * as dns from 'dns';
 import { of, throwError } from 'rxjs';
 import { InfradocAssetsService } from '../infradoc-assets.service';
 import { AccessProbeService } from './access-probe.service';
+
+jest.mock('dns', () => ({ promises: { lookup: jest.fn() } }));
+const lookup = dns.promises.lookup as unknown as jest.Mock;
 
 describe('AccessProbeService', () => {
   let service: AccessProbeService;
@@ -85,5 +89,82 @@ describe('AccessProbeService', () => {
   it('asset inexistente → NotFoundException', async () => {
     assets.getAsset.mockResolvedValue(null);
     await expect(service.probeAsset(2)).rejects.toThrow(NotFoundException);
+  });
+
+  describe('probeRouterAsset', () => {
+    const haRouter = (o: Record<string, unknown> = {}) => ({
+      asset_id: '15',
+      asset_name: 'RT-MASTER',
+      asset_type: 'Firewall/Router',
+      asset_make: 'Mikrotik',
+      asset_uri: 'cli-master.ddns.net',
+      asset_uri_2: null,
+      tags: [{ tag_name: 'HA Master' }],
+      ...o,
+    });
+
+    beforeEach(() => {
+      lookup.mockReset().mockResolvedValue({ address: '181.1.1.10', family: 4 });
+      assets.getAsset.mockResolvedValue(haRouter());
+    });
+
+    it('responde → reachable con IP resuelta del CNAME', async () => {
+      const result = await service.probeRouterAsset(15);
+
+      expect(assets.getAsset).toHaveBeenCalledWith(15);
+      expect(lookup).toHaveBeenCalledWith('cli-master.ddns.net');
+      expect(http.get.mock.calls[0][0]).toBe('https://cli-master.ddns.net');
+      expect(result).toEqual({ assetId: 15, reachable: true, ms: expect.any(Number), resolvedIp: '181.1.1.10' });
+    });
+
+    it('usa las mismas opciones que el probe de servidores', async () => {
+      await service.probeRouterAsset(15);
+
+      const config = http.get.mock.calls[0][1];
+      expect(config.timeout).toBe(5000);
+      expect(config.maxRedirects).toBe(0);
+      expect(config.httpsAgent.options.rejectUnauthorized).toBe(false);
+    });
+
+    it('DNS falla → error dns sin hacer GET', async () => {
+      lookup.mockRejectedValue(Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }));
+
+      const result = await service.probeRouterAsset(15);
+
+      expect(result).toEqual({ assetId: 15, reachable: false, ms: null, resolvedIp: null, error: 'dns' });
+      expect(http.get).not.toHaveBeenCalled();
+    });
+
+    it('timeout → error timeout con la IP resuelta', async () => {
+      http.get.mockReturnValue(err('ECONNABORTED'));
+
+      const result = await service.probeRouterAsset(15);
+
+      expect(result).toEqual({ assetId: 15, reachable: false, ms: null, resolvedIp: '181.1.1.10', error: 'timeout' });
+    });
+
+    it('URL con esquema y path → hostname correcto', async () => {
+      assets.getAsset.mockResolvedValue(haRouter({ asset_uri: 'https://cli-backup.ddns.net:8443/webfig' }));
+
+      await service.probeRouterAsset(15);
+
+      expect(lookup).toHaveBeenCalledWith('cli-backup.ddns.net');
+      expect(http.get.mock.calls[0][0]).toBe('https://cli-backup.ddns.net:8443/webfig');
+    });
+
+    it('asset sin tag HA → BadRequestException', async () => {
+      assets.getAsset.mockResolvedValue(haRouter({ tags: [] }));
+      await expect(service.probeRouterAsset(15)).rejects.toThrow(BadRequestException);
+    });
+
+    it('router HA sin URL → BadRequestException', async () => {
+      assets.getAsset.mockResolvedValue(haRouter({ asset_uri: null }));
+      await expect(service.probeRouterAsset(15)).rejects.toThrow(BadRequestException);
+    });
+
+    it('asset inexistente → NotFoundException', async () => {
+      assets.getAsset.mockResolvedValue(null);
+      await expect(service.probeRouterAsset(15)).rejects.toThrow(NotFoundException);
+    });
   });
 });

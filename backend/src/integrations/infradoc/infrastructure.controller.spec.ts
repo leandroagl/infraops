@@ -16,7 +16,7 @@ describe('InfrastructureController', () => {
     getUpsAssets: jest.Mock;
   };
   let serverDocService: { getForClient: jest.Mock };
-  let accessProbeService: { probeAsset: jest.Mock };
+  let accessProbeService: { probeAsset: jest.Mock; probeRouterAsset: jest.Mock };
   let routerDocService: { getForClient: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
@@ -49,7 +49,7 @@ describe('InfrastructureController', () => {
       getUpsAssets: jest.fn(),
     };
     serverDocService = { getForClient: jest.fn() };
-    accessProbeService = { probeAsset: jest.fn() };
+    accessProbeService = { probeAsset: jest.fn(), probeRouterAsset: jest.fn() };
     routerDocService = { getForClient: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -156,6 +156,15 @@ describe('InfrastructureController', () => {
 
       await expect(controller.probeAccess(2)).resolves.toEqual(probes);
       expect(accessProbeService.probeAsset).toHaveBeenCalledWith(2);
+    });
+  });
+  describe('probeRouterAccess', () => {
+    it('delega en AccessProbeService.probeRouterAsset con el assetId', async () => {
+      const probe = { assetId: 15, reachable: true, ms: 80, resolvedIp: '181.1.1.10' };
+      accessProbeService.probeRouterAsset.mockResolvedValue(probe);
+
+      await expect(controller.probeRouterAccess(15)).resolves.toEqual(probe);
+      expect(accessProbeService.probeRouterAsset).toHaveBeenCalledWith(15);
     });
   });
 });
