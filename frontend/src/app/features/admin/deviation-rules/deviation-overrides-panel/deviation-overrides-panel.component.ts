@@ -37,10 +37,17 @@ export class DeviationOverridesPanelComponent {
     return this.clients.filter(c => c.isActive && !used.has(c.id));
   }
 
+  /** Una excepción tiene que cambiar algo: "no aplicar", u otro umbral en señales numéricas. Las booleanas solo admiten "no aplicar". */
+  get canAdd(): boolean {
+    if (!this.newClientId || this.adding) return false;
+    return !this.isNumber || this.newSkip || this.newThreshold !== null;
+  }
+
   add(): void {
-    if (!this.newClientId || this.adding) return;
-    const payload: CreateDeviationOverridePayload = { clientId: this.newClientId, enabled: !this.newSkip };
-    if (this.isNumber && !this.newSkip && this.newThreshold !== null) payload.thresholdNumber = this.newThreshold;
+    if (!this.canAdd || !this.newClientId) return;
+    const skip = !this.isNumber || this.newSkip;
+    const payload: CreateDeviationOverridePayload = { clientId: this.newClientId, enabled: !skip };
+    if (!skip && this.newThreshold !== null) payload.thresholdNumber = this.newThreshold;
 
     this.adding = true;
     this.rulesSvc.createOverride(this.taskType, this.signal.key, payload).subscribe({
@@ -69,8 +76,8 @@ export class DeviationOverridesPanelComponent {
     this.update(ov, { thresholdNumber: value }, () => { input.value = String(ov.thresholdNumber ?? ''); });
   }
 
-  setSkip(ov: DeviationOverrideView, skip: boolean): void {
-    this.update(ov, { enabled: !skip });
+  setSkip(ov: DeviationOverrideView, skip: boolean, source?: { checked: boolean }): void {
+    this.update(ov, { enabled: !skip }, () => { if (source) source.checked = !skip; });
   }
 
   remove(ov: DeviationOverrideView): void {

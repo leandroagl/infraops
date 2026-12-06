@@ -82,7 +82,7 @@ registry como snapshot.
 Para cada señal del registry del tipo de la tarea:
 
 1. Regla = fila de `deviation_rules` o defaults (apagada si no existe).
-2. Si existe excepción para `task.clientId`: `enabled` y `threshold_number` de la excepción mandan.
+2. Si existe excepción para `task.clientId`: `enabled = false` la excluye para ese cliente y su `threshold_number` (si no es null) pisa el global. Una excepción nunca prende una señal apagada globalmente.
 3. Si no queda habilitada → skip. `compute(payload)`; `null` → skip.
 4. Booleana: dispara si `true`. Numérica: `operator` del registry contra el umbral efectivo.
 5. Dedupe por `(logId, signalKey)` como hoy. El snapshot lleva tags del tipo, título y descripción.

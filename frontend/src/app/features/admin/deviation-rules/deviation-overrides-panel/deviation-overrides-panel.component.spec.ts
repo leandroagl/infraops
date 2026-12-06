@@ -143,6 +143,7 @@ describe('DeviationOverridesPanelComponent', () => {
     await setup();
     svc.createOverride.and.returnValue(throwError(() => ({ error: { message: 'dup' } })));
     component.newClientId = 'c2';
+    component.newThreshold = 95;
     component.add();
     expect(emitted.length).toBe(0);
     expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalled();
@@ -151,5 +152,41 @@ describe('DeviationOverridesPanelComponent', () => {
   it('en señal booleana no muestra campo de umbral', async () => {
     await setup(signal({ valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null, overrides: [{ ...OV, thresholdNumber: null }] }));
     expect(fixture.nativeElement.querySelector('.ov-threshold')).toBeNull();
+  });
+
+  it('error en "no aplicar" revierte el toggle', async () => {
+    await setup();
+    svc.updateOverride.and.returnValue(throwError(() => ({})));
+    const source = { checked: true };
+    component.setSkip(OV, true, source);
+    expect(source.checked).toBe(false);
+    expect(emitted.length).toBe(0);
+  });
+
+  it('canAdd exige cliente y que la excepción cambie algo', async () => {
+    await setup();
+    component.newClientId = 'c2';
+    expect(component.canAdd).toBe(false);
+    component.newThreshold = 95;
+    expect(component.canAdd).toBe(true);
+    component.newThreshold = null;
+    component.newSkip = true;
+    expect(component.canAdd).toBe(true);
+  });
+
+  it('agregar sin umbral ni "no aplicar" no llama', async () => {
+    await setup();
+    component.newClientId = 'c2';
+    component.add();
+    expect(svc.createOverride).not.toHaveBeenCalled();
+  });
+
+  it('en señal booleana una excepción nueva siempre es "no aplicar"', async () => {
+    await setup(signal({ valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null, overrides: [] }));
+    component.newClientId = 'c2';
+    expect(component.canAdd).toBe(true);
+    svc.createOverride.and.returnValue(of({ ...OV, id: 'ov-2', clientId: 'c2', enabled: false, thresholdNumber: null }));
+    component.add();
+    expect(svc.createOverride).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', { clientId: 'c2', enabled: false });
   });
 });

@@ -24,7 +24,7 @@
       <span *ngIf="!ov.enabled" class="ov-skip">no aplica</span>
     </span>
 
-    <mat-slide-toggle [checked]="!ov.enabled" (change)="setSkip(ov, $event.checked)">no aplicar</mat-slide-toggle>
+    <mat-slide-toggle [checked]="!ov.enabled" (change)="setSkip(ov, $event.checked, $event.source)">no aplicar</mat-slide-toggle>
 
     <button mat-icon-button (click)="remove(ov)" [attr.aria-label]="'Quitar excepción de ' + ov.clientName">
       <mat-icon>close</mat-icon>
@@ -49,8 +49,9 @@
       </ng-container>
     </span>
 
-    <mat-slide-toggle [(ngModel)]="newSkip">no aplicar</mat-slide-toggle>
+    <mat-slide-toggle *ngIf="isNumber" [(ngModel)]="newSkip">no aplicar</mat-slide-toggle>
+    <span *ngIf="!isNumber" class="ov-skip">no aplicar</span>
 
-    <button mat-stroked-button (click)="add()" [disabled]="!newClientId || adding">Agregar</button>
+    <button mat-stroked-button (click)="add()" [disabled]="!canAdd">Agregar</button>
   </div>
 </div>
