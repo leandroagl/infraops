@@ -15,6 +15,7 @@ import { SecurityLicense } from './infradoc-software.service';
 import { ServerDocService } from './server-doc/server-doc.service';
 import { AccessProbeDto, AccessProbeService } from './server-doc/access-probe.service';
 import { ServerDocDto } from './server-doc/server-doc.types';
+import { RouterDocDto, RouterDocService } from './router-doc/router-doc.service';
 
 @Controller('infradoc')
 @UseGuards(JwtAuthGuard)
@@ -23,6 +24,7 @@ export class InfrastructureController {
     private readonly infrastructureService: InfrastructureService,
     private readonly serverDocService: ServerDocService,
     private readonly accessProbeService: AccessProbeService,
+    private readonly routerDocService: RouterDocService,
   ) {}
 
   @Get('clients/:clientId/infrastructure')
@@ -51,6 +53,13 @@ export class InfrastructureController {
     @Param('clientId', ParseUUIDPipe) clientId: string,
   ): Promise<ServerDocDto[]> {
     return this.serverDocService.getForClient(clientId);
+  }
+
+  @Get('clients/:clientId/router-doc')
+  getRouterDoc(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+  ): Promise<RouterDocDto> {
+    return this.routerDocService.getForClient(clientId);
   }
 
   // Recibe solo el id: las URLs se leen de InfraDoc en el backend (sin proxy abierto).

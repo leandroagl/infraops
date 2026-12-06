@@ -6,6 +6,7 @@ import { InfrastructureService } from './infrastructure.service';
 import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { ServerDocService } from './server-doc/server-doc.service';
 import { AccessProbeService } from './server-doc/access-probe.service';
+import { RouterDocService } from './router-doc/router-doc.service';
 
 describe('InfrastructureController', () => {
   let controller: InfrastructureController;
@@ -16,6 +17,7 @@ describe('InfrastructureController', () => {
   };
   let serverDocService: { getForClient: jest.Mock };
   let accessProbeService: { probeAsset: jest.Mock };
+  let routerDocService: { getForClient: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
     servers: [
@@ -48,6 +50,7 @@ describe('InfrastructureController', () => {
     };
     serverDocService = { getForClient: jest.fn() };
     accessProbeService = { probeAsset: jest.fn() };
+    routerDocService = { getForClient: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InfrastructureController],
@@ -55,6 +58,7 @@ describe('InfrastructureController', () => {
         { provide: InfrastructureService, useValue: infrastructureService },
         { provide: ServerDocService, useValue: serverDocService },
         { provide: AccessProbeService, useValue: accessProbeService },
+        { provide: RouterDocService, useValue: routerDocService },
         { provide: JwtAuthGuard, useValue: { canActivate: () => true } },
       ],
     }).compile();
@@ -134,6 +138,15 @@ describe('InfrastructureController', () => {
 
       expect(result).toEqual([{ assetId: 2 }]);
       expect(serverDocService.getForClient).toHaveBeenCalledWith('uuid-1');
+    });
+  });
+  describe('getRouterDoc', () => {
+    it('delega en RouterDocService con el clientId', async () => {
+      const dto = { routers: [], haPairs: [] };
+      routerDocService.getForClient.mockResolvedValue(dto);
+
+      await expect(controller.getRouterDoc('uuid-1')).resolves.toBe(dto);
+      expect(routerDocService.getForClient).toHaveBeenCalledWith('uuid-1');
     });
   });
   describe('probeAccess', () => {
