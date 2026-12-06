@@ -318,7 +318,15 @@ Para **Mantenimiento de hosts VMware/BMC** se configuran además los **hosts OND
 
 ### Reglas de desvío (Admin → Automatización → **Reglas de desvío**, solo ADMIN)
 
-Umbrales por tipo de tarea que disparan un **ticket sugerido** cuando un control detecta un desvío (ver "Desvíos" en Tipos de tarea). El técnico decide si confirma el ticket o lo descarta.
+Catálogo de las señales que puede detectar cada control (QNAP, Veeam, Windows/AD, UPS, Antivirus). Cuando una señal activa se cumple, el drawer muestra un **ticket sugerido** (ver "Desvíos" en Tipos de tarea) y el técnico decide si lo confirma o lo descarta.
+
+- **Equipo:** los tickets de desvío siempre se abren en el equipo de **Soporte** configurado en Integraciones → Odoo. Si no está configurado, la pantalla lo avisa y confirmar un desvío da error.
+- **Por tipo de tarea:** cada bloque muestra cuántas señales están activas y los **tags** de Odoo que se aplican a todos sus tickets.
+- **Por señal:** el interruptor la activa o la apaga. En las señales numéricas se edita el umbral dentro de la frase (por ejemplo "Espacio usado llega a **90** % o más"); se guarda solo al salir del campo o con Enter. Las señales nuevas aparecen apagadas.
+- **Textos del ticket (lápiz):** título y descripción. Si se dejan vacíos se usa el texto predeterminado. Se pueden usar las variables `{cliente}`, `{tipo}`, `{señal}`, `{valor}` y `{umbral}`. Al final de la descripción siempre se agrega la señal con el valor detectado y el umbral. "Restaurar predeterminados" vuelve a los textos estándar.
+- **Excepciones por cliente:** desde el botón "Excepciones" de cada señal se puede definir, para un cliente puntual, **otro umbral** o **no aplicar** la señal. Una excepción no activa una señal que está apagada para todos.
+
+Las señales en sí (qué se controla y cómo se calcula) se definen en el código; desde esta pantalla solo se configuran.
 
 ### Tickets automáticos de alertas (Admin → Automatización → **Alertas**, solo ADMIN)
 
