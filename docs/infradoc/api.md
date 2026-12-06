@@ -107,6 +107,10 @@ primaria), `asset_uri`, `asset_uri_2`.
 - La lista y `asset_mac` incluyen la **interfaz primaria** aplanada (`interface_ip`, `interface_mac`,
   `interface_network_id`, etc.). **Una fila por asset**, sin duplicados (verificado: 868 filas, 868 IDs).
   Los otros filtros devuelven el asset sin interfaz.
+- **Las interfaces no primarias (ej. la del BMC) no llegan por `assets/read`.** InfraOps las lee con
+  `GET asset_interfaces/read.php?asset_id=X` (26.12): devuelve todas con `interface_primary` ("1"/"0"),
+  `interface_name` e `interface_ip`. Convención ONDRA: la primaria es la de VMware/host (ej. `vmk0`) y la
+  otra es la del BMC (nombre `ILO` / `iDRAC` / `XClarity`). Verificado 2026-12-06.
 - Campos: `asset_id`, `asset_type`, `asset_name`, `asset_description`, `asset_make`, `asset_model`,
   `asset_serial`, `asset_os`, `asset_uri`, `asset_uri_2`, `asset_uri_client`, `asset_status`,
   `asset_purchase_reference`, `asset_purchase_date`, `asset_warranty_expire`, `asset_install_date`,
@@ -271,8 +275,8 @@ incluso para leer. No habilitar este permiso en la key de InfraOps.
 contacts (+ `contact_notes`), tickets (create, resolve, close, replies), invoices, invoice_items,
 payments, products, quotes, expenses: ver la doc oficial.
 
-Nuevos en 26.12 (tampoco usados): `racks`/`rack_units`, `network_ips`, `asset_interfaces` (CRUD de
-interfaces), `asset_notes`, `files`/`folders`, `portal_invites`, `software_keys`, `technicians/time.php`.
+Nuevos en 26.12 (tampoco usados salvo `asset_interfaces/read`): `racks`/`rack_units`, `network_ips`,
+`asset_interfaces` (CRUD de interfaces), `asset_notes`, `files`/`folders`, `portal_invites`, `software_keys`, `technicians/time.php`.
 
 ## 6. Qué consume InfraOps
 
@@ -280,7 +284,8 @@ interfaces), `asset_notes`, `files`/`folders`, `portal_invites`, `software_keys`
 |---|---|---|
 | Clientes | `clients/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
 | Locations | `locations/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
-| Assets e interfaces | `assets/read.php` | `backend/src/integrations/infradoc/infradoc-assets.service.ts` |
+| Assets | `assets/read.php` | `backend/src/integrations/infradoc/infradoc-assets.service.ts` |
+| Interfaces (IP del BMC) | `asset_interfaces/read.php` | `InfradocAssetsService.getInterfaces` |
 | Vencimientos (licencias, dominios, certificados, garantías) | `software`, `domains`, `certificates`, `assets` | `NotificationsService.getExpirations` |
 
 **Configuración:** los tres servicios obtienen la URL y la API key de `IntegrationConfigService`

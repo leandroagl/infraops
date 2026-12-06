@@ -19,6 +19,13 @@ export interface RawInfradocAsset {
   asset_specs?: Record<string, unknown> | null;
 }
 
+export interface RawInfradocInterface {
+  interface_id: string;
+  interface_name: string | null;
+  interface_ip: string | null;
+  interface_primary: string; // "1" = principal, "0" = secundaria
+}
+
 @Injectable()
 export class InfradocAssetsService {
   constructor(
@@ -72,6 +79,29 @@ export class InfradocAssetsService {
     const data = response.data.data;
     if (!Array.isArray(data)) return [];
     return this.excludeArchived(data as RawInfradocAsset[]);
+  }
+
+  // assets/read solo trae la interfaz primaria (y ninguna si se filtra por asset_id).
+  // Las demás (ej. la del BMC) solo llegan por asset_interfaces/read (26.12).
+  async getInterfaces(assetId: number): Promise<RawInfradocInterface[]> {
+    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    if (!baseUrl || !apiKey) {
+      throw new Error('URL y API key de InfraDoc no configuradas');
+    }
+    const response = await firstValueFrom(
+      this.httpService.get(`${baseUrl}/api/v1/asset_interfaces/read.php`, {
+        headers: { 'X-API-Key': apiKey },
+        params: { asset_id: assetId, limit: 50 },
+      }),
+    );
+
+    if (response.data.success !== 'True') {
+      const msg: string = response.data.message ?? '';
+      if (msg.includes('No resource')) return [];
+      throw new ServiceUnavailableException(`InfraDoc API error: ${msg}`);
+    }
+    const data = response.data.data;
+    return Array.isArray(data) ? (data as RawInfradocInterface[]) : [];
   }
 
   // Un asset archivado en InfraDoc equivale a eliminado para InfraOps — nunca
