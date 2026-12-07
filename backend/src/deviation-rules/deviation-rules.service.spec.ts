@@ -186,7 +186,7 @@ describe('DeviationRulesService', () => {
         ticketTitle: null,
         ticketDescription: null,
         defaultTicketTitle: '[{tipo}] {cliente}: {señal} ({valor})',
-        defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío.',
+        defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).',
         overrides: [],
       });
       expect(qnap.signals[0]).toMatchObject({ valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null });

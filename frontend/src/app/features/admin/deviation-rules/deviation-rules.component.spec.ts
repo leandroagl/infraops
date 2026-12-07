@@ -29,7 +29,7 @@ function signal(overrides: Partial<DeviationCatalogSignal> = {}): DeviationCatal
     ticketTitle: null,
     ticketDescription: null,
     defaultTicketTitle: '[{tipo}] {cliente}: {señal} ({valor})',
-    defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío.',
+    defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).',
     overrides: [],
     ...overrides,
   };

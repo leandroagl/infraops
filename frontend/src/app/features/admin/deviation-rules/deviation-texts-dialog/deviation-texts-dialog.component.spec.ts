@@ -16,7 +16,7 @@ const SIGNAL: DeviationCatalogSignal = {
   phrase: { before: 'Espacio usado llega a', after: '% o más' }, enabled: true, thresholdNumber: 90,
   ticketTitle: 'Título propio', ticketDescription: null,
   defaultTicketTitle: '[{tipo}] {cliente}: {señal} ({valor})',
-  defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío.',
+  defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).',
   overrides: [],
 };
 
@@ -50,7 +50,7 @@ describe('DeviationTextsDialogComponent', () => {
       (e: any) => e.getAttribute('placeholder'),
     );
     expect(placeholders).toContain('[{tipo}] {cliente}: {señal} ({valor})');
-    expect(placeholders).toContain('Durante el control de {tipo} se detectó un desvío.');
+    expect(placeholders).toContain('Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).');
   });
 
   it('muestra hint con las variables', () => {

@@ -11,7 +11,7 @@ describe('deviation ticket defaults', () => {
 
   it('los defaults son los del spec', () => {
     expect(DEFAULT_DEVIATION_TICKET_TITLE).toBe('[{tipo}] {cliente}: {señal} ({valor})');
-    expect(DEFAULT_DEVIATION_TICKET_DESCRIPTION).toBe('Durante el control de {tipo} se detectó un desvío.');
+    expect(DEFAULT_DEVIATION_TICKET_DESCRIPTION).toBe('Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).');
   });
 
   it('renderDeviationTemplate reemplaza todas las variables', () => {

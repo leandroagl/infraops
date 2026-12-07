@@ -93,8 +93,8 @@ Para cada señal del registry del tipo de la tarea:
   en Integraciones".
 - Título: `ticket_title` o default `[{tipo}] {cliente}: {señal} ({valor})`. Variables `{cliente}`, `{tipo}`,
   `{señal}`, `{valor}`, `{umbral}` se resuelven al confirmar.
-- Descripción: `plainTextToHtml(ticket_description ?? default)` + bloque fijo `Señal: valor (umbral N)`.
-  Default: `Durante el control de {tipo} se detectó un desvío.`
+- Descripción: `plainTextToHtml(ticket_description ?? default)`, sin bloque fijo extra (pedido 2026-12-06).
+  Default: `Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).`
 - Los defaults se exponen en el catálogo (como `defaultTicketDescription` en task-config) para mostrarlos como
   placeholder.
 

@@ -180,14 +180,12 @@ describe('MaintenanceDeviationsService', () => {
       expect(title).toBe('NAS ACME al 95% (máx 90%)');
     });
 
-    it('descripción = texto renderizado en HTML + línea de señal con umbral', async () => {
-      const { description } = await confirmWith({ ticketDescription: 'Revisar el NAS de {cliente}.' });
-      expect(description).toBe(
-        '<p>Revisar el NAS de ACME.</p><p>% de espacio usado (máximo entre dispositivos): 95 (umbral 90)</p>',
-      );
+    it('descripción = solo el texto cargado, renderizado en HTML, sin línea extra de señal', async () => {
+      const { description } = await confirmWith({ ticketDescription: 'Revisar el NAS de {cliente} ({valor} / {umbral}).' });
+      expect(description).toBe('<p>Revisar el NAS de ACME (95 / 90).</p>');
     });
 
-    it('descripción default y booleana sin umbral', async () => {
+    it('descripción default incluye señal y valor', async () => {
       const { description } = await confirmWith({
         signalKey: 'anyDiskWithError',
         thresholdNumber: null,
@@ -196,7 +194,7 @@ describe('MaintenanceDeviationsService', () => {
         ticketDescription: null,
       });
       expect(description).toBe(
-        '<p>Durante el control de QNAP se detectó un desvío.</p><p>Algún disco con error: Sí</p>',
+        '<p>Durante el control de QNAP se detectó un desvío: Algún disco con error (Sí).</p>',
       );
     });
 

@@ -1,7 +1,7 @@
 import { TaskType } from '../tasks/task-type.enum';
 
 export const DEFAULT_DEVIATION_TICKET_TITLE = '[{tipo}] {cliente}: {señal} ({valor})';
-export const DEFAULT_DEVIATION_TICKET_DESCRIPTION = 'Durante el control de {tipo} se detectó un desvío.';
+export const DEFAULT_DEVIATION_TICKET_DESCRIPTION = 'Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).';
 
 /** Etiqueta corta del tipo de tarea para la variable {tipo}. */
 export const DEVIATION_TASK_TYPE_LABELS: Partial<Record<TaskType, string>> = {

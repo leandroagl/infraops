@@ -93,11 +93,9 @@ export class MaintenanceDeviationsService {
     };
 
     const title = renderDeviationTemplate(deviation.ticketTitle ?? DEFAULT_DEVIATION_TICKET_TITLE, vars);
-    const intro = plainTextToHtml(
+    const description = plainTextToHtml(
       renderDeviationTemplate(deviation.ticketDescription ?? DEFAULT_DEVIATION_TICKET_DESCRIPTION, vars),
     );
-    const signalLine = threshold ? `${label}: ${value} (umbral ${threshold})` : `${label}: ${value}`;
-    const description = `${intro}${plainTextToHtml(signalLine)}`;
 
     const odooTicketId = await this.odooService.createDeviationTicket(
       task.clientId,
