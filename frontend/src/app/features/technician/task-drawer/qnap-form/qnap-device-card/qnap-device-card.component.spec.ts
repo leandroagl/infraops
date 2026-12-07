@@ -130,7 +130,7 @@ describe('QnapDeviceCardComponent', () => {
   });
 
   describe('con storage fijo de InfraDoc', () => {
-    const fixed = { driveBays: 4, drives: 4, usableTb: 10.9, raid: 'RAID 5' };
+    const fixed = { driveBays: 4, drives: 4, drivesText: '4 x 4 TB', rawTb: 16, usableTb: 10.9, raid: 'RAID 5' };
     const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
     beforeEach(() => {
@@ -144,6 +144,19 @@ describe('QnapDeviceCardComponent', () => {
       expect(text()).toContain('RAID 5');
       expect(text()).not.toContain('Cantidad de discos');
       expect(text()).not.toContain('Espacio útil');
+    });
+
+    it('muestra los discos como texto de InfraDoc y el bruto', () => {
+      expect(text()).toContain('4 x 4 TB');
+      expect(text()).toContain('Bruto');
+      expect(text()).toContain('16 TB');
+    });
+
+    it('sin texto de discos ni bruto (log guardado) muestra la cantidad y no el bruto', () => {
+      component.fixedStorage = { ...fixed, drivesText: null, rawTb: null };
+      fixture.detectChanges();
+      expect(text()).not.toContain('Bruto');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.qdc-fixed')?.textContent).toContain('4');
     });
 
     it('las opciones de discos con error salen de los discos de InfraDoc', () => {

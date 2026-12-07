@@ -8,7 +8,7 @@ import { buildNasDocCheckEntry, NasDocCardComponent } from './nas-doc-card.compo
 
 const makeDoc = (o: Partial<NasDoc> = {}): NasDoc => ({
   assetId: 7, name: 'NAS-ACME', make: 'QNAP', model: 'TS-464', serial: 'Q238I12345', os: 'QTS 5.2',
-  purchaseDate: '2022-01-10', driveBays: 4, drives: 4, usableTb: 10.9, raid: 'RAID 5', ports: 2,
+  purchaseDate: '2022-01-10', driveBays: 4, drives: 4, drivesText: '4', rawTb: null, usableTb: 10.9, raid: 'RAID 5', ports: 2,
   ip: '192.168.1.20', mac: '24:5E:BE:0A:11:22', networkName: 'LAN', url: 'nas.ddns.net:808',
   missing: [], errors: [], warnings: [],
   infradocUrl: 'https://doc/agent/asset.php?client_id=3&asset_id=7',
@@ -68,6 +68,15 @@ describe('NasDocCardComponent', () => {
     render({ doc: makeDoc({ driveBays: 2, drives: 4, errors: ['DRIVES_EXCEED_BAYS'] }) });
     expect(text()).toContain('4 discos en 2 bahías');
     expect(text()).toContain('doc incompleta · 1');
+  });
+
+  it('discos como texto de InfraDoc y capacidad bruta informativa', () => {
+    render({ doc: makeDoc({ drives: 2, drivesText: '2 x 1.8 TB', rawTb: 3.6, usableTb: 3.4 }) });
+    component.expanded = true;
+    fixture.detectChanges();
+    expect(text()).toContain('2 x 1.8 TB');
+    expect(text()).toContain('Bruto');
+    expect(text()).toContain('3.6 TB');
   });
 
   it('URL_PORT_CONVENTION avisa sin sumar al chip', () => {

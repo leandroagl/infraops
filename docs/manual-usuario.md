@@ -166,6 +166,8 @@ Los datos del NAS en InfraDoc, leídos en el momento. Igual que en servidores y 
 
 - **Mínimo que tiene que estar cargado:** marca, modelo, serie, SO, fecha de compra, bahías, discos, capacidad útil (TB), RAID, puertos, IP, MAC, red vinculada (la interfaz principal asociada a una red de InfraDoc) y URL.
 - **Error** (cuenta en el chip): más discos que bahías.
+- **Discos** se carga como texto en InfraDoc: la cantidad sola (`4`) o con el tamaño (`2 x 1.8 TB`, `2x1.8TB + 2x4TB`). InfraOps cuenta los discos de ahí; si no puede interpretarlo, lo toma como faltante.
+- **Capacidad bruta** (raw) se muestra como dato informativo: no es obligatoria.
 - **Aviso** (no cuenta): la URL usa un puerto fuera de **808–809**.
 - **Probar acceso:** el servidor de InfraOps abre la URL del NAS y dice si responde. "No responde" no cuenta como faltante (puede ser el NAT).
 - Al cerrar se guarda qué faltaba y el resultado de la prueba, nunca los datos del NAS.

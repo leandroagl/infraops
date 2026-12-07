@@ -1,4 +1,4 @@
-import { computeNasMissing, isNasAsset, nasErrors, nasWarnings, parsePositiveNumber } from './nas-doc.rules';
+import { computeNasMissing, isNasAsset, nasErrors, nasWarnings, parseDriveCount, parsePositiveNumber } from './nas-doc.rules';
 import { NAS_DOC_FIELDS } from './nas-doc.types';
 
 const fullDoc = {
@@ -11,6 +11,8 @@ const fullDoc = {
   purchaseDate: '2022-01-10',
   driveBays: 4,
   drives: 4,
+  drivesText: '4 x 4 TB',
+  rawTb: 16,
   usableTb: 10.9,
   raid: 'RAID 5',
   ports: 2,
@@ -32,6 +34,25 @@ describe('parsePositiveNumber', () => {
 
   it.each([['0'], ['-1'], ['abc'], [''], [null], [undefined]])('%p → null', (input) => {
     expect(parsePositiveNumber(input)).toBeNull();
+  });
+});
+
+describe('parseDriveCount', () => {
+  it.each([
+    [4, 4],
+    ['4', 4],
+    ['2 x 1.8 TB', 2],
+    ['2x1.8TB', 2],
+    ['2X 1,8 TB', 2],
+    ['2 x 1.8 TB + 2 x 4 TB', 4],
+    ['2x1.8TB+2x4TB', 4],
+    ['3 × 4 TB', 3],
+  ])('%p → %p', (input, expected) => {
+    expect(parseDriveCount(input)).toBe(expected);
+  });
+
+  it.each([['varios'], ['0'], ['0 x 4 TB'], ['2 x 4 TB + varios'], [''], [null], [undefined]])('%p → null', (input) => {
+    expect(parseDriveCount(input)).toBeNull();
   });
 });
 
@@ -57,7 +78,7 @@ describe('computeNasMissing', () => {
   it('todos los campos en el orden de NAS_DOC_FIELDS si la ficha está vacía', () => {
     const empty = {
       assetId: 1, name: 'X', make: null, model: null, serial: null, os: null, purchaseDate: null,
-      driveBays: null, drives: null, usableTb: null, raid: null, ports: null,
+      driveBays: null, drives: null, drivesText: null, rawTb: null, usableTb: null, raid: null, ports: null,
       ip: null, mac: null, networkName: null, url: null,
     };
     expect(computeNasMissing(empty)).toEqual([...NAS_DOC_FIELDS]);

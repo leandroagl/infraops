@@ -46,7 +46,7 @@ const makeSingleNasInfra = (): ClientInfrastructure => ({
 
 const makeNasDoc = (o: Partial<NasDoc> = {}): NasDoc => ({
   assetId: 10, name: 'QNAP-01', make: 'QNAP', model: 'TS-453D', serial: 'Q1', os: 'QTS 5.2',
-  purchaseDate: '2022-01-10', driveBays: 4, drives: 4, usableTb: 10.9, raid: 'RAID 5', ports: 2,
+  purchaseDate: '2022-01-10', driveBays: 4, drives: 4, drivesText: '4 x 4 TB', rawTb: 16, usableTb: 10.9, raid: 'RAID 5', ports: 2,
   ip: '192.168.1.21', mac: 'AA', networkName: 'LAN', url: 'nas.ddns.net:808',
   missing: [], errors: [], warnings: [], infradocUrl: 'https://doc/x',
   ...o,
@@ -299,7 +299,9 @@ describe('QnapFormComponent', () => {
   });
 
   describe('ficha InfraDoc', () => {
-    const fixedFrom = (doc: NasDoc) => ({ driveBays: doc.driveBays, drives: doc.drives!, usableTb: doc.usableTb!, raid: doc.raid });
+    const fixedFrom = (doc: NasDoc) => ({
+      driveBays: doc.driveBays, drives: doc.drives!, drivesText: doc.drivesText, rawTb: doc.rawTb, usableTb: doc.usableTb!, raid: doc.raid,
+    });
 
     it('pide la ficha del cliente una vez por tarea', () => {
       init(makeSingleNasInfra());
@@ -336,7 +338,7 @@ describe('QnapFormComponent', () => {
         }],
       };
       init(makeSingleNasInfra(), saved, true);
-      expect(component.fixedStorageFor(0)).toEqual({ driveBays: null, drives: 4, usableTb: 10.9, raid: null });
+      expect(component.fixedStorageFor(0)).toEqual({ driveBays: null, drives: 4, drivesText: null, rawTb: null, usableTb: 10.9, raid: null });
     });
 
     it('fixedStorageFor en solo lectura: log viejo sin storageSource → null', () => {

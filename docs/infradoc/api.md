@@ -164,8 +164,11 @@ generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir c
 #### Campos que usa la ficha de NAS
 
 - NAS = `asset_type` NAS **o** `asset_make` QNAP (cargas legadas como Server/Other).
-- `asset_specs.drive_bays`, `drives`, `usable_tb` (TB), `ports`: números (a veces como string, con coma
-  decimal: se aceptan). `asset_specs.raid`: texto (ej. "RAID 5").
+- `asset_specs.drive_bays`, `raw_tb`, `usable_tb` (TB), `ports`: números (a veces como string, con coma
+  decimal: se aceptan). `raw_tb` (bruto) es solo informativo, no entra en el mínimo documentable.
+- `asset_specs.drives`: texto libre. Se muestra tal cual y la cantidad de discos se interpreta: número solo
+  (`"4"`) o grupos `N x tamaño` unidos con `+`, con o sin espacios (`"2 x 1.8 TB + 2x4TB"` → 4). Si no se
+  interpreta, `drives` cuenta como faltante y el control mensual pide la cantidad a mano. `asset_specs.raid`: texto (ej. "RAID 5").
 - Interfaz primaria: `interface_ip`, `interface_mac`, `interface_network_id` (id de `networks/read`; `0` o vacío = sin red).
 - `asset_uri`: acceso web NATeado del NAS, convención de puertos **808–809** (constante `NAS_PORTS`, va a cambiar).
 

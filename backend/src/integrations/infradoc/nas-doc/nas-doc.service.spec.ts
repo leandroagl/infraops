@@ -85,12 +85,28 @@ describe('NasDocService', () => {
     const [doc] = await service.getForClient('uuid-1');
     expect(doc).toEqual(
       expect.objectContaining({
-        driveBays: 4, drives: 4, usableTb: 10.9, raid: 'RAID 5', ports: 2,
+        driveBays: 4, drives: 4, drivesText: '4', rawTb: null, usableTb: 10.9, raid: 'RAID 5', ports: 2,
         ip: '192.168.1.20', mac: '24:5E:BE:0A:11:22', networkName: 'LAN', url: 'nas.ddns.net:808',
         missing: [], errors: [], warnings: [],
         infradocUrl: 'https://doc.ondra.test/agent/asset.php?client_id=3&asset_id=7',
       }),
     );
+  });
+
+  it('discos como texto: cuenta los discos, guarda el texto y lee el bruto informativo', async () => {
+    assets.getAssets.mockResolvedValue([
+      nas({ asset_specs: { drive_bays: '4', drives: '2 x 1.8 TB', raw_tb: '3.6', usable_tb: '3.4', raid: 'RAID 0', ports: '2' } }),
+    ]);
+    const [doc] = await service.getForClient('uuid-1');
+    expect(doc).toEqual(expect.objectContaining({ drives: 2, drivesText: '2 x 1.8 TB', rawTb: 3.6, usableTb: 3.4, missing: [] }));
+  });
+
+  it('discos sin cantidad interpretable: muestra el texto y cuenta drives como faltante', async () => {
+    assets.getAssets.mockResolvedValue([
+      nas({ asset_specs: { drive_bays: '4', drives: 'varios', usable_tb: '3.4', raid: 'RAID 0', ports: '2' } }),
+    ]);
+    const [doc] = await service.getForClient('uuid-1');
+    expect(doc).toEqual(expect.objectContaining({ drives: null, drivesText: 'varios', missing: ['drives'] }));
   });
 
   it.each([['0'], [''], ['99']])('interface_network_id %p sin red conocida → network faltante', async (netId) => {

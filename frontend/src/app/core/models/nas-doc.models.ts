@@ -19,7 +19,12 @@ export interface NasDoc {
   os: string | null;
   purchaseDate: string | null;
   driveBays: number | null;
+  /** Cantidad de discos, interpretada de drivesText. */
   drives: number | null;
+  /** Texto libre de InfraDoc (ej. "2 x 1.8 TB"). */
+  drivesText: string | null;
+  /** Capacidad bruta: solo informativa. */
+  rawTb: number | null;
   usableTb: number | null;
   raid: string | null;
   ports: number | null;

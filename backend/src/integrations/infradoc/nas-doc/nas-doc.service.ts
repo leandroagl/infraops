@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClientsService } from '../../../clients/clients.service';
 import { IntegrationConfigService } from '../../../integration-config/integration-config.service';
 import { InfradocAssetsService, RawInfradocAsset } from '../infradoc-assets.service';
-import { computeNasMissing, isNasAsset, nasErrors, nasWarnings, parsePositiveNumber } from './nas-doc.rules';
+import { computeNasMissing, isNasAsset, nasErrors, nasWarnings, parseDriveCount, parsePositiveNumber } from './nas-doc.rules';
 import { NasDocBase, NasDocDto } from './nas-doc.types';
 
 const text = (v: unknown): string | null =>
@@ -48,7 +48,9 @@ export class NasDocService {
       os: text(a.asset_os),
       purchaseDate: text(a.asset_purchase_date),
       driveBays: parsePositiveNumber(specs['drive_bays']),
-      drives: parsePositiveNumber(specs['drives']),
+      drives: parseDriveCount(specs['drives']),
+      drivesText: text(specs['drives']),
+      rawTb: parsePositiveNumber(specs['raw_tb']),
       usableTb: parsePositiveNumber(specs['usable_tb']),
       raid: text(specs['raid']),
       ports: parsePositiveNumber(specs['ports']),

@@ -9,6 +9,23 @@ export function parsePositiveNumber(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/**
+ * Cantidad de discos desde el texto libre de InfraDoc: un número solo ("4") o grupos "N x tamaño"
+ * unidos con "+" ("2 x 1.8 TB + 2x4TB" → 4). Si alguna parte no se interpreta, null (carga manual).
+ */
+export function parseDriveCount(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isInteger(v) && v > 0 ? v : null;
+  if (typeof v !== 'string' || v.trim() === '') return null;
+  if (/^\s*\d+\s*$/.test(v)) return parsePositiveNumber(v);
+  let total = 0;
+  for (const part of v.split('+')) {
+    const m = /^\s*(\d+)\s*[x×]/i.exec(part);
+    if (!m || Number(m[1]) <= 0) return null;
+    total += Number(m[1]);
+  }
+  return total;
+}
+
 /** Mismo criterio que infrastructure.service: tipo NAS, o marca QNAP (cargas legadas como Server/Other). */
 export function isNasAsset(a: { asset_type: string; asset_make: string | null }): boolean {
   return (a.asset_type ?? '').trim().toLowerCase() === 'nas' || (a.asset_make ?? '').trim().toLowerCase() === 'qnap';

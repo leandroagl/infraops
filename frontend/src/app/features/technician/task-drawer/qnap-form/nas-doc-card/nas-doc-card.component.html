@@ -54,7 +54,8 @@
       <span class="fi-row-lbl lbl--nas">Storage</span>
       <div class="fi-vals">
         <ng-container *ngTemplateOutlet="kv; context: { k: 'Bahías', v: doc.driveBays, f: 'driveBays', mono: true }"></ng-container>
-        <ng-container *ngTemplateOutlet="kv; context: { k: 'Discos', v: doc.drives, f: 'drives', mono: true, crit: doc.errors.includes('DRIVES_EXCEED_BAYS') }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Discos', v: doc.drivesText ?? doc.drives, f: 'drives', mono: true, crit: doc.errors.includes('DRIVES_EXCEED_BAYS') }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Bruto', v: doc.rawTb !== null ? doc.rawTb + ' TB' : null, f: 'rawTb', mono: true }"></ng-container>
         <ng-container *ngTemplateOutlet="kv; context: { k: 'Útil', v: doc.usableTb !== null ? doc.usableTb + ' TB' : null, f: 'usableTb', mono: true }"></ng-container>
         <ng-container *ngTemplateOutlet="kv; context: { k: 'RAID', v: doc.raid, f: 'raid', mono: true }"></ng-container>
       </div>

@@ -72,11 +72,14 @@ export class QnapFormComponent implements OnChanges {
     if (this.readOnly) {
       const saved = this.savedQnap?.qnap?.find(d => d.deviceId === nas.assetId);
       if (saved?.storageSource !== 'infradoc') return null;
-      return { driveBays: null, drives: saved.diskCount, usableTb: saved.totalSpaceGB, raid: null };
+      return { driveBays: null, drives: saved.diskCount, drivesText: null, rawTb: null, usableTb: saved.totalSpaceGB, raid: null };
     }
     const doc = this.nasDocs.get(nas.assetId);
     if (!doc || doc.drives === null || doc.usableTb === null) return null;
-    return { driveBays: doc.driveBays, drives: doc.drives, usableTb: doc.usableTb, raid: doc.raid };
+    return {
+      driveBays: doc.driveBays, drives: doc.drives, drivesText: doc.drivesText, rawTb: doc.rawTb,
+      usableTb: doc.usableTb, raid: doc.raid,
+    };
   }
 
   savedDocFor(assetId: number): NasDocCheckEntry | null {

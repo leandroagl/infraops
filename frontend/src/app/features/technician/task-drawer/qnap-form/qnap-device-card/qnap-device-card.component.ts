@@ -6,6 +6,10 @@ import { InfraAsset } from '../../../../../core/models/infradoc.models';
 export interface FixedStorage {
   driveBays: number | null;
   drives: number;
+  /** Texto de InfraDoc ("2 x 1.8 TB"); null en logs guardados. */
+  drivesText: string | null;
+  /** Bruto informativo; null en logs guardados. */
+  rawTb: number | null;
   usableTb: number;
   raid: string | null;
 }
