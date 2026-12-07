@@ -13,7 +13,7 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { InfrastructureService, UpsAsset } from './infrastructure.service';
 import { SecurityLicense } from './infradoc-software.service';
 import { ServerDocService } from './server-doc/server-doc.service';
-import { AccessProbeDto, AccessProbeService, RouterProbeDto } from './server-doc/access-probe.service';
+import { AccessProbeDto, AccessProbeService, NasProbeDto, RouterProbeDto } from './server-doc/access-probe.service';
 import { ServerDocDto } from './server-doc/server-doc.types';
 import { RouterDocDto, RouterDocService } from './router-doc/router-doc.service';
 import { NasDocService } from './nas-doc/nas-doc.service';
@@ -88,5 +88,14 @@ export class InfrastructureController {
     @Param('assetId', ParseIntPipe) assetId: number,
   ): Promise<RouterProbeDto> {
     return this.accessProbeService.probeRouterAsset(assetId);
+  }
+
+  // Igual que probe-access: solo el id, la URL del NAS se lee de InfraDoc.
+  @Post('assets/:assetId/probe-nas-access')
+  @HttpCode(200)
+  probeNasAccess(
+    @Param('assetId', ParseIntPipe) assetId: number,
+  ): Promise<NasProbeDto> {
+    return this.accessProbeService.probeNasAsset(assetId);
   }
 }

@@ -167,4 +167,47 @@ describe('AccessProbeService', () => {
       await expect(service.probeRouterAsset(15)).rejects.toThrow(NotFoundException);
     });
   });
+
+  describe('probeNasAsset', () => {
+    const nas = (o: Record<string, unknown> = {}) => ({
+      asset_id: '7', asset_name: 'NAS-ACME', asset_type: 'NAS', asset_make: 'QNAP',
+      asset_uri: 'nas.ddns.net:808', asset_uri_2: null, ...o,
+    });
+
+    it('prueba la URL del NAS con https y devuelve el puerto', async () => {
+      assets.getAsset.mockResolvedValue(nas());
+      const result = await service.probeNasAsset(7);
+
+      expect(http.get.mock.calls[0][0]).toBe('https://nas.ddns.net:808');
+      expect(result).toEqual({ assetId: 7, port: 808, reachable: true, ms: expect.any(Number) });
+    });
+
+    it('acepta un Server de marca QNAP', async () => {
+      assets.getAsset.mockResolvedValue(nas({ asset_type: 'Server' }));
+      await expect(service.probeNasAsset(7)).resolves.toEqual(expect.objectContaining({ reachable: true }));
+    });
+
+    it('timeout → no responde', async () => {
+      assets.getAsset.mockResolvedValue(nas());
+      http.get.mockReturnValue(err('ECONNABORTED'));
+      await expect(service.probeNasAsset(7)).resolves.toEqual({
+        assetId: 7, port: 808, reachable: false, ms: null, error: 'timeout',
+      });
+    });
+
+    it('rechaza un asset que no es NAS', async () => {
+      assets.getAsset.mockResolvedValue(nas({ asset_type: 'Server', asset_make: 'Dell' }));
+      await expect(service.probeNasAsset(7)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rechaza un NAS sin URL', async () => {
+      assets.getAsset.mockResolvedValue(nas({ asset_uri: null }));
+      await expect(service.probeNasAsset(7)).rejects.toThrow(BadRequestException);
+    });
+
+    it('asset inexistente → NotFoundException', async () => {
+      assets.getAsset.mockResolvedValue(null);
+      await expect(service.probeNasAsset(7)).rejects.toThrow(NotFoundException);
+    });
+  });
 });

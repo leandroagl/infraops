@@ -17,7 +17,7 @@ describe('InfrastructureController', () => {
     getUpsAssets: jest.Mock;
   };
   let serverDocService: { getForClient: jest.Mock };
-  let accessProbeService: { probeAsset: jest.Mock; probeRouterAsset: jest.Mock };
+  let accessProbeService: { probeAsset: jest.Mock; probeRouterAsset: jest.Mock; probeNasAsset: jest.Mock };
   let routerDocService: { getForClient: jest.Mock };
   let nasDocService: { getForClient: jest.Mock };
 
@@ -51,7 +51,7 @@ describe('InfrastructureController', () => {
       getUpsAssets: jest.fn(),
     };
     serverDocService = { getForClient: jest.fn() };
-    accessProbeService = { probeAsset: jest.fn(), probeRouterAsset: jest.fn() };
+    accessProbeService = { probeAsset: jest.fn(), probeRouterAsset: jest.fn(), probeNasAsset: jest.fn() };
     routerDocService = { getForClient: jest.fn() };
     nasDocService = { getForClient: jest.fn() };
 
@@ -177,6 +177,15 @@ describe('InfrastructureController', () => {
 
       await expect(controller.probeRouterAccess(15)).resolves.toEqual(probe);
       expect(accessProbeService.probeRouterAsset).toHaveBeenCalledWith(15);
+    });
+  });
+  describe('probeNasAccess', () => {
+    it('delega en AccessProbeService.probeNasAsset con el assetId', async () => {
+      const probe = { assetId: 7, port: 808, reachable: true, ms: 90 };
+      accessProbeService.probeNasAsset.mockResolvedValue(probe);
+
+      await expect(controller.probeNasAccess(7)).resolves.toEqual(probe);
+      expect(accessProbeService.probeNasAsset).toHaveBeenCalledWith(7);
     });
   });
 });
