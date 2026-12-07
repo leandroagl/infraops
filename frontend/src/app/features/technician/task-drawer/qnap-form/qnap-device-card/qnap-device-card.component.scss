@@ -216,4 +216,5 @@ mat-checkbox.qdc-check {
 
 // Respaldo manual: el dato debería venir de InfraDoc.
 .qdc-fallback-hint { font-size: 10px; color: var(--warn); }
+.qdc-loading-hint { font-size: 10px; color: var(--tx-lo); }
 mat-form-field.qdc-fallback-ff { --mdc-outlined-text-field-outline-color: var(--warn-bd); }

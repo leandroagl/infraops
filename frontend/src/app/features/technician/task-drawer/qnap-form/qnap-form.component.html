@@ -22,10 +22,13 @@
         [device]="infrastructure.nas[i]"
         [group]="getQnapGroup(i)"
         [fixedStorage]="fixedStorageFor(i)"
+        [storageLoading]="docLoading && !readOnly"
         [readOnly]="readOnly">
       </app-qnap-device-card>
     </div>
   </div>
+
+  <div class="qf-wait" *ngIf="submitAttempted && docLoading && !readOnly">Esperá a que cargue la ficha de InfraDoc para completar.</div>
 
   <div class="qf-section-lbl">Observaciones</div>
 

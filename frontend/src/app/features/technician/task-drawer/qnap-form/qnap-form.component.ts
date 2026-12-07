@@ -41,6 +41,7 @@ export class QnapFormComponent implements OnChanges {
   docLoadError = false;
   probes = new Map<number, NasProbe>();
   probingIds = new Set<number>();
+  submitAttempted = false;
   private savedDocCheck = new Map<number, NasDocCheckEntry>();
   private docLoadedForTask: string | null = null;
 
@@ -108,6 +109,7 @@ export class QnapFormComponent implements OnChanges {
   }
 
   submit(): void {
+    this.submitAttempted = true;
     // Sin esperar la ficha se cerraría sin docCheck y con el storage manual.
     if (this.docLoading) return;
     this.requestComplete.emit(this.buildPayload());

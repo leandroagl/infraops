@@ -361,6 +361,15 @@ describe('QnapFormComponent', () => {
       expect(emitted.length).toBe(0);
     });
 
+    it('Completar mientras carga la ficha avisa que hay que esperar', () => {
+      infradoc.getNasDoc.and.returnValue(new Subject<NasDoc[]>() as Observable<NasDoc[]>);
+      init(makeSingleNasInfra());
+      component.submit();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent)
+        .toContain('Esperá a que cargue la ficha de InfraDoc para completar.');
+    });
+
     it('payload con ficha: storage de InfraDoc y docCheck', () => {
       infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ missing: ['mac'], mac: null })]));
       init(makeSingleNasInfra());

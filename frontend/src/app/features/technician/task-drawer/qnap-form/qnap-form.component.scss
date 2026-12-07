@@ -53,3 +53,8 @@ mat-form-field.qnap-notes-ff {
   --mdc-outlined-text-field-hover-label-text-color: var(--tx-md);
   --mdc-outlined-text-field-focus-label-text-color: var(--accent);
 }
+
+.qf-wait {
+  font-size: 11px;
+  color: var(--warn);
+}

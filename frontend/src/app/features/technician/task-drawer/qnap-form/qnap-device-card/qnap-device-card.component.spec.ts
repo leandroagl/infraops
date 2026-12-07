@@ -178,6 +178,16 @@ describe('QnapDeviceCardComponent', () => {
       expect(text()).toContain('Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.');
     });
 
+    it('mientras carga la ficha no muestra campos manuales ni aviso', () => {
+      component.fixedStorage = null;
+      component.storageLoading = true;
+      fixture.detectChanges();
+      expect(text()).not.toContain('Cantidad de discos');
+      expect(text()).not.toContain('Espacio útil');
+      expect(text()).not.toContain('Sin discos ni capacidad en InfraDoc');
+      expect(text()).toContain('Cargando discos y capacidad de InfraDoc');
+    });
+
     it('en solo lectura no muestra el aviso', () => {
       component.fixedStorage = null;
       component.readOnly = true;

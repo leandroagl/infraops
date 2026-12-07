@@ -23,7 +23,9 @@
       <div class="qdc-kv"><span class="qdc-kv-k">RAID</span><span class="qdc-kv-v">{{ fixedStorage.raid ?? '—' }}</span></div>
     </div>
 
-    <div *ngIf="!fixedStorage && !readOnly" class="qdc-fallback-hint">
+    <div *ngIf="storageLoading && !fixedStorage" class="qdc-loading-hint">Cargando discos y capacidad de InfraDoc…</div>
+
+    <div *ngIf="showManualStorage && !readOnly" class="qdc-fallback-hint">
       ⚠ Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.
     </div>
 
@@ -31,7 +33,7 @@
     <div class="qdc-section-lbl">Almacenamiento</div>
 
     <div class="qdc-disks-row">
-      <mat-form-field *ngIf="!fixedStorage"
+      <mat-form-field *ngIf="showManualStorage"
                       appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
         <mat-label>Cantidad de discos</mat-label>
         <input matInput formControlName="diskCount" type="number" min="1" placeholder="0" />
@@ -51,7 +53,7 @@
     </div>
 
     <div class="qdc-space-row">
-      <mat-form-field *ngIf="!fixedStorage"
+      <mat-form-field *ngIf="showManualStorage"
                       appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
         <mat-label>Espacio útil</mat-label>
         <input matInput formControlName="totalSpaceGB" type="number" min="0" placeholder="0" />

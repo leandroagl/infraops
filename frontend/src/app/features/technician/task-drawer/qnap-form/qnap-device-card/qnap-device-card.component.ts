@@ -22,6 +22,8 @@ export class QnapDeviceCardComponent {
   @Input() group!: FormGroup;
   @Input() readOnly = false;
   @Input() fixedStorage: FixedStorage | null = null;
+  /** Ficha InfraDoc cargando: todavía no se sabe si hace falta la carga manual. */
+  @Input() storageLoading = false;
 
   get deviceLabel(): string {
     const parts = [this.device.make, this.device.model].filter(Boolean);
@@ -49,6 +51,11 @@ export class QnapDeviceCardComponent {
     const count = this.fixedStorage?.drives ?? Number(this.group.get('diskCount')?.value);
     if (!count || isNaN(count) || count <= 0) return [];
     return Array.from({ length: count }, (_, k) => `Disk ${k + 1}`);
+  }
+
+  /** Campos manuales de respaldo: sin storage de InfraDoc y con la ficha ya resuelta. */
+  get showManualStorage(): boolean {
+    return !this.fixedStorage && !this.storageLoading;
   }
 
   get firmwareUpdated(): boolean {
