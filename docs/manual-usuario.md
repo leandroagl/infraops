@@ -175,6 +175,7 @@ Los datos del NAS en InfraDoc, leídos en el momento. Igual que en servidores y 
 #### Control mensual
 
 - **Bahías, discos, capacidad útil y tipo de RAID** vienen de la ficha y no se cargan a mano.
+- **Versión instalada** de firmware se precarga con el SO de la ficha InfraDoc; se puede corregir. Si actualizaste el firmware, acordate de actualizar también el SO en InfraDoc.
 - **Discos con error:** se elige entre Disk 1…N (N = discos de la ficha).
 - **Espacio utilizado:** el % se calcula contra la capacidad útil de la ficha.
 - **Estado RAID** (OK / Degradado / Error) y **firmware** como siempre.

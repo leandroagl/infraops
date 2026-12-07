@@ -175,9 +175,19 @@ export class QnapFormComponent implements OnChanges {
     this.infradocService.getNasDoc(this.task.clientId).subscribe({
       next: (docs) => {
         this.nasDocs = new Map(docs.map(d => [d.assetId, d]));
+        this.prefillFirmwareFromDoc();
         this.docLoading = false;
       },
       error: () => { this.docLoadError = true; this.docLoading = false; },
+    });
+  }
+
+  /** Versión instalada = SO de la ficha InfraDoc. Editable, y no pisa lo ya cargado en el borrador. */
+  private prefillFirmwareFromDoc(): void {
+    this.infrastructure.nas.forEach((nas, i) => {
+      const os = this.nasDocs.get(nas.assetId)?.os;
+      const ctrl = this.qnapDeviceControls.at(i).get('firmwareVersion');
+      if (os && ctrl && !ctrl.value) ctrl.setValue(os);
     });
   }
 

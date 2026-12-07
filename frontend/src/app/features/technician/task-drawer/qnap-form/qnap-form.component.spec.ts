@@ -328,6 +328,32 @@ describe('QnapFormComponent', () => {
       expect(component.fixedStorageFor(0)).toBeNull();
     });
 
+    it('precarga la versión de firmware con el SO de InfraDoc', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ os: 'QTS 5.2.0.2802' })]));
+      init(makeSingleNasInfra());
+      expect(component.getQnapGroup(0).value.firmwareVersion).toBe('QTS 5.2.0.2802');
+    });
+
+    it('no pisa una versión de firmware ya cargada en el borrador', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ os: 'QTS 5.2.0.2802' })]));
+      const saved: QnapPayload = {
+        type: 'QNAP_MAINTENANCE',
+        qnap: [{
+          deviceId: 10, deviceName: 'QNAP-01', diskCount: 4, totalSpaceGB: 10.9, totalSpaceUnit: 'TB',
+          usedSpaceGB: 5, usedSpaceUnit: 'TB', disksWithError: [], raidStatus: 'ok', firmwareVersion: '5.1.0',
+          firmwareUpdated: false, storageSource: 'infradoc',
+        }],
+      };
+      init(makeSingleNasInfra(), saved);
+      expect(component.getQnapGroup(0).value.firmwareVersion).toBe('5.1.0');
+    });
+
+    it('sin SO en InfraDoc la versión queda vacía para cargar a mano', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ os: null, missing: ['os'] })]));
+      init(makeSingleNasInfra());
+      expect(component.getQnapGroup(0).value.firmwareVersion).toBe('');
+    });
+
     it('fixedStorageFor en solo lectura: lo guardado si vino de InfraDoc', () => {
       const saved: QnapPayload = {
         type: 'QNAP_MAINTENANCE',
