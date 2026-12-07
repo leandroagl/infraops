@@ -14,6 +14,8 @@ export interface RawInfradocAsset {
   asset_description: string | null;
   interface_ip: string | null;
   interface_name: string | null;
+  interface_mac?: string | null;
+  interface_network_id?: string | null;
   asset_uri: string | null;
   asset_uri_2: string | null;
   asset_archived_at: string | null;

@@ -16,6 +16,8 @@ import { ServerDocService } from './server-doc/server-doc.service';
 import { AccessProbeDto, AccessProbeService, RouterProbeDto } from './server-doc/access-probe.service';
 import { ServerDocDto } from './server-doc/server-doc.types';
 import { RouterDocDto, RouterDocService } from './router-doc/router-doc.service';
+import { NasDocService } from './nas-doc/nas-doc.service';
+import { NasDocDto } from './nas-doc/nas-doc.types';
 
 @Controller('infradoc')
 @UseGuards(JwtAuthGuard)
@@ -25,6 +27,7 @@ export class InfrastructureController {
     private readonly serverDocService: ServerDocService,
     private readonly accessProbeService: AccessProbeService,
     private readonly routerDocService: RouterDocService,
+    private readonly nasDocService: NasDocService,
   ) {}
 
   @Get('clients/:clientId/infrastructure')
@@ -60,6 +63,13 @@ export class InfrastructureController {
     @Param('clientId', ParseUUIDPipe) clientId: string,
   ): Promise<RouterDocDto> {
     return this.routerDocService.getForClient(clientId);
+  }
+
+  @Get('clients/:clientId/nas-doc')
+  getNasDoc(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+  ): Promise<NasDocDto[]> {
+    return this.nasDocService.getForClient(clientId);
   }
 
   // Recibe solo el id: las URLs se leen de InfraDoc en el backend (sin proxy abierto).

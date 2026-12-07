@@ -7,6 +7,7 @@ import { ClientInfrastructureDto } from './dto/client-infrastructure.dto';
 import { ServerDocService } from './server-doc/server-doc.service';
 import { AccessProbeService } from './server-doc/access-probe.service';
 import { RouterDocService } from './router-doc/router-doc.service';
+import { NasDocService } from './nas-doc/nas-doc.service';
 
 describe('InfrastructureController', () => {
   let controller: InfrastructureController;
@@ -18,6 +19,7 @@ describe('InfrastructureController', () => {
   let serverDocService: { getForClient: jest.Mock };
   let accessProbeService: { probeAsset: jest.Mock; probeRouterAsset: jest.Mock };
   let routerDocService: { getForClient: jest.Mock };
+  let nasDocService: { getForClient: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
     servers: [
@@ -51,6 +53,7 @@ describe('InfrastructureController', () => {
     serverDocService = { getForClient: jest.fn() };
     accessProbeService = { probeAsset: jest.fn(), probeRouterAsset: jest.fn() };
     routerDocService = { getForClient: jest.fn() };
+    nasDocService = { getForClient: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [InfrastructureController],
@@ -59,6 +62,7 @@ describe('InfrastructureController', () => {
         { provide: ServerDocService, useValue: serverDocService },
         { provide: AccessProbeService, useValue: accessProbeService },
         { provide: RouterDocService, useValue: routerDocService },
+        { provide: NasDocService, useValue: nasDocService },
         { provide: JwtAuthGuard, useValue: { canActivate: () => true } },
       ],
     }).compile();
@@ -147,6 +151,14 @@ describe('InfrastructureController', () => {
 
       await expect(controller.getRouterDoc('uuid-1')).resolves.toBe(dto);
       expect(routerDocService.getForClient).toHaveBeenCalledWith('uuid-1');
+    });
+  });
+  describe('getNasDoc', () => {
+    it('delega en NasDocService con el clientId', async () => {
+      nasDocService.getForClient.mockResolvedValue([{ assetId: 7 }]);
+
+      await expect(controller.getNasDoc('uuid-1')).resolves.toEqual([{ assetId: 7 }]);
+      expect(nasDocService.getForClient).toHaveBeenCalledWith('uuid-1');
     });
   });
   describe('probeAccess', () => {
