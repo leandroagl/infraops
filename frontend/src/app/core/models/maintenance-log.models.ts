@@ -57,6 +57,19 @@ export interface QNAPSection {
   firmwareVersion: string;
   firmwareUpdated: boolean;
   firmwareNewVersion?: string;
+  /** De dónde salieron diskCount y totalSpace. Ausente = log viejo. */
+  storageSource?: 'infradoc' | 'manual';
+}
+
+/** Espejo de NasDocCheckEntry del backend: solo claves, códigos y resultado del probe. */
+export interface NasDocCheckEntry {
+  assetId: number;
+  hostName: string;
+  missing: string[];
+  errors: string[];
+  warnings: string[];
+  probe?: { port: number | null; reachable: boolean };
+  checkedAt: string;
 }
 
 export interface VeeamJobEntry {
@@ -239,6 +252,7 @@ export interface TerminalPayload {
 export interface QnapPayload {
   type: 'QNAP_MAINTENANCE';
   qnap: QNAPSection[];
+  docCheck?: NasDocCheckEntry[];
   notes?: string;
 }
 

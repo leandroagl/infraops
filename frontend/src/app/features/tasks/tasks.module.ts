@@ -43,6 +43,7 @@ import { HaPairChecksComponent } from '../technician/task-drawer/router-form/ha-
 import { EsxiHostCardComponent } from '../technician/task-drawer/server-host-form/esxi-host-card/esxi-host-card.component';
 import { BmcHostCardComponent } from '../technician/task-drawer/server-host-form/bmc-host-card/bmc-host-card.component';
 import { ServerDocCardComponent } from '../technician/task-drawer/server-host-form/server-doc-card/server-doc-card.component';
+import { NasDocCardComponent } from '../technician/task-drawer/qnap-form/nas-doc-card/nas-doc-card.component';
 import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 
 @NgModule({
@@ -67,6 +68,7 @@ import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dial
     EsxiHostCardComponent,
     BmcHostCardComponent,
     ServerDocCardComponent,
+    NasDocCardComponent,
     TaskCreateDialogComponent,
     ConfirmCloseDialogComponent,
   ],
