@@ -47,6 +47,22 @@ export interface QNAPSection {
   firmwareVersion: string;
   firmwareUpdated: boolean;
   firmwareNewVersion?: string;
+  /** De dónde salieron diskCount y totalSpace: ficha InfraDoc o carga manual de respaldo. Ausente = log viejo. */
+  storageSource?: 'infradoc' | 'manual';
+}
+
+/**
+ * Control de documentación de un NAS al cerrar: solo claves, códigos y el resultado del probe,
+ * nunca valores de la ficha (regla 3, misma excepción acotada que DocCheckEntry de servidores).
+ */
+export interface NasDocCheckEntry {
+  assetId: number;
+  hostName: string;
+  missing: string[];
+  errors: string[];
+  warnings: string[];
+  probe?: { port: number | null; reachable: boolean };
+  checkedAt: string;
 }
 
 export interface VeeamVmEntry {
@@ -215,6 +231,7 @@ export interface TerminalPayload {
 export interface QnapPayload {
   type: 'QNAP_MAINTENANCE';
   qnap: QNAPSection[];
+  docCheck?: NasDocCheckEntry[];
   notes?: string;
 }
 
