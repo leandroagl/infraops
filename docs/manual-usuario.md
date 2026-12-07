@@ -158,11 +158,25 @@ Muestra los controladores de dominio (DC) del cliente. Para cada DC se registra:
 
 ### QNAP
 
-Muestra los dispositivos QNAP del cliente. Para cada QNAP se registra:
-- Estado de discos y RAID
-- Espacio disponible
-- Estado de los volúmenes
-- Observaciones
+Por cada NAS del cliente el drawer muestra dos bloques: la **ficha InfraDoc** y el **control mensual**.
+
+#### Ficha InfraDoc
+
+Los datos del NAS en InfraDoc, leídos en el momento. Igual que en servidores y routers, abre sola si hay algo para corregir y muestra el chip **doc incompleta · N** (el mismo chip y el filtro "Doc incompleta" de `/tasks`).
+
+- **Mínimo que tiene que estar cargado:** marca, modelo, serie, SO, fecha de compra, bahías, discos, capacidad útil (TB), RAID, puertos, IP, MAC, red vinculada (la interfaz principal asociada a una red de InfraDoc) y URL.
+- **Error** (cuenta en el chip): más discos que bahías.
+- **Aviso** (no cuenta): la URL usa un puerto fuera de **808–809**.
+- **Probar acceso:** el servidor de InfraOps abre la URL del NAS y dice si responde. "No responde" no cuenta como faltante (puede ser el NAT).
+- Al cerrar se guarda qué faltaba y el resultado de la prueba, nunca los datos del NAS.
+
+#### Control mensual
+
+- **Bahías, discos, capacidad útil y tipo de RAID** vienen de la ficha y no se cargan a mano.
+- **Discos con error:** se elige entre Disk 1…N (N = discos de la ficha).
+- **Espacio utilizado:** el % se calcula contra la capacidad útil de la ficha.
+- **Estado RAID** (OK / Degradado / Error) y **firmware** como siempre.
+- Si la ficha no tiene discos o capacidad útil, aparecen los campos manuales ("Cantidad de discos", "Espacio útil") con un aviso: cargalos este mes y completá la ficha en InfraDoc.
 
 ### Veeam Backup
 

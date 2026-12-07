@@ -35,6 +35,7 @@ Se verifican los siguientes puntos:
 - Estado del volumen RAID: degradación, falta de sincronización o error crítico
 - Capacidad de almacenamiento: espacio utilizado sobre el total disponible
 - Versión de firmware del dispositivo y aplicación de actualizaciones disponibles
+- Ficha del NAS en InfraDoc: completar lo que falte (bahías, discos, capacidad, RAID, red, URL, etc.)
 
 ${CLOSING_NOTE}`,
 

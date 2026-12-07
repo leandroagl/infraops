@@ -161,6 +161,14 @@ generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir c
 - `asset_uri` / `asset_uri_2`: acceso externo NATeado (BMC 69x / VMware 34x).
 - Link a un asset en la UI de ITFlow: `/agent/asset.php?client_id=X&asset_id=Y`.
 
+#### Campos que usa la ficha de NAS
+
+- NAS = `asset_type` NAS **o** `asset_make` QNAP (cargas legadas como Server/Other).
+- `asset_specs.drive_bays`, `drives`, `usable_tb` (TB), `ports`: números (a veces como string, con coma
+  decimal: se aceptan). `asset_specs.raid`: texto (ej. "RAID 5").
+- Interfaz primaria: `interface_ip`, `interface_mac`, `interface_network_id` (id de `networks/read`; `0` o vacío = sin red).
+- `asset_uri`: acceso web NATeado del NAS, convención de puertos **808–809** (constante `NAS_PORTS`, va a cambiar).
+
 #### `asset_rmm` (nuevo en 26.12) — fuera de scope
 
 La lista y el filtro `asset_mac` traen `asset_rmm`: array con el estado del device en cada proveedor
