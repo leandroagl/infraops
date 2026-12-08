@@ -1,0 +1,97 @@
+import { AlertWithTicketDto } from '../../unifi/dto/unifi-alert-response.dto';
+import { UnifiSiteConfig } from '../../unifi/entities/unifi-site-config.entity';
+import { buildNetworkItems } from './network-items.builder';
+
+function alert(over: Partial<AlertWithTicketDto> = {}): AlertWithTicketDto {
+  return {
+    alertId: 'a1',
+    siteId: 's1',
+    siteName: 'Sede Central',
+    clientId: 'c1',
+    clientName: 'Cliente Uno',
+    severity: 'critical',
+    type: 'wan_down',
+    message: 'WAN down',
+    deviceName: 'UDM-Pro',
+    deviceModel: 'UDM Pro',
+    hostId: 'h1',
+    lastSeen: '2026-12-08T10:00:00Z',
+    odooTicketId: null,
+    ...over,
+  };
+}
+
+function site(over: Partial<UnifiSiteConfig> = {}): UnifiSiteConfig {
+  return {
+    id: 'cfg1',
+    clientId: 'c1',
+    clientName: 'Cliente Uno',
+    siteId: 's1',
+    siteName: 'Sede Central',
+    isEnabled: true,
+    createdAt: new Date(),
+    ...over,
+  };
+}
+
+describe('buildNetworkItems', () => {
+  it('wan_down -> CRIT with site/device subtitle and ticket copied', () => {
+    const [item] = buildNetworkItems([alert({ odooTicketId: 321 })], []);
+    expect(item).toMatchObject({
+      id: 'NETWORK:a1',
+      source: 'NETWORK',
+      signalKey: 'network.wan_down',
+      provider: 'UniFi',
+      severity: 'CRIT',
+      clientId: 'c1',
+      clientName: 'Cliente Uno',
+      title: 'WAN caída',
+      subtitle: 'Sede Central · UDM-Pro',
+      count: 1,
+      since: '2026-12-08T10:00:00Z',
+      odooTicketId: 321,
+    });
+    expect(item.detail).toEqual({
+      kind: 'NETWORK',
+      siteName: 'Sede Central',
+      deviceName: 'UDM-Pro',
+      deviceModel: 'UDM Pro',
+      alertType: 'wan_down',
+      message: 'WAN down',
+    });
+  });
+
+  it.each([
+    ['device_offline', 'WARN', 'Dispositivo offline'],
+    ['wan_failover', 'WARN', 'WAN en failover'],
+    ['console_offline', 'CRIT', 'Controller offline'],
+  ] as const)('%s -> %s "%s"', (type, severity, title) => {
+    const [item] = buildNetworkItems([alert({ type })], []);
+    expect(item.signalKey).toBe(`network.${type}`);
+    expect(item.severity).toBe(severity);
+    expect(item.title).toBe(title);
+  });
+
+  it('client with enabled sites and no alerts -> one OK item', () => {
+    const items = buildNetworkItems([], [site(), site({ id: 'cfg2', siteId: 's2' })]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      id: 'NETWORK:c1:ok',
+      signalKey: 'network.ok',
+      severity: 'OK',
+      title: 'Red sin alertas',
+      subtitle: '2 sites',
+      clientId: 'c1',
+      clientName: 'Cliente Uno',
+      provider: 'UniFi',
+    });
+  });
+
+  it('client with alerts gets no OK item; disabled sites ignored', () => {
+    const items = buildNetworkItems(
+      [alert()],
+      [site(), site({ id: 'cfg3', clientId: 'c2', clientName: 'Dos', isEnabled: false })],
+    );
+    expect(items.map((i) => i.id)).toEqual(['NETWORK:a1']);
+  });
+});
