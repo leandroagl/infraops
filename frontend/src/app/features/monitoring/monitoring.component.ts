@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -39,7 +40,6 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   loading: Record<MonitoringSource, boolean> = { BACKUP: false, NETWORK: false, EXPIRATION: false };
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: 'client' | 'list' = 'client';
-  configOpen = false;
   selectedId: string | null = null;
 
   // Derived state, recomputed on every change (see recompute)
@@ -60,6 +60,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   constructor(
     private readonly monitoring: MonitoringService,
     private readonly auth: AuthService,
+    private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -72,12 +73,8 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }
 
-  toggleConfig(): void {
-    this.configOpen = !this.configOpen;
-    if (this.configOpen) {
-      this.selectedId = null;
-      this.updateRelated();
-    }
+  openConfig(): void {
+    this.router.navigate(['/admin/monitoreo']);
   }
 
   get isLoading(): boolean {
@@ -146,16 +143,9 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.view = view;
   }
 
-  toggleSource(source: MonitoringSource): void {
-    const sources = this.filters.sources.includes(source)
-      ? this.filters.sources.filter(s => s !== source)
-      : [...this.filters.sources, source];
-    this.filters = { ...this.filters, sources };
+  setSources(sources: MonitoringSource[]): void {
+    this.filters = { ...this.filters, sources: ALL_SOURCES.filter(s => sources.includes(s)) };
     this.recompute();
-  }
-
-  onSourceChange(source: MonitoringSource, isUserInput: boolean): void {
-    if (isUserInput) this.toggleSource(source);
   }
 
   setOnlyNoTicket(onlyNoTicket: boolean): void {

@@ -26,8 +26,6 @@ export interface MonitoringKpis {
   warnClients: number;
   noTicket: number;
   oldest: MonitoringItem | null;
-  upcoming: number;
-  okClients: number;
 }
 
 const SEVERITY_RANK: Record<MonitoringSeverity, number> = { CRIT: 0, WARN: 1, UPCOMING: 2, OK: 3 };
@@ -95,8 +93,6 @@ export function computeKpis(items: MonitoringItem[], sources: MonitoringSource[]
   const crit = scoped.filter(i => i.severity === 'CRIT');
   const warn = scoped.filter(i => i.severity === 'WARN');
   const active = scoped.filter(isActive);
-  const activeClients = new Set(active.map(clientKey));
-  const okClients = new Set(scoped.filter(i => i.severity === 'OK').map(clientKey));
   const oldest = active.filter(i => i.since).sort((a, b) => sinceMs(a) - sinceMs(b))[0] ?? null;
   return {
     crit: crit.length,
@@ -105,8 +101,6 @@ export function computeKpis(items: MonitoringItem[], sources: MonitoringSource[]
     warnClients: new Set(warn.map(clientKey)).size,
     noTicket: active.filter(i => i.odooTicketId === null).length,
     oldest,
-    upcoming: scoped.filter(i => i.severity === 'UPCOMING').length,
-    okClients: [...okClients].filter(c => !activeClients.has(c)).length,
   };
 }
 

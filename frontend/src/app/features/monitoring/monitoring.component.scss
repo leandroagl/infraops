@@ -14,11 +14,6 @@
 .nav-bar__title { font-size: 15px; font-weight: 600; color: var(--tx-hi); }
 .nav-bar__sub { font-size: 11px; color: var(--tx-lo); font-family: var(--font-mono); }
 .nav-bar__spacer { flex: 1; }
-.cfg-toggle {
-  svg { width: 14px; height: 14px; margin-right: 6px; }
-  &--on { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
-}
-
 .source-errors { display: flex; flex-direction: column; flex-shrink: 0; }
 .source-error {
   display: flex; align-items: center; gap: 8px; padding: 6px 24px; font-size: 12px;
@@ -33,7 +28,6 @@
   display: flex; align-items: stretch; background: var(--card);
   border-bottom: 1px solid var(--border-lo); min-height: 76px; flex-shrink: 0;
 }
-.kpi-spacer { flex: 1; border-right: 1px solid var(--border-lo); }
 
 .kpi-zone {
   flex: 0 0 auto; min-width: 150px; display: flex; flex-direction: column; justify-content: center;
@@ -53,8 +47,6 @@
   &--crit   { color: var(--crit);   &::before { background: var(--crit); }   &.kpi-zone--active { background: var(--crit-bg); } }
   &--warn   { color: var(--warn);   &::before { background: var(--warn); }   &.kpi-zone--active { background: var(--warn-bg); } }
   &--accent { color: var(--accent); &::before { background: var(--accent); } &.kpi-zone--active { background: var(--accent-bg); } }
-  &--ok     { color: var(--ok);     &::before { background: var(--ok); }     &.kpi-zone--active { background: var(--ok-bg); } }
-  &--muted  { color: var(--tx-md);  &::before { background: var(--tx-md); }  &.kpi-zone--active { background: var(--neutral-bg); } }
   &--static { cursor: default; &:hover { background: none; } }
 }
 .kpi-zone__icon-label { font-size: 9px; text-transform: uppercase; letter-spacing: .7px; color: inherit; opacity: .85; }
@@ -64,7 +56,7 @@
 // ── Cuerpo ──
 .body { flex: 1; overflow-y: auto; padding: 14px 24px 20px; display: flex; flex-direction: column; gap: 12px; background: var(--base); }
 
-.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.toolbar { flex-wrap: wrap; }
 .toolbar__spacer { flex: 1; }
 .toolbar__search { width: 240px; }
 .n { font-family: var(--font-mono); font-size: 10px; color: var(--tx-lo); margin-left: 4px; }

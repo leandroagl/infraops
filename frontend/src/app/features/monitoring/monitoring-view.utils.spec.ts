@@ -89,17 +89,11 @@ describe('computeKpis', () => {
     expect(k.warn).toBe(1);
     expect(k.warnClients).toBe(1);
     expect(k.noTicket).toBe(2);
-    expect(k.upcoming).toBe(1);
     expect(k.oldest?.id).toBe(items[1].id);
   });
-  it('okClients: con ítems OK y sin ningún activo', () => {
-    const items = [
-      sev('OK', { clientId: 'a', clientName: 'a', signalKey: 'backup.ok' }),
-      sev('OK', { clientId: 'b', clientName: 'b', signalKey: 'backup.ok' }),
-      sev('CRIT', { clientId: 'b', clientName: 'b' }),
-    ];
-    const k = computeKpis(items, ['BACKUP']);
-    expect(k.okClients).toBe(1);
+  it('no expone KPIs de próximos ni clientes OK', () => {
+    const k = computeKpis([sev('UPCOMING'), sev('OK')], ['BACKUP']);
+    expect(Object.keys(k).sort()).toEqual(['crit', 'critClients', 'noTicket', 'oldest', 'warn', 'warnClients']);
   });
   it('oldest null sin activos', () => {
     expect(computeKpis([sev('OK')], ['BACKUP']).oldest).toBeNull();

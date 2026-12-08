@@ -37,25 +37,8 @@
   font-family: var(--font-mono);
 }
 
-.filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .tech-filter  { width: 160px; }
 .search-field { max-width: 220px; }
-
-// Toggle de filtro (ALL / A / B) — mismo sistema de color
-.grp-filter {
-  --mat-standard-button-toggle-height: 36px;
-  --mat-standard-button-toggle-background-color: transparent;
-  --mat-standard-button-toggle-divider-color: var(--border);
-  --mat-standard-button-toggle-text-color: var(--tx-md);
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-sm) !important;
-  overflow: hidden;
-}
 
 // Rotation badge
 .rot-badge {

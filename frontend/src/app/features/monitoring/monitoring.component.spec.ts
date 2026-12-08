@@ -5,11 +5,11 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Router } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { MonitoringComponent } from './monitoring.component';
 import { MonitoringDrawerComponent } from './components/monitoring-drawer/monitoring-drawer.component';
@@ -43,6 +43,7 @@ describe('MonitoringComponent', () => {
   let service: jasmine.SpyObj<MonitoringService>;
   let role = 'ADMIN';
   let responses: Record<string, Observable<MonitoringSourceResult>>;
+  let router: jasmine.SpyObj<Router>;
 
   const backup = makeItem();
   const network = makeItem({
@@ -63,17 +64,19 @@ describe('MonitoringComponent', () => {
 
   async function setup(): Promise<void> {
     service = jasmine.createSpyObj('MonitoringService', ['getSource', 'createTicket']);
+    router = jasmine.createSpyObj('Router', ['navigate']);
     service.getSource.and.callFake(s => responses[s]);
     await TestBed.configureTestingModule({
       declarations: [MonitoringComponent, MonitoringItemRowComponent, MonitoringDrawerComponent],
       imports: [
         NoopAnimationsModule, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule,
-        MatChipsModule, MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule,
+        MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule,
       ],
       providers: [
         { provide: MonitoringService, useValue: service },
         { provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } },
         { provide: OdooUrlService, useValue: { ticketUrl: () => '' } },
+        { provide: Router, useValue: router },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -145,14 +148,11 @@ describe('MonitoringComponent', () => {
     expect(component.filters.severity).toBeNull();
   });
 
-  it('KPI Próximos cambia a modo upcoming', async () => {
+  it('no muestra KPIs Próximos ni Clientes OK', async () => {
     await setup();
     fixture.detectChanges();
-    (el().querySelector('[data-kpi="upcoming"]') as HTMLElement).click();
-    fixture.detectChanges();
-    expect(component.filters.mode).toBe('upcoming');
-    expect(el().textContent).toContain('Vence en 40 días');
-    expect(el().textContent).not.toContain('Backup fallido');
+    expect(el().querySelector('[data-kpi="upcoming"]')).toBeNull();
+    expect(el().querySelector('[data-kpi="ok"]')).toBeNull();
   });
 
   it('KPI Sin ticket alterna onlyNoTicket', async () => {
@@ -192,7 +192,7 @@ describe('MonitoringComponent', () => {
     expect(note()).toBeNull();
 
     component.setMode('active');
-    component.toggleSource('EXPIRATION');
+    component.setSources(['BACKUP', 'NETWORK']);
     fixture.detectChanges();
     expect(note()).toBeNull();
   });
@@ -294,27 +294,34 @@ describe('MonitoringComponent', () => {
     });
   });
 
-  it('no ADMIN no ve el botón Configuración', async () => {
+  it('filtro de fuentes es un toggle múltiple estilo schedules y quita la fuente al click', async () => {
+    await setup();
+    fixture.detectChanges();
+    const group = el().querySelector('[data-testid="sources"]') as HTMLElement;
+    expect(group.tagName.toLowerCase()).toBe('mat-button-toggle-group');
+    expect(group.classList).toContain('grp-filter');
+    const toggles = group.querySelectorAll('mat-button-toggle button');
+    (toggles[2] as HTMLElement).click();
+    fixture.detectChanges();
+    expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK']);
+  });
+
+  it('no ADMIN no ve el botón de configuración', async () => {
     role = 'TL';
     await setup();
     fixture.detectChanges();
-    expect(el().querySelector('.cfg-toggle')).toBeNull();
+    expect(el().querySelector('[data-testid="config"]')).toBeNull();
   });
 
-  it('ADMIN ve Configuración y alterna bandeja y configuración', async () => {
+  it('ADMIN ve el botón de configuración solo con ícono y navega a /admin/monitoreo', async () => {
     await setup();
     fixture.detectChanges();
-    const btn = el().querySelector('.cfg-toggle') as HTMLElement;
+    const btn = el().querySelector('[data-testid="config"]') as HTMLElement;
     expect(btn).not.toBeNull();
-    expect(el().querySelector('.kpi-strip')).not.toBeNull();
+    expect(btn.hasAttribute('mat-icon-button')).toBeTrue();
+    expect(btn.textContent?.trim()).toBe('');
     btn.click();
-    fixture.detectChanges();
-    expect(component.configOpen).toBeTrue();
-    expect(el().querySelector('app-monitoring-config')).not.toBeNull();
-    expect(el().querySelector('.kpi-strip')).toBeNull();
-    btn.click();
-    fixture.detectChanges();
+    expect(router.navigate).toHaveBeenCalledWith(['/admin/monitoreo']);
     expect(el().querySelector('app-monitoring-config')).toBeNull();
-    expect(el().querySelector('.kpi-strip')).not.toBeNull();
   });
 });
