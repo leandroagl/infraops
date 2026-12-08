@@ -11,10 +11,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MonitoringRoutingModule } from './monitoring-routing.module';
 import { MonitoringComponent } from './monitoring.component';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { SharedModule } from '../../shared/shared.module';
+import { MonitoringDrawerComponent } from './components/monitoring-drawer/monitoring-drawer.component';
 import { MonitoringItemRowComponent } from './components/monitoring-item-row/monitoring-item-row.component';
 
 @NgModule({
-  declarations: [MonitoringComponent, MonitoringItemRowComponent],
+  declarations: [MonitoringComponent, MonitoringItemRowComponent, MonitoringDrawerComponent],
   imports: [
     CommonModule,
     FormsModule,
@@ -26,6 +29,8 @@ import { MonitoringItemRowComponent } from './components/monitoring-item-row/mon
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatSnackBarModule,
+    SharedModule,
     MonitoringRoutingModule,
   ],
 })

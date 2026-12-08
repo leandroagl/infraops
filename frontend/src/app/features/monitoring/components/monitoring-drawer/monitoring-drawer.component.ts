@@ -1,0 +1,82 @@
+import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../../../core/models/monitoring.models';
+import { MonitoringService } from '../../../../core/services/monitoring.service';
+import { OdooUrlService } from '../../../../core/services/odoo-url.service';
+import { formatOdooTicketId } from '../../../../shared/utils/odoo';
+import { formatAge, sourceClass } from '../../monitoring-view.utils';
+
+const SEVERITY_LABEL: Record<MonitoringSeverity, string> = {
+  CRIT: 'Crítico', WARN: 'Adv.', UPCOMING: 'Próximo', OK: 'OK',
+};
+const SEVERITY_CLASS: Record<MonitoringSeverity, string> = {
+  CRIT: 'badge--crit', WARN: 'badge--warn', UPCOMING: 'badge--info', OK: 'badge--ok',
+};
+const RESOLVES_WHEN: Record<MonitoringSource, string> = {
+  BACKUP: 'la próxima ejecución termine OK',
+  NETWORK: 'el equipo vuelva a estar online',
+  EXPIRATION: 'InfraDoc registre la renovación',
+};
+const ICON_CLASS: Record<MonitoringSource, string> = {
+  BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'purple',
+};
+
+@Component({
+  selector: 'app-monitoring-drawer',
+  templateUrl: './monitoring-drawer.component.html',
+  styleUrl: './monitoring-drawer.component.scss',
+})
+export class MonitoringDrawerComponent {
+  @Input({ required: true }) item!: MonitoringItem;
+  /** Otras señales del mismo cliente. */
+  @Input() related: MonitoringItem[] = [];
+  @Output() ticketCreated = new EventEmitter<{ itemId: string; odooTicketId: number }>();
+  @Output() relatedSelected = new EventEmitter<MonitoringItem>();
+  @Output() drawerClosed = new EventEmitter<void>();
+
+  creating = false;
+
+  constructor(
+    private readonly monitoring: MonitoringService,
+    private readonly odooUrl: OdooUrlService,
+    private readonly snackBar: MatSnackBar,
+  ) {}
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.drawerClosed.emit();
+  }
+
+  get isActive(): boolean { return this.item.severity === 'CRIT' || this.item.severity === 'WARN'; }
+  get iconClass(): string { return ICON_CLASS[this.item.source]; }
+  get resolvesWhen(): string { return RESOLVES_WHEN[this.item.source]; }
+  get sinceLabel(): string { return this.item.since ? `hace ${formatAge(this.item.since)}` : '—'; }
+  get ticketLabel(): string | null {
+    return this.item.odooTicketId === null ? null : formatOdooTicketId(this.item.odooTicketId);
+  }
+  get ticketUrl(): string {
+    return this.item.odooTicketId === null ? '' : this.odooUrl.ticketUrl(this.item.odooTicketId);
+  }
+
+  severityLabel(i: MonitoringItem): string { return SEVERITY_LABEL[i.severity]; }
+  severityClass(i: MonitoringItem): string { return SEVERITY_CLASS[i.severity]; }
+  sourceClass(i: MonitoringItem): string { return sourceClass(i.source); }
+
+  openTicket(): void {
+    if (this.creating) return;
+    this.creating = true;
+    const itemId = this.item.id;
+    this.monitoring.createTicket(itemId).subscribe({
+      next: ({ odooTicketId }) => {
+        this.creating = false;
+        this.ticketCreated.emit({ itemId, odooTicketId });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.creating = false;
+        const message = (err.error as { message?: string } | null)?.message ?? 'No se pudo abrir el ticket';
+        this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+      },
+    });
+  }
+}

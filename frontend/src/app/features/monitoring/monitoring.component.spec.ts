@@ -12,7 +12,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { MonitoringComponent } from './monitoring.component';
+import { MonitoringDrawerComponent } from './components/monitoring-drawer/monitoring-drawer.component';
 import { MonitoringItemRowComponent } from './components/monitoring-item-row/monitoring-item-row.component';
+import { OdooUrlService } from '../../core/services/odoo-url.service';
 import { MonitoringService } from '../../core/services/monitoring.service';
 import { MonitoringItem, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
 
@@ -61,12 +63,15 @@ describe('MonitoringComponent', () => {
     service = jasmine.createSpyObj('MonitoringService', ['getSource', 'createTicket']);
     service.getSource.and.callFake(s => responses[s]);
     await TestBed.configureTestingModule({
-      declarations: [MonitoringComponent, MonitoringItemRowComponent],
+      declarations: [MonitoringComponent, MonitoringItemRowComponent, MonitoringDrawerComponent],
       imports: [
         NoopAnimationsModule, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule,
         MatChipsModule, MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule,
       ],
-      providers: [{ provide: MonitoringService, useValue: service }],
+      providers: [
+        { provide: MonitoringService, useValue: service },
+        { provide: OdooUrlService, useValue: { ticketUrl: () => '' } },
+      ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
     fixture = TestBed.createComponent(MonitoringComponent);
@@ -232,5 +237,36 @@ describe('MonitoringComponent', () => {
     service.getSource.calls.reset();
     component.refresh();
     expect(service.getSource).toHaveBeenCalledTimes(3);
+  });
+
+  describe('drawer', () => {
+    it('click en una fila abre el drawer; drawerClosed lo cierra', async () => {
+      await setup();
+      fixture.detectChanges();
+      component.onItemSelected(backup);
+      fixture.detectChanges();
+      expect(el().querySelector('app-monitoring-drawer')).toBeTruthy();
+      expect(el().querySelector('.page.drawer-open')).toBeTruthy();
+      component.closeDrawer();
+      fixture.detectChanges();
+      expect(el().querySelector('app-monitoring-drawer')).toBeNull();
+    });
+
+    it('relatedItems son las otras señales del mismo cliente', async () => {
+      await setup();
+      fixture.detectChanges();
+      component.onItemSelected(backup);
+      expect(component.relatedItems.map(i => i.id)).toEqual([expirationActive.id]);
+    });
+
+    it('onTicketCreated actualiza items[idx] sin volver a pedir las fuentes', async () => {
+      await setup();
+      fixture.detectChanges();
+      service.getSource.calls.reset();
+      component.onTicketCreated({ itemId: backup.id, odooTicketId: 999 });
+      expect(component.items.find(i => i.id === backup.id)?.odooTicketId).toBe(999);
+      expect(component.kpis.noTicket).toBe(1);
+      expect(service.getSource).not.toHaveBeenCalled();
+    });
   });
 });

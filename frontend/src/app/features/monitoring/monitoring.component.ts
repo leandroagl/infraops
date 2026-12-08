@@ -176,6 +176,31 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.selectedId = item.id;
   }
 
+  get selectedItem(): MonitoringItem | null {
+    return this.items.find(i => i.id === this.selectedId) ?? null;
+  }
+
+  /** Otras señales del mismo cliente (por id, o por nombre si no hay match en InfraOps). */
+  get relatedItems(): MonitoringItem[] {
+    const sel = this.selectedItem;
+    if (!sel) return [];
+    return this.items
+      .filter(i => i.id !== sel.id && (sel.clientId ? i.clientId === sel.clientId : i.clientId === null && i.clientName === sel.clientName))
+      .sort(compareItems);
+  }
+
+  onTicketCreated(event: { itemId: string; odooTicketId: number }): void {
+    const idx = this.items.findIndex(i => i.id === event.itemId);
+    if (idx === -1) return;
+    this.items[idx] = { ...this.items[idx], odooTicketId: event.odooTicketId };
+    this.items = [...this.items];
+    this.recompute();
+  }
+
+  closeDrawer(): void {
+    this.selectedId = null;
+  }
+
   trackGroup(_: number, group: ClientGroup): string { return group.key; }
   trackItem(_: number, item: MonitoringItem): string { return item.id; }
 

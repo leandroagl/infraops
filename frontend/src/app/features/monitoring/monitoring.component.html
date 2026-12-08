@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page" [class.drawer-open]="!!selectedItem">
 
   <div class="nav-bar">
     <span class="nav-bar__title">Monitoreo</span>
@@ -157,3 +157,9 @@
 
   </div>
 </div>
+
+<app-monitoring-drawer *ngIf="selectedItem as sel"
+                       [item]="sel" [related]="relatedItems"
+                       (ticketCreated)="onTicketCreated($event)"
+                       (relatedSelected)="onItemSelected($event)"
+                       (drawerClosed)="closeDrawer()"></app-monitoring-drawer>

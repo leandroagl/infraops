@@ -2,7 +2,10 @@
 
 :host { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 
-.page { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.page {
+  display: flex; flex-direction: column; height: 100%; overflow: hidden; transition: margin-right 0.2s;
+  &.drawer-open { margin-right: 460px; }
+}
 
 .nav-bar {
   display: flex; align-items: center; gap: 10px; padding: 8px 24px;
