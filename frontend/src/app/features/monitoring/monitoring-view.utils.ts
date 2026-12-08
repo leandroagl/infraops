@@ -49,7 +49,7 @@ function matchesQuery(i: MonitoringItem, query: string): boolean {
   return [i.clientName, i.title, i.subtitle, i.provider].some(f => f.toLowerCase().includes(q));
 }
 
-function compareItems(a: MonitoringItem, b: MonitoringItem): number {
+export function compareItems(a: MonitoringItem, b: MonitoringItem): number {
   return SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || sinceMs(a) - sinceMs(b);
 }
 

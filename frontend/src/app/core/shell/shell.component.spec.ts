@@ -106,6 +106,13 @@ describe('ShellComponent', () => {
     expect(logoutBtn).toBeFalsy();
   });
 
+  it('navItems incluye Monitoreo antes de Vencimientos', () => {
+    const items = fixture.componentInstance.navItems;
+    const idx = items.findIndex(i => i.route === '/monitoreo');
+    expect(items[idx]).toEqual({ route: '/monitoreo', label: 'Monitoreo', icon: 'monitoring' });
+    expect(items[idx + 1].label).toBe('Vencimientos');
+  });
+
   it('el ítem Alertas apunta a /alertas con icono alerts', () => {
     const item = fixture.componentInstance.navItems.find(i => i.label === 'Alertas');
     expect(item?.route).toBe('/alertas');

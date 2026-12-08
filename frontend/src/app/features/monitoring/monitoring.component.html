@@ -1,0 +1,159 @@
+<div class="page">
+
+  <div class="nav-bar">
+    <span class="nav-bar__title">Monitoreo</span>
+    <span class="nav-bar__sub">{{ visible.length }} ítems · {{ clientCount }} clientes</span>
+    <span class="nav-bar__spacer"></span>
+    <button mat-stroked-button (click)="refresh()" [disabled]="isLoading">Actualizar</button>
+  </div>
+
+  <div class="source-errors" *ngIf="failedSources.length">
+    <div class="source-error" *ngFor="let s of failedSources">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>Sin lectura de {{ sourceLabel[s] }}</span>
+      <span class="source-error__detail">{{ sourceErrors[s] }}</span>
+    </div>
+  </div>
+
+  <!-- ── KPI strip ── -->
+  <div class="kpi-strip">
+    <div class="kpi-zone kpi-zone--crit" data-kpi="crit"
+         [class.kpi-zone--active]="filters.severity === 'CRIT' && filters.mode === 'active'"
+         role="button" tabindex="0" (click)="toggleSeverityKpi('CRIT')" (keydown.enter)="toggleSeverityKpi('CRIT')">
+      <div class="kpi-zone__icon-label">Críticos</div>
+      <div class="kpi-zone__val">{{ kpis.crit }}</div>
+      <div class="kpi-zone__foot">{{ kpis.critClients }} clientes</div>
+    </div>
+
+    <div class="kpi-zone kpi-zone--warn" data-kpi="warn"
+         [class.kpi-zone--active]="filters.severity === 'WARN' && filters.mode === 'active'"
+         role="button" tabindex="0" (click)="toggleSeverityKpi('WARN')" (keydown.enter)="toggleSeverityKpi('WARN')">
+      <div class="kpi-zone__icon-label">Advertencias</div>
+      <div class="kpi-zone__val">{{ kpis.warn }}</div>
+      <div class="kpi-zone__foot">{{ kpis.warnClients }} clientes</div>
+    </div>
+
+    <div class="kpi-zone kpi-zone--accent" data-kpi="noTicket"
+         [class.kpi-zone--active]="filters.onlyNoTicket"
+         role="button" tabindex="0" (click)="toggleNoTicketKpi()" (keydown.enter)="toggleNoTicketKpi()">
+      <div class="kpi-zone__icon-label">Sin ticket</div>
+      <div class="kpi-zone__val">{{ kpis.noTicket }}</div>
+      <div class="kpi-zone__foot">nadie lo tomó</div>
+    </div>
+
+    <div class="kpi-zone kpi-zone--static" data-kpi="oldest">
+      <div class="kpi-zone__icon-label">Más antiguo</div>
+      <div class="kpi-zone__val">{{ oldestLabel }}</div>
+      <div class="kpi-zone__foot">{{ kpis.oldest?.clientName }}</div>
+    </div>
+
+    <div class="kpi-spacer"></div>
+
+    <div class="kpi-zone kpi-zone--muted" data-kpi="upcoming"
+         [class.kpi-zone--active]="filters.mode === 'upcoming'"
+         role="button" tabindex="0" (click)="setMode('upcoming')" (keydown.enter)="setMode('upcoming')">
+      <div class="kpi-zone__icon-label">Próximos</div>
+      <div class="kpi-zone__val">{{ kpis.upcoming }}</div>
+      <div class="kpi-zone__foot">fuera de umbral · ≤ 90d</div>
+    </div>
+
+    <div class="kpi-zone kpi-zone--ok" data-kpi="ok"
+         [class.kpi-zone--active]="filters.mode === 'all'"
+         role="button" tabindex="0" (click)="setMode('all')" (keydown.enter)="setMode('all')">
+      <div class="kpi-zone__icon-label">Clientes OK</div>
+      <div class="kpi-zone__val">{{ kpis.okClients }}</div>
+      <div class="kpi-zone__foot">sin nada activo</div>
+    </div>
+  </div>
+
+  <div class="body">
+
+    <!-- ── Toolbar ── -->
+    <div class="toolbar">
+      <mat-button-toggle-group class="toolbar__group" [value]="filters.mode" (change)="setMode($event.value)" aria-label="Modo">
+        <mat-button-toggle *ngFor="let m of modes" [value]="m.key">
+          {{ m.label }} <span class="n">{{ modeCounts[m.key] }}</span>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-button-toggle-group class="toolbar__group" [value]="view" (change)="setView($event.value)" aria-label="Vista">
+        <mat-button-toggle value="client">Por cliente</mat-button-toggle>
+        <mat-button-toggle value="list">Lista</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-chip-listbox multiple aria-label="Fuentes" class="toolbar__chips">
+        <mat-chip-option *ngFor="let s of sources"
+                         [selected]="filters.sources.includes(s)"
+                         (selectionChange)="onSourceChange(s, $event.isUserInput)">
+          {{ sourceLabel[s] }} <span class="n">{{ sourceTotals[s] }}</span>
+        </mat-chip-option>
+      </mat-chip-listbox>
+
+      <span class="toolbar__spacer"></span>
+
+      <mat-checkbox [checked]="filters.onlyNoTicket" (change)="setOnlyNoTicket($event.checked)">Solo sin ticket</mat-checkbox>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="toolbar__search">
+        <mat-label>Buscar cliente, equipo, job…</mat-label>
+        <input matInput [ngModel]="filters.query" (ngModelChange)="setQuery($event)" />
+      </mat-form-field>
+    </div>
+
+    <div class="active-filters" *ngIf="hasExtraFilters">
+      Filtros activos
+      <button mat-button class="active-filters__clear" (click)="resetFilters()">limpiar</button>
+    </div>
+
+    <div class="loading" *ngIf="isLoading">
+      <mat-spinner diameter="16"></mat-spinner>
+      <span>Leyendo {{ loadingLabel }}…</span>
+    </div>
+
+    <!-- ── Contenido ── -->
+    <div class="empty" *ngIf="visible.length === 0 && !isLoading">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      {{ filters.mode === 'active' ? 'Nada pendiente con estos filtros.' : 'Sin resultados con estos filtros.' }}
+    </div>
+
+    <div class="client-list" *ngIf="view === 'client' && groups.length">
+      <mat-expansion-panel *ngFor="let g of groups; trackBy: trackGroup"
+                           class="cgroup" [ngClass]="'sev-' + g.worst.toLowerCase()"
+                           [expanded]="isGroupOpen(g)"
+                           (opened)="setGroupOpen(g, true)" (closed)="setGroupOpen(g, false)">
+        <mat-expansion-panel-header>
+          <span class="cg-name">{{ g.clientName }}</span>
+          <span class="cg-srcs">
+            <span class="src" *ngFor="let s of g.sources"
+                  [ngClass]="{ BACKUP: 'src--bkp', NETWORK: 'src--net', EXPIRATION: 'src--exp' }[s]">{{ sourceLabel[s] }}</span>
+          </span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts">
+            <span class="badge" [ngClass]="'badge--' + c.cls" *ngFor="let c of groupCounts(g)">{{ c.n }} {{ c.label }}</span>
+          </span>
+          <span class="cg-meta">{{ groupMeta(g) }}</span>
+        </mat-expansion-panel-header>
+        <div class="cg-body">
+          <app-monitoring-item-row *ngFor="let i of g.items; trackBy: trackItem"
+                                   [item]="i" [selected]="selectedId === i.id"
+                                   (itemSelected)="onItemSelected($event)"></app-monitoring-item-row>
+        </div>
+      </mat-expansion-panel>
+    </div>
+
+    <div class="ltable" *ngIf="view === 'list' && visible.length">
+      <div class="lhead">
+        <div>Estado</div><div>Fuente</div><div>Cliente</div><div>Detalle</div><div>Desde</div><div>Ticket</div><div></div>
+      </div>
+      <app-monitoring-item-row *ngFor="let i of sortedVisible; trackBy: trackItem"
+                               [item]="i" [showClient]="true" [selected]="selectedId === i.id"
+                               (itemSelected)="onItemSelected($event)"></app-monitoring-item-row>
+    </div>
+
+    <div class="footer-note" *ngIf="showHorizonNote">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span><b>{{ horizonCount }} vencimientos</b> fuera del umbral configurado por tipo.</span>
+      <button mat-button class="footer-note__link" (click)="setMode('upcoming')">Ver próximos →</button>
+    </div>
+
+  </div>
+</div>
