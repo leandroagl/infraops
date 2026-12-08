@@ -124,7 +124,7 @@
           <span class="cg-name">{{ g.clientName }}</span>
           <span class="cg-srcs">
             <span class="src" *ngFor="let s of g.sources"
-                  [ngClass]="{ BACKUP: 'src--bkp', NETWORK: 'src--net', EXPIRATION: 'src--exp' }[s]">{{ sourceLabel[s] }}</span>
+                  [ngClass]="sourceClass(s)">{{ sourceLabel[s] }}</span>
           </span>
           <span class="cg-sep"></span>
           <span class="cg-counts">

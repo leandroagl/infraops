@@ -9,7 +9,6 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { MonitoringRoutingModule } from './monitoring-routing.module';
 import { MonitoringComponent } from './monitoring.component';
 import { MonitoringItemRowComponent } from './components/monitoring-item-row/monitoring-item-row.component';
@@ -27,7 +26,6 @@ import { MonitoringItemRowComponent } from './components/monitoring-item-row/mon
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
-    MatTooltipModule,
     MonitoringRoutingModule,
   ],
 })

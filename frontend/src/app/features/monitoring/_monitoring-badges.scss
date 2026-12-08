@@ -1,0 +1,14 @@
+// Badges de severidad y chips de fuente, compartidos por la página y las filas.
+.badge, .src {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px;
+  border: 1px solid; white-space: nowrap;
+}
+.badge { font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-family: var(--font-mono); }
+.src { font-size: 10px; font-weight: 500; }
+.badge--crit { background: var(--crit-bg); color: var(--crit); border-color: var(--crit-bd); }
+.badge--warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
+.badge--ok   { background: var(--ok-bg);   color: var(--ok);   border-color: var(--ok-bd); }
+.badge--info { background: var(--neutral-bg); color: var(--tx-md); border-color: var(--neutral-bd); }
+.src--bkp { background: var(--bkp-bg); color: var(--bkp); border-color: var(--bkp-bd); }
+.src--net { background: var(--net-bg); color: var(--net); border-color: var(--net-bd); }
+.src--exp { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }

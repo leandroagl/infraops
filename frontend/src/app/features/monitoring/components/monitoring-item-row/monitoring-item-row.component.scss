@@ -1,3 +1,5 @@
+@use '../../monitoring-badges';
+
 :host { display: block; }
 
 .irow {
@@ -27,24 +29,6 @@
 .irow__since { font-family: var(--font-mono); font-size: 11px; color: var(--tx-md); }
 .irow__go { color: var(--tx-lo); display: flex; svg { width: 12px; height: 12px; } }
 .l-client { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.badge {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px;
-  font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-  font-family: var(--font-mono); border: 1px solid; white-space: nowrap; width: fit-content;
-}
-.badge--crit { background: var(--crit-bg); color: var(--crit); border-color: var(--crit-bd); }
-.badge--warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
-.badge--ok   { background: var(--ok-bg);   color: var(--ok);   border-color: var(--ok-bd); }
-.badge--info { background: var(--neutral-bg); color: var(--tx-md); border-color: var(--neutral-bd); }
-
-.src {
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px;
-  font-size: 10px; font-weight: 500; border: 1px solid; white-space: nowrap;
-}
-.src--bkp { background: var(--bkp-bg); color: var(--bkp); border-color: var(--bkp-bd); }
-.src--net { background: var(--net-bg); color: var(--net); border-color: var(--net-bd); }
-.src--exp { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }
 
 .ticket { font-family: var(--font-mono); font-size: 10px; color: var(--accent); white-space: nowrap; }
 .ticket--none { color: var(--tx-lo); }

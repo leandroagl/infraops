@@ -1,9 +1,9 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
 import { MonitoringService } from '../../core/services/monitoring.service';
 import {
-  ClientGroup, compareItems, computeKpis, filterItems, groupByClient, MonitoringFilters, MonitoringKpis, MonitoringMode,
+  ClientGroup, compareItems, computeKpis, filterItems, formatAge, groupByClient, sourceClass, MonitoringFilters, MonitoringKpis, MonitoringMode,
   sourceCounts,
 } from './monitoring-view.utils';
 
@@ -23,9 +23,10 @@ export const SOURCE_LABEL: Record<MonitoringSource, string> = {
   templateUrl: './monitoring.component.html',
   styleUrl: './monitoring.component.scss',
 })
-export class MonitoringComponent implements OnInit {
+export class MonitoringComponent implements OnInit, OnDestroy {
   readonly sources = ALL_SOURCES;
   readonly sourceLabel = SOURCE_LABEL;
+  readonly sourceClass = sourceClass;
   readonly modes: { key: MonitoringMode; label: string }[] = [
     { key: 'active', label: 'Activos' },
     { key: 'upcoming', label: 'Próximos' },
@@ -50,12 +51,16 @@ export class MonitoringComponent implements OnInit {
   clientCount = 0;
 
   private readonly groupOverrides = new Map<string, boolean>();
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly subscriptions = new Map<MonitoringSource, Subscription>();
 
   constructor(private readonly monitoring: MonitoringService) {}
 
   ngOnInit(): void {
     this.refresh();
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.forEach(sub => sub.unsubscribe());
   }
 
   get isLoading(): boolean {
@@ -71,12 +76,7 @@ export class MonitoringComponent implements OnInit {
   }
 
   get oldestLabel(): string {
-    const since = this.kpis.oldest?.since;
-    if (!since) return '—';
-    const minutes = Math.max(0, Math.round((Date.now() - new Date(since).getTime()) / 60_000));
-    if (minutes >= 1440) return `${Math.round(minutes / 1440)}d`;
-    if (minutes >= 60) return `${Math.round(minutes / 60)}h`;
-    return `${minutes}m`;
+    return formatAge(this.kpis.oldest?.since ?? null);
   }
 
   groupCounts(group: ClientGroup): { cls: string; label: string; n: number }[] {
@@ -97,19 +97,19 @@ export class MonitoringComponent implements OnInit {
   }
 
   get showHorizonNote(): boolean {
-    return this.filters.mode === 'active' && this.filters.sources.includes('EXPIRATION');
+    return this.horizonCount > 0 && this.filters.mode === 'active' && this.filters.sources.includes('EXPIRATION');
   }
 
   /** Cada fuente se pide y se pinta por separado: una lenta o caída no frena a las demás. */
   refresh(): void {
     for (const source of ALL_SOURCES) {
       this.loading = { ...this.loading, [source]: true };
-      this.monitoring.getSource(SERVICE_SOURCE[source])
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: result => this.applyResult(source, result),
-          error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
-        });
+      // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
+      this.subscriptions.get(source)?.unsubscribe();
+      this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
+        next: result => this.applyResult(source, result),
+        error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
+      }));
     }
   }
 

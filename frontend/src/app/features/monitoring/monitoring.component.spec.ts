@@ -10,7 +10,6 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { MonitoringComponent } from './monitoring.component';
 import { MonitoringItemRowComponent } from './components/monitoring-item-row/monitoring-item-row.component';
@@ -66,7 +65,6 @@ describe('MonitoringComponent', () => {
       imports: [
         NoopAnimationsModule, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule,
         MatChipsModule, MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule,
-        MatTooltipModule,
       ],
       providers: [{ provide: MonitoringService, useValue: service }],
       schemas: [NO_ERRORS_SCHEMA],
@@ -190,6 +188,13 @@ describe('MonitoringComponent', () => {
     expect(note()).toBeNull();
   });
 
+  it('oculta la nota de horizonte si no hay vencimientos fuera del umbral', async () => {
+    responses['expiration'] = of(result('EXPIRATION', [expirationActive]));
+    await setup();
+    fixture.detectChanges();
+    expect(el().querySelector('.footer-note')).toBeNull();
+  });
+
   it('abre por defecto solo los grupos con peor severidad CRIT', async () => {
     await setup();
     fixture.detectChanges();
@@ -204,6 +209,21 @@ describe('MonitoringComponent', () => {
     fixture.detectChanges();
     component.onItemSelected(backup);
     expect(component.selectedId).toBe(backup.id);
+  });
+
+  it('un segundo refresh ignora la respuesta lenta del primero', async () => {
+    const first$ = new Subject<MonitoringSourceResult>();
+    const second$ = new Subject<MonitoringSourceResult>();
+    responses = { backup: first$, network: of(result('NETWORK', [])), expiration: of(result('EXPIRATION', [])) };
+    await setup();
+    fixture.detectChanges();
+    responses['backup'] = second$;
+    component.refresh();
+
+    second$.next(result('BACKUP', [backup]));
+    first$.next(result('BACKUP', [makeItem({ id: 'BACKUP:stale:x', clientName: 'Vieja' })]));
+
+    expect(component.items.map(i => i.id)).toEqual([backup.id]);
   });
 
   it('actualizar vuelve a pedir las 3 fuentes', async () => {

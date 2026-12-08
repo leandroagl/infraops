@@ -117,3 +117,18 @@ export function sourceCounts(items: MonitoringItem[], mode: MonitoringMode, quer
   }
   return counts;
 }
+
+const SOURCE_CLASS: Record<MonitoringSource, string> = { BACKUP: 'src--bkp', NETWORK: 'src--net', EXPIRATION: 'src--exp' };
+
+export function sourceClass(source: MonitoringSource): string {
+  return SOURCE_CLASS[source];
+}
+
+/** Antigüedad compacta desde una fecha ISO: "5m", "15h", "2d". "—" si no hay fecha. */
+export function formatAge(since: string | null, now: number = Date.now()): string {
+  if (!since) return '—';
+  const minutes = Math.max(0, Math.round((now - new Date(since).getTime()) / 60_000));
+  if (minutes >= 1440) return `${Math.round(minutes / 1440)}d`;
+  if (minutes >= 60) return `${Math.round(minutes / 60)}h`;
+  return `${minutes}m`;
+}

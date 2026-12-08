@@ -1,5 +1,5 @@
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
-import { MonitoringFilters, computeKpis, filterItems, groupByClient, sourceCounts } from './monitoring-view.utils';
+import { MonitoringFilters, computeKpis, filterItems, formatAge, groupByClient, sourceClass, sourceCounts } from './monitoring-view.utils';
 
 let seq = 0;
 function mk(o: Partial<MonitoringItem> = {}): MonitoringItem {
@@ -117,5 +117,25 @@ describe('sourceCounts', () => {
     expect(sourceCounts(items, 'upcoming', '')).toEqual(exp(0, 0, 1));
     expect(sourceCounts(items, 'all', '')).toEqual(exp(3, 1, 1));
     expect(sourceCounts(items, 'active', 'foo')).toEqual(exp(1, 0, 0));
+  });
+});
+
+describe('sourceClass', () => {
+  it('mapea cada fuente a su clase', () => {
+    expect(sourceClass('BACKUP')).toBe('src--bkp');
+    expect(sourceClass('NETWORK')).toBe('src--net');
+    expect(sourceClass('EXPIRATION')).toBe('src--exp');
+  });
+});
+
+describe('formatAge', () => {
+  const now = new Date('2026-12-08T12:00:00Z').getTime();
+  it('formatea minutos, horas y días', () => {
+    expect(formatAge('2026-12-08T11:40:00Z', now)).toBe('20m');
+    expect(formatAge('2026-12-07T21:00:00Z', now)).toBe('15h');
+    expect(formatAge('2026-12-05T12:00:00Z', now)).toBe('3d');
+  });
+  it('devuelve "—" sin fecha', () => {
+    expect(formatAge(null, now)).toBe('—');
   });
 });
