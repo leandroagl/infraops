@@ -27,5 +27,6 @@ import { AppNotificationsModule } from '../app-notifications/app-notifications.m
   ],
   controllers: [NotificationsController, NotificationsConfigController],
   providers: [NotificationsService, ExpirationTicketsService],
+  exports: [ExpirationTicketsService],
 })
 export class NotificationsModule {}
