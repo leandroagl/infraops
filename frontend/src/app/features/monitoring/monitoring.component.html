@@ -1,4 +1,4 @@
-<div class="page" [class.drawer-open]="!!selectedItem">
+<div class="page">
 
   <div class="nav-bar">
     <span class="nav-bar__title">Monitoreo</span>
@@ -68,12 +68,12 @@
         <mat-button-toggle value="list">Lista</mat-button-toggle>
       </mat-button-toggle-group>
 
-      <mat-button-toggle-group multiple class="toolbar__group grp-filter" data-testid="sources"
-                               [value]="filters.sources" (change)="setSources($event.value)" aria-label="Fuentes">
-        <mat-button-toggle *ngFor="let s of sources" [value]="s">
+      <mat-chip-listbox multiple class="src-chips" data-testid="sources" aria-label="Fuentes"
+                        (change)="setSources($event.value)">
+        <mat-chip-option *ngFor="let s of sources" [value]="s" [selected]="filters.sources.includes(s)" [ngClass]="'src-chip--' + sourceChipKey[s]">
           {{ sourceLabel[s] }} <span class="n">{{ sourceTotals[s] }}</span>
-        </mat-button-toggle>
-      </mat-button-toggle-group>
+        </mat-chip-option>
+      </mat-chip-listbox>
 
       <span class="toolbar__spacer"></span>
 
@@ -142,11 +142,14 @@
     </div>
 
   </div>
-</div>
 
-<app-monitoring-drawer *ngIf="selectedItem as sel"
-                       [item]="sel" [related]="relatedItems"
-                       (ticketCreated)="onTicketCreated($event)"
-                       (sourceStale)="onSourceStale($event)"
-                       (relatedSelected)="onItemSelected($event)"
-                       (drawerClosed)="closeDrawer()"></app-monitoring-drawer>
+  <!-- Drawer de detalle: mismo contenedor que Mis Tareas -->
+  <div class="drawer" [class.open]="!!selectedItem">
+    <app-monitoring-drawer *ngIf="selectedItem as sel"
+                           [item]="sel" [related]="relatedItems"
+                           (ticketCreated)="onTicketCreated($event)"
+                           (sourceStale)="onSourceStale($event)"
+                           (relatedSelected)="onItemSelected($event)"
+                           (drawerClosed)="closeDrawer()"></app-monitoring-drawer>
+  </div>
+</div>

@@ -3,8 +3,16 @@
 :host { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 
 .page {
-  display: flex; flex-direction: column; height: 100%; overflow: hidden; transition: margin-right 0.2s;
-  &.drawer-open { margin-right: 460px; }
+  display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative;
+}
+
+// Drawer: mismo contenedor que Mis Tareas (tasks-unified)
+.drawer {
+  position: absolute; top: 0; right: 0; width: 700px; height: 100%;
+  background: var(--surface); border-left: 1px solid var(--border-lo);
+  transform: translateX(100%); transition: transform .2s ease; z-index: 20;
+  display: flex; flex-direction: column;
+  &.open { transform: translateX(0); }
 }
 
 .nav-bar {
@@ -60,6 +68,26 @@
 .toolbar__spacer { flex: 1; }
 .toolbar__search { width: 240px; }
 .n { font-family: var(--font-mono); font-size: 10px; color: var(--tx-lo); margin-left: 4px; }
+
+// ── Chips de fuente: seleccionado = color de la fuente (mismos que .src), apagado = neutro ──
+.src-chips mat-chip-option {
+  --mdc-chip-container-height: 28px;
+  --mdc-chip-outline-width: 1px;
+  --mdc-chip-outline-color: var(--border);
+  --mdc-chip-elevated-container-color: var(--card);
+  --mdc-chip-label-text-color: var(--tx-lo);
+  --mdc-chip-label-text-size: 11px;
+  --mdc-chip-flat-selected-outline-width: 1px;
+}
+@mixin src-chip($c) {
+  --mdc-chip-elevated-selected-container-color: var(--#{$c}-bg);
+  --mdc-chip-selected-label-text-color: var(--#{$c});
+  --mdc-chip-with-icon-selected-icon-color: var(--#{$c});
+  &.mat-mdc-chip-selected { --mdc-chip-outline-color: var(--#{$c}-bd); .n { color: var(--#{$c}); } }
+}
+.src-chips mat-chip-option.src-chip--bkp { @include src-chip(bkp); }
+.src-chips mat-chip-option.src-chip--net { @include src-chip(net); }
+.src-chips mat-chip-option.src-chip--exp { @include src-chip(purple); }
 
 .active-filters {
   font-size: 10px; color: var(--tx-lo); font-family: var(--font-mono);

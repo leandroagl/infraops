@@ -1,6 +1,10 @@
 import { Component, Input } from '@angular/core';
 import type { BackupJobStatus, BackupItemStatus, BackupProvider } from '../../../core/models/backup.models';
 
+/**
+ * Lista de jobs de backup con el diseño del mantenimiento VEEAM_BACKUP:
+ * filas con franja de estado, encabezado de columnas y (opcional) pills de resumen.
+ */
 @Component({
   selector: 'app-backup-jobs-table',
   templateUrl: './backup-jobs-table.component.html',
@@ -9,8 +13,8 @@ import type { BackupJobStatus, BackupItemStatus, BackupProvider } from '../../..
 export class BackupJobsTableComponent {
   @Input() jobs: BackupJobStatus[] = [];
   @Input() highlightJobIds: string[] = [];
-
-  readonly displayedColumns = ['name', 'jobType', 'lastResult', 'hoursAgo'];
+  /** Pills OK / Advertencia / Fallido arriba de la lista (como las VMs del mantenimiento Veeam). */
+  @Input() showSummary = false;
 
   expandedJobId: string | null = null;
 
@@ -25,13 +29,17 @@ export class BackupJobsTableComponent {
     return 'chip--neutral';
   }
 
-  rowClass(job: BackupJobStatus): string {
-    if (job.isRunning)                return 'j-running';
-    if (job.lastResult === 'Failed')  return 'j-crit';
-    if (job.lastResult === 'Warning') return 'j-warn';
-    if (job.lastResult === null)      return 'j-neutral';
-    return 'j-ok';
+  stateClass(job: BackupJobStatus): string {
+    if (job.isRunning)                return 'st-run';
+    if (job.lastResult === 'Failed')  return 'st-no';
+    if (job.lastResult === 'Warning') return 'st-warn';
+    if (job.lastResult === null)      return 'st-neutral';
+    return 'st-ok';
   }
+
+  get summaryOk(): number   { return this.jobs.filter(j => j.lastResult === 'Success').length; }
+  get summaryWarn(): number { return this.jobs.filter(j => j.lastResult === 'Warning').length; }
+  get summaryCrit(): number { return this.jobs.filter(j => j.lastResult === 'Failed').length; }
 
   hasDetails(job: BackupJobStatus): boolean {
     return (job.items?.length ?? 0) > 0 || !!job.aggregate;

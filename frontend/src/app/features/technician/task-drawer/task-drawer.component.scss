@@ -143,69 +143,7 @@
   margin-bottom: 4px;
 }
 
-// ── Header ────────────────────────────────────────────────
-.d-hdr {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 18px 14px;
-  border-bottom: 1px solid var(--border-lo);
-  background: var(--surface);
-  flex-shrink: 0;
-}
-
-.d-hdr__top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.d-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius);
-  border: 1px solid;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
-}
-
-.d-client {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--tx-hi);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  letter-spacing: -0.01em;
-}
-
-.d-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.d-close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--tx-lo);
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
-  transition: color var(--transition), background var(--transition);
-  &:hover { color: var(--tx-hi); background: var(--elevated); }
-}
-
+// ── Header (estructura en shared/drawer-shell) ─────────────
 .d-tech-field {
   width: 50%;
   // El avatar sm (24px) en un campo de 32px necesita un poco más de altura para centrar bien
@@ -235,30 +173,9 @@
   padding: 6px 10px;
 }
 
-// ── Body ──────────────────────────────────────────────────
-.d-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 14px 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: var(--base);
-}
-
-// ── Footer ────────────────────────────────────────────────
-.d-footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding: 0 18px 20px;
-  flex-shrink: 0;
-  background: var(--base);
-
-  button[color="primary"] mat-progress-spinner {
-    --mdc-circular-progress-active-indicator-color: white;
-  }
+// ── Footer (estructura en shared/drawer-shell) ─────────────
+button[color="primary"] mat-progress-spinner {
+  --mdc-circular-progress-active-indicator-color: white;
 }
 
 .d-footer__ok,

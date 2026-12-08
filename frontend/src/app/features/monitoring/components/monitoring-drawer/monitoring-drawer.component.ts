@@ -18,7 +18,7 @@ const RESOLVES_WHEN: Record<MonitoringSource, string> = {
   NETWORK: 'el equipo vuelva a estar online',
   EXPIRATION: 'InfraDoc registre la renovación',
 };
-const ICON_CLASS: Record<MonitoringSource, string> = {
+const ICON_TOKEN: Record<MonitoringSource, string> = {
   BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'purple',
 };
 
@@ -60,7 +60,10 @@ export class MonitoringDrawerComponent implements OnChanges {
   }
 
   get isActive(): boolean { return this.item.severity === 'CRIT' || this.item.severity === 'WARN'; }
-  get iconClass(): string { return ICON_CLASS[this.item.source]; }
+  get iconStyle(): Record<string, string> {
+    const t = ICON_TOKEN[this.item.source];
+    return { background: `var(--${t}-bg)`, borderColor: `var(--${t}-bd)`, color: `var(--${t})` };
+  }
   get resolvesWhen(): string { return RESOLVES_WHEN[this.item.source]; }
   get sinceLabel(): string { return this.item.since ? `hace ${formatAge(this.item.since)}` : '—'; }
   get ticketLabel(): string | null {

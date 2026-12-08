@@ -1,59 +1,24 @@
 @use '../../styles/sum-pill';
+@use '../../styles/status-rows';
 
-:host { display: block; }
+// ── Filas (diseño del mantenimiento Veeam, ver styles/_status-rows) ─────────
+:host { display: flex; flex-direction: column; gap: 8px; }
 
-// ── Job mat-table ─────────────────────────────────────────────────────────────
-.job-mat-table {
-  width: 100%;
-  background: transparent;
+.sr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-  th.mat-header-cell {
-    font-size: 9px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--tx-lo);
-    font-family: var(--font-mono);
-    border-bottom: 1px solid var(--border-lo);
-    padding: 0 10px 6px;
-  }
-
-  td.mat-cell {
-    padding: 7px 10px;
-    border-bottom: 1px solid var(--border-lo);
-    vertical-align: middle;
-  }
-
-  tr.mat-row {
-    background: var(--card);
-    transition: border-color 0.1s;
-
-    &:hover td.mat-cell { background: var(--card-hover, var(--surface)); }
-
-    &.j-ok      td.mat-cell:first-child { border-left: 3px solid var(--ok); }
-    &.j-warn    td.mat-cell:first-child { border-left: 3px solid var(--warn); }
-    &.j-crit    td.mat-cell:first-child { border-left: 3px solid var(--crit); }
-    &.j-running td.mat-cell:first-child { border-left: 3px solid var(--accent); }
-    &.j-neutral td.mat-cell:first-child { border-left: 3px solid var(--neutral); }
-    &.j-replica td.mat-cell:first-child { border-left: 3px solid var(--accent); }
-
-    &.j-highlight td.mat-cell { background: var(--accent-bg); }
-
-    &.j-expandable { cursor: pointer; }
-    &.j-expanded td.mat-cell { vertical-align: top; }
-  }
-
-  .col-right {
-    text-align: right;
-  }
+.sr-row {
+  &.st-neutral .sr-stripe { background: var(--neutral); }
+  &.j-highlight { box-shadow: inset 0 0 0 1px var(--accent-bd); background: var(--accent-bg); }
+  &.j-expandable { cursor: pointer; &:hover { border-color: var(--border-md); } }
 }
 
-.job-name {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tx-hi);
-  font-family: var(--font-mono);
-}
+.sr-expand { padding: 0 10px 8px; cursor: default; }
+
+// Columnas compartidas por encabezado y filas
+.col-name   { flex: 1; min-width: 0; }
+.col-type   { width: 84px; flex-shrink: 0; text-align: center; }
+.col-result { width: 70px; flex-shrink: 0; text-align: center; }
+.col-hours  { width: 44px; flex-shrink: 0; text-align: right; }
 
 .provider-chip {
   font-size: 9px;
@@ -70,22 +35,10 @@
   &--acronis   { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); }
 }
 
-.job-msg {
-  font-size: 9px;
-  font-family: var(--font-mono);
-  color: var(--tx-md);
-  margin-top: 3px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 .job-msg-full {
   font-size: 10px;
   font-family: var(--font-mono);
   color: var(--tx-hi);
-  margin-top: 6px;
   padding: 6px 8px;
   background: var(--surface);
   border: 1px solid var(--border-lo);

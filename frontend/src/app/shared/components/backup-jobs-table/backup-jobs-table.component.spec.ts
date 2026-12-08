@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CommonModule } from '@angular/common';
-import { MatTableModule } from '@angular/material/table';
 import { BackupJobsTableComponent } from './backup-jobs-table.component';
 import type { BackupJobStatus, BackupJobResult } from '../../../core/models/backup.models';
 
@@ -12,7 +11,7 @@ describe('BackupJobsTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [BackupJobsTableComponent],
-      imports: [NoopAnimationsModule, CommonModule, MatTableModule],
+      imports: [NoopAnimationsModule, CommonModule],
     }).compileComponents();
     fixture = TestBed.createComponent(BackupJobsTableComponent);
     comp = fixture.componentInstance;
@@ -25,12 +24,13 @@ describe('BackupJobsTableComponent', () => {
     provider, jobId: provider, jobName: `job-${provider}`, jobType: 'Backup', isRunning: false,
     lastResult: 'Success', lastMessage: null, lastRunAt: null, hoursAgo: 1, isStale: false, ...over,
   });
-  const render = (jobs: BackupJobStatus[], highlightJobIds?: string[]) => {
+  const render = (jobs: BackupJobStatus[], highlightJobIds?: string[], showSummary = false) => {
     comp.jobs = jobs;
+    comp.showSummary = showSummary;
     if (highlightJobIds) comp.highlightJobIds = highlightJobIds;
     fixture.detectChanges();
   };
-  const rows = () => fixture.nativeElement.querySelectorAll('tr.mat-mdc-row, tr.mat-row') as NodeListOf<HTMLElement>;
+  const rows = () => fixture.nativeElement.querySelectorAll('.sr-row') as NodeListOf<HTMLElement>;
   const q = (sel: string) => fixture.nativeElement.querySelectorAll(sel) as NodeListOf<HTMLElement>;
 
   describe('columna Tipo (proveedor)', () => {
@@ -164,6 +164,44 @@ describe('BackupJobsTableComponent', () => {
     it('sin highlightJobIds ninguna fila se resalta', () => {
       render([mkJob('VEEAM', { jobId: 'a' })]);
       expect(q('.j-highlight').length).toBe(0);
+    });
+  });
+
+  describe('diseño de filas (mismo que el mantenimiento Veeam)', () => {
+    it('cada job es una fila con franja de estado según el resultado', () => {
+      render([
+        mkJob('VEEAM', { jobId: 'a', lastResult: 'Success' }),
+        mkJob('VEEAM', { jobId: 'b', lastResult: 'Warning' }),
+        mkJob('VEEAM', { jobId: 'c', lastResult: 'Failed' }),
+        mkJob('VEEAM', { jobId: 'd', isRunning: true }),
+        mkJob('VEEAM', { jobId: 'e', lastResult: null }),
+      ]);
+      const states = Array.from(rows()).map(r => Array.from(r.classList).find(c => c.startsWith('st-')));
+      expect(states).toEqual(['st-ok', 'st-warn', 'st-no', 'st-run', 'st-neutral']);
+      expect(q('.sr-row .sr-stripe').length).toBe(5);
+      expect(q('table').length).toBe(0);
+    });
+
+    it('muestra encabezado de columnas', () => {
+      render([mkJob('VEEAM')]);
+      expect(q('.sr-col-hdr').length).toBe(1);
+    });
+
+    it('sin showSummary no muestra pills de resumen', () => {
+      render([mkJob('VEEAM')]);
+      expect(q('.sr-pill').length).toBe(0);
+    });
+
+    it('con showSummary muestra las 3 pills con conteo, coloreadas solo si hay jobs', () => {
+      render([
+        mkJob('VEEAM', { jobId: 'a', lastResult: 'Success' }),
+        mkJob('VEEAM', { jobId: 'b', lastResult: 'Success' }),
+        mkJob('VEEAM', { jobId: 'c', lastResult: 'Failed' }),
+      ], undefined, true);
+      const pills = Array.from(q('.sr-pill'));
+      expect(pills.map(p => p.textContent?.trim())).toEqual(['2 OK', '0 Advertencia', '1 Fallido']);
+      expect(pills.map(p => p.classList.contains('p-ok') || p.classList.contains('p-warn') || p.classList.contains('p-crit')))
+        .toEqual([true, false, true]);
     });
   });
 });

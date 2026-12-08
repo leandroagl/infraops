@@ -7,7 +7,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { BackupJobsTableComponent } from '../../../../shared/components/backup-jobs-table/backup-jobs-table.component';
-import { BackupJobsSummaryComponent } from '../../../../shared/components/backup-jobs-summary/backup-jobs-summary.component';
+import { DrawerShellComponent } from '../../../../shared/components/drawer-shell/drawer-shell.component';
 import { MonitoringDrawerComponent } from './monitoring-drawer.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
@@ -43,7 +43,7 @@ describe('MonitoringDrawerComponent', () => {
     service = jasmine.createSpyObj('MonitoringService', ['createTicket']);
     snack = jasmine.createSpyObj('MatSnackBar', ['open']);
     await TestBed.configureTestingModule({
-      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent, BackupJobsSummaryComponent],
+      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent, DrawerShellComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatSnackBarModule],
       providers: [
         { provide: MonitoringService, useValue: service },
@@ -79,21 +79,41 @@ describe('MonitoringDrawerComponent', () => {
     expect(el().querySelector('[data-testid="state-section"]')?.textContent).toContain('Backup fallido');
   });
 
-  it('BACKUP muestra el resumen de jobs como en Backups', () => {
+  it('usa el mismo esqueleto de drawer que Mis Tareas', () => {
+    render(makeItem());
+    expect(fixture.debugElement.query(By.directive(DrawerShellComponent))).toBeTruthy();
+  });
+
+  it('BACKUP muestra los jobs con el diseño del mantenimiento Veeam (pills de resumen arriba)', () => {
     const job = { provider: 'VEEAM', jobId: 'j1', jobName: 'FS', jobType: 'Backup', isRunning: false,
       lastResult: 'Failed', lastMessage: null, lastRunAt: null, hoursAgo: 1, isStale: false } as const;
     render(makeItem({ detail: { kind: 'BACKUP', jobs: [job], affectedJobIds: ['j1'], lastReadAt: '2026-12-08T07:00:00Z' } }));
-    const summary = fixture.debugElement.query(By.directive(BackupJobsSummaryComponent));
-    expect(summary).toBeTruthy();
-    expect(el().querySelector('.d-sum-pill')?.textContent?.trim()).toBe('1 Failed');
+    const table = fixture.debugElement.query(By.directive(BackupJobsTableComponent));
+    expect((table.componentInstance as BackupJobsTableComponent).showSummary).toBeTrue();
+    expect(el().querySelectorAll('.sr-row.st-no').length).toBe(1);
   });
 
-  it('NETWORK no muestra resumen de jobs', () => {
+  it('BACKUP sin jobs muestra el detalle en vez de la lista', () => {
+    render(makeItem());
+    expect(fixture.debugElement.query(By.directive(BackupJobsTableComponent))).toBeNull();
+    expect(el().querySelector('.msg')?.textContent).toContain('FS');
+  });
+
+  it('NETWORK no muestra jobs', () => {
     render(makeItem({
       source: 'NETWORK', provider: 'UniFi',
       detail: { kind: 'NETWORK', siteId: 's', siteName: 'S', deviceName: 'd', deviceModel: 'm', alertType: 'wan_down', message: '' },
     }));
-    expect(fixture.debugElement.query(By.directive(BackupJobsSummaryComponent))).toBeNull();
+    expect(fixture.debugElement.query(By.directive(BackupJobsTableComponent))).toBeNull();
+  });
+
+  it('las acciones van en el footer, como en Mis Tareas', () => {
+    render(makeItem());
+    const footer = el().querySelector('.d-footer') as HTMLElement;
+    expect(footer.querySelector('[data-testid="open-ticket"]')).not.toBeNull();
+    expect(footer.querySelector('[data-testid="footer-close"]')?.textContent?.trim()).toBe('Cerrar');
+    render(makeItem({ odooTicketId: 18342 }));
+    expect(el().querySelector('.d-footer a[data-testid="odoo-link"]')).not.toBeNull();
   });
 
   it('activo sin ticket muestra botón "Abrir ticket"', () => {
@@ -211,7 +231,9 @@ describe('MonitoringDrawerComponent', () => {
   });
 
   it('BACKUP muestra la tabla de jobs con los afectados resaltados', () => {
-    render(makeItem());
+    const job = { provider: 'VEEAM', jobId: 'j1', jobName: 'FS', jobType: 'Backup', isRunning: false,
+      lastResult: 'Failed', lastMessage: null, lastRunAt: null, hoursAgo: 1, isStale: false } as const;
+    render(makeItem({ detail: { kind: 'BACKUP', jobs: [job], affectedJobIds: ['j1'], lastReadAt: '2026-12-08T07:00:00Z' } }));
     const table = fixture.debugElement.query(By.directive(BackupJobsTableComponent));
     expect(table).toBeTruthy();
     expect((table.componentInstance as BackupJobsTableComponent).highlightJobIds).toEqual(['j1']);

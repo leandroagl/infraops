@@ -3,6 +3,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -70,7 +71,7 @@ describe('MonitoringComponent', () => {
       declarations: [MonitoringComponent, MonitoringItemRowComponent, MonitoringDrawerComponent],
       imports: [
         NoopAnimationsModule, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule,
-        MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule,
+        MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule, MatChipsModule,
       ],
       providers: [
         { provide: MonitoringService, useValue: service },
@@ -250,7 +251,7 @@ describe('MonitoringComponent', () => {
       component.onItemSelected(backup);
       fixture.detectChanges();
       expect(el().querySelector('app-monitoring-drawer')).toBeTruthy();
-      expect(el().querySelector('.page.drawer-open')).toBeTruthy();
+      expect(el().querySelector('.drawer.open app-monitoring-drawer')).toBeTruthy();
       component.closeDrawer();
       fixture.detectChanges();
       expect(el().querySelector('app-monitoring-drawer')).toBeNull();
@@ -294,14 +295,15 @@ describe('MonitoringComponent', () => {
     });
   });
 
-  it('filtro de fuentes es un toggle múltiple estilo schedules y quita la fuente al click', async () => {
+  it('filtro de fuentes son chips coloreados por fuente y el click quita la fuente', async () => {
     await setup();
     fixture.detectChanges();
-    const group = el().querySelector('[data-testid="sources"]') as HTMLElement;
-    expect(group.tagName.toLowerCase()).toBe('mat-button-toggle-group');
-    expect(group.classList).toContain('grp-filter');
-    const toggles = group.querySelectorAll('mat-button-toggle button');
-    (toggles[2] as HTMLElement).click();
+    const list = el().querySelector('[data-testid="sources"]') as HTMLElement;
+    expect(list.tagName.toLowerCase()).toBe('mat-chip-listbox');
+    const chips = Array.from(list.querySelectorAll('mat-chip-option')) as HTMLElement[];
+    expect(chips.map(c => Array.from(c.classList).find(k => k.startsWith('src-chip--'))))
+      .toEqual(['src-chip--bkp', 'src-chip--net', 'src-chip--exp']);
+    (chips[2].querySelector('.mdc-evolution-chip__action--primary') as HTMLElement).click();
     fixture.detectChanges();
     expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK']);
   });

@@ -29,6 +29,8 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   readonly sources = ALL_SOURCES;
   readonly sourceLabel = SOURCE_LABEL;
   readonly sourceClass = sourceClass;
+  /** Sufijo de color de cada fuente: mismos colores que los chips .src (bkp / net / exp). */
+  readonly sourceChipKey: Record<MonitoringSource, string> = { BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'exp' };
   readonly modes: { key: MonitoringMode; label: string }[] = [
     { key: 'active', label: 'Activos' },
     { key: 'upcoming', label: 'Próximos' },
