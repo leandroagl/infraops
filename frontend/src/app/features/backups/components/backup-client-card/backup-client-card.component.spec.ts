@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BackupClientCardComponent } from './backup-client-card.component';
-import type { BackupJobStatus, ClientBackup } from '../../models/backup.models';
+import type { BackupJobStatus, ClientBackup } from '../../../../core/models/backup.models';
 
 const job = (overrides: Partial<BackupJobStatus> = {}): BackupJobStatus => ({
   provider: 'VEEAM',

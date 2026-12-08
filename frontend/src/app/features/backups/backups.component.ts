@@ -3,7 +3,7 @@ import { Subscription } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { BackupsService } from './services/backups.service';
-import type { ClientBackup, ClientBackupStatus } from './models/backup.models';
+import type { ClientBackup, ClientBackupStatus } from '../../core/models/backup.models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({

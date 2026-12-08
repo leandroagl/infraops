@@ -16,7 +16,7 @@ import type {
   CreateJetbackupConfigsRequest,
   UpdateJetbackupConfigRequest,
   TestConnectionResult,
-} from '../models/backup.models';
+} from '../../../core/models/backup.models';
 
 @Injectable({ providedIn: 'root' })
 export class BackupsService {

@@ -1,4 +1,4 @@
-import type { BackupJobStatus } from '../../features/backups/models/backup.models';
+import type { BackupJobStatus } from './backup.models';
 import type { ExpirationType } from './notification.models';
 
 export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION';

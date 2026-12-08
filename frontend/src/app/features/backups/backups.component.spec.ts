@@ -8,7 +8,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterTestingModule } from '@angular/router/testing';
 import { AuthService } from '../../core/services/auth.service';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import type { ClientBackup } from './models/backup.models';
+import type { ClientBackup } from '../../core/models/backup.models';
 
 const makeClient = (clientId: string, status: ClientBackup['status']): ClientBackup => ({
   clientId, clientName: clientId, status, totalJobs: 0,

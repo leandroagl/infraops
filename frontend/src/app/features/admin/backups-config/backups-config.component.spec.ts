@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BackupsConfigComponent } from './backups-config.component';
 import { BackupsService } from '../../../features/backups/services/backups.service';
 import { SharedModule } from '../../../shared/shared.module';
-import type { BackupConfig } from '../../../features/backups/models/backup.models';
+import type { BackupConfig } from '../../../core/models/backup.models';
 
 const veeamRow: BackupConfig = {
   provider: 'VEEAM', id: 'v1', clientId: 'c1', clientName: 'ACME',
