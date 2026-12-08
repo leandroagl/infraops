@@ -44,7 +44,7 @@ describe('MonitoringService', () => {
     unifiAutoConfig = { get: jest.fn().mockResolvedValue({ helpdeskTeamId: null, tagIds: [] }) };
     alerts.createManualTicket = jest.fn().mockResolvedValue({ odooTicketId: 777 });
     expirations.createTicketForItem = jest.fn().mockResolvedValue(888);
-    clientRepo = { find: jest.fn().mockResolvedValue([]) };
+    clientRepo = { find: jest.fn().mockResolvedValue([{ id: 'c1', infradocId: 7, isActive: true }]) };
     service = new MonitoringService(
       backups as never, alerts as never, sites as never, expirations as never,
       integrationConfig as never, tickets as never, clientRepo as never,
@@ -106,6 +106,41 @@ describe('MonitoringService', () => {
     expect(thresholds.asset_warranty).toBe(15);
     expect(thresholds.software).toBe(15);
     expect(map.get(7)).toBe('c1');
+  });
+
+  describe('clientes archivados o no vinculados', () => {
+    const withClient = (id: string, source: MonitoringItemDto['source'], clientId: string | null) =>
+      ({ ...item(id, source), clientId });
+
+    it('getSource(BACKUP) descarta ítems de clientes inactivos', async () => {
+      jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue([
+        withClient('BACKUP:c1:ok', 'BACKUP', 'c1'), withClient('BACKUP:c2:ok', 'BACKUP', 'c2'),
+      ]);
+      const res = await service.getSource('BACKUP');
+      expect(res.items.map((i) => i.id)).toEqual(['BACKUP:c1:ok']);
+    });
+
+    it('getSource(NETWORK) descarta ítems de clientes inactivos', async () => {
+      jest.spyOn(networkBuilder, 'buildNetworkItems').mockReturnValue([
+        withClient('NETWORK:a1', 'NETWORK', 'c1'), withClient('NETWORK:a2', 'NETWORK', 'c2'),
+      ]);
+      const res = await service.getSource('NETWORK');
+      expect(res.items.map((i) => i.id)).toEqual(['NETWORK:a1']);
+    });
+
+    it('getSource(EXPIRATION) descarta ítems sin cliente vinculado o inactivo', async () => {
+      jest.spyOn(expirationBuilder, 'buildExpirationItems').mockReturnValue([
+        withClient('EXPIRATION:domain:1:2027-01-01', 'EXPIRATION', 'c1'),
+        withClient('EXPIRATION:domain:2:2027-01-01', 'EXPIRATION', null),
+      ]);
+      const res = await service.getSource('EXPIRATION');
+      expect(res.items.map((i) => i.id)).toEqual(['EXPIRATION:domain:1:2027-01-01']);
+    });
+
+    it('solo consulta clientes activos', async () => {
+      await service.getSource('EXPIRATION');
+      for (const [arg] of clientRepo.find.mock.calls) expect(arg.where.isActive).toBe(true);
+    });
   });
 
   it('NETWORK builds items from alerts and enabled sites', async () => {

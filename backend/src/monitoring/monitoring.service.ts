@@ -57,12 +57,20 @@ export class MonitoringService {
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
   async getSource(source: MonitoringSource): Promise<MonitoringSourceResultDto> {
     try {
-      const items = await this.readItems(source);
+      const items = await this.onlyActiveClients(await this.readItems(source));
       return { source, ok: true, error: null, readAt: new Date().toISOString(), items };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       return { source, ok: false, error, readAt: new Date().toISOString(), items: [] };
     }
+  }
+
+  /** Clientes archivados (ej. leads que dejaron de ser clientes) o sin vínculo en InfraOps quedan fuera de Monitoreo. */
+  private async onlyActiveClients(items: MonitoringItemDto[]): Promise<MonitoringItemDto[]> {
+    if (!items.length) return items;
+    const active = await this.clientRepo.find({ where: { isActive: true }, select: { id: true } });
+    const ids = new Set(active.map((c) => c.id));
+    return items.filter((i) => i.clientId !== null && ids.has(i.clientId));
   }
 
   async getItem(itemId: string): Promise<MonitoringItemDto> {
@@ -180,7 +188,7 @@ export class MonitoringService {
         const [items, odoo, clients] = await Promise.all([
           this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS),
           this.integrationConfig.getOdoo(),
-          this.clientRepo.find({ where: { infradocId: Not(IsNull()) } }),
+          this.clientRepo.find({ where: { infradocId: Not(IsNull()), isActive: true } }),
         ]);
         const thresholds = Object.fromEntries(
           EXPIRATION_TYPES.map((t) => [t, odoo.expirationsTypeConfigs?.[t]?.daysAhead ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS]),
