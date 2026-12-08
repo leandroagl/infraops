@@ -266,7 +266,7 @@ export class BackupsService {
     );
   }
 
-  private disconnectedDto(clientId: string, clientName: string): ClientBackupStatusDto {
+  private disconnectedDto(clientId: string, clientName: string, monitored = true): ClientBackupStatusDto {
     return {
       clientId,
       clientName,
@@ -278,6 +278,7 @@ export class BackupsService {
       hasRunningJob: false,
       lastReadAt: new Date().toISOString(),
       jobs: [],
+      ...(monitored ? {} : { monitored: false }),
     };
   }
 
@@ -285,7 +286,7 @@ export class BackupsService {
     const sources = await this.loadAllSources();
     return Promise.all(
       sources.map(async s => {
-        if (!this.hasEnabledSource(s)) return this.disconnectedDto(s.clientId, s.clientName);
+        if (!this.hasEnabledSource(s)) return this.disconnectedDto(s.clientId, s.clientName, false);
         try {
           return await this.statusFor(s);
         } catch {

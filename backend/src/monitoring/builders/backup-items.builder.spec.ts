@@ -123,6 +123,22 @@ describe('buildBackupItems', () => {
     expect((items[0].detail as BackupItemDetail).jobs).toEqual([]);
   });
 
+  it('client with monitored=false (no enabled source) yields no item', () => {
+    const c = client([], 'disconnected');
+    c.monitored = false;
+    expect(buildBackupItems([c])).toEqual([]);
+  });
+
+  it('detail.jobs holds all client jobs while affectedJobIds only the group', () => {
+    const items = buildBackupItems([
+      client([job({ jobId: 'j1', lastResult: 'Failed' }), job({ jobId: 'j2' })]),
+    ]);
+    expect(items).toHaveLength(1);
+    const d = items[0].detail as BackupItemDetail;
+    expect(d.jobs.map((j) => j.jobId)).toEqual(['j1', 'j2']);
+    expect(d.affectedJobIds).toEqual(['j1']);
+  });
+
   it('client without active signals yields one OK item', () => {
     const items = buildBackupItems([client([job()])]);
     expect(items).toHaveLength(1);

@@ -5,9 +5,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user-role.enum';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { PatchMonitoringSettingsDto } from './dto/patch-monitoring-settings.dto';
+import { MONITORING_SOURCES } from './monitoring-signals.registry';
 import type { MonitoringSource } from './dto/monitoring-item.dto';
-
-const SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 
 @Controller('monitoring/settings')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -28,7 +27,7 @@ export class MonitoringSettingsController {
   // Fase 1: solo BACKUP; las otras fuentes se configuran en Admin.
   private parseSource(source: string): MonitoringSource {
     const normalized = source.toUpperCase() as MonitoringSource;
-    if (!SOURCES.includes(normalized)) {
+    if (!MONITORING_SOURCES.includes(normalized)) {
       throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
     }
     if (normalized !== 'BACKUP') {

@@ -57,15 +57,26 @@ describe('MonitoringService', () => {
     const built = [item('BACKUP:c1:ok', 'BACKUP')];
     jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue(built);
     const res = await service.getSource('BACKUP');
-    expect(tickets.attachOpenTickets).toHaveBeenCalledWith(built, true);
+    expect(tickets.attachOpenTickets).toHaveBeenCalledWith(built, true, new Set());
     expect(res).toMatchObject({ source: 'BACKUP', ok: true, error: null, items: built });
   });
 
-  it('BACKUP read failure returns ok:false and calls attachOpenTickets([], false)', async () => {
+  it('getSource(BACKUP) passes the unreadable (no_data/disconnected, monitored) clientIds', async () => {
+    const st = (clientId: string, status: string, monitored?: boolean) =>
+      ({ clientId, clientName: clientId, status, jobs: [], monitored }) as never;
+    backups.getAllClientStatuses.mockResolvedValue([
+      st('c1', 'ok'), st('c2', 'disconnected'), st('c3', 'no_data'), st('c4', 'disconnected', false),
+    ]);
+    jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue([]);
+    await service.getSource('BACKUP');
+    expect(tickets.attachOpenTickets).toHaveBeenCalledWith([], true, new Set(['c2', 'c3']));
+  });
+
+  it('BACKUP read failure returns ok:false without touching tickets', async () => {
     backups.getAllClientStatuses.mockRejectedValue(new Error('veeam caído'));
     const res = await service.getSource('BACKUP');
     expect(res).toMatchObject({ source: 'BACKUP', ok: false, error: 'veeam caído', items: [] });
-    expect(tickets.attachOpenTickets).toHaveBeenCalledWith([], false);
+    expect(tickets.attachOpenTickets).not.toHaveBeenCalled();
   });
 
   it('NETWORK failure does not propagate', async () => {
@@ -186,6 +197,18 @@ describe('MonitoringService', () => {
         'c1', 12, [4, 5], '[Backup] Acme: Jobs fallidos', 'Job A — Failed — sin espacio',
       );
       expect(tickets.save).toHaveBeenCalledWith('BACKUP:c1:veeam.failed', 'c1', 555);
+    });
+
+    it('BACKUP no_data item gets a meaningful description', async () => {
+      mockItem(backupItem({
+        signalKey: 'backup.no_data',
+        detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: 'x' },
+      }));
+      await service.createTicket('BACKUP:c1:backup.no_data');
+      expect(odoo.createDeviationTicket).toHaveBeenCalledWith(
+        'c1', 3, [], expect.any(String),
+        'No se pudo leer el estado de backups del cliente (sin conexión con el servidor de backup)',
+      );
     });
 
     it('BACKUP falls back to Support team without tags when no route', async () => {

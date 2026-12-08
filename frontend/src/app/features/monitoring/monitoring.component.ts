@@ -49,6 +49,8 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   kpis: MonitoringKpis = computeKpis([], ALL_SOURCES);
   modeCounts: Record<MonitoringMode, number> = { active: 0, upcoming: 0, all: 0 };
   sourceTotals: Record<MonitoringSource, number> = { BACKUP: 0, NETWORK: 0, EXPIRATION: 0 };
+  /** Otras señales del mismo cliente que el ítem seleccionado (ver updateRelated). */
+  relatedItems: MonitoringItem[] = [];
   horizonCount = 0;
   clientCount = 0;
 
@@ -72,7 +74,10 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   toggleConfig(): void {
     this.configOpen = !this.configOpen;
-    if (this.configOpen) this.selectedId = null;
+    if (this.configOpen) {
+      this.selectedId = null;
+      this.updateRelated();
+    }
   }
 
   get isLoading(): boolean {
@@ -114,15 +119,22 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   /** Cada fuente se pide y se pinta por separado: una lenta o caída no frena a las demás. */
   refresh(): void {
-    for (const source of ALL_SOURCES) {
-      this.loading = { ...this.loading, [source]: true };
-      // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
-      this.subscriptions.get(source)?.unsubscribe();
-      this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
-        next: result => this.applyResult(source, result),
-        error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
-      }));
-    }
+    for (const source of ALL_SOURCES) this.refreshSource(source);
+  }
+
+  /** El drawer detectó datos viejos (409): se relee solo esa fuente. */
+  onSourceStale(source: MonitoringSource): void {
+    this.refreshSource(source);
+  }
+
+  private refreshSource(source: MonitoringSource): void {
+    this.loading = { ...this.loading, [source]: true };
+    // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
+    this.subscriptions.get(source)?.unsubscribe();
+    this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
+      next: result => this.applyResult(source, result),
+      error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
+    }));
   }
 
   setMode(mode: MonitoringMode): void {
@@ -186,20 +198,13 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   onItemSelected(item: MonitoringItem): void {
     this.selectedId = item.id;
+    this.updateRelated();
   }
 
   get selectedItem(): MonitoringItem | null {
     return this.items.find(i => i.id === this.selectedId) ?? null;
   }
 
-  /** Otras señales del mismo cliente (por id, o por nombre si no hay match en InfraOps). */
-  get relatedItems(): MonitoringItem[] {
-    const sel = this.selectedItem;
-    if (!sel) return [];
-    return this.items
-      .filter(i => i.id !== sel.id && (sel.clientId ? i.clientId === sel.clientId : i.clientId === null && i.clientName === sel.clientName))
-      .sort(compareItems);
-  }
 
   onTicketCreated(event: { itemId: string; odooTicketId: number }): void {
     const idx = this.items.findIndex(i => i.id === event.itemId);
@@ -211,6 +216,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   closeDrawer(): void {
     this.selectedId = null;
+    this.updateRelated();
   }
 
   trackGroup(_: number, group: ClientGroup): string { return group.key; }
@@ -252,5 +258,14 @@ export class MonitoringComponent implements OnInit, OnDestroy {
       }).length;
     }
     this.horizonCount = this.items.filter(i => i.source === 'EXPIRATION' && i.severity === 'UPCOMING').length;
+    this.updateRelated();
+  }
+
+  /** Por id de cliente, o por nombre si no hay match en InfraOps. */
+  private updateRelated(): void {
+    const sel = this.selectedItem;
+    this.relatedItems = !sel ? [] : this.items
+      .filter(i => i.id !== sel.id && (sel.clientId ? i.clientId === sel.clientId : i.clientId === null && i.clientName === sel.clientName))
+      .sort(compareItems);
   }
 }

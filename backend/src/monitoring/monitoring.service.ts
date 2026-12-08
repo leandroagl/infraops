@@ -14,6 +14,9 @@ import { Client } from '../clients/client.entity';
 import type { ExpirationType } from '../notifications/dto/expiration-item.dto';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
+import {
+  EXPIRATION_DEFAULT_THRESHOLD_DAYS, EXPIRATION_HORIZON_DAYS, MONITORING_SOURCES,
+} from './monitoring-signals.registry';
 import { buildBackupItems } from './builders/backup-items.builder';
 import { buildNetworkItems } from './builders/network-items.builder';
 import { buildExpirationItems } from './builders/expiration-items.builder';
@@ -27,14 +30,11 @@ import type {
 } from './dto/monitoring-item.dto';
 
 const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software'];
-const DEFAULT_THRESHOLD_DAYS = 15;
-const EXPIRATION_HORIZON_DAYS = 90;
 const SOURCE_LABELS: Record<MonitoringSource, string> = {
   BACKUP: 'Backups',
   NETWORK: 'Red',
   EXPIRATION: 'Vencimientos',
 };
-const SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 
 @Injectable()
 export class MonitoringService {
@@ -60,7 +60,6 @@ export class MonitoringService {
       const items = await this.readItems(source);
       return { source, ok: true, error: null, readAt: new Date().toISOString(), items };
     } catch (err) {
-      if (source === 'BACKUP') await this.tickets.attachOpenTickets([], false);
       const error = err instanceof Error ? err.message : String(err);
       return { source, ok: false, error, readAt: new Date().toISOString(), items: [] };
     }
@@ -68,7 +67,7 @@ export class MonitoringService {
 
   async getItem(itemId: string): Promise<MonitoringItemDto> {
     const prefix = itemId.split(':')[0] as MonitoringSource;
-    if (!SOURCES.includes(prefix)) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
+    if (!MONITORING_SOURCES.includes(prefix)) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
 
     const result = await this.getSource(prefix);
     if (!result.ok) {
@@ -114,10 +113,12 @@ export class MonitoringService {
     const teamId = route.helpdeskTeamId ?? (await this.supportTeamId('BACKUP'));
 
     const detail = item.detail as BackupItemDetail;
-    const description = detail.jobs
-      .filter((j) => detail.affectedJobIds.includes(j.jobId))
-      .map((j) => `${j.jobName} — ${j.lastResult ?? 'sin resultado'} — ${j.lastMessage ?? ''}`)
-      .join('\n');
+    const description = item.signalKey === 'backup.no_data'
+      ? 'No se pudo leer el estado de backups del cliente (sin conexión con el servidor de backup)'
+      : detail.jobs
+        .filter((j) => detail.affectedJobIds.includes(j.jobId))
+        .map((j) => `${j.jobName} — ${j.lastResult ?? 'sin resultado'} — ${j.lastMessage ?? ''}`)
+        .join('\n');
 
     const odooTicketId = await this.odoo.createDeviationTicket(
       clientId, teamId, route.tagIds, `[Backup] ${item.clientName}: ${item.title}`, description,
@@ -161,7 +162,12 @@ export class MonitoringService {
     switch (source) {
       case 'BACKUP': {
         const statuses = await this.backups.getAllClientStatuses();
-        return this.tickets.attachOpenTickets(buildBackupItems(statuses), true);
+        const unreadable = new Set(
+          statuses
+            .filter((st) => st.monitored !== false && (st.status === 'disconnected' || st.status === 'no_data'))
+            .map((st) => st.clientId),
+        );
+        return this.tickets.attachOpenTickets(buildBackupItems(statuses), true, unreadable);
       }
       case 'NETWORK': {
         const [alerts, sites] = await Promise.all([
@@ -177,7 +183,7 @@ export class MonitoringService {
           this.clientRepo.find({ where: { infradocId: Not(IsNull()) } }),
         ]);
         const thresholds = Object.fromEntries(
-          EXPIRATION_TYPES.map((t) => [t, odoo.expirationsTypeConfigs?.[t]?.daysAhead ?? DEFAULT_THRESHOLD_DAYS]),
+          EXPIRATION_TYPES.map((t) => [t, odoo.expirationsTypeConfigs?.[t]?.daysAhead ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS]),
         ) as Record<ExpirationType, number>;
         const clientIdByInfradocId = new Map<number, string>();
         for (const c of clients) if (c.infradocId != null) clientIdByInfradocId.set(c.infradocId, c.id);

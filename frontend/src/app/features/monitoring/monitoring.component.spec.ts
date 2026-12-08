@@ -263,6 +263,26 @@ describe('MonitoringComponent', () => {
       expect(component.relatedItems.map(i => i.id)).toEqual([expirationActive.id]);
     });
 
+    it('relatedItems se recalcula al cambiar la selección y al cerrar el drawer', async () => {
+      await setup();
+      fixture.detectChanges();
+      component.onItemSelected(backup);
+      const first = component.relatedItems;
+      expect(component.relatedItems).toBe(first); // campo estable entre lecturas
+      component.onItemSelected(network);
+      expect(component.relatedItems).toEqual([]);
+      component.closeDrawer();
+      expect(component.relatedItems).toEqual([]);
+    });
+
+    it('sourceStale vuelve a pedir solo esa fuente', async () => {
+      await setup();
+      fixture.detectChanges();
+      service.getSource.calls.reset();
+      component.onSourceStale('BACKUP');
+      expect(service.getSource).toHaveBeenCalledOnceWith('backup');
+    });
+
     it('onTicketCreated actualiza items[idx] sin volver a pedir las fuentes', async () => {
       await setup();
       fixture.detectChanges();

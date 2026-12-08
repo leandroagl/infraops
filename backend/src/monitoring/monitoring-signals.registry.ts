@@ -8,6 +8,9 @@ export interface MonitoringSignal {
 }
 
 export const BACKUP_STALE_HOURS = 30;
+export const MONITORING_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
+export const EXPIRATION_DEFAULT_THRESHOLD_DAYS = 15;
+export const EXPIRATION_HORIZON_DAYS = 90;
 
 export const MONITORING_SIGNALS: MonitoringSignal[] = [
   { key: 'backup.failed', source: 'BACKUP', label: 'Un job de backup falló', defaultSeverity: 'CRIT' },

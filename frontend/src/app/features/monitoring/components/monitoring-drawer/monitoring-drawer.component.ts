@@ -33,6 +33,8 @@ export class MonitoringDrawerComponent implements OnChanges {
   @Input() related: MonitoringItem[] = [];
   @Output() ticketCreated = new EventEmitter<{ itemId: string; odooTicketId: number }>();
   @Output() relatedSelected = new EventEmitter<MonitoringItem>();
+  /** El ticket ya existía (409): el padre debe releer la fuente para reflejarlo. */
+  @Output() sourceStale = new EventEmitter<MonitoringSource>();
   @Output() drawerClosed = new EventEmitter<void>();
 
   creating = false;
@@ -76,6 +78,7 @@ export class MonitoringDrawerComponent implements OnChanges {
     if (this.creating) return;
     this.creating = true;
     const itemId = this.item.id;
+    const source = this.item.source;
     this.monitoring.createTicket(itemId).subscribe({
       next: ({ odooTicketId }) => {
         this.creating = false;
@@ -85,6 +88,7 @@ export class MonitoringDrawerComponent implements OnChanges {
         this.creating = false;
         const message = (err.error as { message?: string } | null)?.message ?? 'No se pudo abrir el ticket';
         this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+        if (err.status === 409) this.sourceStale.emit(source);
       },
     });
   }

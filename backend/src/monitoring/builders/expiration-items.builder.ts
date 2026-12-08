@@ -1,6 +1,8 @@
 import type { ExpirationItemDto, ExpirationType } from '../../notifications/dto/expiration-item.dto';
 import type { MonitoringItemDto, MonitoringSeverity } from '../dto/monitoring-item.dto';
-import { getMonitoringSignal } from '../monitoring-signals.registry';
+import {
+  EXPIRATION_DEFAULT_THRESHOLD_DAYS, EXPIRATION_HORIZON_DAYS, getMonitoringSignal,
+} from '../monitoring-signals.registry';
 
 const TYPE_LABEL: Record<ExpirationType, string> = {
   asset_warranty: 'Garantía',
@@ -9,8 +11,6 @@ const TYPE_LABEL: Record<ExpirationType, string> = {
   software: 'Licencia',
 };
 
-const DEFAULT_THRESHOLD_DAYS = 15;
-const MAX_HORIZON_DAYS = 90;
 
 function dueTitle(daysUntil: number): string {
   if (daysUntil === 0) return 'Vence hoy';
@@ -26,9 +26,9 @@ export function buildExpirationItems(
   const result: MonitoringItemDto[] = [];
 
   for (const item of items) {
-    if (item.daysUntil > MAX_HORIZON_DAYS) continue;
+    if (item.daysUntil > EXPIRATION_HORIZON_DAYS) continue;
 
-    const threshold = thresholdsByType[item.type] ?? DEFAULT_THRESHOLD_DAYS;
+    const threshold = thresholdsByType[item.type] ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS;
     const label = TYPE_LABEL[item.type];
     const expired = item.daysUntil < 0;
     const signal = getMonitoringSignal(expired ? 'expiration.expired' : `expiration.${item.type}`);

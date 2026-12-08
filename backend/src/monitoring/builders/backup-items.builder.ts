@@ -53,6 +53,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringI
   const items: MonitoringItemDto[] = [];
 
   for (const st of statuses) {
+    if (st.monitored === false) continue; // sin fuente habilitada: fuera de alcance de Monitoreo
     const base = { source: 'BACKUP' as const, clientId: st.clientId, clientName: st.clientName };
 
     if (st.status === 'disconnected' || st.status === 'no_data') {
@@ -111,7 +112,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringI
         odooTicketId: null,
         detail: {
           kind: 'BACKUP',
-          jobs,
+          jobs: st.jobs,
           affectedJobIds: jobs.map((j) => j.jobId),
           lastReadAt: st.lastReadAt,
         },

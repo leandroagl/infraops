@@ -50,6 +50,7 @@ export interface ClientBackup {
   lastReadAt: string;
   jobs: BackupJobStatus[];
   isSnapshot?: boolean;
+  monitored?: boolean;
 }
 
 export interface VeeamClientConfig {

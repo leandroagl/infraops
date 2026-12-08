@@ -73,6 +73,21 @@ describe('MonitoringTicketsService', () => {
     expect(result).toEqual([]);
   });
 
+  it('no resuelve filas abiertas de clientes con lectura caída aunque su ítem ya no esté', async () => {
+    rows = [
+      makeRow('BACKUP:c1:backup.failed', 1), // c1 ilegible
+      makeRow('BACKUP:c2:backup.failed', 2), // c2 leído y ya sin ítem
+    ];
+    rows[1].clientId = 'c2';
+
+    await service.attachOpenTickets([], true, new Set(['c1']));
+
+    expect(repo.update).toHaveBeenCalledTimes(1);
+    const [criteria] = repo.update.mock.calls[0] as unknown as [unknown];
+    expect(JSON.stringify(criteria)).toContain('row-BACKUP:c2:backup.failed');
+    expect(JSON.stringify(criteria)).not.toContain('row-BACKUP:c1:backup.failed');
+  });
+
   it('una fila resuelta no se vuelve a adjuntar si el ítem reaparece', async () => {
     rows = [makeRow('BACKUP:c1:jobFailed', 777, new Date())];
 

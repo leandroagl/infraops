@@ -170,5 +170,6 @@
 <app-monitoring-drawer *ngIf="selectedItem as sel"
                        [item]="sel" [related]="relatedItems"
                        (ticketCreated)="onTicketCreated($event)"
+                       (sourceStale)="onSourceStale($event)"
                        (relatedSelected)="onItemSelected($event)"
                        (drawerClosed)="closeDrawer()"></app-monitoring-drawer>

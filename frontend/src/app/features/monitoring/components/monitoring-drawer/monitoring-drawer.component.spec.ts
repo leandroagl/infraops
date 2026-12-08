@@ -105,6 +105,23 @@ describe('MonitoringDrawerComponent', () => {
     });
   }
 
+  it('409 emite sourceStale con la fuente del ítem; 400 no', () => {
+    const stale: string[] = [];
+    service.createTicket.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'ya tiene' } })),
+    );
+    render(makeItem());
+    component.sourceStale.subscribe(s => stale.push(s));
+    component.openTicket();
+    expect(stale).toEqual(['BACKUP']);
+    stale.length = 0;
+    service.createTicket.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'x' } })),
+    );
+    component.openTicket();
+    expect(stale).toEqual([]);
+  });
+
   it('error sin mensaje usa un texto genérico', () => {
     service.createTicket.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     render(makeItem());

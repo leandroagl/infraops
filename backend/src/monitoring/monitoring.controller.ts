@@ -5,9 +5,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user-role.enum';
 import { MonitoringService } from './monitoring.service';
 import { CreateMonitoringTicketDto } from './dto/create-monitoring-ticket.dto';
+import { MONITORING_SOURCES } from './monitoring-signals.registry';
 import type { MonitoringSource, MonitoringSourceResultDto } from './dto/monitoring-item.dto';
-
-const SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 
 @Controller('monitoring')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -18,7 +17,7 @@ export class MonitoringController {
   @Get('sources/:source')
   getSource(@Param('source') source: string): Promise<MonitoringSourceResultDto> {
     const normalized = source.toUpperCase() as MonitoringSource;
-    if (!SOURCES.includes(normalized)) {
+    if (!MONITORING_SOURCES.includes(normalized)) {
       throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
     }
     return this.svc.getSource(normalized);
