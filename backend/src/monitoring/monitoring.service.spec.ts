@@ -173,7 +173,7 @@ describe('MonitoringService', () => {
       mockItem(backupItem());
       integrationConfig.getOdoo.mockResolvedValue({ supportHelpdeskTeamId: null });
       await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toThrow(
-        'No hay equipo de Odoo configurado para BACKUP',
+        'No hay equipo de Odoo configurado para Backups',
       );
       expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
     });
@@ -222,6 +222,12 @@ describe('MonitoringService', () => {
       unifiAutoConfig.get.mockResolvedValue({ helpdeskTeamId: 8, tagIds: [2] });
       await expect(service.createTicket('NETWORK:a1')).resolves.toEqual({ odooTicketId: 777 });
       expect(alerts.createManualTicket).toHaveBeenCalledWith('a1', 's1', 'c1', 8, [2]);
+    });
+
+    it('400 with label Red when no team resolves (network)', async () => {
+      mockItem({ ...item('NETWORK:a1', 'NETWORK'), detail: { ...item('x', 'NETWORK').detail, siteId: 's1' } as never });
+      integrationConfig.getOdoo.mockResolvedValue({ supportHelpdeskTeamId: null });
+      await expect(service.createTicket('NETWORK:a1')).rejects.toThrow('No hay equipo de Odoo configurado para Red');
     });
 
     it('NETWORK falls back to Support team', async () => {

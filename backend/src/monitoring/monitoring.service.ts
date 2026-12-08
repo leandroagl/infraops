@@ -29,6 +29,11 @@ import type {
 const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software'];
 const DEFAULT_THRESHOLD_DAYS = 15;
 const EXPIRATION_HORIZON_DAYS = 90;
+const SOURCE_LABELS: Record<MonitoringSource, string> = {
+  BACKUP: 'Backups',
+  NETWORK: 'Red',
+  EXPIRATION: 'Vencimientos',
+};
 const SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 
 @Injectable()
@@ -96,7 +101,7 @@ export class MonitoringService {
   private async supportTeamId(source: MonitoringSource): Promise<number> {
     const odooConfig = await this.integrationConfig.getOdoo();
     const teamId = odooConfig.supportHelpdeskTeamId;
-    if (!teamId) throw new BadRequestException(`No hay equipo de Odoo configurado para ${source}`);
+    if (!teamId) throw new BadRequestException(`No hay equipo de Odoo configurado para ${SOURCE_LABELS[source]}`);
     return teamId;
   }
 
