@@ -1,18 +1,6 @@
+@use '../../styles/sum-pill';
+
 :host { display: block; }
-
-// Pills del agregado M365 (mismo estilo que el resumen del drawer de backups).
-.d-sum-pill {
-  font-size: 9px;
-  font-family: var(--font-mono);
-  padding: 3px 9px;
-  border-radius: 20px;
-  border: 1px solid;
-  font-weight: 500;
-
-  &.ok   { background: var(--ok-bg);   border-color: var(--ok-bd);   color: var(--ok); }
-  &.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
-  &.crit { background: var(--crit-bg); border-color: var(--crit-bd); color: var(--crit); }
-}
 
 // ── Job mat-table ─────────────────────────────────────────────────────────────
 .job-mat-table {
