@@ -330,9 +330,9 @@ describe('NotificationsComponent', () => {
     expect(component.typeConfigs).toEqual({});
   });
 
-  it('openConfig() navega a /admin/vencimientos', () => {
+  it('openConfig() navega a Admin → Monitoreo, tab Vencimientos', () => {
     component.openConfig();
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/admin/vencimientos']);
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/admin/monitoreo'], { queryParams: { tab: 'vencimientos' } });
   });
 
   it('ticketPending usa daysAhead del tipo cuando typeConfigs tiene ese tipo', () => {

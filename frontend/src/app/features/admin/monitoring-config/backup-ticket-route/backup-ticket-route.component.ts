@@ -9,11 +9,11 @@ import {
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 
 @Component({
-  selector: 'app-monitoring-config',
-  templateUrl: './monitoring-config.component.html',
-  styleUrl: './monitoring-config.component.scss',
+  selector: 'app-backup-ticket-route',
+  templateUrl: './backup-ticket-route.component.html',
+  styleUrl: './backup-ticket-route.component.scss',
 })
-export class MonitoringConfigComponent implements OnInit, OnDestroy {
+export class BackupTicketRouteComponent implements OnInit, OnDestroy {
   teams: HelpdeskTeamDto[] = [];
   tags: HelpdeskTagDto[] = [];
   settings: MonitoringSettings | null = null;

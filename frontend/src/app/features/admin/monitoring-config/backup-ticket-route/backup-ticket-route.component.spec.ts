@@ -1,20 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ReactiveFormsModule } from '@angular/forms';
-import { RouterTestingModule } from '@angular/router/testing';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatTabsModule } from '@angular/material/tabs';
 import { Subject, of, throwError } from 'rxjs';
-import { MonitoringConfigComponent } from './monitoring-config.component';
+import { BackupTicketRouteComponent } from './backup-ticket-route.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { IntegrationConfigService } from '../../../../core/services/integration-config.service';
 import { MonitoringSettings } from '../../../../core/models/monitoring.models';
 
-describe('MonitoringConfigComponent', () => {
-  let fixture: ComponentFixture<MonitoringConfigComponent>;
-  let component: MonitoringConfigComponent;
+describe('BackupTicketRouteComponent', () => {
+  let fixture: ComponentFixture<BackupTicketRouteComponent>;
+  let component: BackupTicketRouteComponent;
   let monitoring: jasmine.SpyObj<MonitoringService>;
   let integration: jasmine.SpyObj<IntegrationConfigService>;
   let snack: jasmine.SpyObj<MatSnackBar>;
@@ -29,17 +27,17 @@ describe('MonitoringConfigComponent', () => {
     integration.getHelpdeskTags.and.returnValue(of([{ id: 10, name: 'Backup' }, { id: 11, name: 'Urgente' }]));
     snack = jasmine.createSpyObj('MatSnackBar', ['open']);
     await TestBed.configureTestingModule({
-      declarations: [MonitoringConfigComponent],
+      declarations: [BackupTicketRouteComponent],
       imports: [
-        NoopAnimationsModule, ReactiveFormsModule, RouterTestingModule, MatFormFieldModule, MatSelectModule,
-        MatSnackBarModule, MatTabsModule,
+        NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatSelectModule,
+        MatSnackBarModule,
       ],
       providers: [
         { provide: MonitoringService, useValue: monitoring },
         { provide: IntegrationConfigService, useValue: integration },
       ],
     }).overrideProvider(MatSnackBar, { useValue: snack }).compileComponents();
-    fixture = TestBed.createComponent(MonitoringConfigComponent);
+    fixture = TestBed.createComponent(BackupTicketRouteComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }

@@ -1,0 +1,31 @@
+<div class="bt-page">
+  <div class="bt-card">
+    <div class="bt-card-header">
+      <div>
+        <h2 class="bt-card-title">Ruta del ticket de backups</h2>
+        <p class="bt-card-subtitle">Equipo y tags de Odoo con que se abren los tickets de backups desde Monitoreo.</p>
+      </div>
+    </div>
+
+    <div class="cfg-error" *ngIf="loadError">
+      <span>No se pudo cargar la configuración de Backups.</span>
+      <button mat-button (click)="ngOnInit()">Reintentar</button>
+    </div>
+
+    <div class="route" *ngIf="!loadError">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__team">
+        <mat-label>Equipo</mat-label>
+        <mat-select [formControl]="teamCtrl" (selectionChange)="onTeamChange($event.value)" aria-label="Equipo del ticket">
+          <mat-option [value]="null">Soporte (por defecto)</mat-option>
+          <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__tags">
+        <mat-label>Tags</mat-label>
+        <mat-select multiple [formControl]="tagsCtrl" (selectionChange)="onTagsChange($event.value)" aria-label="Tags del ticket">
+          <mat-option *ngFor="let t of tags" [value]="t.id">{{ t.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+</div>
