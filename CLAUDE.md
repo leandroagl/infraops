@@ -160,7 +160,7 @@ registeredAt, notes?
 6. **Creación automática de tickets por vencimiento:** un cron diario (8am) revisa, por
    tipo de vencimiento, si hay ítems dentro de la ventana configurada sin ticket creado
    todavía, y abre un ticket en Odoo (sin técnico asignado) en el equipo configurado
-   para ese tipo. Se controla desde Admin → Automatización → **Vencimientos**, con
+   para ese tipo. Se controla desde Admin → Automatización → Monitoreo → **Vencimientos**, con
    habilitado/equipo/días/tags configurables por tipo — un tipo apagado nunca genera
    ticket, sin importar el resto de la config. Al activar un tipo por primera vez no se
    generan tickets para el backlog ya existente en ese momento, solo para lo que
@@ -379,8 +379,8 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
 - `/notifications` — Vencimientos: licencias, garantías, dominios y certificados próximos a
   vencer, con indicador de ticket automático ya creado en Odoo
-- `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs, modos
-  Activos/Próximos/Todo, vista por cliente/lista, drawer con detalle por fuente y "Abrir ticket" manual.
+- `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
+  Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
   **Reemplazará a `/backups`, `/alertas` y `/notifications`** (Fase 1: conviven; retiro en Fase 3).
   Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups) y
   `monitoring_source_settings` (equipo/tags por fuente): `monitoring_tickets` es otra **excepción acotada** a la regla 3.
@@ -395,7 +395,8 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
   - **Automatización:** Mantenimientos (config. por tipo de tarea), Reglas de desvío (`/admin/reglas-desvio`, catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
-    Vencimientos (creación automática de tickets por tipo), Alertas (`/admin/alertas`, tickets automáticos UniFi)
+    Monitoreo (`/admin/monitoreo`, tabs Backups = ruta del ticket, Red = tickets automáticos UniFi, Vencimientos = creación
+    automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`)
   - **Por cliente:** Backups (columna Tipo: Veeam = host + puerto + habilitado; JetBackup = uno o más jobs
     elegidos del WHM, los ya asignados se muestran como "ya configurado"), Sites UniFi (`/admin/sites-unifi`)
   - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN)
