@@ -1,9 +1,10 @@
-import { BadRequestException, Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user-role.enum';
 import { MonitoringService } from './monitoring.service';
+import { CreateMonitoringTicketDto } from './dto/create-monitoring-ticket.dto';
 import type { MonitoringSource, MonitoringSourceResultDto } from './dto/monitoring-item.dto';
 
 const SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
@@ -21,5 +22,11 @@ export class MonitoringController {
       throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
     }
     return this.svc.getSource(normalized);
+  }
+
+  // itemId va en el body: contiene ':' y no es seguro como segmento de ruta.
+  @Post('tickets')
+  createTicket(@Body() dto: CreateMonitoringTicketDto): Promise<{ odooTicketId: number }> {
+    return this.svc.createTicket(dto.itemId);
   }
 }

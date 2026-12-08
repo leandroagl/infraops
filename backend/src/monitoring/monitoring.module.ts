@@ -6,6 +6,7 @@ import { Client } from '../clients/client.entity';
 import { BackupsModule } from '../backups/backups.module';
 import { UnifiModule } from '../unifi/unifi.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { OdooIntegrationModule } from '../integrations/odoo/odoo-integration.module';
 import { IntegrationConfigModule } from '../integration-config/integration-config.module';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { MonitoringService } from './monitoring.service';
@@ -20,6 +21,7 @@ import { MonitoringSettingsController } from './monitoring-settings.controller';
     UnifiModule,
     NotificationsModule,
     IntegrationConfigModule,
+    OdooIntegrationModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController],
   providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService],

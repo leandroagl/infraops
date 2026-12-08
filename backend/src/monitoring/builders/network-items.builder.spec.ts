@@ -53,6 +53,7 @@ describe('buildNetworkItems', () => {
     });
     expect(item.detail).toEqual({
       kind: 'NETWORK',
+      siteId: 's1',
       siteName: 'Sede Central',
       deviceName: 'UDM-Pro',
       deviceModel: 'UDM Pro',

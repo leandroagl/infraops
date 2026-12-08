@@ -23,6 +23,6 @@ import { OdooIntegrationModule } from '../integrations/odoo/odoo-integration.mod
   ],
   controllers: [UnifiSitesController, UnifiAlertsController, UnifiAutoConfigController],
   providers: [UnifiSitesService, UnifiAlertsService, UnifiAutoConfigService, UnifiCronService],
-  exports: [UnifiSitesService, UnifiAlertsService],
+  exports: [UnifiSitesService, UnifiAlertsService, UnifiAutoConfigService],
 })
 export class UnifiModule {}

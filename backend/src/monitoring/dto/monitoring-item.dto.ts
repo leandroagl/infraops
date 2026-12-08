@@ -13,6 +13,7 @@ export interface BackupItemDetail {
 
 export interface NetworkItemDetail {
   kind: 'NETWORK';
+  siteId: string;
   siteName: string;
   deviceName: string;
   deviceModel: string;

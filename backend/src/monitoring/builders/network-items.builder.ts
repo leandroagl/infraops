@@ -36,6 +36,7 @@ export function buildNetworkItems(
       odooTicketId: alert.odooTicketId,
       detail: {
         kind: 'NETWORK',
+        siteId: alert.siteId,
         siteName: alert.siteName,
         deviceName: alert.deviceName,
         deviceModel: alert.deviceModel,
@@ -68,6 +69,7 @@ export function buildNetworkItems(
       odooTicketId: null,
       detail: {
         kind: 'NETWORK',
+        siteId: '',
         siteName: sites.map((s) => s.siteName).join(' · '),
         deviceName: '',
         deviceModel: '',

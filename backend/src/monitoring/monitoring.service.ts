@@ -1,18 +1,26 @@
-import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { BackupsService } from '../backups/backups.service';
 import { UnifiAlertsService } from '../unifi/unifi-alerts.service';
+import { UnifiAutoConfigService } from '../unifi/unifi-auto-config.service';
+import { OdooService } from '../integrations/odoo/odoo.service';
 import { UnifiSitesService } from '../unifi/unifi-sites.service';
 import { ExpirationTicketsService } from '../notifications/expiration-tickets.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { Client } from '../clients/client.entity';
 import type { ExpirationType } from '../notifications/dto/expiration-item.dto';
+import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { buildBackupItems } from './builders/backup-items.builder';
 import { buildNetworkItems } from './builders/network-items.builder';
 import { buildExpirationItems } from './builders/expiration-items.builder';
 import type {
+  BackupItemDetail,
+  ExpirationItemDetail,
+  NetworkItemDetail,
   MonitoringItemDto,
   MonitoringSource,
   MonitoringSourceResultDto,
@@ -25,6 +33,8 @@ const SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 
 @Injectable()
 export class MonitoringService {
+  private readonly logger = new Logger(MonitoringService.name);
+
   constructor(
     private readonly backups: BackupsService,
     private readonly unifiAlerts: UnifiAlertsService,
@@ -34,6 +44,9 @@ export class MonitoringService {
     private readonly tickets: MonitoringTicketsService,
     @InjectRepository(Client)
     private readonly clientRepo: Repository<Client>,
+    private readonly settings: MonitoringSettingsService,
+    private readonly odoo: OdooService,
+    private readonly unifiAutoConfig: UnifiAutoConfigService,
   ) {}
 
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
@@ -59,6 +72,84 @@ export class MonitoringService {
     const found = result.items.find((i) => i.id === itemId);
     if (!found) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
     return found;
+  }
+
+  /** Abre el ticket de Odoo de un ítem activo según su fuente. Nunca crea un segundo ticket. */
+  async createTicket(itemId: string): Promise<{ odooTicketId: number }> {
+    const item = await this.getItem(itemId);
+    if (item.odooTicketId != null) throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
+    if (item.severity !== 'CRIT' && item.severity !== 'WARN') {
+      throw new BadRequestException('Solo se abren tickets de ítems activos');
+    }
+    if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
+
+    switch (item.source) {
+      case 'BACKUP':
+        return this.createBackupTicket(item, item.clientId);
+      case 'NETWORK':
+        return this.createNetworkTicket(item, item.clientId);
+      case 'EXPIRATION':
+        return this.createExpirationTicket(item);
+    }
+  }
+
+  private async supportTeamId(source: MonitoringSource): Promise<number> {
+    const odooConfig = await this.integrationConfig.getOdoo();
+    const teamId = odooConfig.supportHelpdeskTeamId;
+    if (!teamId) throw new BadRequestException(`No hay equipo de Odoo configurado para ${source}`);
+    return teamId;
+  }
+
+  private async createBackupTicket(item: MonitoringItemDto, clientId: string): Promise<{ odooTicketId: number }> {
+    // Chequeo previo: evita crear el ticket de Odoo si ya hay uno abierto para este ítem.
+    if (await this.tickets.findOpen(item.id)) {
+      throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
+    }
+    const route = await this.settings.get('BACKUP');
+    const teamId = route.helpdeskTeamId ?? (await this.supportTeamId('BACKUP'));
+
+    const detail = item.detail as BackupItemDetail;
+    const description = detail.jobs
+      .filter((j) => detail.affectedJobIds.includes(j.jobId))
+      .map((j) => `${j.jobName} — ${j.lastResult ?? 'sin resultado'} — ${j.lastMessage ?? ''}`)
+      .join('\n');
+
+    const odooTicketId = await this.odoo.createDeviationTicket(
+      clientId, teamId, route.tagIds, `[Backup] ${item.clientName}: ${item.title}`, description,
+    );
+    try {
+      await this.tickets.save(item.id, clientId, odooTicketId);
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') {
+        this.logger.warn(
+          `Doble apertura de ${item.id}: el ticket Odoo ${odooTicketId} pudo quedar duplicado, revisar en Odoo`,
+        );
+        throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
+      }
+      throw err;
+    }
+    return { odooTicketId };
+  }
+
+  private async createNetworkTicket(item: MonitoringItemDto, clientId: string): Promise<{ odooTicketId: number }> {
+    const auto = await this.unifiAutoConfig.get();
+    const teamId = auto.helpdeskTeamId ?? (await this.supportTeamId('NETWORK'));
+    const detail = item.detail as NetworkItemDetail;
+    return this.unifiAlerts.createManualTicket(
+      item.id.slice('NETWORK:'.length), detail.siteId, clientId, teamId, auto.tagIds,
+    );
+  }
+
+  // Se vuelve a leer el vencimiento de InfraDoc (en vivo, sin cache) para pasar el ExpirationItemDto
+  // completo al método que también usa el cron; el ítem de monitoreo no trae el id numérico de cliente InfraDoc.
+  private async createExpirationTicket(item: MonitoringItemDto): Promise<{ odooTicketId: number }> {
+    const { type, expireDate } = item.detail as ExpirationItemDetail;
+    const sourceId = item.id.slice(`EXPIRATION:${type}:`.length, -(expireDate.length + 1));
+    const live = (await this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS)).find(
+      (e) => e.type === type && e.sourceId === sourceId && e.expireDate === expireDate,
+    );
+    if (!live) throw new NotFoundException(`Ítem ${item.id} no encontrado`);
+    return { odooTicketId: await this.expirations.createTicketForItem(live) };
   }
 
   private async readItems(source: MonitoringSource): Promise<MonitoringItemDto[]> {
