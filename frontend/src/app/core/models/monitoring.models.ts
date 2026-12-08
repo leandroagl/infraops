@@ -1,0 +1,57 @@
+import type { BackupJobStatus } from '../../features/backups/models/backup.models';
+import type { ExpirationType } from './notification.models';
+
+export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION';
+export type MonitoringSeverity = 'CRIT' | 'WARN' | 'UPCOMING' | 'OK';
+
+export interface BackupItemDetail {
+  kind: 'BACKUP';
+  jobs: BackupJobStatus[];
+  affectedJobIds: string[];
+  lastReadAt: string;
+}
+
+export interface NetworkItemDetail {
+  kind: 'NETWORK';
+  siteId: string;
+  siteName: string;
+  deviceName: string;
+  deviceModel: string;
+  alertType: string;
+  message: string;
+}
+
+export interface ExpirationItemDetail {
+  kind: 'EXPIRATION';
+  type: ExpirationType;
+  itemName: string;
+  expireDate: string;
+  daysUntil: number;
+  thresholdDays: number;
+}
+
+export interface MonitoringItem {
+  /** Stable id: BACKUP:{clientId}:{signalKey} | BACKUP:{clientId}:ok */
+  id: string;
+  source: MonitoringSource;
+  signalKey: string;
+  provider: string;
+  severity: MonitoringSeverity;
+  clientId: string | null;
+  clientName: string;
+  title: string;
+  subtitle: string;
+  /** Grouped count (backups); 1 for the rest. */
+  count: number;
+  since: string | null;
+  odooTicketId: number | null;
+  detail: BackupItemDetail | NetworkItemDetail | ExpirationItemDetail;
+}
+
+export interface MonitoringSourceResult {
+  source: MonitoringSource;
+  ok: boolean;
+  error: string | null;
+  readAt: string;
+  items: MonitoringItem[];
+}

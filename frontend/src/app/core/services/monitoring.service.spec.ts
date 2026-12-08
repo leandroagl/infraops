@@ -1,0 +1,33 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { MonitoringService } from './monitoring.service';
+import { environment } from '../../../environments/environment';
+
+describe('MonitoringService', () => {
+  let service: MonitoringService;
+  let http: HttpTestingController;
+  const base = `${environment.apiUrl}/monitoring`;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [HttpClientTestingModule], providers: [MonitoringService] });
+    service = TestBed.inject(MonitoringService);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('getSource hace GET a /monitoring/sources/backup', () => {
+    const mock = { source: 'BACKUP', ok: true, error: null, readAt: '2026-12-08T00:00:00Z', items: [] };
+    service.getSource('backup').subscribe(r => expect(r).toEqual(mock as never));
+    const req = http.expectOne(`${base}/sources/backup`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mock);
+  });
+
+  it('createTicket hace POST a /monitoring/tickets con { itemId }', () => {
+    service.createTicket('BACKUP:c1:x').subscribe(r => expect(r).toEqual({ odooTicketId: 42 }));
+    const req = http.expectOne(`${base}/tickets`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ itemId: 'BACKUP:c1:x' });
+    req.flush({ odooTicketId: 42 });
+  });
+});

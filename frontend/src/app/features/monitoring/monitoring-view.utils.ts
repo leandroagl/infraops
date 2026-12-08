@@ -1,0 +1,119 @@
+import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
+
+export type MonitoringMode = 'active' | 'upcoming' | 'all';
+
+export interface MonitoringFilters {
+  mode: MonitoringMode;
+  sources: MonitoringSource[];
+  onlyNoTicket: boolean;
+  severity: 'CRIT' | 'WARN' | null;
+  query: string;
+}
+
+export interface ClientGroup {
+  key: string;
+  clientName: string;
+  items: MonitoringItem[];
+  worst: MonitoringSeverity;
+  sources: MonitoringSource[];
+  noTicketCount: number;
+}
+
+export interface MonitoringKpis {
+  crit: number;
+  critClients: number;
+  warn: number;
+  warnClients: number;
+  noTicket: number;
+  oldest: MonitoringItem | null;
+  upcoming: number;
+  okClients: number;
+}
+
+const SEVERITY_RANK: Record<MonitoringSeverity, number> = { CRIT: 0, WARN: 1, UPCOMING: 2, OK: 3 };
+const SOURCE_ORDER: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
+
+const isActive = (i: MonitoringItem): boolean => i.severity === 'CRIT' || i.severity === 'WARN';
+const sinceMs = (i: MonitoringItem): number => (i.since ? new Date(i.since).getTime() : Infinity);
+const clientKey = (i: MonitoringItem): string => i.clientId ?? 'name:' + i.clientName;
+
+function matchesMode(i: MonitoringItem, mode: MonitoringMode): boolean {
+  if (mode === 'active') return isActive(i);
+  if (mode === 'upcoming') return i.severity === 'UPCOMING';
+  return true;
+}
+
+function matchesQuery(i: MonitoringItem, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [i.clientName, i.title, i.subtitle, i.provider].some(f => f.toLowerCase().includes(q));
+}
+
+function compareItems(a: MonitoringItem, b: MonitoringItem): number {
+  return SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || sinceMs(a) - sinceMs(b);
+}
+
+export function filterItems(items: MonitoringItem[], f: MonitoringFilters): MonitoringItem[] {
+  return items.filter(i =>
+    f.sources.includes(i.source) &&
+    matchesMode(i, f.mode) &&
+    (!f.onlyNoTicket || (isActive(i) && i.odooTicketId === null)) &&
+    (f.severity === null || i.severity === f.severity) &&
+    matchesQuery(i, f.query),
+  );
+}
+
+export function groupByClient(items: MonitoringItem[]): ClientGroup[] {
+  const map = new Map<string, MonitoringItem[]>();
+  for (const i of items) {
+    const k = clientKey(i);
+    const list = map.get(k);
+    if (list) list.push(i); else map.set(k, [i]);
+  }
+  const groups: ClientGroup[] = [];
+  for (const [key, list] of map) {
+    const sorted = [...list].sort(compareItems);
+    groups.push({
+      key,
+      clientName: sorted[0].clientName,
+      items: sorted,
+      worst: sorted[0].severity,
+      sources: SOURCE_ORDER.filter(s => sorted.some(i => i.source === s)),
+      noTicketCount: sorted.filter(i => isActive(i) && i.odooTicketId === null).length,
+    });
+  }
+  const oldest = (g: ClientGroup): number => Math.min(...g.items.map(sinceMs));
+  return groups.sort((a, b) =>
+    SEVERITY_RANK[a.worst] - SEVERITY_RANK[b.worst] ||
+    b.items.length - a.items.length ||
+    oldest(a) - oldest(b),
+  );
+}
+
+export function computeKpis(items: MonitoringItem[], sources: MonitoringSource[]): MonitoringKpis {
+  const scoped = items.filter(i => sources.includes(i.source));
+  const crit = scoped.filter(i => i.severity === 'CRIT');
+  const warn = scoped.filter(i => i.severity === 'WARN');
+  const active = scoped.filter(isActive);
+  const activeClients = new Set(active.map(clientKey));
+  const okClients = new Set(scoped.filter(i => i.severity === 'OK').map(clientKey));
+  const oldest = active.filter(i => i.since).sort((a, b) => sinceMs(a) - sinceMs(b))[0] ?? null;
+  return {
+    crit: crit.length,
+    critClients: new Set(crit.map(clientKey)).size,
+    warn: warn.length,
+    warnClients: new Set(warn.map(clientKey)).size,
+    noTicket: active.filter(i => i.odooTicketId === null).length,
+    oldest,
+    upcoming: scoped.filter(i => i.severity === 'UPCOMING').length,
+    okClients: [...okClients].filter(c => !activeClients.has(c)).length,
+  };
+}
+
+export function sourceCounts(items: MonitoringItem[], mode: MonitoringMode, query: string): Record<MonitoringSource, number> {
+  const counts: Record<MonitoringSource, number> = { BACKUP: 0, NETWORK: 0, EXPIRATION: 0 };
+  for (const i of items) {
+    if (matchesMode(i, mode) && matchesQuery(i, query)) counts[i.source]++;
+  }
+  return counts;
+}
