@@ -241,6 +241,39 @@ Se genera junto con el resto del ciclo para los clientes que tienen al menos un 
 
 ---
 
+## Monitoreo (`/monitoreo`, ADMIN / TL / TECHNICIAN / COORDINATOR)
+
+Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando.
+
+> Las vistas `/backups`, `/alertas` y `/notifications` (y sus secciones de Admin) siguen funcionando en paralelo hasta la Fase 3, cuando se retiren.
+
+**KPIs (panel superior):** Críticos, Warnings, Sin ticket, Más viejo y Próximos.
+
+**Modos:**
+- **Activos:** críticos y warnings.
+- **Próximos:** ítems fuera del umbral, hasta 90 días.
+- **Todo:** incluye los que están OK.
+
+**Vista:** *Por cliente* (cards agrupadas) o *Lista*. **Filtros:** por fuente, "solo sin ticket" y buscador.
+
+**Severidades:**
+
+| Fuente | Crítico | Warning |
+|---|---|---|
+| Backups | Job Failed | Warning, job sin correr hace más de 30 h, sin lectura |
+| Red | `wan_down`, `console_offline` | `wan_failover`, `device_offline` |
+| Vencimientos | Vencido | Dentro del umbral del tipo (Admin → Vencimientos, 15 días por defecto) |
+
+Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y comparten un único ticket.
+
+**Drawer de detalle:** muestra el detalle de la fuente (tabla completa de jobs del cliente con los afectados resaltados; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
+
+**Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
+
+**Configuración (solo ADMIN):** en Backups se define el **equipo** y los **tags** del ticket (sin equipo se usa Soporte). La configuración de Red y Vencimientos sigue en Admin hasta la Fase 2.
+
+---
+
 ## Panel Admin
 
 Accesible para roles **ADMIN**, **TL** y **COORDINATOR**.
