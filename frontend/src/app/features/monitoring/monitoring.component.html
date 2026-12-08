@@ -4,6 +4,11 @@
     <span class="nav-bar__title">Monitoreo</span>
     <span class="nav-bar__sub">{{ visible.length }} ítems · {{ clientCount }} clientes</span>
     <span class="nav-bar__spacer"></span>
+    <button mat-stroked-button *ngIf="isAdmin" class="cfg-toggle" [class.cfg-toggle--on]="configOpen"
+            (click)="toggleConfig()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82 1.18V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.82-1.18l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.18 15H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.82 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.82 9H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Configuración
+    </button>
     <button mat-stroked-button (click)="refresh()" [disabled]="isLoading">Actualizar</button>
   </div>
 
@@ -15,8 +20,12 @@
     </div>
   </div>
 
+  <div class="body" *ngIf="configOpen && isAdmin">
+    <app-monitoring-config></app-monitoring-config>
+  </div>
+
   <!-- ── KPI strip ── -->
-  <div class="kpi-strip">
+  <div class="kpi-strip" *ngIf="!configOpen">
     <div class="kpi-zone kpi-zone--crit" data-kpi="crit"
          [class.kpi-zone--active]="filters.severity === 'CRIT' && filters.mode === 'active'"
          role="button" tabindex="0" (click)="toggleSeverityKpi('CRIT')" (keydown.enter)="toggleSeverityKpi('CRIT')">
@@ -66,7 +75,7 @@
     </div>
   </div>
 
-  <div class="body">
+  <div class="body" *ngIf="!configOpen">
 
     <!-- ── Toolbar ── -->
     <div class="toolbar">

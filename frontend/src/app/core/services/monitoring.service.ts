@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { MonitoringSourceResult } from '../models/monitoring.models';
+import { MonitoringSettings, MonitoringSettingsPatch, MonitoringSourceResult } from '../models/monitoring.models';
 
 @Injectable({ providedIn: 'root' })
 export class MonitoringService {
@@ -15,5 +15,13 @@ export class MonitoringService {
 
   createTicket(itemId: string): Observable<{ odooTicketId: number }> {
     return this.http.post<{ odooTicketId: number }>(`${this.base}/tickets`, { itemId });
+  }
+
+  getSettings(source: 'backup'): Observable<MonitoringSettings> {
+    return this.http.get<MonitoringSettings>(`${this.base}/settings/${source}`);
+  }
+
+  patchSettings(source: 'backup', dto: MonitoringSettingsPatch): Observable<MonitoringSettings> {
+    return this.http.patch<MonitoringSettings>(`${this.base}/settings/${source}`, dto);
   }
 }

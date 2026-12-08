@@ -55,3 +55,14 @@ export interface MonitoringSourceResult {
   readAt: string;
   items: MonitoringItem[];
 }
+
+export interface MonitoringSettings {
+  source: MonitoringSource;
+  helpdeskTeamId: number | null;
+  tagIds: number[];
+}
+
+export interface MonitoringSettingsPatch {
+  helpdeskTeamId?: number | null;
+  tagIds?: number[];
+}

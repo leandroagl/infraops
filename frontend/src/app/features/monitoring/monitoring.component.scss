@@ -14,6 +14,10 @@
 .nav-bar__title { font-size: 15px; font-weight: 600; color: var(--tx-hi); }
 .nav-bar__sub { font-size: 11px; color: var(--tx-lo); font-family: var(--font-mono); }
 .nav-bar__spacer { flex: 1; }
+.cfg-toggle {
+  svg { width: 14px; height: 14px; margin-right: 6px; }
+  &--on { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
+}
 
 .source-errors { display: flex; flex-direction: column; flex-shrink: 0; }
 .source-error {

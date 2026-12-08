@@ -15,6 +15,7 @@ import { MonitoringComponent } from './monitoring.component';
 import { MonitoringDrawerComponent } from './components/monitoring-drawer/monitoring-drawer.component';
 import { MonitoringItemRowComponent } from './components/monitoring-item-row/monitoring-item-row.component';
 import { OdooUrlService } from '../../core/services/odoo-url.service';
+import { AuthService } from '../../core/services/auth.service';
 import { MonitoringService } from '../../core/services/monitoring.service';
 import { MonitoringItem, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
 
@@ -40,6 +41,7 @@ describe('MonitoringComponent', () => {
   let fixture: ComponentFixture<MonitoringComponent>;
   let component: MonitoringComponent;
   let service: jasmine.SpyObj<MonitoringService>;
+  let role = 'ADMIN';
   let responses: Record<string, Observable<MonitoringSourceResult>>;
 
   const backup = makeItem();
@@ -70,6 +72,7 @@ describe('MonitoringComponent', () => {
       ],
       providers: [
         { provide: MonitoringService, useValue: service },
+        { provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } },
         { provide: OdooUrlService, useValue: { ticketUrl: () => '' } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -79,6 +82,7 @@ describe('MonitoringComponent', () => {
   }
 
   beforeEach(() => {
+    role = 'ADMIN';
     responses = {
       backup: of(result('BACKUP', [backup])),
       network: of(result('NETWORK', [network])),
@@ -268,5 +272,29 @@ describe('MonitoringComponent', () => {
       expect(component.kpis.noTicket).toBe(1);
       expect(service.getSource).not.toHaveBeenCalled();
     });
+  });
+
+  it('no ADMIN no ve el botón Configuración', async () => {
+    role = 'TL';
+    await setup();
+    fixture.detectChanges();
+    expect(el().querySelector('.cfg-toggle')).toBeNull();
+  });
+
+  it('ADMIN ve Configuración y alterna bandeja y configuración', async () => {
+    await setup();
+    fixture.detectChanges();
+    const btn = el().querySelector('.cfg-toggle') as HTMLElement;
+    expect(btn).not.toBeNull();
+    expect(el().querySelector('.kpi-strip')).not.toBeNull();
+    btn.click();
+    fixture.detectChanges();
+    expect(component.configOpen).toBeTrue();
+    expect(el().querySelector('app-monitoring-config')).not.toBeNull();
+    expect(el().querySelector('.kpi-strip')).toBeNull();
+    btn.click();
+    fixture.detectChanges();
+    expect(el().querySelector('app-monitoring-config')).toBeNull();
+    expect(el().querySelector('.kpi-strip')).not.toBeNull();
   });
 });

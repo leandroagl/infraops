@@ -1,0 +1,54 @@
+<div class="cfg">
+  <mat-tab-group animationDuration="0ms" class="cfg__tabs">
+
+    <mat-tab>
+      <ng-template mat-tab-label><span class="dot dot--bkp"></span>Backups</ng-template>
+
+      <div class="cfg__panel">
+        <div class="cfg-error" *ngIf="loadError">
+          <span>No se pudo cargar la configuración de Backups.</span>
+          <button mat-button (click)="ngOnInit()">Reintentar</button>
+        </div>
+
+        <div class="route" *ngIf="!loadError">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+          <span class="route__title">Ruta del ticket</span>
+          <span>Los tickets de <b>Backups</b> se abren en el equipo</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__team">
+            <mat-label>Equipo</mat-label>
+            <mat-select [formControl]="teamCtrl" (selectionChange)="onTeamChange($event.value)" aria-label="Equipo del ticket">
+              <mat-option [value]="null">Soporte (por defecto)</mat-option>
+              <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <span class="route__lbl">Tags</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__tags">
+            <mat-label>Tags</mat-label>
+            <mat-select multiple [formControl]="tagsCtrl" (selectionChange)="onTagsChange($event.value)" aria-label="Tags del ticket">
+              <mat-option *ngFor="let t of tags" [value]="t.id">{{ t.name }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+      </div>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label><span class="dot dot--net"></span>Red</ng-template>
+      <div class="cfg__panel">
+        <div class="cfg-hint">
+          Por ahora se configura en Admin → <a routerLink="/admin/alertas">Alertas</a>.
+        </div>
+      </div>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label><span class="dot dot--exp"></span>Vencimientos</ng-template>
+      <div class="cfg__panel">
+        <div class="cfg-hint">
+          Por ahora se configura en Admin → <a routerLink="/admin/vencimientos">Vencimientos</a>.
+        </div>
+      </div>
+    </mat-tab>
+
+  </mat-tab-group>
+</div>

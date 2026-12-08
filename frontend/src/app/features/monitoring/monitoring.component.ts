@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
+import { AuthService } from '../../core/services/auth.service';
 import { MonitoringService } from '../../core/services/monitoring.service';
 import {
   ClientGroup, compareItems, computeKpis, filterItems, formatAge, groupByClient, sourceClass, MonitoringFilters, MonitoringKpis, MonitoringMode,
@@ -38,6 +39,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   loading: Record<MonitoringSource, boolean> = { BACKUP: false, NETWORK: false, EXPIRATION: false };
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: 'client' | 'list' = 'client';
+  configOpen = false;
   selectedId: string | null = null;
 
   // Derived state, recomputed on every change (see recompute)
@@ -53,7 +55,10 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   private readonly groupOverrides = new Map<string, boolean>();
   private readonly subscriptions = new Map<MonitoringSource, Subscription>();
 
-  constructor(private readonly monitoring: MonitoringService) {}
+  constructor(
+    private readonly monitoring: MonitoringService,
+    private readonly auth: AuthService,
+  ) {}
 
   ngOnInit(): void {
     this.refresh();
@@ -61,6 +66,13 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subscriptions.forEach(sub => sub.unsubscribe());
+  }
+
+  get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }
+
+  toggleConfig(): void {
+    this.configOpen = !this.configOpen;
+    if (this.configOpen) this.selectedId = null;
   }
 
   get isLoading(): boolean {

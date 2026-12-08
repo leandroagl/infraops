@@ -30,4 +30,21 @@ describe('MonitoringService', () => {
     expect(req.request.body).toEqual({ itemId: 'BACKUP:c1:x' });
     req.flush({ odooTicketId: 42 });
   });
+
+  it('getSettings hace GET a /monitoring/settings/backup', () => {
+    const mock = { source: 'BACKUP', helpdeskTeamId: 3, tagIds: [1, 2] };
+    service.getSettings('backup').subscribe(r => expect(r).toEqual(mock as never));
+    const req = http.expectOne(`${base}/settings/backup`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mock);
+  });
+
+  it('patchSettings hace PATCH a /monitoring/settings/backup con el dto', () => {
+    const mock = { source: 'BACKUP', helpdeskTeamId: 5, tagIds: [] };
+    service.patchSettings('backup', { helpdeskTeamId: 5 }).subscribe(r => expect(r).toEqual(mock as never));
+    const req = http.expectOne(`${base}/settings/backup`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ helpdeskTeamId: 5 });
+    req.flush(mock);
+  });
 });
