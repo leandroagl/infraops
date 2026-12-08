@@ -5,6 +5,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { BackupJobsTableComponent } from '../../../../shared/components/backup-jobs-table/backup-jobs-table.component';
 import { MonitoringDrawerComponent } from './monitoring-drawer.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
@@ -40,7 +42,7 @@ describe('MonitoringDrawerComponent', () => {
     service = jasmine.createSpyObj('MonitoringService', ['createTicket']);
     snack = jasmine.createSpyObj('MatSnackBar', ['open']);
     await TestBed.configureTestingModule({
-      declarations: [MonitoringDrawerComponent],
+      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatSnackBarModule],
       providers: [
         { provide: MonitoringService, useValue: service },
@@ -118,6 +120,28 @@ describe('MonitoringDrawerComponent', () => {
     expect(closed).toBe(1);
   });
 
+  it('Escape dentro de un input no cierra el drawer', () => {
+    render(makeItem());
+    let closed = 0;
+    component.drawerClosed.subscribe(() => closed++);
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    input.remove();
+    expect(closed).toBe(0);
+  });
+
+  it('al cambiar a otro ítem se resetea creating', () => {
+    service.createTicket.and.returnValue(new Subject<{ odooTicketId: number }>());
+    render(makeItem());
+    component.openTicket();
+    expect(component.creating).toBeTrue();
+    const other = makeItem({ id: 'BACKUP:c2:failed' });
+    fixture.componentRef.setInput('item', other);
+    fixture.detectChanges();
+    expect(component.creating).toBeFalse();
+  });
+
   it('botón cerrar emite drawerClosed', () => {
     render(makeItem());
     let closed = 0;
@@ -128,8 +152,9 @@ describe('MonitoringDrawerComponent', () => {
 
   it('BACKUP muestra la tabla de jobs con los afectados resaltados', () => {
     render(makeItem());
-    const table = el().querySelector('app-backup-jobs-table');
+    const table = fixture.debugElement.query(By.directive(BackupJobsTableComponent));
     expect(table).toBeTruthy();
+    expect((table.componentInstance as BackupJobsTableComponent).highlightJobIds).toEqual(['j1']);
   });
 
   it('NETWORK muestra site, equipo, modelo, tipo y mensaje', () => {

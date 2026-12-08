@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../../../core/models/monitoring.models';
@@ -27,7 +27,7 @@ const ICON_CLASS: Record<MonitoringSource, string> = {
   templateUrl: './monitoring-drawer.component.html',
   styleUrl: './monitoring-drawer.component.scss',
 })
-export class MonitoringDrawerComponent {
+export class MonitoringDrawerComponent implements OnChanges {
   @Input({ required: true }) item!: MonitoringItem;
   /** Otras señales del mismo cliente. */
   @Input() related: MonitoringItem[] = [];
@@ -43,8 +43,17 @@ export class MonitoringDrawerComponent {
     private readonly snackBar: MatSnackBar,
   ) {}
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    const item = changes['item'];
+    if (item && item.previousValue?.id !== item.currentValue?.id) {
+      this.creating = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
     this.drawerClosed.emit();
   }
 

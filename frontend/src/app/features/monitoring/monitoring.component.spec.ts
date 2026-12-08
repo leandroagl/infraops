@@ -252,7 +252,7 @@ describe('MonitoringComponent', () => {
       expect(el().querySelector('app-monitoring-drawer')).toBeNull();
     });
 
-    it('relatedItems son las otras señales del mismo cliente', async () => {
+    it('relatedItems son las otras seÃ±ales del mismo cliente', async () => {
       await setup();
       fixture.detectChanges();
       component.onItemSelected(backup);

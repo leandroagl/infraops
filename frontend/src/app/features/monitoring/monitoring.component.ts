@@ -180,7 +180,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     return this.items.find(i => i.id === this.selectedId) ?? null;
   }
 
-  /** Otras señales del mismo cliente (por id, o por nombre si no hay match en InfraOps). */
+  /** Otras seÃ±ales del mismo cliente (por id, o por nombre si no hay match en InfraOps). */
   get relatedItems(): MonitoringItem[] {
     const sel = this.selectedItem;
     if (!sel) return [];
