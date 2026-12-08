@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Nueva vista `/monitoreo` que unifica Backups, Red (UniFi) y Vencimientos en una bandeja por cliente/lista con modos Activos/Próximos/Todo, drawer con el detalle completo de cada fuente y "Abrir ticket" manual para las tres fuentes.
+**Goal:** Nueva vista `/monitoreo` que unifica Backups, Red (UniFi) y Vencimientos en una bandeja por cliente/lista con modos Activos/Próximos/Todo, drawer con el detalle completo de cada fuente, "Abrir ticket" manual para las tres fuentes y ruta configurable (equipo + tags) del ticket de backups.
 
 **Architecture:** Un `MonitoringModule` backend normaliza lo que ya calculan `BackupsService`, `UnifiAlertsService` y `ExpirationTicketsService` a un único `MonitoringItemDto`, mediante tres builders puros (uno por fuente) y un registry de señales en código con la severidad por defecto. Cada fuente se pide por separado (`GET /monitoring/sources/:source`) para que una fuente caída no tumbe la vista. Los tickets manuales de backups se guardan en una tabla nueva `monitoring_tickets`; red y vencimientos reutilizan `unifi_tickets` y `expiration_tickets`. Frontend: módulo lazy `monitoring` con utilidades puras de filtrado/agrupación y componentes Material.
 
@@ -211,6 +211,36 @@
 
 ---
 
+### Task 4b: Ruta del ticket de backups (equipo + tags) — backend
+
+**Files:**
+- Create: `backend/src/monitoring/entities/monitoring-source-settings.entity.ts`
+- Create: `backend/src/migrations/1793500000000-MonitoringSourceSettings.ts`
+- Create: `backend/src/monitoring/monitoring-settings.service.ts`, `monitoring-settings.controller.ts`, `dto/patch-monitoring-settings.dto.ts`
+- Modify: `backend/src/monitoring/monitoring.module.ts`
+- Test: `monitoring-settings.service.spec.ts`, `monitoring-settings.controller.spec.ts`
+
+**Interfaces:**
+- Produces:
+  ```ts
+  @Entity('monitoring_source_settings')   // una fila por fuente; forma de unifi_auto_config
+  class MonitoringSourceSettings { source: MonitoringSource /* PK */; helpdeskTeamId: number | null; tagIds: number[]; }
+  MonitoringSettingsService.get(source: MonitoringSource): Promise<{ source; helpdeskTeamId: number | null; tagIds: number[] }>; // sin fila → { null, [] }
+  MonitoringSettingsService.patch(source, dto: { helpdeskTeamId?: number | null; tagIds?: number[] }): Promise<...>; // upsert
+  // GET/PATCH /monitoring/settings/:source — solo ADMIN
+  ```
+- En Fase 1 solo se acepta `BACKUP`; `NETWORK`/`EXPIRATION` → 400 "Se configura en Admin hasta la Fase 2". La tabla ya nace por fuente para que la Fase 2 la complete sin migrar forma.
+
+- [ ] **Step 1: Tests que fallan**
+  - `get sin fila → { helpdeskTeamId: null, tagIds: [] }`; `patch hace upsert y devuelve lo guardado`; `patch parcial conserva el campo no enviado`.
+  - `source NETWORK → 400`; `source inválido → 400`; controller con `@Roles(ADMIN)`.
+- [ ] **Step 2:** Jest → FAIL.
+- [ ] **Step 3:** Implementar + migración (`source varchar PK`, `helpdesk_team_id int null`, `tag_ids int[] default '{}'`).
+- [ ] **Step 4:** Jest de `src/monitoring` → PASS.
+- [ ] **Step 5:** Commit `feat(monitoring): ruta configurable del ticket de backups`.
+
+---
+
 ### Task 5: `POST /monitoring/tickets` (abrir ticket manual)
 
 **Files:**
@@ -229,7 +259,7 @@
   ExpirationTicketsService.createTicketForItem(item: ExpirationItemDto): Promise<number>; // reusa createTicketWithTask
   ```
 - Ruteo por fuente:
-  - BACKUP → equipo `odoo_config.supportHelpdeskTeamId`, tags `[]`, título `[Backup] {cliente}: {title}`, descripción con los jobs afectados (`{jobName} — {lastResult} — {lastMessage}` uno por línea) → `MonitoringTicketsService.save`.
+  - BACKUP → `MonitoringSettingsService.get('BACKUP')` (Task 4b): equipo `helpdeskTeamId ?? odoo_config.supportHelpdeskTeamId`, tags `tagIds`, título `[Backup] {cliente}: {title}`, descripción con los jobs afectados (`{jobName} — {lastResult} — {lastMessage}` uno por línea) → `MonitoringTicketsService.save`.
   - NETWORK → `createManualTicket` con equipo `unifiAutoConfig.helpdeskTeamId ?? supportHelpdeskTeamId` y `unifiAutoConfig.tagIds`.
   - EXPIRATION → `createTicketForItem` con equipo `typeConfig.helpdeskTeamId ?? supportHelpdeskTeamId` (crea también la Task `EXPIRATION_CONTROL`, igual que el cron).
 
@@ -238,7 +268,7 @@
   - `ítem inexistente → 404`; `ítem OK o UPCOMING → 400 "Solo se abren tickets de ítems activos"`.
   - `ítem con clientId null → 400 "El cliente no está vinculado en InfraOps"` (Review Focus 3).
   - `sin equipo resuelto → 400 "No hay equipo de Odoo configurado para {fuente}"`.
-  - Por fuente: backup guarda fila en monitoring_tickets con el itemId; network llama createManualTicket con alertId sin prefijo; expiration llama createTicketForItem.
+  - Por fuente: backup usa equipo y tags de la ruta configurada (y cae a Soporte sin tags si no hay ruta), guarda fila en monitoring_tickets con el itemId; network llama createManualTicket con alertId sin prefijo; expiration llama createTicketForItem.
   - `createTicketForItem` con fila existente con odooTicketId → 409.
 - [ ] **Step 2:** Jest → FAIL.
 - [ ] **Step 3:** Implementar.
@@ -369,6 +399,29 @@
 
 ---
 
+### Task 9b: Configuración → Ruta del ticket (frontend)
+
+**Files:**
+- Create: `frontend/src/app/features/monitoring/components/monitoring-config/monitoring-config.component.{ts,html,scss,spec.ts}`
+- Modify: `frontend/src/app/core/services/monitoring.service.ts` (+spec), `monitoring.component.{ts,html,spec.ts}`, `monitoring.module.ts`
+
+**Interfaces:**
+- Consumes: `GET/PATCH /monitoring/settings/:source` (Task 4b); `IntegrationConfigService.getHelpdeskTeams()` / `getHelpdeskTags()`.
+- Produces: `MonitoringService.getSettings(source)` / `patchSettings(source, dto)`; botón "Configuración" en el header de `/monitoreo`, visible solo ADMIN, que alterna bandeja ↔ configuración (como el mockup).
+- Contenido: pestañas Backups / Red / Vencimientos. Backups → franja "Ruta del ticket" del mockup con `mat-select` de equipo (opción vacía = "Soporte (por defecto)") y `mat-select multiple` de tags, guardado al cambiar. Red y Vencimientos → texto "Por ahora se configura en Admin → Alertas / Vencimientos" con link (el catálogo de señales llega en Fase 2).
+
+- [ ] **Step 1: Tests que fallan**
+  - `no ADMIN no ve el botón Configuración`.
+  - `carga equipos, tags y settings de BACKUP y los muestra seleccionados`.
+  - `cambiar equipo llama patchSettings('BACKUP', { helpdeskTeamId }) y actualiza el estado local con la respuesta, sin recargar`.
+  - `error al guardar muestra snackbar y vuelve al valor anterior`.
+- [ ] **Step 2:** → FAIL.
+- [ ] **Step 3:** Implementar.
+- [ ] **Step 4:** → PASS.
+- [ ] **Step 5:** Commit `feat(monitoring): configurar equipo y tags del ticket de backups`.
+
+---
+
 ### Task 10: Documentación
 
 **Files:**
@@ -383,6 +436,6 @@
 
 ## Fases siguientes (planes aparte)
 
-**Fase 2 — Catálogo de señales + tickets automáticos.** Tablas `monitoring_signal_rules` (severidad, umbral, ticket auto, persistencia en min, textos) · `monitoring_signal_client_overrides` (umbral / sin ticket auto / no aplicar) · `monitoring_source_settings` (equipo + tags por fuente), con la misma forma que `deviation-rules`. Los builders leen la config efectiva en vez de los defaults. Cron cada 5 min que abre tickets automáticos con "si persiste N min", reemplazando `UnifiCronService` y el cron de vencimientos (manteniendo la regla 6: sin alud de backlog al activar). Señal nueva `backup.consecutive` usando `veeam_daily_snapshots`. Línea "N ítems se resolvieron solos en las últimas 24 h" (requiere historial de ítems, que el cron de esta fase ya mantiene). UI: Configuración → pestañas por fuente con el catálogo (solo ADMIN). Migración que copia la config actual (`unifi_auto_config`, `expirationsTypeConfigs`) al catálogo.
+**Fase 2 — Catálogo de señales + tickets automáticos.** Tablas `monitoring_signal_rules` (severidad, umbral, ticket auto, persistencia en min, textos) · `monitoring_signal_client_overrides` (umbral / sin ticket auto / no aplicar) · completar `monitoring_source_settings` (ya creada en Fase 1 para BACKUP) con Red y Vencimientos, con la misma forma que `deviation-rules`. Los builders leen la config efectiva en vez de los defaults. Cron cada 5 min que abre tickets automáticos con "si persiste N min", reemplazando `UnifiCronService` y el cron de vencimientos (manteniendo la regla 6: sin alud de backlog al activar). Señal nueva `backup.consecutive` usando `veeam_daily_snapshots`. Línea "N ítems se resolvieron solos en las últimas 24 h" (requiere historial de ítems, que el cron de esta fase ya mantiene). UI: Configuración → pestañas por fuente con el catálogo (solo ADMIN). Migración que copia la config actual (`unifi_auto_config`, `expirationsTypeConfigs`) al catálogo.
 
 **Fase 3 — Alcance dentro del módulo y retiro de vistas.** Configuración → Alcance (clientes de backup con filtro por tipo + buscador, sites UniFi) movida desde Admin · redirects `/backups`, `/alertas`, `/notifications` → `/monitoreo?source=…` · borrar esas vistas y sus secciones de Admin (las credenciales quedan en Integraciones) · badge del sidebar = críticos sin ticket · actualizar CLAUDE.md (mapeos por cliente ya no en Admin), manual y proponer el update a la cadena de mail de automatización.
