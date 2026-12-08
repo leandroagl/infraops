@@ -1,26 +1,37 @@
 <aside class="drawer" role="complementary" aria-label="Detalle del ítem">
 
   <div class="d-hdr">
-    <div class="d-ico" [ngClass]="'d-ico--' + iconClass">
-      <svg *ngIf="item.source === 'BACKUP'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-      <svg *ngIf="item.source === 'NETWORK'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0114 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-      <svg *ngIf="item.source === 'EXPIRATION'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    <div class="d-hdr__top">
+      <div class="d-icon" [ngClass]="'d-icon--' + iconClass">
+        <svg *ngIf="item.source === 'BACKUP'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <svg *ngIf="item.source === 'NETWORK'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0114 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+        <svg *ngIf="item.source === 'EXPIRATION'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      </div>
+      <div class="d-client">{{ item.clientName }}</div>
+      <button mat-icon-button class="d-close" data-testid="close" aria-label="Cerrar" (click)="drawerClosed.emit()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
-    <div class="d-title-block">
-      <div class="d-title">{{ item.title }} · {{ item.clientName }}</div>
-      <div class="d-sub">{{ item.provider }}<ng-container *ngIf="item.count > 1"> · {{ item.count }} agrupados</ng-container></div>
+
+    <div class="d-meta">
+      <span class="src" data-testid="meta-source" [ngClass]="sourceClass(item)">{{ item.provider }}</span>
+      <span class="badge" data-testid="meta-severity" [ngClass]="severityClass(item)">{{ severityLabel(item) }}</span>
+      <span class="d-meta__count" *ngIf="item.count > 1">{{ item.count }} agrupados</span>
+      <a *ngIf="ticketLabel && ticketUrl" class="d-odoo-link" [href]="ticketUrl" target="_blank" rel="noopener noreferrer">{{ ticketLabel }}</a>
     </div>
-    <button mat-icon-button class="d-close" data-testid="close" aria-label="Cerrar" (click)="drawerClosed.emit()">
-      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 1l12 12M13 1L1 13"/></svg>
-    </button>
   </div>
+
+  <app-backup-jobs-summary *ngIf="item.detail.kind === 'BACKUP' && item.detail.jobs.length" [jobs]="item.detail.jobs">
+    <span class="d-sync">lectura · {{ item.detail.lastReadAt | date:'HH:mm' }}</span>
+  </app-backup-jobs-summary>
 
   <div class="d-body">
 
-    <div>
+    <div data-testid="state-section">
       <div class="sec-label">Estado</div>
       <dl class="kv">
-        <dt>Estado</dt><dd><span class="badge" [ngClass]="severityClass(item)">{{ severityLabel(item) }}</span></dd>
+        <dt>Señal</dt><dd class="ui">{{ item.title }}</dd>
+        <dt>Detalle</dt><dd>{{ item.subtitle }}</dd>
         <dt>Desde</dt><dd>{{ sinceLabel }}</dd>
         <ng-container *ngIf="isActive">
           <dt>Se resuelve</dt><dd class="ui">solo, cuando {{ resolvesWhen }}</dd>

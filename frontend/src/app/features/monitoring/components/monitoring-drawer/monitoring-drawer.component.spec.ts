@@ -7,6 +7,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { BackupJobsTableComponent } from '../../../../shared/components/backup-jobs-table/backup-jobs-table.component';
+import { BackupJobsSummaryComponent } from '../../../../shared/components/backup-jobs-summary/backup-jobs-summary.component';
 import { MonitoringDrawerComponent } from './monitoring-drawer.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
@@ -42,7 +43,7 @@ describe('MonitoringDrawerComponent', () => {
     service = jasmine.createSpyObj('MonitoringService', ['createTicket']);
     snack = jasmine.createSpyObj('MatSnackBar', ['open']);
     await TestBed.configureTestingModule({
-      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent],
+      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent, BackupJobsSummaryComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatSnackBarModule],
       providers: [
         { provide: MonitoringService, useValue: service },
@@ -51,6 +52,48 @@ describe('MonitoringDrawerComponent', () => {
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
+  });
+
+  it('header fila 1: ícono + nombre del cliente (patrón Mis Tareas)', () => {
+    render(makeItem());
+    const top = el().querySelector('.d-hdr__top') as HTMLElement;
+    expect(top.querySelector('.d-icon')).not.toBeNull();
+    expect(top.querySelector('.d-client')?.textContent?.trim()).toBe('Acme');
+  });
+
+  it('header fila 2: badges de fuente y estado, y link al ticket cuando lo hay', () => {
+    render(makeItem({ odooTicketId: 18342 }));
+    const meta = el().querySelector('.d-meta') as HTMLElement;
+    expect(meta.querySelector('[data-testid="meta-source"]')?.textContent?.trim()).toBe('Veeam');
+    expect(meta.querySelector('[data-testid="meta-severity"]')?.textContent?.trim()).toBe('Crítico');
+    expect((meta.querySelector('a.d-odoo-link') as HTMLAnchorElement).href).toBe('https://odoo/t/18342');
+  });
+
+  it('sin ticket no hay link en el header', () => {
+    render(makeItem());
+    expect(el().querySelector('.d-meta a.d-odoo-link')).toBeNull();
+  });
+
+  it('el título del ítem se muestra en la sección Estado', () => {
+    render(makeItem());
+    expect(el().querySelector('[data-testid="state-section"]')?.textContent).toContain('Backup fallido');
+  });
+
+  it('BACKUP muestra el resumen de jobs como en Backups', () => {
+    const job = { provider: 'VEEAM', jobId: 'j1', jobName: 'FS', jobType: 'Backup', isRunning: false,
+      lastResult: 'Failed', lastMessage: null, lastRunAt: null, hoursAgo: 1, isStale: false } as const;
+    render(makeItem({ detail: { kind: 'BACKUP', jobs: [job], affectedJobIds: ['j1'], lastReadAt: '2026-12-08T07:00:00Z' } }));
+    const summary = fixture.debugElement.query(By.directive(BackupJobsSummaryComponent));
+    expect(summary).toBeTruthy();
+    expect(el().querySelector('.d-sum-pill')?.textContent?.trim()).toBe('1 Failed');
+  });
+
+  it('NETWORK no muestra resumen de jobs', () => {
+    render(makeItem({
+      source: 'NETWORK', provider: 'UniFi',
+      detail: { kind: 'NETWORK', siteId: 's', siteName: 'S', deviceName: 'd', deviceModel: 'm', alertType: 'wan_down', message: '' },
+    }));
+    expect(fixture.debugElement.query(By.directive(BackupJobsSummaryComponent))).toBeNull();
   });
 
   it('activo sin ticket muestra botón "Abrir ticket"', () => {

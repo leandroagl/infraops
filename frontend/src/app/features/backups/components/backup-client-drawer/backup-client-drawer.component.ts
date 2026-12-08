@@ -14,8 +14,4 @@ export class BackupClientDrawerComponent {
   @Output() refreshRequest = new EventEmitter<string>();
 
   get jobs(): BackupJobStatus[] { return this.client?.jobs ?? []; }
-
-  get okCount(): number { return this.jobs.filter(j => j.lastResult === 'Success').length; }
-  get warnCount(): number { return this.jobs.filter(j => j.lastResult === 'Warning').length; }
-  get critCount(): number { return this.jobs.filter(j => j.lastResult === 'Failed').length; }
 }

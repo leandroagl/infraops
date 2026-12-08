@@ -26,14 +26,10 @@
   </div>
 
   <!-- Summary pills -->
-  <div class="d-summary" *ngIf="client">
-    <span *ngIf="okCount > 0"   class="d-sum-pill ok">{{ okCount }} Success</span>
-    <span *ngIf="warnCount > 0" class="d-sum-pill warn">{{ warnCount }} Warning</span>
-    <span *ngIf="critCount > 0" class="d-sum-pill crit">{{ critCount }} Failed</span>
-    <span class="d-sum-sep"></span>
+  <app-backup-jobs-summary *ngIf="client" [jobs]="jobs">
     <span class="d-sync" *ngIf="!client.isSnapshot">lectura en vivo · {{ client.lastReadAt | date:'HH:mm' }}</span>
     <span class="d-sync d-sync--snapshot" *ngIf="client.isSnapshot">último snapshot · {{ client.lastReadAt }}</span>
-  </div>
+  </app-backup-jobs-summary>
 
   <!-- Body: job table -->
   <div class="d-body" *ngIf="client">
