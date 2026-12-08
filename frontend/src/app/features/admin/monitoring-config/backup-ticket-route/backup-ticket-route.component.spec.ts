@@ -110,4 +110,34 @@ describe('BackupTicketRouteComponent', () => {
     expect(component.loadError).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('No se pudo cargar');
   });
+
+  describe('formato de Reglas de desvío', () => {
+    const el = (): HTMLElement => fixture.nativeElement;
+
+    it('el equipo va en el banner de ruta y los tags en el header del grupo Backups', async () => {
+      await setup();
+      expect(el().querySelector('.dr-header .dr-title')?.textContent).toContain('Ruta del ticket');
+      expect(el().querySelector('.dr-route')?.textContent).toContain('Los tickets de backups se abren en el equipo');
+      expect(el().querySelector('.dr-route mat-select[aria-label="Equipo del ticket"]')).not.toBeNull();
+      expect(el().querySelector('.dr-group .dr-group-hd .dr-group-title')?.textContent?.trim()).toBe('Backups');
+      expect(el().querySelector('.dr-group-hd .dr-tags-field mat-select[aria-label="Tags del ticket"]')).not.toBeNull();
+    });
+
+    it('muestra "Cambios guardados" recién después de guardar OK', async () => {
+      await setup();
+      expect(el().querySelector('.dr-saved')).toBeNull();
+      monitoring.patchSettings.and.returnValue(of({ source: 'BACKUP', helpdeskTeamId: 5, tagIds: [10] }));
+      component.onTeamChange(5);
+      fixture.detectChanges();
+      expect(el().querySelector('.dr-saved')?.textContent).toContain('Cambios guardados');
+    });
+
+    it('un error al guardar no muestra "Cambios guardados"', async () => {
+      await setup();
+      monitoring.patchSettings.and.returnValue(throwError(() => new Error('500')));
+      component.onTagsChange([11]);
+      fixture.detectChanges();
+      expect(el().querySelector('.dr-saved')).toBeNull();
+    });
+  });
 });

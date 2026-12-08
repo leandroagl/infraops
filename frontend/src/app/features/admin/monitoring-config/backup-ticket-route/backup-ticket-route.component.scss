@@ -1,26 +1,12 @@
-// Mismo patrón de card que Alertas y Vencimientos (tabs de Admin → Monitoreo).
-.bt-page { display: flex; flex-direction: column; gap: 20px; padding: 24px 28px; }
+// Mismo formato que Reglas de desvío (ver admin/_rules-layout.scss).
+@use '../../rules-layout';
 
-.bt-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
+:host { display: block; padding: 24px 28px; }
 
-.bt-card-header {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
-  padding: 16px 20px; border-bottom: 1px solid var(--border-lo);
-}
-.bt-card-title    { font-size: 15px; font-weight: 600; color: var(--tx-hi); margin: 0 0 4px; }
-.bt-card-subtitle { font-size: 12px; color: var(--tx-md); margin: 0; }
-
-.route { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px; }
-.route__team { width: 240px; }
-.route__tags { width: 320px; }
+.route__team { width: 220px; }
+.route__dot  { background: var(--bkp); }
 
 .cfg-error {
-  display: flex; align-items: center; gap: 10px; margin: 16px 20px 0; padding: 8px 14px; font-size: 12px;
+  display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 8px 14px; font-size: 12px;
   background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); border-radius: var(--radius);
 }

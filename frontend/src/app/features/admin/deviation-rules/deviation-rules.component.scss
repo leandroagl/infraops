@@ -1,87 +1,9 @@
+@use '../rules-layout';
+
 :host {
   display: block;
   padding: 24px 28px;
 }
-
-svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
-
-.dr-page { max-width: 1080px; }
-
-.dr-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 16px;
-}
-
-.dr-title    { font-size: 15px; font-weight: 600; color: var(--tx-hi); margin: 0 0 4px; }
-.dr-subtitle { font-size: 12px; color: var(--tx-md); margin: 0; }
-
-.dr-saved {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--ok);
-}
-
-.dr-route {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  background: var(--card);
-  border: 1px solid var(--border-lo);
-  border-radius: var(--radius);
-  color: var(--tx-md);
-
-  b { color: var(--tx-hi); font-weight: 500; }
-
-  a {
-    margin-left: auto;
-    font-size: 12px;
-    color: var(--accent);
-    text-decoration: none;
-  }
-}
-
-.dr-route--warn {
-  background: var(--warn-bg);
-  border-color: var(--warn-bd);
-  color: var(--warn);
-}
-
-.dr-group {
-  background: var(--card);
-  border: 1px solid var(--border-lo);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  margin-bottom: 14px;
-  overflow: hidden;
-}
-
-.dr-group-hd {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border-lo);
-}
-
-.dr-dot   { width: 8px; height: 8px; border-radius: 50%; }
-.dr-group-title { font-size: 14px; font-weight: 600; color: var(--tx-hi); }
-.dr-group-count { font-size: 11px; color: var(--tx-lo); }
-.dr-tags-field  { margin-left: auto; width: 260px; }
 
 .dr-row {
   display: grid;

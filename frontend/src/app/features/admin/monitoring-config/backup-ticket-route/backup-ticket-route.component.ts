@@ -20,6 +20,8 @@ export class BackupTicketRouteComponent implements OnInit, OnDestroy {
   loading = false;
   loadError = false;
   saving = false;
+  /** Indicador "Cambios guardados" (mismo patrón que Reglas de desvío). */
+  saved = false;
 
   readonly teamCtrl = new FormControl<number | null>(null);
   readonly tagsCtrl = new FormControl<number[]>([], { nonNullable: true });
@@ -77,6 +79,7 @@ export class BackupTicketRouteComponent implements OnInit, OnDestroy {
       next: settings => {
         this.endSaving();
         this.applySettings(settings);
+        this.saved = true;
       },
       error: () => {
         this.endSaving();
