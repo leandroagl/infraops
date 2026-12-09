@@ -66,6 +66,7 @@
       <mat-button-toggle-group class="toolbar__group grp-filter" [value]="view" (change)="setView($event.value)" aria-label="Vista">
         <mat-button-toggle value="client">Por cliente</mat-button-toggle>
         <mat-button-toggle value="list">Lista</mat-button-toggle>
+        <mat-button-toggle value="cards">Tarjetas</mat-button-toggle>
       </mat-button-toggle-group>
 
       <mat-chip-listbox multiple class="src-chips" data-testid="sources" aria-label="Fuentes"
@@ -132,6 +133,26 @@
       <app-monitoring-item-row *ngFor="let i of sortedVisible; trackBy: trackItem"
                                [item]="i" [showClient]="true" [selected]="selectedId === i.id"
                                (itemSelected)="onItemSelected($event)"></app-monitoring-item-row>
+    </div>
+
+    <div class="cgrid" *ngIf="view === 'cards' && groups.length">
+      <div class="ccard" *ngFor="let g of groups; trackBy: trackGroup"
+           [ngClass]="'sev-' + g.worst.toLowerCase()" [class.ccard--selected]="isGroupSelected(g)"
+           role="button" tabindex="0" (click)="selectGroup(g)" (keydown.enter)="selectGroup(g)">
+        <div class="ccard__top">
+          <span class="ccard__name">{{ g.clientName }}</span>
+          <span class="ccard__dot"></span>
+        </div>
+        <div class="ccard__srcs">
+          <span class="src" *ngFor="let s of g.sources" [ngClass]="sourceClass(s)">{{ sourceLabel[s] }}</span>
+        </div>
+        <div class="ccard__counts">
+          <span class="badge" [ngClass]="'badge--' + c.cls" *ngFor="let c of groupCounts(g)">{{ c.n }} {{ c.label }}</span>
+        </div>
+        <div class="ccard__meta">
+          {{ g.items.length }} {{ g.items.length === 1 ? 'señal' : 'señales' }}<ng-container *ngIf="groupMeta(g)"> · {{ groupMeta(g) }}</ng-container>
+        </div>
+      </div>
     </div>
 
     <div class="footer-note" *ngIf="showHorizonNote">

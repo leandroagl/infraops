@@ -271,7 +271,7 @@ Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **
 - **Próximos:** ítems fuera del umbral, hasta 90 días.
 - **Todo:** incluye los que están OK.
 
-**Vista:** *Por cliente* (cards agrupadas) o *Lista*. **Filtros:** por fuente, "solo sin ticket" y buscador.
+**Vista:** *Por cliente* (grupos desplegables), *Lista* o *Tarjetas* (una card por cliente coloreada por su peor estado, como en Backups; el click abre el drawer con la señal más grave y las demás del cliente como relacionadas). **Filtros:** por fuente, "solo sin ticket" y buscador.
 
 **Severidades:**
 

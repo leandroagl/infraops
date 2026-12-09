@@ -385,7 +385,7 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
 - `/notifications` — Vencimientos: licencias, garantías, dominios y certificados próximos a
   vencer, con indicador de ticket automático ya creado en Odoo
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
-  Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
+  Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista/tarjetas, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
   **Reemplazará a `/backups`, `/alertas` y `/notifications`** (Fase 1: conviven; retiro en Fase 3).
   Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups) y
   `monitoring_source_settings` (equipo/tags por fuente): `monitoring_tickets` es otra **excepción acotada** a la regla 3.
