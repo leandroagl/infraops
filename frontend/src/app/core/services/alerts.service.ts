@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { AvailableUnifiSite, NetworkAlert, UnifiSiteConfig, UnifiAutoConfig, CreateUnifiSitesBulkRequest, UpdateUnifiSiteRequest } from '../models/alerts.models';
+import type { AvailableUnifiSite, NetworkAlert, UnifiSiteConfig, CreateUnifiSitesBulkRequest, UpdateUnifiSiteRequest } from '../models/alerts.models';
 
 @Injectable({ providedIn: 'root' })
 export class AlertsService {
@@ -21,6 +21,4 @@ export class AlertsService {
   updateSite(id: string, dto: UpdateUnifiSiteRequest): Observable<UnifiSiteConfig>               { return this.http.patch<UnifiSiteConfig>(`${this.base}/sites/${id}`, dto); }
   deleteSite(id: string): Observable<void>                                                        { return this.http.delete<void>(`${this.base}/sites/${id}`); }
 
-  getAutoConfig(): Observable<UnifiAutoConfig>                                               { return this.http.get<UnifiAutoConfig>(`${this.base}/auto-config`); }
-  patchAutoConfig(dto: Partial<UnifiAutoConfig>): Observable<UnifiAutoConfig>               { return this.http.patch<UnifiAutoConfig>(`${this.base}/auto-config`, dto); }
 }

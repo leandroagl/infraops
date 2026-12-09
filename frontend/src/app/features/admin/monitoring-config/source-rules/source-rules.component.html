@@ -1,8 +1,8 @@
 <div class="dr-page">
   <div class="dr-header">
     <div>
-      <h2 class="dr-title">Ruta del ticket de backups</h2>
-      <p class="dr-subtitle">Equipo y tags de Odoo con que se abren los tickets de backups desde Monitoreo</p>
+      <h2 class="dr-title">Reglas de {{ ui.label }}</h2>
+      <p class="dr-subtitle">Qué señales de {{ ui.label }} están activas y cuáles abren ticket en Odoo automáticamente</p>
     </div>
     <span *ngIf="saved" class="dr-saved">
       <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
@@ -11,14 +11,14 @@
   </div>
 
   <div class="cfg-error" *ngIf="loadError">
-    <span>No se pudo cargar la configuración de Backups.</span>
+    <span>No se pudo cargar la configuración de {{ ui.label }}.</span>
     <button mat-button (click)="ngOnInit()">Reintentar</button>
   </div>
 
-  <ng-container *ngIf="!loadError">
+  <ng-container *ngIf="!loadError && !loading">
     <div class="dr-route">
       <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
-      <span>Los tickets de backups se abren en el equipo</span>
+      <span>Los tickets de {{ ui.ticketsOf }} se abren en el equipo</span>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__team">
         <mat-select [formControl]="teamCtrl" (selectionChange)="onTeamChange($event.value)" aria-label="Equipo del ticket">
           <mat-option [value]="null">Soporte (por defecto)</mat-option>
@@ -29,9 +29,9 @@
 
     <section class="dr-group">
       <div class="dr-group-hd">
-        <span class="dr-dot route__dot"></span>
-        <span class="dr-group-title">Backups</span>
-        <span class="dr-group-count">Veeam · JetBackup · Acronis</span>
+        <span class="dr-dot" [style.background]="ui.color"></span>
+        <span class="dr-group-title">{{ ui.cardTitle }}</span>
+        <span class="dr-group-count">{{ activeCount }} de {{ signals.length }} activas</span>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-tags-field">
           <mat-label>Tags</mat-label>
           <mat-select multiple [formControl]="tagsCtrl" (selectionChange)="onTagsChange($event.value)" aria-label="Tags del ticket">
@@ -39,6 +39,18 @@
           </mat-select>
         </mat-form-field>
       </div>
+
+      <app-signal-rule-row
+        *ngFor="let s of signals; trackBy: trackSignal"
+        [signal]="s"
+        [clients]="clients"
+        [api]="api"
+        [groupLabel]="ui.label"
+        [showAutoTicket]="true"
+        (signalChange)="onSignalChange($event)"
+      ></app-signal-rule-row>
     </section>
   </ng-container>
+
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
 </div>

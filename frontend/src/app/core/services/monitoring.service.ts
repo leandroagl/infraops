@@ -27,11 +27,11 @@ export class MonitoringService {
     return this.http.post<{ odooTicketId: number }>(`${this.base}/tickets`, { itemId });
   }
 
-  getSettings(source: 'backup'): Observable<MonitoringSettings> {
+  getSettings(source: 'backup' | 'network'): Observable<MonitoringSettings> {
     return this.http.get<MonitoringSettings>(`${this.base}/settings/${source}`);
   }
 
-  patchSettings(source: 'backup', dto: MonitoringSettingsPatch): Observable<MonitoringSettings> {
+  patchSettings(source: 'backup' | 'network', dto: MonitoringSettingsPatch): Observable<MonitoringSettings> {
     return this.http.patch<MonitoringSettings>(`${this.base}/settings/${source}`, dto);
   }
 }

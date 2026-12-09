@@ -46,13 +46,6 @@ export interface UnifiSiteConfig {
   createdAt: string;
 }
 
-export interface UnifiAutoConfig {
-  enabled: boolean;
-  severities: string[];
-  helpdeskTeamId: number | null;
-  tagIds: number[];
-}
-
 export interface AvailableUnifiSite {
   siteId: string;
   siteName: string;

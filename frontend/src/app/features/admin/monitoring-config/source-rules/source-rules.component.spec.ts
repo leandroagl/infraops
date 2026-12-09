@@ -1,0 +1,133 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { ReactiveFormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatButtonModule } from '@angular/material/button';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { of, throwError } from 'rxjs';
+import { SourceRulesComponent } from './source-rules.component';
+import { SignalRuleRowComponent } from '../../signal-rules/signal-rule-row/signal-rule-row.component';
+import { MonitoringService } from '../../../../core/services/monitoring.service';
+import { MonitoringSignalRulesService } from '../../../../core/services/monitoring-signal-rules.service';
+import { IntegrationConfigService } from '../../../../core/services/integration-config.service';
+import { ClientsService } from '../../../../core/services/clients.service';
+import { MonitoringCatalogSignal } from '../../../../core/models/monitoring-signal-rules.models';
+import { MonitoringSettings } from '../../../../core/models/monitoring.models';
+
+function sig(over: Partial<MonitoringCatalogSignal> = {}): MonitoringCatalogSignal {
+  return {
+    key: 'network.wan_down', label: 'WAN caída', valueType: 'boolean', phrase: null,
+    enabled: true, autoTicket: false, thresholdNumber: null, ticketTitle: null, ticketDescription: null,
+    defaultTicketTitle: '[UniFi] {cliente}: {señal}', defaultTicketDescription: '{detalle}', overrides: [],
+    ...over,
+  };
+}
+
+describe('SourceRulesComponent', () => {
+  let fixture: ComponentFixture<SourceRulesComponent>;
+  let component: SourceRulesComponent;
+  let monitoring: jasmine.SpyObj<MonitoringService>;
+  let rules: jasmine.SpyObj<MonitoringSignalRulesService>;
+  let snack: jasmine.SpyObj<MatSnackBar>;
+  const el = (): HTMLElement => fixture.nativeElement;
+  const settings: MonitoringSettings = { source: 'NETWORK', helpdeskTeamId: 3, tagIds: [10] };
+
+  async function setup(source: 'backup' | 'network' = 'network'): Promise<void> {
+    monitoring = jasmine.createSpyObj('MonitoringService', ['getSettings', 'patchSettings']);
+    monitoring.getSettings.and.returnValue(of(settings));
+    rules = jasmine.createSpyObj('MonitoringSignalRulesService', ['getCatalog', 'asApi']);
+    rules.getCatalog.and.returnValue(of([sig(), sig({ key: 'network.device_offline', label: 'Equipo offline', enabled: false })]));
+    rules.asApi.and.returnValue({} as any);
+    const integration = jasmine.createSpyObj('IntegrationConfigService', ['getHelpdeskTeams', 'getHelpdeskTags']);
+    integration.getHelpdeskTeams.and.returnValue(of([{ id: 3, name: 'Infra' }, { id: 5, name: 'Soporte' }]));
+    integration.getHelpdeskTags.and.returnValue(of([{ id: 10, name: 'Red' }]));
+    const clients = jasmine.createSpyObj('ClientsService', ['getAll']);
+    clients.getAll.and.returnValue(of([]));
+    snack = jasmine.createSpyObj('MatSnackBar', ['open']);
+    await TestBed.configureTestingModule({
+      declarations: [SourceRulesComponent, SignalRuleRowComponent],
+      imports: [NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatButtonModule, MatSnackBarModule],
+      providers: [
+        { provide: MonitoringService, useValue: monitoring },
+        { provide: MonitoringSignalRulesService, useValue: rules },
+        { provide: IntegrationConfigService, useValue: integration },
+        { provide: ClientsService, useValue: clients },
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).overrideProvider(MatSnackBar, { useValue: snack }).compileComponents();
+    fixture = TestBed.createComponent(SourceRulesComponent);
+    component = fixture.componentInstance;
+    component.source = source;
+    fixture.detectChanges();
+  }
+
+  it('network: carga catálogo y settings de network y renderiza una fila por señal con auto-ticket', async () => {
+    await setup('network');
+    expect(rules.getCatalog).toHaveBeenCalledOnceWith('network');
+    expect(monitoring.getSettings).toHaveBeenCalledOnceWith('network');
+    const rows = fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent));
+    expect(rows.length).toBe(2);
+    expect(rows.every(r => r.componentInstance.showAutoTicket === true)).toBeTrue();
+    expect(rows[0].componentInstance.groupLabel).toBe('Red');
+    expect(el().querySelector('.dr-group-count')?.textContent).toContain('1 de 2 activas');
+    expect(el().querySelector('.dr-group-title')?.textContent).toContain('UniFi');
+  });
+
+  it('backup: título del card y groupLabel de Backups', async () => {
+    await setup('backup');
+    expect(rules.getCatalog).toHaveBeenCalledOnceWith('backup');
+    expect(el().querySelector('.dr-group-title')?.textContent).toContain('Veeam · JetBackup · Acronis');
+    expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.groupLabel).toBe('Backups');
+  });
+
+  it('cambiar equipo llama patchSettings(network) y muestra "Cambios guardados"', async () => {
+    await setup('network');
+    monitoring.patchSettings.and.returnValue(of({ ...settings, helpdeskTeamId: 5 }));
+    component.onTeamChange(5);
+    fixture.detectChanges();
+    expect(monitoring.patchSettings).toHaveBeenCalledOnceWith('network', { helpdeskTeamId: 5 });
+    expect(component.teamCtrl.value).toBe(5);
+    expect(el().querySelector('.dr-saved')?.textContent).toContain('Cambios guardados');
+  });
+
+  it('error al guardar: snackbar, revierte y no muestra guardado', async () => {
+    await setup('network');
+    monitoring.patchSettings.and.returnValue(throwError(() => new Error('500')));
+    component.teamCtrl.setValue(5);
+    component.onTeamChange(5);
+    fixture.detectChanges();
+    expect(snack.open).toHaveBeenCalled();
+    expect(component.teamCtrl.value).toBe(3);
+    expect(el().querySelector('.dr-saved')).toBeNull();
+  });
+
+  it('cambiar tags llama patchSettings con tagIds', async () => {
+    await setup('network');
+    monitoring.patchSettings.and.returnValue(of({ ...settings, tagIds: [10, 11] }));
+    component.onTagsChange([10, 11]);
+    expect(monitoring.patchSettings).toHaveBeenCalledOnceWith('network', { tagIds: [10, 11] });
+  });
+
+  it('error de carga muestra bloque con Reintentar', async () => {
+    await setup('network');
+    rules.getCatalog.and.returnValue(throwError(() => new Error('500')));
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('No se pudo cargar');
+    expect(el().querySelector('.cfg-error button')?.textContent).toContain('Reintentar');
+  });
+
+  it('signalChange reemplaza la señal localmente sin recargar', async () => {
+    await setup('network');
+    const updated = { ...sig({ key: 'network.device_offline', label: 'Equipo offline' }), enabled: true, autoTicket: true };
+    fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent))[1].componentInstance.signalChange.emit(updated);
+    fixture.detectChanges();
+    expect(component.signals[1].autoTicket).toBeTrue();
+    expect(el().querySelector('.dr-group-count')?.textContent).toContain('2 de 2 activas');
+    expect(rules.getCatalog).toHaveBeenCalledTimes(1);
+    expect(el().querySelector('.dr-saved')).not.toBeNull();
+  });
+});
