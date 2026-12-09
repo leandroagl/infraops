@@ -1,5 +1,4 @@
 export type BackupJobResult = 'Success' | 'Warning' | 'Failed';
-export type ClientBackupStatus = 'ok' | 'warn' | 'crit' | 'no_data' | 'disconnected';
 
 export type BackupProvider = 'VEEAM' | 'JETBACKUP' | 'ACRONIS';
 
@@ -36,21 +35,6 @@ export interface BackupJobStatus {
   isStale: boolean;
   items?: BackupItemStatus[];
   aggregate?: BackupAggregate | null;
-}
-
-export interface ClientBackup {
-  clientId: string;
-  clientName: string;
-  status: ClientBackupStatus;
-  totalJobs: number;
-  okCount: number;
-  warnCount: number;
-  critCount: number;
-  hasRunningJob: boolean;
-  lastReadAt: string;
-  jobs: BackupJobStatus[];
-  isSnapshot?: boolean;
-  monitored?: boolean;
 }
 
 export interface VeeamClientConfig {

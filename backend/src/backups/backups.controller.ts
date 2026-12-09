@@ -13,17 +13,6 @@ import { CreateAcronisConfigsDto, UpdateAcronisConfigDto } from './dto/acronis-c
 export class BackupsController {
   constructor(private readonly svc: BackupsService) {}
 
-  @Get()
-  getAll() {
-    return this.svc.getAllClientStatuses();
-  }
-
-  // IMPORTANT: literal-path routes must be registered BEFORE @Get(':clientId')
-  @Get('snapshot')
-  getSnapshot() {
-    return this.svc.getLastSnapshot();
-  }
-
   @Get('configs')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
@@ -85,11 +74,6 @@ export class BackupsController {
   @Roles(UserRole.ADMIN)
   deleteAcronisConfig(@Param('id') id: string) {
     return this.svc.deleteAcronisConfig(id);
-  }
-
-  @Get(':clientId')
-  getOne(@Param('clientId') clientId: string) {
-    return this.svc.getClientStatus(clientId);
   }
 
   @Post('configs')

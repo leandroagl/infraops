@@ -9,7 +9,7 @@ El panel admin tiene un menú lateral con las secciones agrupadas por tipo. Al e
 | Grupo | Secciones |
 |---|---|
 | **Plataforma** | Integraciones |
-| **Automatización** | Mantenimientos, Reglas de desvío, Vencimientos, Alertas |
+| **Automatización** | Mantenimientos (Tipos de tarea, Reglas de desvío), Monitoreo (Backups, Red, Vencimientos) |
 | **Por cliente** | Backups, Sites UniFi |
 | **Acceso** | Usuarios |
 
@@ -34,9 +34,11 @@ En **InfraDoc**, el botón **"Sincronizar ahora"** fuerza el sync de clientes y 
 
 ## Mantenimientos
 
-Configuración por tipo de tarea: nombre de la tarea en Odoo, tiempo estimado en minutos, descripción del ticket y descripción para el timesheet. Se usa al abrir tickets en Odoo desde el flujo de mantenimiento.
+Dos tabs: **Tipos de tarea** y **Reglas de desvío**.
 
-## Reglas de desvío
+**Tipos de tarea:** configuración por tipo de tarea: nombre de la tarea en Odoo, tiempo estimado en minutos, descripción del ticket y descripción para el timesheet. Se usa al abrir tickets en Odoo desde el flujo de mantenimiento.
+
+### Reglas de desvío (tab de Mantenimientos)
 
 Umbrales por tipo de tarea que disparan un **ticket sugerido** cuando un control detecta un desvío. El técnico decide si confirma el ticket o lo descarta.
 

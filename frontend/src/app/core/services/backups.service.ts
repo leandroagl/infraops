@@ -2,7 +2,6 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import type {
-  ClientBackup,
   BackupConfig,
   VeeamClientConfig,
   JetbackupJobConfig,
@@ -16,25 +15,13 @@ import type {
   CreateJetbackupConfigsRequest,
   UpdateJetbackupConfigRequest,
   TestConnectionResult,
-} from '../../../core/models/backup.models';
+} from '../models/backup.models';
 
 @Injectable({ providedIn: 'root' })
 export class BackupsService {
   private readonly base = '/api/backups';
 
   constructor(private readonly http: HttpClient) {}
-
-  getAll(): Observable<ClientBackup[]> {
-    return this.http.get<ClientBackup[]>(this.base);
-  }
-
-  getSnapshot(): Observable<ClientBackup[]> {
-    return this.http.get<ClientBackup[]>(`${this.base}/snapshot`);
-  }
-
-  getOne(clientId: string): Observable<ClientBackup> {
-    return this.http.get<ClientBackup>(`${this.base}/${clientId}`);
-  }
 
   listConfigs(): Observable<BackupConfig[]> {
     return this.http.get<BackupConfig[]>(`${this.base}/configs`);

@@ -1,7 +1,7 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { BackupsService } from '../../../../features/backups/services/backups.service';
+import { BackupsService } from '../../../../core/services/backups.service';
 import { ClientsService } from '../../../../core/services/clients.service';
 import { InfradocService } from '../../../../core/services/infradoc.service';
 import { Client } from '../../../../core/models/client.models';

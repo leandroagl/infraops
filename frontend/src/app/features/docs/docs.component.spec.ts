@@ -64,7 +64,7 @@ describe('DocsComponent — filtrado por rol', () => {
     const ids = component.visibleSections.map(s => s.id);
     expect(ids).toContain('visitas');
     expect(ids).toContain('vencimientos');
-    expect(ids).toContain('backups');
+    expect(ids).not.toContain('backups');
     expect(ids).toContain('clientes');
     expect(ids).not.toContain('asignacion');
     expect(ids).not.toContain('usuarios');

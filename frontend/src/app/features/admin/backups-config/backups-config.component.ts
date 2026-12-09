@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { BackupsService } from '../../../features/backups/services/backups.service';
+import { BackupsService } from '../../../core/services/backups.service';
 import { BackupsConfigDialogComponent } from './backups-config-dialog/backups-config-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { BackupConfig, VeeamClientConfig } from '../../../core/models/backup.models';
