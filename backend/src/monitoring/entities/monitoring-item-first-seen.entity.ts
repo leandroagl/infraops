@@ -11,4 +11,8 @@ export class MonitoringItemFirstSeen {
 
   @Column({ name: 'auto_ticketed_at', type: 'timestamptz', nullable: true, default: null })
   autoTicketedAt: Date | null;
+
+  /** Último sync de la fuente previo a ver el ítem; null si fue visto en el primer sync. El ítem estaba ausente desde ahí. */
+  @Column({ name: 'window_start_at', type: 'timestamptz', nullable: true, default: null })
+  windowStartAt: Date | null;
 }

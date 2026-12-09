@@ -46,7 +46,8 @@ export class MonitoringAutoTicketsCron {
       const eligible = item.odooTicketId == null
         && !!fs && fs.autoTicketedAt === null
         && rule.autoTicket
-        && (rule.autoTicketSince === null || fs.firstSeenAt > rule.autoTicketSince);
+        && (rule.autoTicketSince === null
+          || (fs.windowStartAt !== null && fs.windowStartAt >= rule.autoTicketSince));
       if (!eligible) continue;
       try {
         await this.monitoring.openTicketForItem(item, rules);

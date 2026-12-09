@@ -8,8 +8,8 @@ const after = new Date('2026-12-07T00:00:00Z');
 
 const item = (id: string, over: Partial<MonitoringItemDto> = {}) =>
   ({ id, source: 'BACKUP', signalKey: 'backup.failed', severity: 'CRIT', odooTicketId: null, clientId: 'c1', ...over }) as MonitoringItemDto;
-const fs = (itemId: string, firstSeenAt: Date, autoTicketedAt: Date | null = null) =>
-  ({ itemId, firstSeenAt, autoTicketedAt }) as MonitoringItemFirstSeen;
+const fs = (itemId: string, windowStartAt: Date | null, autoTicketedAt: Date | null = null) =>
+  ({ itemId, firstSeenAt: after, autoTicketedAt, windowStartAt }) as MonitoringItemFirstSeen;
 
 describe('MonitoringAutoTicketsCron', () => {
   let monitoring: { readActiveItems: jest.Mock; openTicketForItem: jest.Mock };
@@ -63,16 +63,29 @@ describe('MonitoringAutoTicketsCron', () => {
     expect(monitoring.openTicketForItem).not.toHaveBeenCalled();
   });
 
-  it('backlog: autoTicketSince posterior a firstSeenAt no abre', async () => {
+  it('con since y windowStartAt null (visto en el primer sync) no abre', async () => {
+    rule.mockReturnValue({ autoTicket: true, autoTicketSince: since });
+    setup([item('BACKUP:1')], [fs('BACKUP:1', null)]);
+    await cron.runBackups();
+    expect(monitoring.openTicketForItem).not.toHaveBeenCalled();
+  });
+
+  it('con since y windowStartAt anterior a since no abre (backlog)', async () => {
     rule.mockReturnValue({ autoTicket: true, autoTicketSince: since });
     setup([item('BACKUP:1')], [fs('BACKUP:1', before)]);
     await cron.runBackups();
     expect(monitoring.openTicketForItem).not.toHaveBeenCalled();
   });
 
-  it('firstSeenAt posterior a autoTicketSince abre', async () => {
+  it('con since y windowStartAt >= since abre', async () => {
     rule.mockReturnValue({ autoTicket: true, autoTicketSince: since });
     setup([item('BACKUP:1')], [fs('BACKUP:1', after)]);
+    await cron.runBackups();
+    expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('since null abre sin importar la ventana', async () => {
+    setup([item('BACKUP:1')], [fs('BACKUP:1', null)]);
     await cron.runBackups();
     expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(1);
   });
