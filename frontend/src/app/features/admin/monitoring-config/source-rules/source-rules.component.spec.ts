@@ -83,6 +83,12 @@ describe('SourceRulesComponent', () => {
     expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.groupLabel).toBe('Backups');
   });
 
+  it('pasa las variables {cliente} {señal} {detalle} a las filas', async () => {
+    await setup('backup');
+    expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.textVariables)
+      .toEqual(['{cliente}', '{señal}', '{detalle}']);
+  });
+
   it('cambiar equipo llama patchSettings(network) y muestra "Cambios guardados"', async () => {
     await setup('network');
     monitoring.patchSettings.and.returnValue(of({ ...settings, helpdeskTeamId: 5 }));

@@ -106,6 +106,12 @@ describe('DeviationRulesComponent', () => {
     expect(el().textContent).toContain('Espacio usado llega a');
   });
 
+  it('pasa las variables de Desvíos a las filas', async () => {
+    await setup();
+    expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.textVariables)
+      .toEqual(['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}']);
+  });
+
   it('muestra el nombre del equipo de Soporte', async () => {
     await setup(2);
     expect(el().querySelector('.dr-route')?.textContent).toContain('Soporte');

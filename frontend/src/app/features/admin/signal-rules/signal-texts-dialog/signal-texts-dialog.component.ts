@@ -8,6 +8,8 @@ export interface SignalTextsDialogData {
   signal: SignalRuleView;
   groupLabel: string;
   api: SignalRulesApi;
+  /** Variables que acepta el texto del ticket de esta fuente (se muestran en el hint). */
+  variables: string[];
 }
 
 /** Título y descripción del ticket de una señal; vacío = texto predeterminado. */

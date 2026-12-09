@@ -27,6 +27,8 @@ const SOURCE_UI: Record<MonitoringCatalogSource, { label: string; cardTitle: str
 export class SourceRulesComponent implements OnInit, OnDestroy {
   @Input() source: MonitoringCatalogSource = 'backup';
 
+  readonly textVariables = ['{cliente}', '{señal}', '{detalle}'];
+
   signals: MonitoringCatalogSignal[] = [];
   teams: HelpdeskTeamDto[] = [];
   tags: HelpdeskTagDto[] = [];

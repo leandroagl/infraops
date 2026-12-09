@@ -28,7 +28,7 @@ describe('SignalTextsDialogComponent', () => {
   beforeEach(async () => {
     svc = jasmine.createSpyObj('SignalRulesApi', ['upsertRule']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
-    const data: SignalTextsDialogData = { signal: SIGNAL, groupLabel: 'QNAP/NAS', api: svc };
+    const data: SignalTextsDialogData = { signal: SIGNAL, groupLabel: 'QNAP/NAS', api: svc, variables: ['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}'] };
     await TestBed.configureTestingModule({
       declarations: [SignalTextsDialogComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatSnackBarModule],
@@ -54,6 +54,14 @@ describe('SignalTextsDialogComponent', () => {
   it('muestra hint con las variables', () => {
     const text = fixture.nativeElement.textContent;
     for (const v of ['{cliente}', '{señal}', '{valor}', '{umbral}']) expect(text).toContain(v);
+  });
+
+  it('muestra solo las variables recibidas en data', () => {
+    component.data.variables = ['{cliente}', '{detalle}'];
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('{detalle}');
+    expect(text).not.toContain('{umbral}');
   });
 
   it('guardar llama upsertRule con los textos (vacío → null) y cierra con la señal devuelta', () => {

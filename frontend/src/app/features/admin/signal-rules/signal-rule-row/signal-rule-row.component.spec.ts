@@ -140,14 +140,15 @@ describe('SignalRuleRowComponent', () => {
     expect(emitted[0].overrides).toEqual(list);
   });
 
-  it('openTexts abre el diálogo con { signal, groupLabel, api } y emite al guardar', async () => {
+  it('openTexts abre el diálogo con { signal, groupLabel, api, variables } y emite al guardar', async () => {
     await setup();
     const updated = signal({ ticketTitle: 'Nuevo' });
     dialog.open.and.returnValue({ afterClosed: () => of(updated) } as any);
     const before = component.signal;
+    component.textVariables = ['{cliente}', '{señal}'];
     component.openTexts();
     const cfg = dialog.open.calls.mostRecent().args[1] as any;
-    expect(cfg.data).toEqual({ signal: before, groupLabel: 'QNAP/NAS', api });
+    expect(cfg.data).toEqual({ signal: before, groupLabel: 'QNAP/NAS', api, variables: ['{cliente}', '{señal}'] });
     expect(emitted).toEqual([updated]);
   });
 

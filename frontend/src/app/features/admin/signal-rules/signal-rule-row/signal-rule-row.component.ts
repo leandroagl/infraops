@@ -20,6 +20,8 @@ export class SignalRuleRowComponent {
   @Input() clients: Client[] = [];
   @Input() api!: SignalRulesApi;
   @Input() groupLabel = '';
+  /** Variables de plantilla que acepta el ticket de esta fuente (las muestra el diálogo de textos). */
+  @Input() textVariables: string[] = [];
   @Input() showAutoTicket = false;
   @Output() signalChange = new EventEmitter<SignalRuleView>();
 
@@ -61,7 +63,9 @@ export class SignalRuleRowComponent {
   }
 
   openTexts(): void {
-    const data: SignalTextsDialogData = { signal: this.signal, groupLabel: this.groupLabel, api: this.api };
+    const data: SignalTextsDialogData = {
+      signal: this.signal, groupLabel: this.groupLabel, api: this.api, variables: this.textVariables,
+    };
     this.dialog
       .open(SignalTextsDialogComponent, { data, width: '620px' })
       .afterClosed()

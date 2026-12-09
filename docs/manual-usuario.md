@@ -409,6 +409,15 @@ Una señal sin configuración está activa y sin ticket automático.
 - Un ticket por incidente: si alguien cierra el ticket y el problema sigue, no se abre otro. Si el problema se resuelve y vuelve, sí se puede abrir uno nuevo.
 - Si Odoo falla, se reintenta en la próxima corrida.
 
+**Qué no genera ticket automático (importante):**
+
+- Los problemas que aparecen **entre que se activa "Ticket automático" y la próxima corrida del cron** no se ticketean; solo cuentan los que aparezcan a partir de esa corrida.
+- En **Red**, si una alerta de un dispositivo o consola se resuelve y vuelve con la misma alerta, conserva su ticket anterior (no se abre otro).
+- **Bajar un umbral** hace que los ítems que ahora coinciden cuenten como nuevos, y por lo tanto pueden generar ticket.
+- **Volver a activar una señal o una excepción** no ticketea lo que ya estaba activo en ese momento; solo lo que aparezca después.
+- Una caída transitoria de la lectura (cliente sin conexión con su servidor de backup) no reinicia la protección: al volver, los problemas viejos siguen sin ticket.
+- Si la descripción personalizada no incluye `{detalle}`, el detalle del problema se agrega igual al final del ticket.
+
 ### Sites UniFi (Admin → Por cliente → **Sites UniFi**, solo ADMIN)
 
 Asocia uno o más sites de UniFi a cada cliente, para que sus alertas aparezcan en `/alertas`. Las credenciales del controlador UniFi se configuran en Integraciones.

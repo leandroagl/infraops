@@ -28,6 +28,8 @@ const TYPE_COLORS: Partial<Record<TaskType, string>> = {
   styleUrl: './deviation-rules.component.scss',
 })
 export class DeviationRulesComponent implements OnInit {
+  readonly textVariables = ['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}'];
+
   groups: DeviationCatalogGroup[] = [];
   tags: HelpdeskTagDto[] = [];
   clients: Client[] = [];

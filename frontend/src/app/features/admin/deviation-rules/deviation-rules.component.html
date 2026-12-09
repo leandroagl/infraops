@@ -43,6 +43,7 @@
         [clients]="clients"
         [api]="apis.get(g.taskType)!"
         [groupLabel]="typeLabel(g.taskType)"
+        [textVariables]="textVariables"
         (signalChange)="onSignalChange(g, $event)"
       ></app-signal-rule-row>
     </section>
