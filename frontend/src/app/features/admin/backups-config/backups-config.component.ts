@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { BackupsService } from '../../../features/backups/services/backups.service';
 import { BackupsConfigDialogComponent } from './backups-config-dialog/backups-config-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import type { BackupConfig, VeeamClientConfig } from '../../../features/backups/models/backup.models';
+import type { BackupConfig, VeeamClientConfig } from '../../../core/models/backup.models';
 
 @Component({
   selector: 'app-backups-config',

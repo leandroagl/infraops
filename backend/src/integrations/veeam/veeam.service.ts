@@ -4,12 +4,16 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import * as https from 'https';
 import type { VeeamJob, VeeamSession, VeeamApiResponse, BackupJobStatus } from './dto/veeam-api.dto';
+import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 
 @Injectable()
 export class VeeamService {
   private readonly logger = new Logger(VeeamService.name);
   private readonly VERSION_CANDIDATES = ['1.1-rev2', '1.1-rev1', '1.1-rev0', '1.0-rev1', '1.0-rev0'];
-  private readonly STALE_HOURS = 30;
+  // VBR 12.1+ genera sesiones MalwareDetection/ConfigurationBackup que llenan la primera página:
+  // se pagina hasta encontrar la última sesión de cada job, con tope para no recorrer todo el historial.
+  private readonly SESSIONS_PAGE = 500;
+  private readonly MAX_SESSION_PAGES = 10;
   private readonly httpsAgent = new https.Agent({ rejectUnauthorized: false });
   // cache host:port → versión que funcionó, para no renegociar en cada llamada
   private readonly versionCache = new Map<string, string>();
@@ -87,11 +91,13 @@ export class VeeamService {
 
   // Sin filtrar por sessionType: la API 1.0 (VBR 11) lo devuelve como "Job" y la 1.1 como "BackupJob".
   // Se cruza contra la lista de jobs por jobId, o por nombre si la sesión no lo trae (ver getJobStatuses).
-  private async getSessions(baseUrl: string, token: string, version: string): Promise<VeeamSession[]> {
+  private async getSessionsPage(
+    baseUrl: string, token: string, version: string, skip: number,
+  ): Promise<VeeamSession[]> {
     const res = await firstValueFrom(
       this.httpService.get<VeeamApiResponse<VeeamSession>>(`${baseUrl}/api/v1/sessions`, {
         headers: this.apiHeaders(token, version),
-        params: { limit: 500, orderColumn: 'CreationTime', orderAsc: false },
+        params: { skip, limit: this.SESSIONS_PAGE, orderColumn: 'CreationTime', orderAsc: false },
         httpsAgent: this.httpsAgent,
         timeout: 30000,
       }),
@@ -109,7 +115,7 @@ export class VeeamService {
       return {
         jobId: job.id, jobName: job.name, jobType: job.type,
         isRunning: false, lastResult: null, lastMessage: null,
-        lastRunAt: null, hoursAgo: null, isStale: false,
+        lastRunAt: null, hoursAgo: null, isStale: true, // job huérfano: revisar o depurar
       };
     }
     const isRunning = lastSession.state === 'Working' || lastSession.state === 'Starting';
@@ -124,7 +130,7 @@ export class VeeamService {
       lastMessage: lastSession.result?.message ?? null,
       lastRunAt: refTime,
       hoursAgo: hours !== null ? Math.round(hours * 10) / 10 : null,
-      isStale: hours !== null && !isRunning && hours > this.STALE_HOURS,
+      isStale: hours !== null && !isRunning && hours > BACKUP_STALE_HOURS,
     };
   }
 
@@ -133,17 +139,25 @@ export class VeeamService {
   ): Promise<BackupJobStatus[]> {
     const base = this.baseUrl(host, port);
     const { token, version } = await this.authenticate(host, port, username, password);
-    const [jobs, sessions] = await Promise.all([
+    const [jobs, firstPage] = await Promise.all([
       this.getJobs(base, token, version),
-      this.getSessions(base, token, version),
+      this.getSessionsPage(base, token, version, 0),
     ]);
     const jobIds = new Set(jobs.map(j => j.id));
     const jobIdByName = new Map(jobs.map(j => [j.name, j.id]));
     const lastByJob = new Map<string, VeeamSession>();
-    for (const s of sessions) {
-      // Las sesiones vienen de la más nueva a la más vieja: la primera de cada job es la última.
-      const jobId = s.jobId ?? jobIdByName.get(s.name);
-      if (jobId && jobIds.has(jobId) && !lastByJob.has(jobId)) lastByJob.set(jobId, s);
+    const sessions: VeeamSession[] = [];
+    let page = firstPage;
+    for (let n = 1; ; n++) {
+      sessions.push(...page);
+      for (const s of page) {
+        // Las sesiones vienen de la más nueva a la más vieja: la primera de cada job es la última.
+        const jobId = s.jobId ?? jobIdByName.get(s.name);
+        if (jobId && jobIds.has(jobId) && !lastByJob.has(jobId)) lastByJob.set(jobId, s);
+      }
+      const done = lastByJob.size === jobIds.size || page.length < this.SESSIONS_PAGE;
+      if (done || n >= this.MAX_SESSION_PAGES) break;
+      page = await this.getSessionsPage(base, token, version, n * this.SESSIONS_PAGE);
     }
     const withoutSession = jobs.filter(j => !lastByJob.has(j.id));
     if (withoutSession.length) {

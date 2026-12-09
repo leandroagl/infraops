@@ -1,0 +1,137 @@
+@use '../../styles/fs' as *;
+@use '../../styles/sum-pill';
+@use '../../styles/status-rows';
+
+// ── Filas (diseño del mantenimiento Veeam, ver styles/_status-rows) ─────────
+:host { display: flex; flex-direction: column; gap: 8px; }
+
+.sr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.sr-row {
+  &.st-neutral .sr-stripe { background: var(--neutral); }
+  &.j-highlight { box-shadow: inset 0 0 0 1px var(--accent-bd); background: var(--accent-bg); }
+  &.j-expandable { cursor: pointer; &:hover { border-color: var(--border-md); } }
+}
+
+.sr-expand { padding: 0 10px 8px; cursor: default; }
+
+// Columnas compartidas por encabezado y filas
+.col-name   { flex: 1; min-width: 0; }
+.col-type   { width: 84px; flex-shrink: 0; text-align: center; }
+.col-result { width: 70px; flex-shrink: 0; text-align: center; }
+.col-hours  { width: 44px; flex-shrink: 0; text-align: right; }
+
+.provider-chip {
+  font-size: fs(9px);
+  font-family: var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 20px;
+  border: 1px solid;
+  font-weight: 500;
+  white-space: nowrap;
+
+  // Mismos colores que los badges de Admin → Backups.
+  &--veeam     { background: var(--srv-bg);    border-color: var(--srv-bd);    color: var(--srv); }
+  &--jetbackup { background: var(--purple-bg); border-color: var(--purple-bd); color: var(--purple); }
+  &--acronis   { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); }
+}
+
+.job-msg-full {
+  font-size: fs(10px);
+  font-family: var(--font-mono);
+  color: var(--tx-hi);
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-lo);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.result-chip {
+  font-size: fs(9px);
+  font-family: var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 20px;
+  border: 1px solid;
+  white-space: nowrap;
+
+  &.chip--ok      { background: var(--ok-bg);      border-color: var(--ok-bd);      color: var(--ok); }
+  &.chip--warn    { background: var(--warn-bg);     border-color: var(--warn-bd);    color: var(--warn); }
+  &.chip--crit    { background: var(--crit-bg);     border-color: var(--crit-bd);    color: var(--crit); }
+  &.chip--running { background: var(--accent-bg);   border-color: var(--accent-bd);  color: var(--accent); }
+  &.chip--neutral { background: var(--neutral-bg);  border-color: var(--neutral-bd); color: var(--neutral); }
+}
+
+.job-hours {
+  font-size: fs(10px);
+  font-family: var(--font-mono);
+  color: var(--tx-md);
+  text-align: right;
+
+  &.hours--stale { color: var(--warn); }
+}
+
+// ── Detalle por recurso (Acronis) ─────────────────────────────────────────────
+.job-detail {
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-lo);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: default;
+}
+
+.job-agg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.job-agg-label {
+  font-size: fs(9px);
+  font-family: var(--font-mono);
+  color: var(--tx-lo);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.job-agg-worst {
+  flex-basis: 100%;
+  font-size: fs(10px);
+  font-family: var(--font-mono);
+  color: var(--tx-md);
+  word-break: break-word;
+}
+
+.job-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-item-name {
+  flex: 1;
+  min-width: 0;
+  font-size: fs(10px);
+  font-family: var(--font-mono);
+  color: var(--tx-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-item-meta {
+  min-width: 44px;
+  text-align: right;
+  font-size: fs(10px);
+  font-family: var(--font-mono);
+  color: var(--tx-md);
+}

@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
 
+import { DrawerShellComponent } from '../../../shared/components/drawer-shell/drawer-shell.component';
 import { TaskDrawerComponent } from './task-drawer.component';
 import { InfradocService } from '../../../core/services/infradoc.service';
 import { MaintenanceLogsService } from '../../../core/services/maintenance-logs.service';
@@ -1120,7 +1121,7 @@ describe('TaskDrawerComponent — template tests', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [TaskDrawerComponent],
+      declarations: [TaskDrawerComponent, DrawerShellComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: InfradocService, useValue: { getClientInfrastructure: () => of(null), getSecurityLicenses: () => of([]), getUpsAssets: () => of([]) } },

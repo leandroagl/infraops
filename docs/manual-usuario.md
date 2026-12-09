@@ -241,6 +241,39 @@ Se genera junto con el resto del ciclo para los clientes que tienen al menos un 
 
 ---
 
+## Monitoreo (`/monitoreo`, ADMIN / TL / TECHNICIAN / COORDINATOR)
+
+Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando. Solo aparecen clientes **activos** en InfraOps: los archivados (por ejemplo, un lead que dejó de ser cliente) quedan fuera.
+
+> Las vistas `/backups`, `/alertas` y `/notifications` (y sus secciones de Admin) siguen funcionando en paralelo hasta la Fase 3, cuando se retiren.
+
+**KPIs (panel superior):** Críticos, Warnings, Sin ticket y Más viejo.
+
+**Modos:**
+- **Activos:** críticos y warnings.
+- **Próximos:** ítems fuera del umbral, hasta 90 días.
+- **Todo:** incluye los que están OK.
+
+**Vista:** *Por cliente* (cards agrupadas) o *Lista*. **Filtros:** por fuente, "solo sin ticket" y buscador.
+
+**Severidades:**
+
+| Fuente | Crítico | Warning |
+|---|---|---|
+| Backups | Job Failed | Warning, job sin correr hace más de 48 h o sin ninguna ejecución registrada, sin lectura |
+| Red | `wan_down`, `console_offline` | `wan_failover`, `device_offline` |
+| Vencimientos | Vencido | Dentro del umbral del tipo (Admin → Monitoreo → Vencimientos, 15 días por defecto) |
+
+Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y comparten un único ticket.
+
+**Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (Success / Warning / Failed) igual que en `/backups`. Muestra el detalle de la fuente (tabla completa de jobs del cliente con los afectados resaltados; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
+
+**Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
+
+**Configuración (solo ADMIN):** el ícono de engranaje lleva a Admin → Automatización → **Monitoreo**.
+
+---
+
 ## Panel Admin
 
 Accesible para roles **ADMIN**, **TL** y **COORDINATOR**.
@@ -250,7 +283,7 @@ El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/ad
 | Grupo | Secciones |
 |---|---|
 | **Plataforma** | Integraciones (credenciales globales) |
-| **Automatización** | Mantenimientos, Reglas de desvío, Vencimientos, Alertas (tickets automáticos) |
+| **Automatización** | Mantenimientos, Reglas de desvío, Monitoreo (Backups, Red, Vencimientos) |
 | **Por cliente** | Backups, Sites UniFi |
 | **Acceso** | Usuarios |
 
@@ -308,7 +341,7 @@ Lista de todos los ítems con fecha de vencimiento próxima o ya vencida en toda
 | Vence | Fecha de vencimiento junto con "vence en N días" / "vencido hace N días" (ordenable) |
 | Ticket | Enlace al ticket de Odoo si ya se creó automáticamente, "pendiente" si el ítem está dentro de la ventana de creación pero el ticket todavía no se generó, o "—" si todavía no corresponde |
 
-Para **ADMIN**, un ícono de engranaje en la barra superior abre la configuración de creación automática de tickets (ver "Configuración de Vencimientos" más abajo).
+Para **ADMIN**, un ícono de engranaje en la barra superior abre Admin → Monitoreo, tab Vencimientos (ver más abajo).
 
 ### Configuración de Mantenimientos (Admin → Automatización → **Mantenimientos**, solo ADMIN)
 
@@ -328,7 +361,17 @@ Catálogo de las señales que puede detectar cada control (QNAP, Veeam, Windows/
 
 Las señales en sí (qué se controla y cómo se calcula) se definen en el código; desde esta pantalla solo se configuran.
 
-### Tickets automáticos de alertas (Admin → Automatización → **Alertas**, solo ADMIN)
+### Monitoreo (Admin → Automatización → **Monitoreo**, solo ADMIN)
+
+Junta la configuración de tickets de las tres fuentes de `/monitoreo` en tabs. Las rutas viejas (`/admin/alertas`, `/admin/vencimientos`) redirigen al tab correspondiente.
+
+- **Backups:** equipo y tags de Odoo con que se abren los tickets de backups (sin equipo se usa Soporte).
+- **Red:** tickets automáticos de alertas UniFi (ver abajo).
+- **Vencimientos:** creación automática de tickets por tipo (ver "Configuración de Vencimientos").
+
+Qué clientes entran en cada fuente se sigue definiendo en "Por cliente": Backups (servidores/jobs por cliente) y Sites UniFi.
+
+### Tickets automáticos de alertas (Admin → Monitoreo → **Red**, solo ADMIN)
 
 Crea tickets en Odoo automáticamente a partir de las alertas de red de UniFi (vista `/alertas`). Se configura:
 
@@ -340,7 +383,7 @@ Crea tickets en Odoo automáticamente a partir de las alertas de red de UniFi (v
 
 Asocia uno o más sites de UniFi a cada cliente, para que sus alertas aparezcan en `/alertas`. Las credenciales del controlador UniFi se configuran en Integraciones.
 
-### Configuración de Vencimientos (Admin → Automatización → **Vencimientos**, solo ADMIN)
+### Configuración de Vencimientos (Admin → Monitoreo → **Vencimientos**, solo ADMIN)
 
 Controla la creación automática de tickets en Odoo para vencimientos próximos. Un cron corre todos los días a las 8am y revisa, **por tipo de vencimiento**, si hay algo dentro de la ventana configurada sin ticket creado todavía.
 
@@ -458,7 +501,7 @@ Para cada job se toma la última ejecución registrada en JetBackup:
 | Terminó correctamente | Success |
 | Terminó con cualquier otro estado | Failed (se muestra el mensaje de JetBackup) |
 | El job está corriendo ahora | En ejecución |
-| Última ejecución hace más de 30 horas | Desactualizado |
+| Última ejecución hace más de 48 horas, o ninguna ejecución registrada | Desactualizado |
 | Nunca se ejecutó | Sin resultado |
 | El job ya no existe en el WHM | Failed, con la leyenda "El job ya no existe en JetBackup" |
 

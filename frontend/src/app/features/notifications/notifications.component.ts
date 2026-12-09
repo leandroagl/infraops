@@ -52,7 +52,7 @@ export class NotificationsComponent implements OnInit {
   }
 
   openConfig(): void {
-    this.router.navigate(['/admin/vencimientos']);
+    this.router.navigate(['/admin/monitoreo'], { queryParams: { tab: 'vencimientos' } });
   }
 
   load(): void {

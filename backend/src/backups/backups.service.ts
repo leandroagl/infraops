@@ -10,7 +10,7 @@ import { JetbackupService } from '../integrations/jetbackup/jetbackup.service';
 import { AcronisService } from '../integrations/acronis/acronis.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import type { BackupJobStatus } from '../integrations/veeam/dto/veeam-api.dto';
-import type { BackupProvider } from './backup-provider';
+import { BACKUP_STALE_HOURS, type BackupProvider } from './backup-provider';
 import type { BackupJobStatusDto, JobResult } from './dto/backup-status.dto';
 import type {
   CreateVeeamConfigDto,
@@ -227,7 +227,7 @@ export class BackupsService {
         lastMessage: snap.message,
         lastRunAt: snap.lastRunAt?.toISOString() ?? null,
         hoursAgo,
-        isStale: hoursAgo !== null && hoursAgo > 30,
+        isStale: hoursAgo !== null && hoursAgo > BACKUP_STALE_HOURS,
         ...(snap.details ? { items: snap.details.items, aggregate: snap.details.aggregate } : {}),
       };
     });
@@ -266,7 +266,7 @@ export class BackupsService {
     );
   }
 
-  private disconnectedDto(clientId: string, clientName: string): ClientBackupStatusDto {
+  private disconnectedDto(clientId: string, clientName: string, monitored = true): ClientBackupStatusDto {
     return {
       clientId,
       clientName,
@@ -278,6 +278,7 @@ export class BackupsService {
       hasRunningJob: false,
       lastReadAt: new Date().toISOString(),
       jobs: [],
+      ...(monitored ? {} : { monitored: false }),
     };
   }
 
@@ -285,7 +286,7 @@ export class BackupsService {
     const sources = await this.loadAllSources();
     return Promise.all(
       sources.map(async s => {
-        if (!this.hasEnabledSource(s)) return this.disconnectedDto(s.clientId, s.clientName);
+        if (!this.hasEnabledSource(s)) return this.disconnectedDto(s.clientId, s.clientName, false);
         try {
           return await this.statusFor(s);
         } catch {

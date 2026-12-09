@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atención · InfraOps</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a;--neutral-bg:rgba(84,110,122,.12);--neutral-bd:rgba(84,110,122,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --bkp:#a3e635;--bkp-bg:rgba(163,230,53,.12);--bkp-bd:rgba(163,230,53,.25);
+  --net:#f97316;--net-bg:rgba(249,115,22,.12);--net-bd:rgba(249,115,22,.25);
+  --purple:#a78bfa;--purple-bg:rgba(167,139,250,.12);--purple-bd:rgba(167,139,250,.25);
+  --font-ui:'DM Sans',-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+  --radius:8px;--radius-sm:4px;--radius-lg:12px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+  --transition:200ms cubic-bezier(.4,0,.2,1);
+}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+svg{stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── Shell ─────────────────────────────── */
+.topbar{height:50px;background:var(--surface);border-bottom:1px solid var(--border-lo);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.topbar__logo{font-size:13px;font-weight:700;font-family:var(--font-mono);letter-spacing:-.5px}
+.topbar__sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar__page{font-size:12px;color:var(--tx-lo)}
+.shell{display:flex;flex:1;overflow:hidden}
+.sidebar{width:52px;background:var(--surface);border-right:1px solid var(--border-lo);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;flex-shrink:0}
+.nav-item{position:relative;width:34px;height:34px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--tx-lo);border:1px solid transparent}
+.nav-item svg{width:15px;height:15px}
+.nav-item:hover{background:var(--hover);color:var(--tx-md)}
+.nav-item.active{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+.nav-badge{position:absolute;top:-3px;right:-4px;min-width:15px;height:15px;padding:0 4px;border-radius:10px;background:var(--crit);color:#fff;font-size:8px;font-family:var(--font-mono);display:flex;align-items:center;justify-content:center;font-weight:600}
+.nav-sep{width:22px;height:1px;background:var(--border-lo);margin:4px 0}
+
+.page{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:14px;transition:margin-right var(--transition)}
+.page.drawer-open{margin-right:440px}
+
+/* ── Header ────────────────────────────── */
+.page-hdr{display:flex;align-items:center;justify-content:space-between}
+.page-hdr__left{display:flex;align-items:baseline;gap:10px}
+.page-title{font-size:16px;font-weight:600}
+.page-sub{font-size:11px;color:var(--tx-lo);font-family:var(--font-mono)}
+.page-hdr__right{display:flex;align-items:center;gap:8px}
+.sync-info{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:var(--radius-sm);background:var(--card);border:1px solid var(--border);color:var(--tx-md);font-size:11px;font-family:var(--font-ui);cursor:pointer}
+.btn svg{width:12px;height:12px}
+.btn:hover{background:var(--elevated);color:var(--tx-hi)}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:#06232a;font-weight:600}
+.btn--primary:hover{background:#6fdbe9;color:#06232a}
+
+/* ── KPI strip ─────────────────────────── */
+.kpi-strip{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);height:66px;padding:0 6px}
+.kpi-block{display:flex;flex-direction:column;justify-content:center;padding:0 18px;border-right:1px solid var(--border-lo);cursor:pointer}
+.kpi-block:last-child{border-right:none}
+.kpi-block:hover{background:var(--hover)}
+.kpi-block--spacer{flex:1;cursor:default}.kpi-block--spacer:hover{background:none}
+.kpi-label{font-size:9px;color:var(--tx-lo);text-transform:uppercase;letter-spacing:.8px;font-family:var(--font-mono);margin-bottom:3px}
+.kpi-val{font-family:var(--font-mono);font-size:22px;font-weight:500;line-height:1}
+.kpi-sub{font-size:9px;color:var(--tx-lo);margin-top:3px}
+.c-crit{color:var(--crit)}.c-warn{color:var(--warn)}.c-hi{color:var(--tx-hi)}.c-lo{color:var(--tx-lo)}.c-accent{color:var(--accent)}
+.kpi-block--horizon .kpi-val{color:var(--tx-md);font-size:18px}
+
+/* ── Toolbar ───────────────────────────── */
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.seg__btn{padding:5px 12px;font-size:11px;color:var(--tx-md);cursor:pointer;background:var(--card);display:flex;align-items:center;gap:5px;border-right:1px solid var(--border)}
+.seg__btn:last-child{border-right:none}
+.seg__btn svg{width:12px;height:12px}
+.seg__btn.on{background:var(--accent-bg);color:var(--accent)}
+.fchip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:100px;font-size:11px;border:1px solid var(--border);color:var(--tx-md);cursor:pointer;background:var(--card)}
+.fchip .dot{width:7px;height:7px;border-radius:50%}
+.fchip.on{color:var(--tx-hi);border-color:var(--border-md);background:var(--elevated)}
+.fchip .n{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo)}
+.tb-sep{flex:1}
+.ff{height:32px;display:flex;align-items:center;gap:6px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--tx-lo);font-size:11px;min-width:200px}
+.ff svg{width:12px;height:12px}
+.check{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx-md);cursor:pointer}
+.check__box{width:14px;height:14px;border-radius:3px;border:1px solid var(--border-md);display:flex;align-items:center;justify-content:center}
+.check__box.on{background:var(--accent);border-color:var(--accent)}
+.check__box.on svg{width:10px;height:10px;stroke:#06232a;stroke-width:3}
+
+/* ── Badges ────────────────────────────── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono);border:1px solid;white-space:nowrap}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border-color:var(--crit-bd)}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.badge--ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.badge--neutral{background:var(--neutral-bg);color:var(--tx-md);border-color:var(--neutral-bd)}
+.src{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:10px;font-weight:500;border:1px solid;white-space:nowrap}
+.src svg{width:11px;height:11px}
+.src--bkp{background:var(--bkp-bg);color:var(--bkp);border-color:var(--bkp-bd)}
+.src--net{background:var(--net-bg);color:var(--net);border-color:var(--net-bd)}
+.src--exp{background:var(--purple-bg);color:var(--purple);border-color:var(--purple-bd)}
+.ticket{font-family:var(--font-mono);font-size:10px;color:var(--accent);display:inline-flex;align-items:center;gap:4px}
+.ticket svg{width:11px;height:11px}
+.ticket--none{color:var(--tx-lo)}
+.mult{font-family:var(--font-mono);font-size:9px;color:var(--tx-md);background:var(--elevated);border:1px solid var(--border);padding:1px 6px;border-radius:100px}
+
+/* ── Vista por cliente ─────────────────── */
+.client-list{display:flex;flex-direction:column;gap:8px}
+.cgroup{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-card)}
+.cgroup.sev-crit{border-left:3px solid var(--crit)}
+.cgroup.sev-warn{border-left:3px solid var(--warn)}
+.cg-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer}
+.cg-hdr:hover{background:var(--hover)}
+.cg-chev{width:12px;height:12px;color:var(--tx-lo);transition:transform var(--transition)}
+.cgroup.open .cg-chev{transform:rotate(90deg)}
+.cg-name{font-size:13px;font-weight:600}
+.cg-srcs{display:flex;gap:5px}
+.cg-sep{flex:1}
+.cg-counts{display:flex;gap:6px;align-items:center}
+.cg-meta{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);min-width:110px;text-align:right}
+.cg-body{display:none;border-top:1px solid var(--border-lo)}
+.cgroup.open .cg-body{display:block}
+
+/* filas de ítem (compartidas por ambas vistas) */
+.irow{display:grid;grid-template-columns:74px 104px 1fr 96px 92px 22px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border-lo);cursor:pointer;transition:background var(--transition)}
+.irow:last-child{border-bottom:none}
+.irow:hover{background:var(--hover)}
+.irow.sel{background:var(--accent-bg)}
+.irow__title{font-size:12px;color:var(--tx-hi);display:flex;align-items:center;gap:6px;min-width:0}
+.irow__title span.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow__sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow__since{font-family:var(--font-mono);font-size:11px;color:var(--tx-md)}
+.irow__go{color:var(--tx-lo)}.irow__go svg{width:12px;height:12px}
+
+/* ── Vista lista ───────────────────────── */
+.ltable{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-card);display:none}
+.ltable .irow{grid-template-columns:74px 104px 150px 1fr 96px 92px 22px}
+.lhead{display:grid;grid-template-columns:74px 104px 150px 1fr 96px 92px 22px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border-lo)}
+.lhead div{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono)}
+.l-client{font-size:12px;font-weight:500}
+body.mode-list .client-list{display:none}
+body.mode-list .ltable{display:block}
+
+/* ── Footer horizonte ─────────────────── */
+.horizon{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px dashed var(--border);border-radius:var(--radius);color:var(--tx-md);font-size:11px}
+.horizon svg{width:14px;height:14px;color:var(--purple)}
+.horizon a{color:var(--accent);text-decoration:none;margin-left:auto;font-size:11px}
+.resolved{font-size:11px;color:var(--tx-lo);display:flex;align-items:center;gap:6px}
+.resolved svg{width:12px;height:12px;color:var(--ok)}
+
+/* ── Drawer ────────────────────────────── */
+.drawer{position:fixed;top:50px;right:0;width:440px;bottom:0;background:var(--surface);border-left:1px solid var(--border-lo);display:flex;flex-direction:column;transform:translateX(100%);transition:transform var(--transition);z-index:100}
+.drawer.open{transform:translateX(0)}
+.d-hdr{padding:14px 16px;border-bottom:1px solid var(--border-lo);display:flex;align-items:center;gap:10px}
+.d-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid}
+.d-ico svg{width:15px;height:15px}
+.d-title{font-size:13px;font-weight:600}
+.d-sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.d-close{margin-left:auto;width:26px;height:26px;border-radius:6px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--tx-md)}
+.d-close svg{width:11px;height:11px;stroke-width:2}
+.d-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.sec-label{font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.8px;text-transform:uppercase;font-family:var(--font-mono);display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:12px}
+.kv dt{color:var(--tx-lo);font-size:11px}
+.kv dd{color:var(--tx-hi);font-family:var(--font-mono);font-size:11px}
+.occ{display:flex;flex-direction:column;gap:3px}
+.occ__row{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:6px 10px;font-size:11px}
+.occ__row.c{border-left:3px solid var(--crit)}.occ__row.w{border-left:3px solid var(--warn)}
+.occ__row .n{font-family:var(--font-mono);font-weight:600}
+.occ__row .m{color:var(--tx-lo);font-family:var(--font-mono);font-size:10px;margin-left:auto}
+.msg{font-family:var(--font-mono);font-size:10px;color:var(--tx-md);background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:8px 10px}
+.ticket-box{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:10px 12px}
+.ticket-box.none{border-style:dashed}
+.ticket-box__t{font-size:12px}
+.ticket-box__s{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.ticket-box .btn{margin-left:auto}
+.also{display:flex;flex-direction:column;gap:4px}
+.also__row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--tx-md);padding:5px 8px;border-radius:var(--radius-sm);cursor:pointer}
+.also__row:hover{background:var(--hover)}
+.d-footer{padding:10px 16px;border-top:1px solid var(--border-lo);display:flex;gap:8px;align-items:center}
+.d-footer .meta{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);margin-right:auto}
+
+/* ── Notas de diseño (fuera de la app) ── */
+.notes{margin:24px;padding:18px 20px;border:1px dashed var(--accent-bd);border-radius:var(--radius-lg);background:rgba(77,208,225,.03);font-size:12px;color:var(--tx-md);display:flex;flex-direction:column;gap:12px}
+.notes h2{font-size:13px;color:var(--accent);font-weight:600}
+.notes h3{font-size:11px;color:var(--tx-hi);font-weight:600;margin-bottom:4px}
+.notes table{border-collapse:collapse;width:100%;font-size:11px}
+.notes th,.notes td{border-bottom:1px solid var(--border-lo);padding:5px 8px;text-align:left;vertical-align:top}
+.notes th{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono)}
+.notes code{font-family:var(--font-mono);font-size:10px;color:var(--tx-hi);background:var(--card);padding:1px 5px;border-radius:3px}
+.notes ul{padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.notes .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar__logo">InfraOps</span>
+  <div class="topbar__sep"></div>
+  <span class="topbar__page">Atención</span>
+</div>
+
+<div class="shell">
+  <nav class="sidebar">
+    <!-- Atención (nueva, arriba de todo) -->
+    <div class="nav-item active" title="Atención">
+      <svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      <span class="nav-badge">5</span>
+    </div>
+    <div class="nav-sep"></div>
+    <div class="nav-item" title="Tareas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+    <div class="nav-item" title="Vencimientos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+    <div class="nav-item" title="Backups"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+    <div class="nav-item" title="Alertas de red"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg></div>
+    <div class="nav-item" title="Clientes"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div>
+  </nav>
+
+  <main class="page drawer-open" id="page">
+
+    <!-- Header -->
+    <div class="page-hdr">
+      <div class="page-hdr__left">
+        <span class="page-title">Atención</span>
+        <span class="page-sub">14 ítems · 7 clientes</span>
+      </div>
+      <div class="page-hdr__right">
+        <span class="sync-info">Backups 07:02 · Red 09:41 · InfraDoc en vivo</span>
+        <button class="btn"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Actualizar</button>
+      </div>
+    </div>
+
+    <!-- KPI strip -->
+    <div class="kpi-strip">
+      <div class="kpi-block"><div class="kpi-label">Críticos</div><div class="kpi-val c-crit">5</div><div class="kpi-sub">3 clientes</div></div>
+      <div class="kpi-block"><div class="kpi-label">Advertencias</div><div class="kpi-val c-warn">9</div><div class="kpi-sub">6 clientes</div></div>
+      <div class="kpi-block"><div class="kpi-label">Sin ticket</div><div class="kpi-val c-hi">6</div><div class="kpi-sub">nadie lo tomó</div></div>
+      <div class="kpi-block"><div class="kpi-label">Más antiguo</div><div class="kpi-val c-hi">4d</div><div class="kpi-sub">SSL Beta Logística</div></div>
+      <div class="kpi-block kpi-block--spacer"></div>
+      <div class="kpi-block kpi-block--horizon" title="No entran a la bandeja hasta cruzar el umbral"><div class="kpi-label">En el horizonte</div><div class="kpi-val">11</div><div class="kpi-sub">vencen en 8–30 días →</div></div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="seg">
+        <div class="seg__btn on" data-mode="client" onclick="setMode('client')"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Por cliente</div>
+        <div class="seg__btn" data-mode="list" onclick="setMode('list')"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>Lista</div>
+      </div>
+      <span class="fchip on"><span class="dot" style="background:var(--bkp)"></span>Backups <span class="n">6</span></span>
+      <span class="fchip on"><span class="dot" style="background:var(--net)"></span>Red <span class="n">4</span></span>
+      <span class="fchip on"><span class="dot" style="background:var(--purple)"></span>Vencimientos <span class="n">4</span></span>
+      <div class="tb-sep"></div>
+      <label class="check"><span class="check__box"></span>Solo sin ticket</label>
+      <div class="ff"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Buscar cliente o ítem</div>
+    </div>
+
+    <!-- ═══ VISTA POR CLIENTE ═══ -->
+    <div class="client-list">
+
+      <!-- Mecanotécnica — crit -->
+      <div class="cgroup sev-crit open">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">Mecanotécnica</span>
+          <span class="cg-srcs"><span class="src src--bkp">Backups</span><span class="src src--net">Red</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--crit">2 crít</span><span class="badge badge--warn">1 adv</span></span>
+          <span class="cg-meta">1 sin ticket</span>
+        </div>
+        <div class="cg-body">
+          <div class="irow sel" onclick="openDrawer()">
+            <span class="badge badge--crit">Crítico</span>
+            <span><span class="src src--bkp">Veeam</span></span>
+            <div><div class="irow__title"><span class="t">Backup fallido</span><span class="mult">×2 jobs</span></div><div class="irow__sub">FS · SQL01 — Failed</div></div>
+            <span class="irow__since">hace 15h</span>
+            <span class="ticket ticket--none">sin ticket</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+          <div class="irow">
+            <span class="badge badge--crit">Crítico</span>
+            <span><span class="src src--net">UniFi</span></span>
+            <div><div class="irow__title"><span class="t">WAN caída</span></div><div class="irow__sub">Site Planta · UDM Pro</div></div>
+            <span class="irow__since">hace 2h</span>
+            <span class="ticket"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>#18342</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+          <div class="irow">
+            <span class="badge badge--warn">Adv.</span>
+            <span><span class="src src--net">UniFi</span></span>
+            <div><div class="irow__title"><span class="t">Dispositivo offline</span></div><div class="irow__sub">AP-Depósito · U6 Lite</div></div>
+            <span class="irow__since">hace 2h</span>
+            <span class="ticket"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>#18342</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Beta Logística — crit -->
+      <div class="cgroup sev-crit open">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">Beta Logística</span>
+          <span class="cg-srcs"><span class="src src--exp">Vencimientos</span><span class="src src--bkp">Backups</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--crit">1 crít</span><span class="badge badge--warn">2 adv</span></span>
+          <span class="cg-meta">2 sin ticket</span>
+        </div>
+        <div class="cg-body">
+          <div class="irow">
+            <span class="badge badge--crit">Crítico</span>
+            <span><span class="src src--exp">Certificado</span></span>
+            <div><div class="irow__title"><span class="t">SSL vencido</span></div><div class="irow__sub">*.betalogistica.com · Wildcard</div></div>
+            <span class="irow__since">hace 4d</span>
+            <span class="ticket"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>#18120 · auto</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+          <div class="irow">
+            <span class="badge badge--warn">Adv.</span>
+            <span><span class="src src--exp">Dominio</span></span>
+            <div><div class="irow__title"><span class="t">Dominio vence en 5 días</span></div><div class="irow__sub">betalogistica.com.ar</div></div>
+            <span class="irow__since">vence 12/12</span>
+            <span class="ticket ticket--none">sin ticket</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+          <div class="irow">
+            <span class="badge badge--warn">Adv.</span>
+            <span><span class="src src--bkp">JetBackup</span></span>
+            <div><div class="irow__title"><span class="t">Job sin ejecutar &gt; 30h</span></div><div class="irow__sub">Diario-cuentas · último 05/12 03:00</div></div>
+            <span class="irow__since">hace 2d</span>
+            <span class="ticket ticket--none">sin ticket</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gamma — crit, colapsado -->
+      <div class="cgroup sev-crit">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">Gamma Construcciones</span>
+          <span class="cg-srcs"><span class="src src--exp">Vencimientos</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--crit">2 crít</span></span>
+          <span class="cg-meta">todos con ticket</span>
+        </div>
+        <div class="cg-body">
+          <div class="irow">
+            <span class="badge badge--crit">Crítico</span>
+            <span><span class="src src--exp">Garantía</span></span>
+            <div><div class="irow__title"><span class="t">Garantía vencida</span><span class="mult">×2</span></div><div class="irow__sub">HP DL380 G10 · Dell R540</div></div>
+            <span class="irow__since">hace 1d</span>
+            <span class="ticket"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>#18288 · auto</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Atalaya — warn -->
+      <div class="cgroup sev-warn">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">Atalaya</span>
+          <span class="cg-srcs"><span class="src src--bkp">Backups</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--warn">2 adv</span></span>
+          <span class="cg-meta">2 sin ticket</span>
+        </div>
+        <div class="cg-body">
+          <div class="irow">
+            <span class="badge badge--warn">Adv.</span>
+            <span><span class="src src--bkp">Veeam</span></span>
+            <div><div class="irow__title"><span class="t">Backup con warning</span><span class="mult">×2 jobs</span></div><div class="irow__sub">TS2 · VM002</div></div>
+            <span class="irow__since">hace 16h</span>
+            <span class="ticket ticket--none">sin ticket</span>
+            <span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hotel Algodón — warn -->
+      <div class="cgroup sev-warn">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">Hotel Algodón</span>
+          <span class="cg-srcs"><span class="src src--net">Red</span><span class="src src--bkp">Backups</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--warn">2 adv</span></span>
+          <span class="cg-meta">1 sin ticket</span>
+        </div>
+        <div class="cg-body"></div>
+      </div>
+
+      <!-- Omega Salud — warn -->
+      <div class="cgroup sev-warn">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">Omega Salud</span>
+          <span class="cg-srcs"><span class="src src--exp">Vencimientos</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--warn">1 adv</span></span>
+          <span class="cg-meta">todos con ticket</span>
+        </div>
+        <div class="cg-body"></div>
+      </div>
+
+      <!-- SD Distribuciones — warn (sin lectura) -->
+      <div class="cgroup sev-warn">
+        <div class="cg-hdr" onclick="toggle(this)">
+          <svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="cg-name">SD Distribuciones</span>
+          <span class="cg-srcs"><span class="src src--bkp">Backups</span></span>
+          <span class="cg-sep"></span>
+          <span class="cg-counts"><span class="badge badge--warn">1 adv</span></span>
+          <span class="cg-meta">sin lectura de Veeam</span>
+        </div>
+        <div class="cg-body"></div>
+      </div>
+
+    </div>
+
+    <!-- ═══ VISTA LISTA ═══ -->
+    <div class="ltable">
+      <div class="lhead"><div>Sev.</div><div>Fuente</div><div>Cliente</div><div>Problema</div><div>Desde</div><div>Ticket</div><div></div></div>
+      <div class="irow sel" onclick="openDrawer()">
+        <span class="badge badge--crit">Crítico</span><span><span class="src src--bkp">Veeam</span></span><span class="l-client">Mecanotécnica</span>
+        <div><div class="irow__title"><span class="t">Backup fallido</span><span class="mult">×2 jobs</span></div><div class="irow__sub">FS · SQL01 — Failed</div></div>
+        <span class="irow__since">hace 15h</span><span class="ticket ticket--none">sin ticket</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+      <div class="irow">
+        <span class="badge badge--crit">Crítico</span><span><span class="src src--net">UniFi</span></span><span class="l-client">Mecanotécnica</span>
+        <div><div class="irow__title"><span class="t">WAN caída</span></div><div class="irow__sub">Site Planta · UDM Pro</div></div>
+        <span class="irow__since">hace 2h</span><span class="ticket">#18342</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+      <div class="irow">
+        <span class="badge badge--crit">Crítico</span><span><span class="src src--exp">Certificado</span></span><span class="l-client">Beta Logística</span>
+        <div><div class="irow__title"><span class="t">SSL vencido</span></div><div class="irow__sub">*.betalogistica.com · Wildcard</div></div>
+        <span class="irow__since">hace 4d</span><span class="ticket">#18120 · auto</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+      <div class="irow">
+        <span class="badge badge--crit">Crítico</span><span><span class="src src--exp">Garantía</span></span><span class="l-client">Gamma Construcciones</span>
+        <div><div class="irow__title"><span class="t">Garantía vencida</span><span class="mult">×2</span></div><div class="irow__sub">HP DL380 G10 · Dell R540</div></div>
+        <span class="irow__since">hace 1d</span><span class="ticket">#18288 · auto</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+      <div class="irow">
+        <span class="badge badge--warn">Adv.</span><span><span class="src src--exp">Dominio</span></span><span class="l-client">Beta Logística</span>
+        <div><div class="irow__title"><span class="t">Dominio vence en 5 días</span></div><div class="irow__sub">betalogistica.com.ar</div></div>
+        <span class="irow__since">vence 12/12</span><span class="ticket ticket--none">sin ticket</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+      <div class="irow">
+        <span class="badge badge--warn">Adv.</span><span><span class="src src--bkp">Veeam</span></span><span class="l-client">Atalaya</span>
+        <div><div class="irow__title"><span class="t">Backup con warning</span><span class="mult">×2 jobs</span></div><div class="irow__sub">TS2 · VM002</div></div>
+        <span class="irow__since">hace 16h</span><span class="ticket ticket--none">sin ticket</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+      <div class="irow">
+        <span class="badge badge--warn">Adv.</span><span><span class="src src--bkp">JetBackup</span></span><span class="l-client">Beta Logística</span>
+        <div><div class="irow__title"><span class="t">Job sin ejecutar &gt; 30h</span></div><div class="irow__sub">Diario-cuentas</div></div>
+        <span class="irow__since">hace 2d</span><span class="ticket ticket--none">sin ticket</span><span class="irow__go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+    </div>
+
+    <!-- Horizonte + resueltos -->
+    <div class="horizon">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span><b style="color:var(--tx-hi)">11 vencimientos</b> entre 8 y 30 días no se muestran acá hasta que crucen el umbral de 7 días.</span>
+      <a href="#">Ver en Vencimientos →</a>
+    </div>
+    <div class="resolved">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      3 ítems se resolvieron solos en las últimas 24 h (Pampamed backup, Cryobank AP, Vision Médica WAN failover).
+    </div>
+
+  </main>
+
+  <!-- ═══ DRAWER ═══ -->
+  <aside class="drawer open" id="drawer">
+    <div class="d-hdr">
+      <div class="d-ico" style="background:var(--bkp-bg);border-color:var(--bkp-bd);color:var(--bkp)">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <div>
+        <div class="d-title">Backup fallido · Mecanotécnica</div>
+        <div class="d-sub">Veeam B&amp;R 12.1 · 2 de 4 jobs</div>
+      </div>
+      <div class="d-close" onclick="closeDrawer()"><svg viewBox="0 0 14 14"><path d="M1 1l12 12M13 1L1 13"/></svg></div>
+    </div>
+
+    <div class="d-body">
+      <div>
+        <div class="sec-label">Estado</div>
+        <dl class="kv">
+          <dt>Severidad</dt><dd><span class="badge badge--crit">Crítico</span></dd>
+          <dt>Desde</dt><dd>06/12 18:40 · hace 15h</dd>
+          <dt>Última lectura</dt><dd>hoy 07:02</dd>
+          <dt>Se resuelve</dt><dd style="font-family:var(--font-ui);color:var(--tx-md)">solo, cuando la próxima ejecución termine OK</dd>
+        </dl>
+      </div>
+
+      <div>
+        <div class="sec-label">Ocurrencias agrupadas · 2</div>
+        <div class="occ">
+          <div class="occ__row c"><span class="n">FS</span><span class="badge badge--crit">Failed</span><span class="m">hace 15h</span></div>
+          <div class="occ__row c"><span class="n">SQL01</span><span class="badge badge--crit">Failed</span><span class="m">hace 15h</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">Mensaje de la fuente</div>
+        <div class="msg">Error: Failed to connect to backup repository "REPO-NAS01". The network path was not found.</div>
+      </div>
+
+      <div>
+        <div class="sec-label">Ticket Odoo</div>
+        <div class="ticket-box none">
+          <div><div class="ticket-box__t">Sin ticket</div><div class="ticket-box__s">regla: ticket primero, después resolver</div></div>
+          <button class="btn btn--primary">Abrir ticket</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">También en Mecanotécnica</div>
+        <div class="also">
+          <div class="also__row"><span class="badge badge--crit">Crítico</span><span class="src src--net">UniFi</span>WAN caída · Site Planta<span class="ticket" style="margin-left:auto">#18342</span></div>
+          <div class="also__row"><span class="badge badge--warn">Adv.</span><span class="src src--net">UniFi</span>AP-Depósito offline<span class="ticket" style="margin-left:auto">#18342</span></div>
+        </div>
+        <div class="msg" style="margin-top:6px;font-family:var(--font-ui);color:var(--tx-lo)">Mismo cliente, otras fuentes. Solo informativo: InfraOps no infiere causa común.</div>
+      </div>
+    </div>
+
+    <div class="d-footer">
+      <span class="meta">id: veeam:mecanotecnica:failed</span>
+      <button class="btn">Ver en Backups →</button>
+    </div>
+  </aside>
+</div>
+
+<!-- ═══ NOTAS DE DISEÑO — no forman parte de la UI ═══ -->
+<section class="notes">
+  <h2>Notas de diseño · Atención v1 (no va en la app)</h2>
+
+  <div class="grid2">
+    <div>
+      <h3>Qué es</h3>
+      <ul>
+        <li>Bandeja de lo <b>accionable hoy</b>. No reemplaza <code>/backups</code>, <code>/alertas</code> ni <code>/notifications</code>: son el detalle (botón "Ver en …").</li>
+        <li>Vista por defecto <b>Por cliente</b> (patrón NinjaOne Organizations), toggle a <b>Lista</b> plana por severidad.</li>
+        <li>Clientes ordenados por peor severidad → cantidad → antigüedad. Críticos expandidos por defecto.</li>
+        <li>Sin datos nuevos: el backend agrega lo que ya calculan los 3 servicios. Sin cachear InfraDoc.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Reglas de la bandeja</h3>
+      <ul>
+        <li><b>Auto-resolución:</b> si la fuente deja de reportarlo, sale solo (no hay "cerrar" manual). Se informa en "resueltos en 24 h".</li>
+        <li><b>Agrupación:</b> mismo cliente + fuente + condición = 1 ítem con <code>×N</code> (jobs, garantías). Peor severidad manda.</li>
+        <li><b>Ticket:</b> chip con nº Odoo (<code>auto</code> si lo creó un cron). "Sin ticket" es filtro y KPI: es la cola real de trabajo.</li>
+        <li>Badge en el sidebar = críticos sin ticket.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    <h3>Escala de severidad normalizada (lo difícil — a validar)</h3>
+    <table>
+      <tr><th>Fuente</th><th>Crítico</th><th>Advertencia</th><th>No entra</th></tr>
+      <tr><td>Backups (Veeam / JetBackup / Acronis)</td><td><code>crit</code> (job Failed)</td><td><code>warn</code>, job &gt; 30h sin correr, <code>no_data</code> / <code>disconnected</code></td><td><code>ok</code></td></tr>
+      <tr><td>Red UniFi</td><td><code>critical</code> (WAN caída, controller offline)</td><td><code>high</code> (AP/switch offline, WAN en failover)</td><td>—</td></tr>
+      <tr><td>Vencimientos InfraDoc</td><td>vencido</td><td>≤ 7 días</td><td>&gt; 7 días → "En el horizonte" (link a /notifications)</td></tr>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3>Preguntas abiertas</h3>
+      <ul>
+        <li>¿Umbral de vencimientos: 7 días fijo o el mismo "días" configurado por tipo en Admin → Vencimientos?</li>
+        <li>¿"Abrir ticket" desde la bandeja para backups (hoy solo existe en UniFi y vencimientos)?</li>
+        <li>¿Ruta: <code>/atencion</code> como home para ADMIN/TL/COORDINATOR?</li>
+        <li>¿Sumar más adelante señales de desvío y "doc incompleta"? (fuentes futuras, mismo contrato)</li>
+        <li>¿Correlación entre fuentes (WAN caída + backup fallido)? v1: solo "También en este cliente", sin inferir causa.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Contrato sugerido del ítem</h3>
+<pre style="font-family:var(--font-mono);font-size:10px;color:var(--tx-hi);background:var(--card);padding:10px;border-radius:4px;overflow:auto">AttentionItem {
+  id: string          // estable: fuente:cliente:condición
+  source: 'BACKUP' | 'NETWORK' | 'EXPIRATION'
+  provider: string    // Veeam, JetBackup, UniFi, Dominio…
+  severity: 'CRIT' | 'WARN'
+  clientId, clientName
+  title, subtitle
+  count: number       // ×N agrupados
+  since: ISO date
+  odooTicketId?: number; ticketAuto: boolean
+  detailRoute: string // /backups?client=…
+}</pre>
+    </div>
+  </div>
+</section>
+
+<script>
+function setMode(m){
+  document.body.classList.toggle('mode-list', m==='list');
+  document.querySelectorAll('.seg__btn').forEach(b=>b.classList.toggle('on', b.dataset.mode===m));
+}
+function toggle(h){ h.parentElement.classList.toggle('open'); }
+function openDrawer(){ document.getElementById('drawer').classList.add('open'); document.getElementById('page').classList.add('drawer-open'); }
+function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('page').classList.remove('drawer-open'); }
+</script>
+</body>
+</html>

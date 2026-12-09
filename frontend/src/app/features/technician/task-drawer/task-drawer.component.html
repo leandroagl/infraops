@@ -1,24 +1,12 @@
-<!-- ── Header ─────────────────────────────────────────────── -->
-<div class="d-hdr">
+<app-drawer-shell [title]="task.client?.name ?? task.clientId" [iconStyle]="drawerIconStyle()" (closed)="drawerClosed.emit()">
 
-  <!-- Fila 1: ícono + cliente + cerrar -->
-  <div class="d-hdr__top">
-    <div class="d-icon" [ngStyle]="drawerIconStyle()">
-      <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
-        <rect x="2" y="3" width="20" height="14" rx="2"/>
-        <path d="M8 21h8M12 17v4"/>
-      </svg>
-    </div>
-    <div class="d-client">{{ task.client?.name ?? task.clientId }}</div>
-    <button mat-icon-button class="d-close" (click)="drawerClosed.emit()">
-      <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round">
-        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-      </svg>
-    </button>
-  </div>
+  <svg drawer-icon viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
+    <rect x="2" y="3" width="20" height="14" rx="2"/>
+    <path d="M8 21h8M12 17v4"/>
+  </svg>
 
-  <!-- Fila 2: tipo, urgencia, estado, ticket Odoo -->
-  <div class="d-meta">
+  <!-- Meta: tipo, urgencia, estado, ticket Odoo -->
+  <ng-container ngProjectAs="[drawer-meta]">
     <span class="badge badge--type" [ngClass]="typeBadge(task.type)">{{ typeLabel(task.type) }}</span>
     <span *ngIf="task.type !== 'EXPIRATION_CONTROL'" class="urg" [ngClass]="urgencyClass(daysUntilCycleClose())">
       {{ urgencyLabel(daysUntilCycleClose()) }}
@@ -36,10 +24,10 @@
       target="_blank"
       rel="noopener noreferrer"
       class="d-odoo-link">{{ odooLabel }}</a>
-  </div>
+  </ng-container>
 
   <!-- Fila 3: técnico asignado (selector con avatar) -->
-  <mat-form-field *ngIf="isActiveTask" appearance="outline" subscriptSizing="dynamic" class="d-tech-field">
+  <mat-form-field *ngIf="isActiveTask" appearance="outline" subscriptSizing="dynamic" class="d-tech-field" drawer-header>
     <mat-label>{{ isUnassigned ? 'Asignar técnico' : 'Técnico' }}</mat-label>
     <mat-select #techSelect [value]="effectiveTechnicianId" (selectionChange)="assignTechnician($event.value)">
       <mat-select-trigger *ngIf="currentTechnician as t">
@@ -57,10 +45,7 @@
     </mat-select>
   </mat-form-field>
 
-</div>
-
-<!-- ── Body ──────────────────────────────────────────────── -->
-<div class="d-body">
+  <!-- ── Body ── -->
 
   <div *ngIf="loadingInfra" class="infra-loading">
     <div class="skeleton" style="height:32px;border-radius:var(--radius-sm)"></div>
@@ -197,129 +182,130 @@
     (requestNotDone)="onRequestNotDone()">
   </app-maintenance-form>
 
-</div>
 
-<!-- ── Footer ────────────────────────────────────────────── -->
-<div class="d-footer">
+  <!-- ── Footer ────────────────────────────────────────────── -->
+  <ng-container ngProjectAs="[drawer-footer]">
 
-  <!-- Acciones solo-lectura -->
-  <ng-container *ngIf="!isActiveTask">
-    <button mat-stroked-button (click)="drawerClosed.emit()">Cerrar</button>
-  </ng-container>
-
-  <!-- Acciones activas -->
-  <ng-container *ngIf="isActiveTask && canExecute">
-
-    <ng-container *ngIf="task.type === 'WINDOWS_DOMAIN_MAINTENANCE'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar mantenimiento</span>
-      </button>
-      <button mat-stroked-button (click)="triggerFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'SERVER_HOST_MAINTENANCE'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar mantenimiento</span>
-      </button>
-      <button mat-stroked-button (click)="triggerServerHostSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'TERMINAL_MAINTENANCE' || task.type === 'SITE_VISIT'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Marcar visita como realizada</span>
-      </button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'QNAP_MAINTENANCE'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar mantenimiento</span>
-      </button>
-      <button mat-stroked-button (click)="triggerQnapSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'VEEAM_BACKUP'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar mantenimiento</span>
-      </button>
-      <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'ROUTER_MAINTENANCE'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar mantenimiento</span>
-      </button>
-      <button mat-stroked-button (click)="triggerRouterFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'AV_CONTROL'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar control</span>
-      </button>
-      <button mat-stroked-button (click)="triggerAvSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'UPS_CONTROL'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Completar control</span>
-      </button>
-      <button mat-stroked-button (click)="triggerUpsSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-    </ng-container>
-
-    <ng-container *ngIf="task.type === 'ENDPOINT_INVENTORY'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" disabled matTooltip="Formulario no disponible para este tipo de tarea">Completar</button>
+    <!-- Acciones solo-lectura -->
+    <ng-container *ngIf="!isActiveTask">
       <button mat-stroked-button (click)="drawerClosed.emit()">Cerrar</button>
     </ng-container>
 
-    <ng-container *ngIf="task.type === 'EXPIRATION_CONTROL'">
-      <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-              [disabled]="!canComplete || completing"
-              [matTooltip]="canComplete ? '' : configWarningMessage">
-        <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-        <span *ngIf="!completing">Marcar vencimiento resuelto</span>
+    <!-- Acciones activas -->
+    <ng-container *ngIf="isActiveTask && canExecute">
+
+      <ng-container *ngIf="task.type === 'WINDOWS_DOMAIN_MAINTENANCE'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar mantenimiento</span>
+        </button>
+        <button mat-stroked-button (click)="triggerFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'SERVER_HOST_MAINTENANCE'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar mantenimiento</span>
+        </button>
+        <button mat-stroked-button (click)="triggerServerHostSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'TERMINAL_MAINTENANCE' || task.type === 'SITE_VISIT'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Marcar visita como realizada</span>
+        </button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'QNAP_MAINTENANCE'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar mantenimiento</span>
+        </button>
+        <button mat-stroked-button (click)="triggerQnapSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'VEEAM_BACKUP'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar mantenimiento</span>
+        </button>
+        <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'ROUTER_MAINTENANCE'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar mantenimiento</span>
+        </button>
+        <button mat-stroked-button (click)="triggerRouterFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'AV_CONTROL'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar control</span>
+        </button>
+        <button mat-stroked-button (click)="triggerAvSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'UPS_CONTROL'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Completar control</span>
+        </button>
+        <button mat-stroked-button (click)="triggerUpsSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'ENDPOINT_INVENTORY'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" disabled matTooltip="Formulario no disponible para este tipo de tarea">Completar</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()">Cerrar</button>
+      </ng-container>
+
+      <ng-container *ngIf="task.type === 'EXPIRATION_CONTROL'">
+        <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
+                [disabled]="!canComplete || completing"
+                [matTooltip]="canComplete ? '' : configWarningMessage">
+          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
+          <span *ngIf="!completing">Marcar vencimiento resuelto</span>
+        </button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+      </ng-container>
+
+      <button *ngIf="canMarkNotDone" mat-stroked-button color="warn"
+              (click)="onRequestNotDone()" [disabled]="completing">
+        No realizada
       </button>
-      <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+
+      <p *ngIf="confirmError" class="d-footer__err">{{ confirmError }}</p>
+      <p *ngIf="saveProgressMsg" class="d-footer__ok">{{ saveProgressMsg }}</p>
+      <p *ngIf="saveProgressError" class="d-footer__err">{{ saveProgressError }}</p>
     </ng-container>
 
-    <button *ngIf="canMarkNotDone" mat-stroked-button color="warn"
-            (click)="onRequestNotDone()" [disabled]="completing">
-      No realizada
-    </button>
-
-    <p *ngIf="confirmError" class="d-footer__err">{{ confirmError }}</p>
-    <p *ngIf="saveProgressMsg" class="d-footer__ok">{{ saveProgressMsg }}</p>
-    <p *ngIf="saveProgressError" class="d-footer__err">{{ saveProgressError }}</p>
   </ng-container>
 
-</div>
+</app-drawer-shell>

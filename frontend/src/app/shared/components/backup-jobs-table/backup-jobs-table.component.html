@@ -1,0 +1,56 @@
+<div class="sr-summary" *ngIf="showSummary">
+  <span class="sr-pill" [class.p-ok]="summaryOk > 0">{{ summaryOk }} OK</span>
+  <span class="sr-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Advertencia</span>
+  <span class="sr-pill" [class.p-crit]="summaryCrit > 0">{{ summaryCrit }} Fallido</span>
+</div>
+
+<div class="sr-col-hdr">
+  <span class="col-name">Job</span>
+  <span class="col-type">Tipo</span>
+  <span class="col-result">Estado</span>
+  <span class="col-hours">Hace</span>
+</div>
+
+<div class="sr-list">
+  <div *ngFor="let job of jobs" class="sr-row" [ngClass]="stateClass(job)"
+       [class.j-highlight]="isHighlighted(job)" [class.j-expandable]="canExpand(job)" [class.j-expanded]="isExpanded(job)"
+       (click)="toggleJob(job)">
+
+    <div class="sr-stripe"></div>
+
+    <div class="sr-body">
+      <div class="sr-inner">
+        <div class="sr-name-cell">
+          <span class="sr-name">{{ job.jobName }}</span>
+          <span class="sr-hint job-msg" *ngIf="canExpand(job) && job.lastMessage && !isExpanded(job)">{{ job.lastMessage }}</span>
+        </div>
+        <span class="col-type">
+          <span class="provider-chip" [ngClass]="'provider-chip--' + job.provider.toLowerCase()">{{ providerLabel(job) }}</span>
+        </span>
+        <span class="col-result">
+          <span class="result-chip" [ngClass]="resultClass(job.lastResult)">{{ job.lastResult ?? '—' }}</span>
+        </span>
+        <span class="col-hours job-hours" [ngClass]="hoursClass(job)">{{ hoursLabel(job) }}</span>
+      </div>
+
+      <div class="sr-expand" *ngIf="isExpanded(job)" (click)="$event.stopPropagation()">
+        <div class="job-msg-full" *ngIf="job.lastMessage">{{ job.lastMessage }}</div>
+        <div class="job-detail" *ngIf="hasDetails(job)">
+          <div class="job-agg" *ngIf="job.aggregate as agg">
+            <span class="job-agg-label">M365 · {{ agg.total }} recursos</span>
+            <span *ngIf="agg.okCount > 0"   class="d-sum-pill ok">{{ agg.okCount }} ok</span>
+            <span *ngIf="agg.warnCount > 0" class="d-sum-pill warn">{{ agg.warnCount }} warn</span>
+            <span *ngIf="agg.critCount > 0" class="d-sum-pill crit">{{ agg.critCount }} fail</span>
+            <div class="job-agg-worst" *ngIf="agg.worst.length">{{ agg.worst.join(', ') }}</div>
+          </div>
+          <div class="job-item" *ngFor="let item of job.items">
+            <span class="job-item-name">{{ item.name }}</span>
+            <span class="result-chip" [ngClass]="resultClass(item.result)">{{ item.result }}</span>
+            <span class="job-item-meta">{{ itemMeta(item) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>

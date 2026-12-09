@@ -1,0 +1,19 @@
+<div class="irow" [class.irow--client]="showClient" [class.sel]="selected"
+     role="button" tabindex="0"
+     (click)="itemSelected.emit(item)" (keydown.enter)="itemSelected.emit(item)">
+  <span class="badge" [ngClass]="severityClass">{{ severityLabel }}</span>
+  <span><span class="src" [ngClass]="sourceClass">{{ item.provider }}</span></span>
+  <span class="l-client" *ngIf="showClient">{{ item.clientName }}</span>
+  <div class="irow__main">
+    <div class="irow__title">
+      <span class="t">{{ item.title }}</span>
+      <span class="mult" *ngIf="item.count > 1">×{{ item.count }}</span>
+    </div>
+    <div class="irow__sub">{{ item.subtitle }}</div>
+  </div>
+  <span class="irow__since">{{ sinceLabel }}</span>
+  <span class="ticket" [class.ticket--none]="!ticketLabel">{{ ticketLabel ?? (isActive ? 'sin ticket' : '—') }}</span>
+  <span class="irow__go">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+  </span>
+</div>

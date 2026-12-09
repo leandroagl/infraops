@@ -8,7 +8,7 @@ import { Client } from '../../../../core/models/client.models';
 import type {
   AvailableAcronisPlan, AvailableJetbackupJob, BackupConfig, BackupProvider, CreateAcronisConfigsRequest,
   CreateJetbackupConfigsRequest, CreateVeeamConfigRequest, UpdateVeeamConfigRequest,
-} from '../../../../features/backups/models/backup.models';
+} from '../../../../core/models/backup.models';
 
 type ApiError = { error?: { message?: string } };
 

@@ -1,3 +1,5 @@
+@use '../../../../shared/styles/status-rows';
+
 .vf {
   display: flex;
   flex-direction: column;
@@ -22,102 +24,17 @@
   }
 }
 
-.vf-summary {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin-top: -8px;
-}
-
-.vf-pill {
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 9px;
-  font-family: var(--font-mono);
-  font-weight: 500;
-  border: 1px solid var(--border);
-  color: var(--tx-lo);
-  background: var(--card);
-
-  &.p-ok   { background: var(--ok-bg);   border-color: var(--ok-bd);   color: var(--ok);   }
-  &.p-warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
-  &.p-crit { background: var(--crit-bg); border-color: var(--crit-bd); color: var(--crit); }
-}
+.vf-summary { margin-top: -8px; }
 
 .vf-col-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px 0 13px; // 10px padding + 3px stripe
   margin-top: -4px;
-
-  font-size: 9px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--tx-lo);
 
   &__name  { flex: 1; min-width: 0; }
   &__cov   { width: 110px; flex-shrink: 0; text-align: center; }
   &__fulls { width: 60px;  flex-shrink: 0; text-align: center; }
 }
 
-.vf-vm-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: -8px;
-}
-
-.vf-vm-row {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-
-  &.st-ok   { border-color: var(--ok-bd); }
-  &.st-warn { border-color: var(--warn-bd); background: color-mix(in srgb, var(--warn) 5%, transparent); }
-  &.st-no   { border-color: var(--crit-bd); background: color-mix(in srgb, var(--crit) 5%, transparent); }
-}
-
-.vf-stripe {
-  width: 3px;
-  align-self: stretch;
-  flex-shrink: 0;
-  background: var(--border-md);
-
-  .st-ok   & { background: var(--ok);   }
-  .st-warn & { background: var(--warn); }
-  .st-no   & { background: var(--crit); }
-}
-
-.vf-inner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  flex: 1;
-  min-width: 0;
-}
-
-.vf-name-cell {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.vf-vm-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--tx-hi);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.vf-vm-list { margin-top: -8px; }
 
 .vf-cov-ff {
   width: 110px;
@@ -144,19 +61,6 @@
   --mdc-outlined-text-field-input-text-color:       var(--tx-hi);
 
   input { text-align: center; font-size: 10px; }
-}
-
-.vf-hint {
-  font-size: 10px;
-  font-family: var(--font-mono);
-  color: var(--tx-lo);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  &.h-ok   { color: var(--ok);   }
-  &.h-warn { color: var(--warn); }
-  &.h-no   { color: var(--crit); }
 }
 
 mat-form-field.vf-notes-ff {

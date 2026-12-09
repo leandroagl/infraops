@@ -31,4 +31,6 @@ export class ClientBackupStatusDto {
   lastReadAt: string;
   jobs: BackupJobStatusDto[];
   isSnapshot?: boolean;
+  /** false = no enabled backup source (out of monitoring scope); undefined/true otherwise. */
+  monitored?: boolean;
 }

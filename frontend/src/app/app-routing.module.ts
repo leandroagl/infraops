@@ -33,6 +33,11 @@ const routes: Routes = [
           import('./features/tasks/tasks.module').then(m => m.TasksModule),
       },
       {
+        path: 'monitoreo',
+        loadChildren: () =>
+          import('./features/monitoring/monitoring.module').then(m => m.MonitoringModule),
+      },
+      {
         path: 'notifications',
         loadChildren: () =>
           import('./features/notifications/notifications.module').then(m => m.NotificationsModule),

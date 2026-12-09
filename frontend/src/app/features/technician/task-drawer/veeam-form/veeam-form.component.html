@@ -3,31 +3,31 @@
   <!-- ── VMs del entorno ───────────────────────────── -->
   <div class="vf-section-lbl">VMs del entorno</div>
 
-  <div class="vf-summary">
-    <span class="vf-pill" [class.p-ok]="summaryOk > 0">{{ summaryOk }} OK</span>
-    <span class="vf-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Advertencia</span>
-    <span class="vf-pill" [class.p-crit]="summaryNo > 0">{{ summaryNo }} Sin cobertura</span>
+  <div class="sr-summary vf-summary">
+    <span class="sr-pill" [class.p-ok]="summaryOk > 0">{{ summaryOk }} OK</span>
+    <span class="sr-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Advertencia</span>
+    <span class="sr-pill" [class.p-crit]="summaryNo > 0">{{ summaryNo }} Sin cobertura</span>
   </div>
 
-  <div class="vf-col-hdr">
+  <div class="sr-col-hdr vf-col-hdr">
     <span class="vf-col-hdr__name">VM</span>
     <span class="vf-col-hdr__cov">Tipo de job</span>
     <span class="vf-col-hdr__fulls">Fulls/mes</span>
   </div>
 
-  <div class="vf-vm-list" formArrayName="vmRows">
+  <div class="sr-list vf-vm-list" formArrayName="vmRows">
     <div
       *ngFor="let _ of vmRows.controls; let i = index"
-      class="vf-vm-row"
+      class="sr-row"
       [ngClass]="'st-' + vmRowState(i)"
       [formGroupName]="i">
 
-      <div class="vf-stripe"></div>
+      <div class="sr-stripe"></div>
 
-      <div class="vf-inner">
-        <div class="vf-name-cell">
-          <span class="vf-vm-name">{{ vms[i].name }}</span>
-          <span class="vf-hint" [ngClass]="vmHint(i).cls">{{ vmHint(i).text }}</span>
+      <div class="sr-inner">
+        <div class="sr-name-cell">
+          <span class="sr-name">{{ vms[i].name }}</span>
+          <span class="sr-hint" [ngClass]="vmHint(i).cls">{{ vmHint(i).text }}</span>
         </div>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic"

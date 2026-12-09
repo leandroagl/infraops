@@ -1,5 +1,5 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import type { ClientBackup } from '../../models/backup.models';
+import type { ClientBackup } from '../../../../core/models/backup.models';
 
 @Component({
   selector: 'app-backup-client-card',

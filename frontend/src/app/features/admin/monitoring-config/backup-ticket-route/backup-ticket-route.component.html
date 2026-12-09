@@ -1,0 +1,44 @@
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Ruta del ticket de backups</h2>
+      <p class="dr-subtitle">Equipo y tags de Odoo con que se abren los tickets de backups desde Monitoreo</p>
+    </div>
+    <span *ngIf="saved" class="dr-saved">
+      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+      Cambios guardados
+    </span>
+  </div>
+
+  <div class="cfg-error" *ngIf="loadError">
+    <span>No se pudo cargar la configuración de Backups.</span>
+    <button mat-button (click)="ngOnInit()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!loadError">
+    <div class="dr-route">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
+      <span>Los tickets de backups se abren en el equipo</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__team">
+        <mat-select [formControl]="teamCtrl" (selectionChange)="onTeamChange($event.value)" aria-label="Equipo del ticket">
+          <mat-option [value]="null">Soporte (por defecto)</mat-option>
+          <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <section class="dr-group">
+      <div class="dr-group-hd">
+        <span class="dr-dot route__dot"></span>
+        <span class="dr-group-title">Backups</span>
+        <span class="dr-group-count">Veeam · JetBackup · Acronis</span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-tags-field">
+          <mat-label>Tags</mat-label>
+          <mat-select multiple [formControl]="tagsCtrl" (selectionChange)="onTagsChange($event.value)" aria-label="Tags del ticket">
+            <mat-option *ngFor="let t of tags" [value]="t.id">{{ t.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </section>
+  </ng-container>
+</div>

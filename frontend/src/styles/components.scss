@@ -309,6 +309,24 @@
   border-radius: var(--radius-sm);
 }
 
+// ── Barra de filtros (Schedules, Monitoreo) ───────────────────
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+// Toggle de filtro — mismo sistema de color en todas las vistas
+.grp-filter {
+  --mat-standard-button-toggle-height: 36px;
+  --mat-standard-button-toggle-background-color: transparent;
+  --mat-standard-button-toggle-divider-color: var(--border);
+  --mat-standard-button-toggle-text-color: var(--tx-md);
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-sm) !important;
+  overflow: hidden;
+}
+
 // ── Utilidades ────────────────────────────────────────────────
 .flex         { display: flex; }
 .flex-col     { display: flex; flex-direction: column; }

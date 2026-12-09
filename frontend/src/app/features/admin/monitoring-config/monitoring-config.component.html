@@ -1,0 +1,19 @@
+<div class="mc-shell">
+  <div class="page-header">
+    <h1 class="page-title">Monitoreo</h1>
+    <p class="page-sub">Tickets y alertas por fuente de la bandeja de Monitoreo</p>
+  </div>
+
+  <mat-tab-group animationDuration="0" mat-stretch-tabs="false"
+                 [selectedIndex]="selectedIndex" (selectedIndexChange)="onTabChange($event)">
+    <mat-tab label="Backups">
+      <app-backup-ticket-route></app-backup-ticket-route>
+    </mat-tab>
+    <mat-tab label="Red">
+      <ng-template matTabContent><app-alerts-config></app-alerts-config></ng-template>
+    </mat-tab>
+    <mat-tab label="Vencimientos">
+      <ng-template matTabContent><app-notifications-config></app-notifications-config></ng-template>
+    </mat-tab>
+  </mat-tab-group>
+</div>

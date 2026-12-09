@@ -153,6 +153,7 @@ describe('BackupsService', () => {
     const result = await svc.getAllClientStatuses();
     expect(result).toHaveLength(1);
     expect(result[0].status).toBe('disconnected');
+    expect(result[0].monitored).toBe(false);
     expect(mockVeeamService.getJobStatuses).not.toHaveBeenCalled();
   });
 
@@ -167,6 +168,7 @@ describe('BackupsService', () => {
     mockVeeamService.getJobStatuses.mockRejectedValue(new Error('Connection refused'));
     const result = await svc.getAllClientStatuses();
     expect(result[0].status).toBe('disconnected');
+    expect(result[0].monitored).not.toBe(false);
   });
 
   it('getClientStatus llama saveSnapshot tras conexión exitosa', async () => {

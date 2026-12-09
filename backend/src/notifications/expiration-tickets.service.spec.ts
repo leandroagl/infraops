@@ -1,5 +1,7 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { IsNull } from 'typeorm';
 import { ExpirationTicketsService } from './expiration-tickets.service';
 import { NotificationsService } from './notifications.service';
 import { ExpirationTicket } from './expiration-ticket.entity';
@@ -44,7 +46,7 @@ describe('ExpirationTicketsService', () => {
       findOne: jest.fn().mockResolvedValue(null),
       save: jest.fn().mockResolvedValue({ id: 'ticket-row-1' }),
       insert: jest.fn().mockResolvedValue(undefined),
-      update: jest.fn().mockResolvedValue(undefined),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     odooService = { createExpirationTicket: jest.fn(), getTicketSlaDeadline: jest.fn().mockResolvedValue(null) };
     integrationConfigService = {
@@ -635,7 +637,7 @@ describe('ExpirationTicketsService', () => {
 
       expect(result).toEqual({ created: 1, errors: 0 });
       expect(ticketRepo.save).not.toHaveBeenCalled();
-      expect(ticketRepo.update).toHaveBeenCalledWith('row-1', { odooTicketId: 700 });
+      expect(ticketRepo.update).toHaveBeenCalledWith({ id: 'row-1', odooTicketId: IsNull() }, { odooTicketId: 700 });
       expect(ticketRepo.update).toHaveBeenCalledWith('row-1', { taskId: 'task-urgent-1' });
     });
 
@@ -678,6 +680,99 @@ describe('ExpirationTicketsService', () => {
 
       expect(result).toEqual({ created: 1, errors: 0 });
       expect(ticketRepo.save).toHaveBeenCalled();
+    });
+  });
+
+  describe('createTicketForItem', () => {
+    const client = { id: 'client-uuid', infradocId: 1, isActive: true };
+
+    beforeEach(() => {
+      clientRepo.findOne.mockResolvedValue(client);
+      odooService.createExpirationTicket.mockResolvedValue(4242);
+    });
+
+    it('creates ticket + task using the type config team and returns the ticket id', async () => {
+      const id = await service.createTicketForItem(makeItem());
+      expect(id).toBe(4242);
+      expect(odooService.createExpirationTicket).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceId: 'd1' }), 'client-uuid', 9, [], undefined, undefined,
+      );
+      expect(tasksService.createFromExistingTicket).toHaveBeenCalledWith(
+        expect.objectContaining({ type: TaskType.EXPIRATION_CONTROL, odooTicketId: 4242 }),
+      );
+    });
+
+    it('works even when the type is disabled (manual open)', async () => {
+      integrationConfigService.getOdooConfigDecrypted.mockResolvedValue({
+        ...defaultConfig,
+        expirationsTypeConfigs: { domain: { enabled: false, helpdeskTeamId: 9, daysAhead: 30, tagIds: [] } },
+      });
+      await expect(service.createTicketForItem(makeItem())).resolves.toBe(4242);
+    });
+
+    it('falls back to the Support team when the type has no team', async () => {
+      integrationConfigService.getOdooConfigDecrypted.mockResolvedValue({
+        ...defaultConfig, supportHelpdeskTeamId: 3, expirationsTypeConfigs: {},
+      });
+      await service.createTicketForItem(makeItem());
+      expect(odooService.createExpirationTicket).toHaveBeenCalledWith(
+        expect.anything(), 'client-uuid', 3, [], undefined, undefined,
+      );
+    });
+
+    it('400 when no team resolves', async () => {
+      integrationConfigService.getOdooConfigDecrypted.mockResolvedValue({ ...defaultConfig, expirationsTypeConfigs: {} });
+      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(BadRequestException);
+      expect(odooService.createExpirationTicket).not.toHaveBeenCalled();
+    });
+
+    it('400 when the client is not linked in InfraOps', async () => {
+      clientRepo.findOne.mockResolvedValue(null);
+      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(BadRequestException);
+      expect(odooService.createExpirationTicket).not.toHaveBeenCalled();
+    });
+
+    it('409 when a row with odooTicketId already exists; Odoo not called', async () => {
+      ticketRepo.findOne.mockResolvedValue(
+        { id: 'r1', type: 'domain', sourceId: 'd1', expireDate: '2026-07-15', odooTicketId: 99 },
+      );
+      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(ConflictException);
+      expect(odooService.createExpirationTicket).not.toHaveBeenCalled();
+    });
+
+    it('400 message uses the Vencimientos label', async () => {
+      integrationConfigService.getOdooConfigDecrypted.mockResolvedValue({ ...defaultConfig, expirationsTypeConfigs: {} });
+      await expect(service.createTicketForItem(makeItem())).rejects.toThrow(
+        'No hay equipo de Odoo configurado para Vencimientos',
+      );
+    });
+
+    it('maps 23505 on insert to 409 (concurrent double open)', async () => {
+      ticketRepo.save.mockRejectedValue({ code: '23505' });
+      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rethrows other insert errors', async () => {
+      ticketRepo.save.mockRejectedValue(new Error('db down'));
+      await expect(service.createTicketForItem(makeItem())).rejects.toThrow('db down');
+    });
+
+    it('409 when the seeded row was already completed by another request (0 rows updated)', async () => {
+      ticketRepo.findOne.mockResolvedValue(
+        { id: 'r1', type: 'domain', sourceId: 'd1', expireDate: '2026-07-15', odooTicketId: null },
+      );
+      ticketRepo.update.mockResolvedValue({ affected: 0 });
+      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(ConflictException);
+      expect(tasksService.createFromExistingTicket).not.toHaveBeenCalled();
+    });
+
+    it('reuses a seeded row (odooTicketId null) instead of inserting', async () => {
+      ticketRepo.findOne.mockResolvedValue(
+        { id: 'r1', type: 'domain', sourceId: 'd1', expireDate: '2026-07-15', odooTicketId: null },
+      );
+      await service.createTicketForItem(makeItem());
+      expect(ticketRepo.update).toHaveBeenCalledWith({ id: 'r1', odooTicketId: IsNull() }, { odooTicketId: 4242 });
+      expect(ticketRepo.save).not.toHaveBeenCalled();
     });
   });
 

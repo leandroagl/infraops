@@ -1,7 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { NotificationsService } from './notifications.service';
 import { ExpirationTicket } from './expiration-ticket.entity';
 import {
@@ -179,6 +179,42 @@ export class ExpirationTicketsService {
     }
   }
 
+  private warnDuplicate(item: ExpirationItemDto, odooTicketId: number): void {
+    this.logger.warn(
+      `Doble apertura de ${item.type}/${item.sourceId}: el ticket Odoo ${odooTicketId} pudo quedar duplicado, revisar en Odoo`,
+    );
+  }
+
+  // Apertura manual desde Monitoreo: un solo vencimiento, sin importar si el tipo está habilitado
+  // para el cron. Equipo y tags del tipo; si el tipo no tiene equipo, el de Soporte.
+  // 409 si el vencimiento ya tiene ticket (fila con odooTicketId); reusa una fila pre-sembrada.
+  async createTicketForItem(item: ExpirationItemDto): Promise<number> {
+    const existing = await this.ticketRepo.findOne({
+      where: { type: item.type, sourceId: item.sourceId, expireDate: item.expireDate },
+    });
+    if (existing?.odooTicketId != null) {
+      throw new ConflictException('Este vencimiento ya tiene un ticket de Odoo asociado');
+    }
+
+    const client = await this.clientRepo.findOne({ where: { infradocId: item.clientId, isActive: true } });
+    if (!client) throw new BadRequestException('El cliente no está vinculado en InfraOps');
+
+    const config = await this.integrationConfigService.getOdooConfigDecrypted();
+    const typeConfigs = (config.expirationsTypeConfigs ?? {}) as TypeConfigs;
+    const typeCfg = typeConfigs[item.type];
+    const teamId = typeCfg?.helpdeskTeamId ?? config.supportHelpdeskTeamId ?? null;
+    if (!teamId) throw new BadRequestException('No hay equipo de Odoo configurado para Vencimientos');
+
+    const cfg: TypeConfigEntry = {
+      ...typeCfg,
+      enabled: typeCfg?.enabled ?? false,
+      daysAhead: typeCfg?.daysAhead ?? 0,
+      helpdeskTeamId: teamId,
+      tagIds: typeCfg?.tagIds ?? [],
+    };
+    return this.createTicketWithTask(item, client.id, cfg, existing?.id);
+  }
+
   // Crea el ticket en Odoo, persiste (o actualiza) la fila de expiration_tickets y
   // crea la Task asociada. Si existingRowId viene informado, actualiza esa fila
   // (backlog pre-sembrado) en vez de insertar una nueva.
@@ -208,17 +244,30 @@ export class ExpirationTicketsService {
 
     let ticketRowId: string;
     if (existingRowId) {
-      await this.ticketRepo.update(existingRowId, { odooTicketId });
+      // Condicional: si otro request ya completó esta fila, no se pisa su ticket.
+      const res = await this.ticketRepo.update({ id: existingRowId, odooTicketId: IsNull() }, { odooTicketId });
+      if (res.affected === 0) {
+        this.warnDuplicate(item, odooTicketId);
+        throw new ConflictException('Este vencimiento ya tiene un ticket de Odoo asociado');
+      }
       ticketRowId = existingRowId;
     } else {
-      const saved = await this.ticketRepo.save({
-        type: item.type,
-        sourceId: item.sourceId,
-        expireDate: item.expireDate,
-        clientId,
-        odooTicketId,
-      });
-      ticketRowId = saved.id;
+      try {
+        const saved = await this.ticketRepo.save({
+          type: item.type,
+          sourceId: item.sourceId,
+          expireDate: item.expireDate,
+          clientId,
+          odooTicketId,
+        });
+        ticketRowId = saved.id;
+      } catch (err: unknown) {
+        if ((err as { code?: string }).code === '23505') {
+          this.warnDuplicate(item, odooTicketId);
+          throw new ConflictException('Este vencimiento ya tiene un ticket de Odoo asociado');
+        }
+        throw err;
+      }
     }
 
     try {

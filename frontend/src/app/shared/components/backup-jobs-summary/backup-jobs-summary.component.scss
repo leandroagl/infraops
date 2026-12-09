@@ -1,0 +1,13 @@
+@use '../../styles/sum-pill';
+
+:host {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-lo);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  flex-shrink: 0;
+}
+
+.d-sum-sep { flex: 1; }

@@ -41,6 +41,9 @@ import { BackupsConfigDialogComponent } from './backups-config/backups-config-di
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
 import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
 import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
+import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
+import { BackupTicketRouteComponent } from './monitoring-config/backup-ticket-route/backup-ticket-route.component';
+import { MatTabsModule } from '@angular/material/tabs';
 
 @NgModule({
   declarations: [
@@ -63,6 +66,8 @@ import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
     UnifiSitesComponent,
     UnifiSiteDialogComponent,
     AlertsConfigComponent,
+    MonitoringConfigComponent,
+    BackupTicketRouteComponent,
   ],
   imports: [
     CommonModule,
@@ -87,6 +92,7 @@ import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
     MatTooltipModule,
     MatSlideToggleModule,
     MatExpansionModule,
+    MatTabsModule,
     AdminRoutingModule,
     SharedModule,
   ],

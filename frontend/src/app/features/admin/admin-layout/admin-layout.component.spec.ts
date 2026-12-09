@@ -43,8 +43,7 @@ describe('AdminLayoutComponent', () => {
       '/admin/integraciones',
       '/admin/mantenimientos',
       '/admin/reglas-desvio',
-      '/admin/vencimientos',
-      '/admin/alertas',
+      '/admin/monitoreo',
       '/admin/backups',
       '/admin/sites-unifi',
       '/admin/users',
@@ -61,11 +60,18 @@ describe('AdminLayoutComponent', () => {
     expect(location.path()).toBe('/admin/integraciones');
   }));
 
-  it('/admin/red redirige a /admin/alertas', fakeAsync(() => {
-    router.navigateByUrl('/admin/red');
-    tick();
-    expect(location.path()).toBe('/admin/alertas');
-  }));
+  for (const [old, tab] of [['alertas', 'red'], ['red', 'red'], ['vencimientos', 'vencimientos']]) {
+    it(`/admin/${old} redirige a /admin/monitoreo?tab=${tab}`, fakeAsync(() => {
+      router.navigateByUrl(`/admin/${old}`);
+      tick();
+      expect(location.path()).toBe(`/admin/monitoreo?tab=${tab}`);
+    }));
+  }
+
+  it('Automatización lista Monitoreo y ya no Vencimientos ni Alertas', () => {
+    const auto = fixture.componentInstance.groups.find(g => g.label === 'Automatización')!;
+    expect(auto.items.map(i => i.label)).toEqual(['Mantenimientos', 'Reglas de desvío', 'Monitoreo']);
+  });
 
   it('marca activo el ítem de la ruta actual', fakeAsync(() => {
     router.navigateByUrl('/admin/sites-unifi');
