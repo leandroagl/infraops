@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import type { BackupJobStatus } from '../veeam/dto/veeam-api.dto';
+import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 import type {
   JetbackupConnection, JetbackupApiResponse, JetbackupJob, JetbackupLog, JetbackupLogItem,
   JetbackupJobSummary, JetbackupJobRef,
@@ -21,7 +22,6 @@ const ITEM_STATUS_OK = 100;
 
 @Injectable()
 export class JetbackupService {
-  private readonly STALE_HOURS = 30;
 
   constructor(private readonly httpService: HttpService) {}
 
@@ -103,7 +103,7 @@ export class JetbackupService {
       lastMessage: await this.logMessage(conn, log._id),
       lastRunAt: refTime,
       hoursAgo: hours !== null ? Math.round(hours * 10) / 10 : null,
-      isStale: hours !== null && !isRunning && hours > this.STALE_HOURS,
+      isStale: hours !== null && !isRunning && hours > BACKUP_STALE_HOURS,
     };
   }
 

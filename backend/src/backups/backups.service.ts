@@ -10,7 +10,7 @@ import { JetbackupService } from '../integrations/jetbackup/jetbackup.service';
 import { AcronisService } from '../integrations/acronis/acronis.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import type { BackupJobStatus } from '../integrations/veeam/dto/veeam-api.dto';
-import type { BackupProvider } from './backup-provider';
+import { BACKUP_STALE_HOURS, type BackupProvider } from './backup-provider';
 import type { BackupJobStatusDto, JobResult } from './dto/backup-status.dto';
 import type {
   CreateVeeamConfigDto,
@@ -227,7 +227,7 @@ export class BackupsService {
         lastMessage: snap.message,
         lastRunAt: snap.lastRunAt?.toISOString() ?? null,
         hoursAgo,
-        isStale: hoursAgo !== null && hoursAgo > 30,
+        isStale: hoursAgo !== null && hoursAgo > BACKUP_STALE_HOURS,
         ...(snap.details ? { items: snap.details.items, aggregate: snap.details.aggregate } : {}),
       };
     });

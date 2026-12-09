@@ -260,7 +260,7 @@ Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **
 
 | Fuente | Crítico | Warning |
 |---|---|---|
-| Backups | Job Failed | Warning, job sin correr hace más de 30 h, sin lectura |
+| Backups | Job Failed | Warning, job sin correr hace más de 48 h o sin ninguna ejecución registrada, sin lectura |
 | Red | `wan_down`, `console_offline` | `wan_failover`, `device_offline` |
 | Vencimientos | Vencido | Dentro del umbral del tipo (Admin → Monitoreo → Vencimientos, 15 días por defecto) |
 
@@ -501,7 +501,7 @@ Para cada job se toma la última ejecución registrada en JetBackup:
 | Terminó correctamente | Success |
 | Terminó con cualquier otro estado | Failed (se muestra el mensaje de JetBackup) |
 | El job está corriendo ahora | En ejecución |
-| Última ejecución hace más de 30 horas | Desactualizado |
+| Última ejecución hace más de 48 horas, o ninguna ejecución registrada | Desactualizado |
 | Nunca se ejecutó | Sin resultado |
 | El job ya no existe en el WHM | Failed, con la leyenda "El job ya no existe en JetBackup" |
 

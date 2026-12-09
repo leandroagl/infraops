@@ -86,18 +86,36 @@ describe('buildBackupItems', () => {
     });
   });
 
-  it('Success job with hoursAgo 31 not running yields backup.stale WARN', () => {
-    const items = buildBackupItems([client([job({ hoursAgo: 31 })])]);
+  it('Success job with hoursAgo 49 not running yields backup.stale WARN', () => {
+    const items = buildBackupItems([client([job({ hoursAgo: 49 })])]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       signalKey: 'backup.stale',
       severity: 'WARN',
-      title: 'Job sin ejecutar > 30 h',
+      title: 'Job sin ejecutar > 48 h',
+      subtitle: 'FS — sin correr hace más de 48 h',
     });
   });
 
+  it('Success job with hoursAgo 47 is still OK', () => {
+    const items = buildBackupItems([client([job({ hoursAgo: 47 })])]);
+    expect(items[0].severity).toBe('OK');
+  });
+
+  it('job without any recorded run (orphan) yields backup.stale WARN when others have data', () => {
+    const items = buildBackupItems([
+      client([
+        job({ jobId: 'a', jobName: 'DC' }),
+        job({ jobId: 'b', jobName: 'IIS2', lastResult: null, lastRunAt: null, hoursAgo: null }),
+      ]),
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ signalKey: 'backup.stale', severity: 'WARN', count: 1 });
+    expect((items[0].detail as BackupItemDetail).affectedJobIds).toEqual(['b']);
+  });
+
   it('running job with old lastRunAt yields no item (OK item instead)', () => {
-    const items = buildBackupItems([client([job({ hoursAgo: 31, isRunning: true })])]);
+    const items = buildBackupItems([client([job({ hoursAgo: 49, isRunning: true })])]);
     expect(items).toHaveLength(1);
     expect(items[0].signalKey).not.toBe('backup.stale');
     expect(items[0].severity).toBe('OK');

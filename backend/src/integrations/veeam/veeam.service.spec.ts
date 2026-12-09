@@ -215,24 +215,30 @@ describe('VeeamService', () => {
     });
   });
 
-  it('debería marcar isStale cuando hoursAgo > 30', () => {
-    const thirtyTwoHoursAgo = new Date(Date.now() - 32 * 3600000).toISOString();
+  it('un job sin ninguna sesión registrada queda isStale (hay que revisarlo o depurarlo)', () => {
+    const status = (svc as any).buildJobStatus({ id: 'j1', name: 'IIS2', type: 'Backup', isDisabled: false }, null);
+    expect(status.lastResult).toBeNull();
+    expect(status.hoursAgo).toBeNull();
+    expect(status.isStale).toBe(true);
+  });
+
+  it('no marca isStale con 40 h (umbral 48 h)', () => {
+    const t = new Date(Date.now() - 40 * 3600000).toISOString();
+    const status = (svc as any).buildJobStatus(
+      { id: 'j1', name: 'DC', type: 'Backup', isDisabled: false },
+      { sessionType: 'BackupJob', jobId: 'j1', state: 'Stopped', endTime: t, creationTime: t, result: { result: 'Success', message: '' } },
+    );
+    expect(status.isStale).toBe(false);
+  });
+
+  it('debería marcar isStale cuando hoursAgo > 48', () => {
+    const thirtyTwoHoursAgo = new Date(Date.now() - 50 * 3600000).toISOString();
     const status = (svc as any).buildJobStatus(
       { id: 'j1', name: 'DC', type: 'Backup', isDisabled: false },
       { sessionType: 'BackupJob', jobId: 'j1', state: 'Stopped', endTime: thirtyTwoHoursAgo, creationTime: thirtyTwoHoursAgo, result: { result: 'Success', message: '' } },
     );
     expect(status.isStale).toBe(true);
     expect(status.hoursAgo).toBeGreaterThan(30);
-  });
-
-  it('job sin sesiones → lastResult null, isStale false', () => {
-    const status = (svc as any).buildJobStatus(
-      { id: 'j1', name: 'DC', type: 'Backup', isDisabled: false },
-      null,
-    );
-    expect(status.lastResult).toBeNull();
-    expect(status.isStale).toBe(false);
-    expect(status.hoursAgo).toBeNull();
   });
 
   it('job con endTime null (corriendo) → isRunning true, hoursAgo desde creationTime', () => {

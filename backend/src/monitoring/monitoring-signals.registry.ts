@@ -7,7 +7,8 @@ export interface MonitoringSignal {
   defaultSeverity: 'CRIT' | 'WARN';
 }
 
-export const BACKUP_STALE_HOURS = 30;
+import { BACKUP_STALE_HOURS } from '../backups/backup-provider';
+export { BACKUP_STALE_HOURS };
 export const MONITORING_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 export const EXPIRATION_DEFAULT_THRESHOLD_DAYS = 15;
 export const EXPIRATION_HORIZON_DAYS = 90;

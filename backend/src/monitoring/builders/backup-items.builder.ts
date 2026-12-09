@@ -15,12 +15,13 @@ const PROVIDER_LABEL: Record<BackupProvider, string> = {
 const TITLES: Record<string, string> = {
   'backup.failed': 'Backup fallido',
   'backup.warning': 'Backup con warning',
-  'backup.stale': 'Job sin ejecutar > 30 h',
+  'backup.stale': `Job sin ejecutar > ${BACKUP_STALE_HOURS} h`,
   'backup.no_data': 'Sin lectura de backups',
 };
 
 function isStale(job: BackupJobStatusDto): boolean {
-  return !job.isRunning && job.hoursAgo !== null && job.hoursAgo > BACKUP_STALE_HOURS;
+  // Sin ninguna ejecución registrada también es warning: hay que revisar o depurar el job.
+  return !job.isRunning && (job.hoursAgo === null || job.hoursAgo > BACKUP_STALE_HOURS);
 }
 
 /** Each job lands in one signal only: failed > warning > stale. */

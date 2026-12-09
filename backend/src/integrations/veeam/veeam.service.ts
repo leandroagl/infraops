@@ -4,12 +4,12 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import * as https from 'https';
 import type { VeeamJob, VeeamSession, VeeamApiResponse, BackupJobStatus } from './dto/veeam-api.dto';
+import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 
 @Injectable()
 export class VeeamService {
   private readonly logger = new Logger(VeeamService.name);
   private readonly VERSION_CANDIDATES = ['1.1-rev2', '1.1-rev1', '1.1-rev0', '1.0-rev1', '1.0-rev0'];
-  private readonly STALE_HOURS = 30;
   // VBR 12.1+ genera sesiones MalwareDetection/ConfigurationBackup que llenan la primera página:
   // se pagina hasta encontrar la última sesión de cada job, con tope para no recorrer todo el historial.
   private readonly SESSIONS_PAGE = 500;
@@ -115,7 +115,7 @@ export class VeeamService {
       return {
         jobId: job.id, jobName: job.name, jobType: job.type,
         isRunning: false, lastResult: null, lastMessage: null,
-        lastRunAt: null, hoursAgo: null, isStale: false,
+        lastRunAt: null, hoursAgo: null, isStale: true, // job huérfano: revisar o depurar
       };
     }
     const isRunning = lastSession.state === 'Working' || lastSession.state === 'Starting';
@@ -130,7 +130,7 @@ export class VeeamService {
       lastMessage: lastSession.result?.message ?? null,
       lastRunAt: refTime,
       hoursAgo: hours !== null ? Math.round(hours * 10) / 10 : null,
-      isStale: hours !== null && !isRunning && hours > this.STALE_HOURS,
+      isStale: hours !== null && !isRunning && hours > BACKUP_STALE_HOURS,
     };
   }
 
