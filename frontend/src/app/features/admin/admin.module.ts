@@ -43,6 +43,7 @@ import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
 import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
 import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
 import { SourceRulesComponent } from './monitoring-config/source-rules/source-rules.component';
+import { MaintenanceConfigComponent } from './maintenance-config/maintenance-config.component';
 import { MatTabsModule } from '@angular/material/tabs';
 
 @NgModule({
@@ -68,6 +69,7 @@ import { MatTabsModule } from '@angular/material/tabs';
     UnifiSiteDialogComponent,
     MonitoringConfigComponent,
     SourceRulesComponent,
+    MaintenanceConfigComponent,
   ],
   imports: [
     CommonModule,

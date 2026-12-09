@@ -403,9 +403,9 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
-  - **Automatización:** Mantenimientos (config. por tipo de tarea), Reglas de desvío (`/admin/reglas-desvio`, catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
+  - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
     Monitoreo (`/admin/monitoreo`, tabs Backups y Red = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
-    automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`)
+    automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`)
   - **Por cliente:** Backups (columna Tipo: Veeam = host + puerto + habilitado; JetBackup = uno o más jobs
     elegidos del WHM, los ya asignados se muestran como "ya configurado"), Sites UniFi (`/admin/sites-unifi`)
   - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN)

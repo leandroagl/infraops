@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { tabIndexFromQuery, writeTabToQuery } from '../../../shared/utils/query-tabs';
 
 const TABS = ['backups', 'red', 'vencimientos'] as const;
 
@@ -18,12 +19,11 @@ export class MonitoringConfigComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    this.selectedIndex = Math.max(0, TABS.indexOf(tab as (typeof TABS)[number]));
+    this.selectedIndex = tabIndexFromQuery(this.route, TABS);
   }
 
   onTabChange(index: number): void {
     this.selectedIndex = index;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: TABS[index] }, replaceUrl: true });
+    writeTabToQuery(this.router, this.route, TABS, index);
   }
 }

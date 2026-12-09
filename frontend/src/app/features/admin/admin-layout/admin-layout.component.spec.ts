@@ -42,7 +42,6 @@ describe('AdminLayoutComponent', () => {
     expect(fixture.componentInstance.groups.flatMap(g => g.items.map(i => i.path))).toEqual([
       '/admin/integraciones',
       '/admin/mantenimientos',
-      '/admin/reglas-desvio',
       '/admin/monitoreo',
       '/admin/backups',
       '/admin/sites-unifi',
@@ -68,9 +67,15 @@ describe('AdminLayoutComponent', () => {
     }));
   }
 
-  it('Automatización lista Monitoreo y ya no Vencimientos ni Alertas', () => {
+  it('/admin/reglas-desvio redirige al tab de Mantenimientos', fakeAsync(() => {
+    router.navigateByUrl('/admin/reglas-desvio');
+    tick();
+    expect(location.path()).toBe('/admin/mantenimientos?tab=desvio');
+  }));
+
+  it('Automatización lista Mantenimientos y Monitoreo (Reglas de desvío vive como tab)', () => {
     const auto = fixture.componentInstance.groups.find(g => g.label === 'Automatización')!;
-    expect(auto.items.map(i => i.label)).toEqual(['Mantenimientos', 'Reglas de desvío', 'Monitoreo']);
+    expect(auto.items.map(i => i.label)).toEqual(['Mantenimientos', 'Monitoreo']);
   });
 
   it('marca activo el ítem de la ruta actual', fakeAsync(() => {

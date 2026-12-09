@@ -300,7 +300,7 @@ El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/ad
 | Grupo | Secciones |
 |---|---|
 | **Plataforma** | Integraciones (credenciales globales) |
-| **Automatización** | Mantenimientos, Reglas de desvío, Monitoreo (Backups, Red, Vencimientos) |
+| **Automatización** | Mantenimientos (Tipos de tarea, Reglas de desvío), Monitoreo (Backups, Red, Vencimientos) |
 | **Por cliente** | Backups, Sites UniFi |
 | **Acceso** | Usuarios |
 
@@ -362,11 +362,15 @@ Para **ADMIN**, un ícono de engranaje en la barra superior abre Admin → Monit
 
 ### Configuración de Mantenimientos (Admin → Automatización → **Mantenimientos**, solo ADMIN)
 
-Configura, por tipo de tarea de mantenimiento, el tiempo predefinido que se imputa en Odoo al cerrar la tarea, los tags de Odoo que se aplican al ticket, y las descripciones de ticket y timesheet (si se dejan vacías, se usa el texto estándar de ese tipo de tarea).
+Tiene dos tabs: **Tipos de tarea** y **Reglas de desvío**. La URL recuerda el tab abierto (`?tab=tipos` / `?tab=desvio`).
+
+**Tipos de tarea:** configura, por tipo de tarea de mantenimiento, el tiempo predefinido que se imputa en Odoo al cerrar la tarea, los tags de Odoo que se aplican al ticket, y las descripciones de ticket y timesheet (si se dejan vacías, se usa el texto estándar de ese tipo de tarea).
 
 Para **Mantenimiento de hosts VMware/BMC** se configuran además los **hosts ONDRA**: servidores propios de ONDRA que se excluyen del mantenimiento de clientes y se asignan al cliente interno.
 
-### Reglas de desvío (Admin → Automatización → **Reglas de desvío**, solo ADMIN)
+### Reglas de desvío (Admin → Automatización → Mantenimientos → tab **Reglas de desvío**, solo ADMIN)
+
+La dirección vieja `/admin/reglas-desvio` redirige a este tab.
 
 Catálogo de las señales que puede detectar cada control (QNAP, Veeam, Windows/AD, UPS, Antivirus). Cuando una señal activa se cumple, el drawer muestra un **ticket sugerido** (ver "Desvíos" en Tipos de tarea) y el técnico decide si lo confirma o lo descarta.
 

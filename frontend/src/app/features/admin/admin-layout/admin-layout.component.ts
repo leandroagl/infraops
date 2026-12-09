@@ -25,7 +25,6 @@ export class AdminLayoutComponent {
       label: 'Automatización',
       items: [
         { path: '/admin/mantenimientos', label: 'Mantenimientos'   },
-        { path: '/admin/reglas-desvio',  label: 'Reglas de desvío' },
         { path: '/admin/monitoreo',      label: 'Monitoreo'        },
       ],
     },
