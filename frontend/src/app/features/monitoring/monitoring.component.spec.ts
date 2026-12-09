@@ -224,6 +224,21 @@ describe('MonitoringComponent', () => {
     expect(component.items.map(i => i.id)).toContain(backup.id);
   });
 
+  it('al volver al módulo muestra lo último leído sin esperar a las fuentes', async () => {
+    await setup();
+    fixture.detectChanges();
+    fixture.destroy();
+
+    // Las fuentes ahora tardan: la segunda visita igual muestra lo que había.
+    const never = new Subject<MonitoringSourceResult>();
+    responses = { backup: never, network: never, expiration: never };
+    service.getBackupSnapshot.and.returnValue(never as never);
+    const again = TestBed.createComponent(MonitoringComponent);
+    again.detectChanges();
+    expect(again.componentInstance.items.map(i => i.id)).toContain(network.id);
+    expect(again.componentInstance.items.map(i => i.id)).toContain(backup.id);
+  });
+
   it('toggle Lista muestra columna Cliente', async () => {
     await setup();
     fixture.detectChanges();

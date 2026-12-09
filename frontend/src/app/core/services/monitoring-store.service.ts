@@ -1,0 +1,207 @@
+import { Injectable } from '@angular/core';
+import { BehaviorSubject, Observable, Subscription, catchError, concat, from, map, mergeMap, of, switchMap } from 'rxjs';
+import {
+  BackupSnapshotResult, MonitoringItem, MonitoringSource, MonitoringSourceResult,
+} from '../models/monitoring.models';
+import { MonitoringService } from './monitoring.service';
+
+const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
+const SERVICE_SOURCE: Record<MonitoringSource, 'backup' | 'network' | 'expiration'> = {
+  BACKUP: 'backup', NETWORK: 'network', EXPIRATION: 'expiration',
+};
+/** Lecturas en vivo de clientes de Backups en paralelo (cada una pega a un servidor distinto). */
+const BACKUP_CLIENT_CONCURRENCY = 6;
+/** Al volver a Monitoreo, una fuente leída hace menos que esto no se vuelve a pedir. */
+const FRESH_MS = 30_000;
+
+export interface MonitoringState {
+  items: MonitoringItem[];
+  loading: Record<MonitoringSource, boolean>;
+  sourceErrors: Partial<Record<MonitoringSource, string>>;
+  /** Avance de las lecturas en vivo de Backups (null fuera de esa etapa). */
+  backupProgress: { done: number; total: number } | null;
+  /** Hora de lo guardado que se muestra mientras llegan las lecturas en vivo (solo la primera carga). */
+  backupSavedAt: string | null;
+}
+
+type BackupLoadEvent =
+  | { kind: 'snapshot'; snap: BackupSnapshotResult }
+  | { kind: 'client'; clientId: string; result: MonitoringSourceResult | null }
+  | { kind: 'full'; result: MonitoringSourceResult | null };
+
+/**
+ * Estado de Monitoreo a nivel app: sobrevive a la navegación, así al volver al módulo se ve
+ * al instante lo último leído y se actualiza en segundo plano. Solo memoria del navegador.
+ */
+@Injectable({ providedIn: 'root' })
+export class MonitoringStore {
+  private readonly subject = new BehaviorSubject<MonitoringState>({
+    items: [],
+    loading: { BACKUP: false, NETWORK: false, EXPIRATION: false },
+    sourceErrors: {},
+    backupProgress: null,
+    backupSavedAt: null,
+  });
+  readonly state$: Observable<MonitoringState> = this.subject.asObservable();
+
+  private readonly subscriptions = new Map<MonitoringSource, Subscription>();
+  /** Última vez que arrancó la lectura de cada fuente. */
+  private readonly startedAt = new Map<MonitoringSource, number>();
+  private hasBackupData = false;
+
+  constructor(private readonly monitoring: MonitoringService) {}
+
+  get state(): MonitoringState { return this.subject.value; }
+
+  /** Al entrar al módulo: refresca solo lo que no esté leyéndose ni se haya leído recién. */
+  open(): void {
+    const now = Date.now();
+    for (const source of ALL_SOURCES) {
+      if (this.state.loading[source]) continue;
+      const started = this.startedAt.get(source);
+      if (started !== undefined && now - started < FRESH_MS) continue;
+      this.refreshSource(source);
+    }
+  }
+
+  /** "Actualizar": fuerza la lectura de todas las fuentes. */
+  refresh(): void {
+    for (const source of ALL_SOURCES) this.refreshSource(source);
+  }
+
+  refreshSource(source: MonitoringSource): void {
+    this.startedAt.set(source, Date.now());
+    if (source === 'BACKUP') {
+      this.refreshBackups();
+      return;
+    }
+    this.patch({ loading: { ...this.state.loading, [source]: true } });
+    // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
+    this.subscriptions.get(source)?.unsubscribe();
+    this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
+      next: result => this.applyResult(source, result),
+      error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
+    }));
+  }
+
+  /** Ticket recién abierto desde el drawer: se refleja en memoria sin releer la fuente. */
+  setTicket(itemId: string, odooTicketId: number): void {
+    const items = this.state.items.map(i => (i.id === itemId ? { ...i, odooTicketId } : i));
+    this.patch({ items });
+  }
+
+  /**
+   * Backups en dos etapas: lo guardado (solo si no hay nada en memoria, porque lo de memoria es
+   * más nuevo) y después cada cliente en vivo, reemplazando su grupo apenas responde su servidor.
+   * Sin snapshot, cae a la lectura completa.
+   */
+  private refreshBackups(): void {
+    this.patch({ loading: { ...this.state.loading, BACKUP: true }, backupProgress: null, backupSavedAt: null });
+    this.subscriptions.get('BACKUP')?.unsubscribe();
+    const load$: Observable<BackupLoadEvent> = this.monitoring.getBackupSnapshot().pipe(
+      catchError(() => of(null)),
+      switchMap(snap => {
+        if (!snap?.ok) {
+          return this.monitoring.getSource('backup').pipe(
+            map(result => ({ kind: 'full' as const, result })),
+            catchError(() => of({ kind: 'full' as const, result: null })),
+          );
+        }
+        const live$ = from(snap.pendingClientIds).pipe(
+          mergeMap(clientId => this.monitoring.getBackupClient(clientId).pipe(
+            map(result => ({ kind: 'client' as const, clientId, result })),
+            catchError(() => of({ kind: 'client' as const, clientId, result: null })),
+          ), BACKUP_CLIENT_CONCURRENCY),
+        );
+        return concat(of({ kind: 'snapshot' as const, snap }), live$);
+      }),
+    );
+    this.subscriptions.set('BACKUP', load$.subscribe({
+      next: ev => this.applyBackupEvent(ev),
+      complete: () => this.patch({
+        loading: { ...this.state.loading, BACKUP: false }, backupProgress: null, backupSavedAt: null,
+      }),
+    }));
+  }
+
+  private applyBackupEvent(ev: BackupLoadEvent): void {
+    switch (ev.kind) {
+      case 'full':
+        if (ev.result) this.applyResult('BACKUP', ev.result);
+        else this.applyFailure('BACKUP', 'No se pudo leer la fuente');
+        return;
+      case 'snapshot': {
+        const total = ev.snap.pendingClientIds.length;
+        if (this.hasBackupData) {
+          this.patch({ backupProgress: { done: 0, total } });
+          return;
+        }
+        this.hasBackupData = true;
+        this.patch({
+          sourceErrors: this.withoutError('BACKUP'),
+          backupProgress: { done: 0, total },
+          backupSavedAt: latestReadAt(ev.snap.items),
+          items: this.replaceSource('BACKUP', ev.snap.items),
+        });
+        return;
+      }
+      case 'client': {
+        const p = this.state.backupProgress;
+        const backupProgress = p ? { ...p, done: p.done + 1 } : null;
+        // Si la lectura en vivo de un cliente falla se conserva lo que había de ese cliente.
+        if (!ev.result?.ok) {
+          this.patch({ backupProgress });
+          return;
+        }
+        const items = [
+          ...this.state.items.filter(i => !(i.source === 'BACKUP' && i.clientId === ev.clientId)),
+          ...ev.result.items,
+        ];
+        this.patch({ backupProgress, items });
+        return;
+      }
+    }
+  }
+
+  private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
+    if (!result.ok) {
+      this.applyFailure(source, result.error ?? 'Sin lectura');
+      return;
+    }
+    if (source === 'BACKUP') this.hasBackupData = true;
+    this.patch({
+      loading: { ...this.state.loading, [source]: false },
+      sourceErrors: this.withoutError(source),
+      items: this.replaceSource(source, result.items),
+    });
+  }
+
+  private applyFailure(source: MonitoringSource, error: string): void {
+    this.patch({
+      loading: { ...this.state.loading, [source]: false },
+      sourceErrors: { ...this.state.sourceErrors, [source]: error },
+      items: this.replaceSource(source, []),
+    });
+  }
+
+  private withoutError(source: MonitoringSource): Partial<Record<MonitoringSource, string>> {
+    const { [source]: _removed, ...rest } = this.state.sourceErrors;
+    return rest;
+  }
+
+  private replaceSource(source: MonitoringSource, items: MonitoringItem[]): MonitoringItem[] {
+    return [...this.state.items.filter(i => i.source !== source), ...items];
+  }
+
+  private patch(changes: Partial<MonitoringState>): void {
+    this.subject.next({ ...this.state, ...changes });
+  }
+}
+
+/** Lectura más reciente entre los ítems guardados de Backups. */
+function latestReadAt(items: MonitoringItem[]): string | null {
+  const times = items
+    .map(i => (i.detail.kind === 'BACKUP' ? Date.parse(i.detail.lastReadAt) : NaN))
+    .filter(t => !Number.isNaN(t));
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
+}

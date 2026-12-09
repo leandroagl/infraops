@@ -1,30 +1,15 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, Subscription, catchError, concat, from, map, mergeMap, of, switchMap } from 'rxjs';
-import {
-  BackupSnapshotResult, MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult,
-} from '../../core/models/monitoring.models';
+import { Subscription } from 'rxjs';
+import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
 import { AuthService } from '../../core/services/auth.service';
-import { MonitoringService } from '../../core/services/monitoring.service';
+import { MonitoringState, MonitoringStore } from '../../core/services/monitoring-store.service';
 import {
   ClientGroup, compareItems, computeKpis, filterItems, formatAge, groupByClient, sourceClass, MonitoringFilters, MonitoringKpis, MonitoringMode,
   sourceCounts,
 } from './monitoring-view.utils';
 
-type ServiceSource = 'backup' | 'network' | 'expiration';
-
 const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
-const SERVICE_SOURCE: Record<MonitoringSource, ServiceSource> = {
-  BACKUP: 'backup', NETWORK: 'network', EXPIRATION: 'expiration',
-};
-
-/** Lecturas en vivo de clientes de Backups en paralelo (cada una pega a un servidor distinto). */
-const BACKUP_CLIENT_CONCURRENCY = 6;
-
-type BackupLoadEvent =
-  | { kind: 'snapshot'; snap: BackupSnapshotResult }
-  | { kind: 'client'; clientId: string; result: MonitoringSourceResult | null }
-  | { kind: 'full'; result: MonitoringSourceResult | null };
 
 export const SOURCE_LABEL: Record<MonitoringSource, string> = {
   BACKUP: 'Backups', NETWORK: 'Red', EXPIRATION: 'Vencimientos',
@@ -71,20 +56,23 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   clientCount = 0;
 
   private readonly groupOverrides = new Map<string, boolean>();
-  private readonly subscriptions = new Map<MonitoringSource, Subscription>();
+  private stateSub?: Subscription;
 
   constructor(
-    private readonly monitoring: MonitoringService,
+    private readonly store: MonitoringStore,
     private readonly auth: AuthService,
     private readonly router: Router,
   ) {}
 
+  /** El estado vive en MonitoringStore: al volver se ve lo último al instante y se refresca atrás. */
   ngOnInit(): void {
-    this.refresh();
+    this.stateSub = this.store.state$.subscribe(state => this.applyState(state));
+    this.store.open();
   }
 
+  /** Solo se deja de escuchar: las lecturas en curso siguen y quedan en el store. */
   ngOnDestroy(): void {
-    this.subscriptions.forEach(sub => sub.unsubscribe());
+    this.stateSub?.unsubscribe();
   }
 
   get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }
@@ -134,28 +122,14 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     return this.horizonCount > 0 && this.filters.mode === 'active' && this.filters.sources.includes('EXPIRATION');
   }
 
-  /** Cada fuente se pide y se pinta por separado: una lenta o caída no frena a las demás. */
+  /** "Actualizar": cada fuente se pide y se pinta por separado; una lenta o caída no frena a las demás. */
   refresh(): void {
-    for (const source of ALL_SOURCES) this.refreshSource(source);
+    this.store.refresh();
   }
 
   /** El drawer detectó datos viejos (409): se relee solo esa fuente. */
   onSourceStale(source: MonitoringSource): void {
-    this.refreshSource(source);
-  }
-
-  private refreshSource(source: MonitoringSource): void {
-    if (source === 'BACKUP') {
-      this.refreshBackups();
-      return;
-    }
-    this.loading = { ...this.loading, [source]: true };
-    // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
-    this.subscriptions.get(source)?.unsubscribe();
-    this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
-      next: result => this.applyResult(source, result),
-      error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
-    }));
+    this.store.refreshSource(source);
   }
 
   setMode(mode: MonitoringMode): void {
@@ -220,12 +194,9 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
 
+  /** Actualización local inmediata (vía store), sin releer la fuente. */
   onTicketCreated(event: { itemId: string; odooTicketId: number }): void {
-    const idx = this.items.findIndex(i => i.id === event.itemId);
-    if (idx === -1) return;
-    this.items[idx] = { ...this.items[idx], odooTicketId: event.odooTicketId };
-    this.items = [...this.items];
-    this.recompute();
+    this.store.setTicket(event.itemId, event.odooTicketId);
   }
 
   closeDrawer(): void {
@@ -236,89 +207,12 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   trackGroup(_: number, group: ClientGroup): string { return group.key; }
   trackItem(_: number, item: MonitoringItem): string { return item.id; }
 
-  /**
-   * Backups en dos etapas: lo guardado al instante y después cada cliente en vivo, reemplazando
-   * su grupo apenas responde su servidor. Sin snapshot, cae a la lectura completa.
-   */
-  private refreshBackups(): void {
-    this.loading = { ...this.loading, BACKUP: true };
-    this.backupProgress = null;
-    this.backupSavedAt = null;
-    this.subscriptions.get('BACKUP')?.unsubscribe();
-    const load$: Observable<BackupLoadEvent> = this.monitoring.getBackupSnapshot().pipe(
-      catchError(() => of(null)),
-      switchMap(snap => {
-        if (!snap?.ok) {
-          return this.monitoring.getSource('backup').pipe(
-            map(result => ({ kind: 'full' as const, result })),
-            catchError(() => of({ kind: 'full' as const, result: null })),
-          );
-        }
-        const live$ = from(snap.pendingClientIds).pipe(
-          mergeMap(clientId => this.monitoring.getBackupClient(clientId).pipe(
-            map(result => ({ kind: 'client' as const, clientId, result })),
-            catchError(() => of({ kind: 'client' as const, clientId, result: null })),
-          ), BACKUP_CLIENT_CONCURRENCY),
-        );
-        return concat(of({ kind: 'snapshot' as const, snap }), live$);
-      }),
-    );
-    this.subscriptions.set('BACKUP', load$.subscribe({
-      next: ev => this.applyBackupEvent(ev),
-      complete: () => {
-        this.loading = { ...this.loading, BACKUP: false };
-        this.backupProgress = null;
-        this.backupSavedAt = null;
-      },
-    }));
-  }
-
-  private applyBackupEvent(ev: BackupLoadEvent): void {
-    switch (ev.kind) {
-      case 'full':
-        if (ev.result) this.applyResult('BACKUP', ev.result);
-        else this.applyFailure('BACKUP', 'No se pudo leer la fuente');
-        return;
-      case 'snapshot': {
-        const { BACKUP: _removed, ...rest } = this.sourceErrors;
-        this.sourceErrors = rest;
-        this.backupProgress = { done: 0, total: ev.snap.pendingClientIds.length };
-        this.backupSavedAt = latestReadAt(ev.snap.items);
-        this.setSourceItems('BACKUP', ev.snap.items);
-        return;
-      }
-      case 'client':
-        if (this.backupProgress) this.backupProgress = { ...this.backupProgress, done: this.backupProgress.done + 1 };
-        // Si la lectura en vivo falla se conserva lo guardado de ese cliente.
-        if (ev.result?.ok) this.setClientBackupItems(ev.clientId, ev.result.items);
-        return;
-    }
-  }
-
-  private setClientBackupItems(clientId: string, items: MonitoringItem[]): void {
-    this.items = [...this.items.filter(i => !(i.source === 'BACKUP' && i.clientId === clientId)), ...items];
-    this.recompute();
-  }
-
-  private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
-    this.loading = { ...this.loading, [source]: false };
-    if (!result.ok) {
-      this.applyFailure(source, result.error ?? 'Sin lectura');
-      return;
-    }
-    const { [source]: _removed, ...rest } = this.sourceErrors;
-    this.sourceErrors = rest;
-    this.setSourceItems(source, result.items);
-  }
-
-  private applyFailure(source: MonitoringSource, error: string): void {
-    this.loading = { ...this.loading, [source]: false };
-    this.sourceErrors = { ...this.sourceErrors, [source]: error };
-    this.setSourceItems(source, []);
-  }
-
-  private setSourceItems(source: MonitoringSource, items: MonitoringItem[]): void {
-    this.items = [...this.items.filter(i => i.source !== source), ...items];
+  private applyState(state: MonitoringState): void {
+    this.items = state.items;
+    this.loading = state.loading;
+    this.sourceErrors = state.sourceErrors;
+    this.backupProgress = state.backupProgress;
+    this.backupSavedAt = state.backupSavedAt;
     this.recompute();
   }
 
@@ -348,10 +242,3 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 }
 
-/** Lectura más reciente entre los ítems guardados de Backups. */
-function latestReadAt(items: MonitoringItem[]): string | null {
-  const times = items
-    .map(i => (i.detail.kind === 'BACKUP' ? Date.parse(i.detail.lastReadAt) : NaN))
-    .filter(t => !Number.isNaN(t));
-  return times.length ? new Date(Math.max(...times)).toISOString() : null;
-}
