@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MonitoringTicket } from './entities/monitoring-ticket.entity';
 import { MonitoringSourceSettings } from './entities/monitoring-source-settings.entity';
+import { MonitoringSignalRule } from './entities/monitoring-signal-rule.entity';
+import { MonitoringSignalClientOverride } from './entities/monitoring-signal-client-override.entity';
+import { MonitoringItemFirstSeen } from './entities/monitoring-item-first-seen.entity';
+import { MonitoringSignalRulesService } from './monitoring-signal-rules.service';
 import { Client } from '../clients/client.entity';
 import { BackupsModule } from '../backups/backups.module';
 import { UnifiModule } from '../unifi/unifi.module';
@@ -16,7 +20,8 @@ import { MonitoringSettingsController } from './monitoring-settings.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MonitoringTicket, MonitoringSourceSettings, Client]),
+    TypeOrmModule.forFeature([MonitoringTicket, MonitoringSourceSettings,
+      MonitoringSignalRule, MonitoringSignalClientOverride, MonitoringItemFirstSeen, Client]),
     BackupsModule,
     UnifiModule,
     NotificationsModule,
@@ -24,7 +29,7 @@ import { MonitoringSettingsController } from './monitoring-settings.controller';
     OdooIntegrationModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController],
-  providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService],
-  exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService],
+  providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService],
+  exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService, MonitoringSignalRulesService],
 })
 export class MonitoringModule {}

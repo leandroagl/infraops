@@ -1,3 +1,4 @@
+import { renderTemplate } from '../common/render-template';
 import { TaskType } from '../tasks/task-type.enum';
 
 export const DEFAULT_DEVIATION_TICKET_TITLE = '[{tipo}] {cliente}: {señal} ({valor})';
@@ -16,7 +17,5 @@ export type DeviationTemplateVars = Record<'cliente' | 'tipo' | 'señal' | 'valo
 
 /** Reemplaza {variable} por su valor; las llaves que no son variables conocidas quedan como están. */
 export function renderDeviationTemplate(template: string, vars: DeviationTemplateVars): string {
-  return template.replace(/\{([^{}]+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(vars, name) ? vars[name as keyof DeviationTemplateVars] : match,
-  );
+  return renderTemplate(template, vars);
 }
