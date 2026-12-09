@@ -64,6 +64,20 @@ describe('MonitoringTicketsService', () => {
     expect(patch.resolvedAt).toBeInstanceOf(Date);
   });
 
+  it('con onlyClientId solo resuelve filas de ese cliente (lectura de un solo cliente)', async () => {
+    rows = [
+      { ...makeRow('BACKUP:c1:backup.failed', 1), clientId: 'c1' } as MonitoringTicket,
+      { ...makeRow('BACKUP:c2:backup.failed', 2), clientId: 'c2' } as MonitoringTicket,
+    ];
+
+    await service.attachOpenTickets([], true, new Set(), 'c1');
+
+    expect(repo.update).toHaveBeenCalledTimes(1);
+    const [criteria] = repo.update.mock.calls[0] as unknown as [unknown];
+    expect(JSON.stringify(criteria)).toContain('row-BACKUP:c1:backup.failed');
+    expect(JSON.stringify(criteria)).not.toContain('row-BACKUP:c2:backup.failed');
+  });
+
   it('con readOk false no marca ninguna fila como resuelta', async () => {
     rows = [makeRow('BACKUP:c9:jobFailed', 2)];
 
