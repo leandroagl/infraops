@@ -1,6 +1,12 @@
 import { AlertWithTicketDto } from '../../unifi/dto/unifi-alert-response.dto';
 import { UnifiSiteConfig } from '../../unifi/entities/unifi-site-config.entity';
 import { buildNetworkItems } from './network-items.builder';
+import type { SignalResolver } from '../monitoring-signal-rules.service';
+
+const defaults: SignalResolver = () => ({ enabled: true, threshold: null });
+
+const build = (alerts: AlertWithTicketDto[], sites: UnifiSiteConfig[], resolve: SignalResolver = defaults) =>
+  buildNetworkItems(alerts, sites, resolve);
 
 function alert(over: Partial<AlertWithTicketDto> = {}): AlertWithTicketDto {
   return {
@@ -36,7 +42,7 @@ function site(over: Partial<UnifiSiteConfig> = {}): UnifiSiteConfig {
 
 describe('buildNetworkItems', () => {
   it('wan_down -> CRIT with site/device subtitle and ticket copied', () => {
-    const [item] = buildNetworkItems([alert({ odooTicketId: 321 })], []);
+    const [item] = build([alert({ odooTicketId: 321 })], []);
     expect(item).toMatchObject({
       id: 'NETWORK:a1',
       source: 'NETWORK',
@@ -67,14 +73,14 @@ describe('buildNetworkItems', () => {
     ['wan_failover', 'WARN', 'WAN en failover'],
     ['console_offline', 'CRIT', 'Controller offline'],
   ] as const)('%s -> %s "%s"', (type, severity, title) => {
-    const [item] = buildNetworkItems([alert({ type })], []);
+    const [item] = build([alert({ type })], []);
     expect(item.signalKey).toBe(`network.${type}`);
     expect(item.severity).toBe(severity);
     expect(item.title).toBe(title);
   });
 
   it('client with enabled sites and no alerts -> one OK item', () => {
-    const items = buildNetworkItems([], [site(), site({ id: 'cfg2', siteId: 's2' })]);
+    const items = build([], [site(), site({ id: 'cfg2', siteId: 's2' })]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       id: 'NETWORK:c1:ok',
@@ -89,10 +95,22 @@ describe('buildNetworkItems', () => {
   });
 
   it('client with alerts gets no OK item; disabled sites ignored', () => {
-    const items = buildNetworkItems(
+    const items = build(
       [alert()],
       [site(), site({ id: 'cfg3', clientId: 'c2', clientName: 'Dos', isEnabled: false })],
     );
     expect(items.map((i) => i.id)).toEqual(['NETWORK:a1']);
+  });
+
+  it('señal apagada -> sin ítem de esa alerta', () => {
+    const off: SignalResolver = (key) => ({ enabled: key !== 'network.device_offline', threshold: null });
+    const items = build([alert({ type: 'device_offline' }), alert({ alertId: 'a2', type: 'wan_down' })], [], off);
+    expect(items.map((i) => i.id)).toEqual(['NETWORK:a2']);
+  });
+
+  it('señal apagada y era la única alerta del cliente con site habilitado -> network.ok', () => {
+    const off: SignalResolver = (key) => ({ enabled: key !== 'network.device_offline', threshold: null });
+    const items = build([alert({ type: 'device_offline' })], [site()], off);
+    expect(items.map((i) => i.signalKey)).toEqual(['network.ok']);
   });
 });

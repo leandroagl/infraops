@@ -4,7 +4,8 @@ import type {
 } from '../../backups/dto/backup-status.dto';
 import type { BackupProvider } from '../../backups/backup-provider';
 import type { MonitoringItemDto } from '../dto/monitoring-item.dto';
-import { BACKUP_STALE_HOURS, getMonitoringSignal } from '../monitoring-signals.registry';
+import { getMonitoringSignal } from '../monitoring-signals.registry';
+import type { SignalResolver } from '../monitoring-signal-rules.service';
 
 const PROVIDER_LABEL: Record<BackupProvider, string> = {
   VEEAM: 'Veeam',
@@ -15,28 +16,33 @@ const PROVIDER_LABEL: Record<BackupProvider, string> = {
 const TITLES: Record<string, string> = {
   'backup.failed': 'Backup fallido',
   'backup.warning': 'Backup con warning',
-  'backup.stale': `Job sin ejecutar > ${BACKUP_STALE_HOURS} h`,
   'backup.no_data': 'Sin lectura de backups',
 };
 
-function isStale(job: BackupJobStatusDto): boolean {
-  // Sin ninguna ejecución registrada también es warning: hay que revisar o depurar el job.
-  return !job.isRunning && (job.hoursAgo === null || job.hoursAgo > BACKUP_STALE_HOURS);
+function titleFor(signalKey: string, staleHours: number): string {
+  return signalKey === 'backup.stale' ? `Job sin ejecutar > ${staleHours} h` : TITLES[signalKey];
 }
 
-/** Each job lands in one signal only: failed > warning > stale. */
-function classify(job: BackupJobStatusDto): string | null {
-  if (job.lastResult === 'Failed') return 'backup.failed';
-  if (job.lastResult === 'Warning') return 'backup.warning';
-  if (isStale(job)) return 'backup.stale';
+/**
+ * Each job lands in one signal only: failed > warning > stale, skipping the signals that are off
+ * for the client (a failed job with its signal off can still fall into stale).
+ */
+function classify(job: BackupJobStatusDto, clientId: string, resolve: SignalResolver): string | null {
+  if (job.lastResult === 'Failed' && resolve('backup.failed', clientId).enabled) return 'backup.failed';
+  if (job.lastResult === 'Warning' && resolve('backup.warning', clientId).enabled) return 'backup.warning';
+  const stale = resolve('backup.stale', clientId);
+  // Sin ninguna ejecución registrada también es warning: hay que revisar o depurar el job.
+  if (stale.enabled && !job.isRunning && (job.hoursAgo === null || job.hoursAgo > (stale.threshold ?? 0))) {
+    return 'backup.stale';
+  }
   return null;
 }
 
-function subtitleFor(signalKey: string, jobs: BackupJobStatusDto[]): string {
+function subtitleFor(signalKey: string, jobs: BackupJobStatusDto[], staleHours: number): string {
   const names = jobs.map((j) => j.jobName).join(' · ');
   if (signalKey === 'backup.failed') return `${names} — Failed`;
   if (signalKey === 'backup.warning') return `${names} — Warning`;
-  return `${names} — sin correr hace más de ${BACKUP_STALE_HOURS} h`;
+  return `${names} — sin correr hace más de ${staleHours} h`;
 }
 
 function oldestRunAt(jobs: BackupJobStatusDto[]): string | null {
@@ -50,7 +56,7 @@ function providerLabel(jobs: BackupJobStatusDto[]): string {
   return labels.join(' + ');
 }
 
-export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringItemDto[] {
+export function buildBackupItems(statuses: ClientBackupStatusDto[], resolve: SignalResolver): MonitoringItemDto[] {
   const items: MonitoringItemDto[] = [];
 
   for (const st of statuses) {
@@ -58,6 +64,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringI
     const base = { source: 'BACKUP' as const, clientId: st.clientId, clientName: st.clientName };
 
     if (st.status === 'disconnected' || st.status === 'no_data') {
+      if (!resolve('backup.no_data', st.clientId).enabled) continue;
       const signal = getMonitoringSignal('backup.no_data');
       items.push({
         ...base,
@@ -65,7 +72,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringI
         signalKey: signal.key,
         provider: providerLabel(st.jobs),
         severity: signal.defaultSeverity,
-        title: TITLES[signal.key],
+        title: titleFor(signal.key, 0),
         subtitle: signal.label,
         count: 1,
         since: null,
@@ -77,7 +84,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringI
 
     const groups = new Map<string, BackupJobStatusDto[]>();
     for (const job of st.jobs) {
-      const key = classify(job);
+      const key = classify(job, st.clientId, resolve);
       if (key) groups.set(key, [...(groups.get(key) ?? []), job]);
     }
 
@@ -100,14 +107,15 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[]): MonitoringI
 
     for (const [key, jobs] of groups) {
       const signal = getMonitoringSignal(key);
+      const staleHours = resolve('backup.stale', st.clientId).threshold ?? 0;
       items.push({
         ...base,
         id: `BACKUP:${st.clientId}:${key}`,
         signalKey: key,
         provider: providerLabel(jobs),
         severity: signal.defaultSeverity,
-        title: TITLES[key],
-        subtitle: subtitleFor(key, jobs),
+        title: titleFor(key, staleHours),
+        subtitle: subtitleFor(key, jobs, staleHours),
         count: jobs.length,
         since: oldestRunAt(jobs),
         odooTicketId: null,

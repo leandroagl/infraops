@@ -4,7 +4,7 @@ import { UnifiAlertsService } from './unifi-alerts.service';
 
 describe('UnifiAlertsController', () => {
   let controller: UnifiAlertsController;
-  const svc = { getAlerts: jest.fn(), createManualTicket: jest.fn() };
+  const svc = { getAlerts: jest.fn(), createTicket: jest.fn() };
 
   beforeEach(async () => {
     const module = await Test.createTestingModule({
@@ -20,9 +20,11 @@ describe('UnifiAlertsController', () => {
   });
 
   it('createTicket delegates to service with correct params', async () => {
-    svc.createManualTicket.mockResolvedValue({ odooTicketId: 5 });
+    svc.createTicket.mockResolvedValue({ odooTicketId: 5 });
     const result = await controller.createTicket('alert-1', { helpdeskTeamId: 1, tagIds: [], clientId: 'c1', siteId: 's1' });
     expect(result.odooTicketId).toBe(5);
-    expect(svc.createManualTicket).toHaveBeenCalledWith('alert-1', 's1', 'c1', 1, []);
+    expect(svc.createTicket).toHaveBeenCalledWith(
+      'alert-1', 's1', 'c1', 1, [], '[UniFi] Dispositivo offline — alert-1', 'Alerta UniFi ID: alert-1\nSite: s1',
+    );
   });
 });

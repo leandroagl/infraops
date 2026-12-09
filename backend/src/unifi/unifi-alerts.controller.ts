@@ -21,7 +21,11 @@ export class UnifiAlertsController {
   @Roles(UserRole.ADMIN, UserRole.TL)
   @HttpCode(200)
   createTicket(@Param('alertId') alertId: string, @Body() dto: CreateTicketDto) {
-    return this.svc.createManualTicket(alertId, dto.siteId, dto.clientId, dto.helpdeskTeamId, dto.tagIds ?? []);
+    return this.svc.createTicket(
+      alertId, dto.siteId, dto.clientId, dto.helpdeskTeamId, dto.tagIds ?? [],
+      `[UniFi] Dispositivo offline — ${alertId}`,
+      `Alerta UniFi ID: ${alertId}\nSite: ${dto.siteId}`,
+    );
   }
 
   // TODO: eliminar — endpoints temporales de diagnóstico

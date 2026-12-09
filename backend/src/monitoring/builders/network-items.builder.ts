@@ -2,6 +2,7 @@ import type { AlertWithTicketDto } from '../../unifi/dto/unifi-alert-response.dt
 import type { UnifiSiteConfig } from '../../unifi/entities/unifi-site-config.entity';
 import type { MonitoringItemDto } from '../dto/monitoring-item.dto';
 import { getMonitoringSignal } from '../monitoring-signals.registry';
+import type { SignalResolver } from '../monitoring-signal-rules.service';
 
 const TITLES: Record<AlertWithTicketDto['type'], string> = {
   wan_down: 'WAN caída',
@@ -13,6 +14,7 @@ const TITLES: Record<AlertWithTicketDto['type'], string> = {
 export function buildNetworkItems(
   alerts: AlertWithTicketDto[],
   enabledSites: UnifiSiteConfig[],
+  resolve: SignalResolver,
 ): MonitoringItemDto[] {
   const items: MonitoringItemDto[] = [];
 
@@ -21,6 +23,7 @@ export function buildNetworkItems(
     // Alert types outside the registry are not monitored.
     if (!title) continue;
     const signal = getMonitoringSignal(`network.${alert.type}`);
+    if (!resolve(signal.key, alert.clientId).enabled) continue;
     items.push({
       id: `NETWORK:${alert.alertId}`,
       source: 'NETWORK',
@@ -46,7 +49,7 @@ export function buildNetworkItems(
     });
   }
 
-  const alertedClients = new Set(alerts.map((a) => a.clientId));
+  const alertedClients = new Set(items.map((i) => i.clientId));
   const sitesByClient = new Map<string, UnifiSiteConfig[]>();
   for (const site of enabledSites) {
     if (!site.isEnabled || alertedClients.has(site.clientId)) continue;

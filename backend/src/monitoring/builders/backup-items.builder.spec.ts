@@ -7,6 +7,22 @@ import type {
 } from '../../backups/dto/backup-status.dto';
 import type { BackupProvider } from '../../backups/backup-provider';
 import type { BackupItemDetail } from '../dto/monitoring-item.dto';
+import type { SignalResolver } from '../monitoring-signal-rules.service';
+
+/** Resolver de defaults del registry: todo activo, backup.stale en 48 h. */
+const defaults: SignalResolver = (key) => ({ enabled: true, threshold: key === 'backup.stale' ? 48 : null });
+
+/** Resolver con apagados/umbrales por (señal, cliente); lo no listado usa los defaults. */
+function resolver(opts: { off?: string[]; stale?: Record<string, number> }): SignalResolver {
+  return (key, clientId) => {
+    if (opts.off?.includes(`${key}@${clientId}`) || opts.off?.includes(key)) return { enabled: false, threshold: null };
+    if (key === 'backup.stale') return { enabled: true, threshold: opts.stale?.[clientId ?? ''] ?? 48 };
+    return { enabled: true, threshold: null };
+  };
+}
+
+const build = (statuses: ClientBackupStatusDto[], resolve: SignalResolver = defaults) =>
+  buildBackupItems(statuses, resolve);
 
 function job(over: Partial<BackupJobStatusDto> = {}): BackupJobStatusDto {
   return {
@@ -44,7 +60,7 @@ function client(
 
 describe('buildBackupItems', () => {
   it('groups 2 Failed jobs of the same client into one backup.failed item', () => {
-    const items = buildBackupItems([
+    const items = build([
       client(
         [
           job({ jobId: 'a', jobName: 'FS', lastResult: 'Failed' }),
@@ -71,14 +87,14 @@ describe('buildBackupItems', () => {
   });
 
   it('each job falls in one signal only (failed > warning > stale)', () => {
-    const items = buildBackupItems([
+    const items = build([
       client([job({ lastResult: 'Failed', hoursAgo: 52 })], 'crit'),
     ]);
     expect(items.map((i) => i.signalKey)).toEqual(['backup.failed']);
   });
 
   it('Warning job yields backup.warning WARN', () => {
-    const items = buildBackupItems([client([job({ lastResult: 'Warning' })], 'warn')]);
+    const items = build([client([job({ lastResult: 'Warning' })], 'warn')]);
     expect(items[0]).toMatchObject({
       signalKey: 'backup.warning',
       severity: 'WARN',
@@ -87,7 +103,7 @@ describe('buildBackupItems', () => {
   });
 
   it('Success job with hoursAgo 49 not running yields backup.stale WARN', () => {
-    const items = buildBackupItems([client([job({ hoursAgo: 49 })])]);
+    const items = build([client([job({ hoursAgo: 49 })])]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       signalKey: 'backup.stale',
@@ -98,12 +114,12 @@ describe('buildBackupItems', () => {
   });
 
   it('Success job with hoursAgo 47 is still OK', () => {
-    const items = buildBackupItems([client([job({ hoursAgo: 47 })])]);
+    const items = build([client([job({ hoursAgo: 47 })])]);
     expect(items[0].severity).toBe('OK');
   });
 
   it('job without any recorded run (orphan) yields backup.stale WARN when others have data', () => {
-    const items = buildBackupItems([
+    const items = build([
       client([
         job({ jobId: 'a', jobName: 'DC' }),
         job({ jobId: 'b', jobName: 'IIS2', lastResult: null, lastRunAt: null, hoursAgo: null }),
@@ -115,21 +131,21 @@ describe('buildBackupItems', () => {
   });
 
   it('running job with old lastRunAt yields no item (OK item instead)', () => {
-    const items = buildBackupItems([client([job({ hoursAgo: 49, isRunning: true })])]);
+    const items = build([client([job({ hoursAgo: 49, isRunning: true })])]);
     expect(items).toHaveLength(1);
     expect(items[0].signalKey).not.toBe('backup.stale');
     expect(items[0].severity).toBe('OK');
   });
 
   it('job with lastResult null does not yield backup.failed', () => {
-    const items = buildBackupItems([
+    const items = build([
       client([job({ lastResult: null, lastRunAt: null, hoursAgo: null })]),
     ]);
     expect(items.some((i) => i.signalKey === 'backup.failed')).toBe(false);
   });
 
   it('disconnected client yields one backup.no_data WARN with count 1 and no jobs', () => {
-    const items = buildBackupItems([client([], 'disconnected')]);
+    const items = build([client([], 'disconnected')]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       id: 'BACKUP:c1:backup.no_data',
@@ -144,11 +160,11 @@ describe('buildBackupItems', () => {
   it('client with monitored=false (no enabled source) yields no item', () => {
     const c = client([], 'disconnected');
     c.monitored = false;
-    expect(buildBackupItems([c])).toEqual([]);
+    expect(build([c])).toEqual([]);
   });
 
   it('detail.jobs holds all client jobs while affectedJobIds only the group', () => {
-    const items = buildBackupItems([
+    const items = build([
       client([job({ jobId: 'j1', lastResult: 'Failed' }), job({ jobId: 'j2' })]),
     ]);
     expect(items).toHaveLength(1);
@@ -158,7 +174,7 @@ describe('buildBackupItems', () => {
   });
 
   it('client without active signals yields one OK item', () => {
-    const items = buildBackupItems([client([job()])]);
+    const items = build([client([job()])]);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       id: 'BACKUP:c1:ok',
@@ -168,15 +184,15 @@ describe('buildBackupItems', () => {
   });
 
   it('maps provider names and joins mixed providers with " + "', () => {
-    const jp = buildBackupItems([
+    const jp = build([
       client([job({ provider: 'JETBACKUP', lastResult: 'Failed' })], 'crit'),
     ]);
     expect(jp[0].provider).toBe('JetBackup');
-    const ac = buildBackupItems([
+    const ac = build([
       client([job({ provider: 'ACRONIS', lastResult: 'Failed' })], 'crit'),
     ]);
     expect(ac[0].provider).toBe('Acronis');
-    const mixed = buildBackupItems([
+    const mixed = build([
       client(
         [
           job({ jobId: 'a', provider: 'VEEAM', lastResult: 'Failed' }),
@@ -189,7 +205,7 @@ describe('buildBackupItems', () => {
   });
 
   it('since is the oldest lastRunAt of affected jobs; odooTicketId is null', () => {
-    const items = buildBackupItems([
+    const items = build([
       client(
         [
           job({ jobId: 'a', lastResult: 'Failed', lastRunAt: '2026-12-07T01:00:00.000Z' }),
@@ -200,5 +216,44 @@ describe('buildBackupItems', () => {
     ]);
     expect(items[0].since).toBe('2026-12-05T01:00:00.000Z');
     expect(items[0].odooTicketId).toBeNull();
+  });
+
+  describe('reglas efectivas', () => {
+    it('umbral 170 h del cliente: 100 h no genera stale y el cliente sale ok', () => {
+      const items = build([client([job({ hoursAgo: 100 })])], resolver({ stale: { c1: 170 } }));
+      expect(items.map((i) => i.signalKey)).toEqual(['backup.ok']);
+    });
+
+    it('umbral 170 h: título y subtítulo usan el umbral del cliente', () => {
+      const items = build([client([job({ hoursAgo: 200 })])], resolver({ stale: { c1: 170 } }));
+      expect(items[0].title).toBe('Job sin ejecutar > 170 h');
+      expect(items[0].subtitle).toBe('FS — sin correr hace más de 170 h');
+    });
+
+    it('otro cliente con default 48 y 100 h -> stale "> 48 h"', () => {
+      const other = { ...client([job({ hoursAgo: 100 })]), clientId: 'c2' };
+      const items = build([other], resolver({ stale: { c1: 170 } }));
+      expect(items[0]).toMatchObject({ signalKey: 'backup.stale', title: 'Job sin ejecutar > 48 h' });
+    });
+
+    it('backup.failed apagado + Failed con 100 h -> backup.stale', () => {
+      const items = build(
+        [client([job({ lastResult: 'Failed', hoursAgo: 100 })], 'crit')],
+        resolver({ off: ['backup.failed'] }),
+      );
+      expect(items.map((i) => i.signalKey)).toEqual(['backup.stale']);
+    });
+
+    it('backup.failed apagado + Failed con 2 h -> backup.ok', () => {
+      const items = build(
+        [client([job({ lastResult: 'Failed', hoursAgo: 2 })], 'crit')],
+        resolver({ off: ['backup.failed'] }),
+      );
+      expect(items.map((i) => i.signalKey)).toEqual(['backup.ok']);
+    });
+
+    it('backup.no_data apagado para el cliente -> sin ítems', () => {
+      expect(build([client([], 'disconnected')], resolver({ off: ['backup.no_data@c1'] }))).toEqual([]);
+    });
   });
 });

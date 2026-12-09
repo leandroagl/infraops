@@ -5,7 +5,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { BackupsService } from '../backups/backups.service';
 import { UnifiAlertsService } from '../unifi/unifi-alerts.service';
-import { UnifiAutoConfigService } from '../unifi/unifi-auto-config.service';
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { UnifiSitesService } from '../unifi/unifi-sites.service';
 import { ExpirationTicketsService } from '../notifications/expiration-tickets.service';
@@ -14,6 +13,9 @@ import { Client } from '../clients/client.entity';
 import type { ExpirationType } from '../notifications/dto/expiration-item.dto';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
+import { EffectiveMonitoringRules, MonitoringSignalRulesService } from './monitoring-signal-rules.service';
+import { MONITORING_TICKET_DEFAULTS } from './monitoring-ticket-defaults';
+import { renderTemplate } from '../common/render-template';
 import {
   EXPIRATION_DEFAULT_THRESHOLD_DAYS, EXPIRATION_HORIZON_DAYS, MONITORING_SOURCES,
 } from './monitoring-signals.registry';
@@ -52,18 +54,30 @@ export class MonitoringService {
     private readonly clientRepo: Repository<Client>,
     private readonly settings: MonitoringSettingsService,
     private readonly odoo: OdooService,
-    private readonly unifiAutoConfig: UnifiAutoConfigService,
+    private readonly signalRules: MonitoringSignalRulesService,
   ) {}
 
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
   async getSource(source: MonitoringSource): Promise<MonitoringSourceResultDto> {
     try {
-      const items = await this.onlyActiveClients(await this.readItems(source));
+      const { items } = await this.readActiveItems(source);
       return { source, ok: true, error: null, readAt: new Date().toISOString(), items };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
       return { source, ok: false, error, readAt: new Date().toISOString(), items: [] };
     }
+  }
+
+  /**
+   * Lectura en vivo de una fuente con catálogo (solo clientes activos) + las reglas usadas para leerla.
+   * Rechaza si la lectura falla: quien la usa (cron) necesita distinguir "sin ítems" de "no se pudo leer".
+   */
+  async readActiveItems(
+    source: 'BACKUP' | 'NETWORK',
+  ): Promise<{ items: MonitoringItemDto[]; rules: EffectiveMonitoringRules }> {
+    const rules = await this.signalRules.getEffective();
+    const items = await this.onlyActiveClients(await this.readItems(source, rules));
+    return { items, rules };
   }
 
   /**
@@ -73,13 +87,14 @@ export class MonitoringService {
   async getBackupSnapshot(): Promise<BackupSnapshotResultDto> {
     const readAt = new Date().toISOString();
     try {
-      const [statuses, monitored, active] = await Promise.all([
+      const [statuses, monitored, active, rules] = await Promise.all([
         this.backups.getLastSnapshot(),
         this.backups.getMonitoredClientIds(),
         this.activeClientIds(),
+        this.signalRules.getEffective(),
       ]);
       const saved = statuses.filter((s) => s.isSnapshot === true);
-      const items = await this.tickets.attachOpenTickets(buildBackupItems(saved), false);
+      const items = await this.tickets.attachOpenTickets(buildBackupItems(saved, rules.resolve), false);
       return {
         source: 'BACKUP', ok: true, error: null, readAt,
         items: items.filter((i) => i.clientId !== null && active.has(i.clientId)),
@@ -95,12 +110,15 @@ export class MonitoringService {
   async getBackupClient(clientId: string): Promise<MonitoringSourceResultDto> {
     const readAt = new Date().toISOString();
     try {
-      const status = await this.backups.getMonitoredClientStatus(clientId);
+      const [status, rules] = await Promise.all([
+        this.backups.getMonitoredClientStatus(clientId),
+        this.signalRules.getEffective(),
+      ]);
       const unreadable = new Set(
         status.monitored !== false && (status.status === 'disconnected' || status.status === 'no_data')
           ? [status.clientId] : [],
       );
-      const items = await this.tickets.attachOpenTickets(buildBackupItems([status]), true, unreadable, clientId);
+      const items = await this.tickets.attachOpenTickets(buildBackupItems([status], rules.resolve), true, unreadable, clientId);
       return { source: 'BACKUP', ok: true, error: null, readAt, items: await this.onlyActiveClients(items) };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
@@ -133,7 +151,7 @@ export class MonitoringService {
     return found;
   }
 
-  /** Abre el ticket de Odoo de un ítem activo según su fuente. Nunca crea un segundo ticket. */
+  /** Abre el ticket de Odoo de un ítem activo (validaciones de la acción manual). Nunca crea un segundo ticket. */
   async createTicket(itemId: string): Promise<{ odooTicketId: number }> {
     const item = await this.getItem(itemId);
     if (item.odooTicketId != null) throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
@@ -141,12 +159,17 @@ export class MonitoringService {
       throw new BadRequestException('Solo se abren tickets de ítems activos');
     }
     if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
+    return this.openTicketForItem(item, await this.signalRules.getEffective());
+  }
 
+  /** Abre el ticket de un ítem ya validado, con los textos de la regla de su señal (o los default de la fuente). */
+  async openTicketForItem(item: MonitoringItemDto, rules: EffectiveMonitoringRules): Promise<{ odooTicketId: number }> {
+    if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
     switch (item.source) {
       case 'BACKUP':
-        return this.createBackupTicket(item, item.clientId);
+        return this.createBackupTicket(item, item.clientId, rules);
       case 'NETWORK':
-        return this.createNetworkTicket(item, item.clientId);
+        return this.createNetworkTicket(item, item.clientId, rules);
       case 'EXPIRATION':
         return this.createExpirationTicket(item);
     }
@@ -159,7 +182,21 @@ export class MonitoringService {
     return teamId;
   }
 
-  private async createBackupTicket(item: MonitoringItemDto, clientId: string): Promise<{ odooTicketId: number }> {
+  private ticketTexts(
+    item: MonitoringItemDto, source: 'BACKUP' | 'NETWORK', rules: EffectiveMonitoringRules, detalle: string,
+  ): { title: string; description: string } {
+    const rule = rules.rule(item.signalKey);
+    const defaults = MONITORING_TICKET_DEFAULTS[source];
+    const vars = { cliente: item.clientName, 'señal': item.title, detalle };
+    return {
+      title: renderTemplate(rule.ticketTitle ?? defaults.title, vars),
+      description: renderTemplate(rule.ticketDescription ?? defaults.description, vars),
+    };
+  }
+
+  private async createBackupTicket(
+    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules,
+  ): Promise<{ odooTicketId: number }> {
     // Chequeo previo: evita crear el ticket de Odoo si ya hay uno abierto para este ítem.
     if (await this.tickets.findOpen(item.id)) {
       throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
@@ -168,16 +205,15 @@ export class MonitoringService {
     const teamId = route.helpdeskTeamId ?? (await this.supportTeamId('BACKUP'));
 
     const detail = item.detail as BackupItemDetail;
-    const description = item.signalKey === 'backup.no_data'
+    const detalle = item.signalKey === 'backup.no_data'
       ? 'No se pudo leer el estado de backups del cliente (sin conexión con el servidor de backup)'
       : detail.jobs
         .filter((j) => detail.affectedJobIds.includes(j.jobId))
         .map((j) => `${j.jobName} — ${j.lastResult ?? 'sin resultado'} — ${j.lastMessage ?? ''}`)
         .join('\n');
+    const { title, description } = this.ticketTexts(item, 'BACKUP', rules, detalle);
 
-    const odooTicketId = await this.odoo.createDeviationTicket(
-      clientId, teamId, route.tagIds, `[Backup] ${item.clientName}: ${item.title}`, description,
-    );
+    const odooTicketId = await this.odoo.createDeviationTicket(clientId, teamId, route.tagIds, title, description);
     try {
       await this.tickets.save(item.id, clientId, odooTicketId);
     } catch (err) {
@@ -192,12 +228,16 @@ export class MonitoringService {
     return { odooTicketId };
   }
 
-  private async createNetworkTicket(item: MonitoringItemDto, clientId: string): Promise<{ odooTicketId: number }> {
-    const auto = await this.unifiAutoConfig.get();
-    const teamId = auto.helpdeskTeamId ?? (await this.supportTeamId('NETWORK'));
+  private async createNetworkTicket(
+    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules,
+  ): Promise<{ odooTicketId: number }> {
+    const route = await this.settings.get('NETWORK');
+    const teamId = route.helpdeskTeamId ?? (await this.supportTeamId('NETWORK'));
     const detail = item.detail as NetworkItemDetail;
-    return this.unifiAlerts.createManualTicket(
-      item.id.slice('NETWORK:'.length), detail.siteId, clientId, teamId, auto.tagIds,
+    const detalle = `Site: ${detail.siteName}\nDispositivo: ${detail.deviceName}\nMensaje: ${detail.message}`;
+    const { title, description } = this.ticketTexts(item, 'NETWORK', rules, detalle);
+    return this.unifiAlerts.createTicket(
+      item.id.slice('NETWORK:'.length), detail.siteId, clientId, teamId, route.tagIds, title, description,
     );
   }
 
@@ -213,7 +253,7 @@ export class MonitoringService {
     return { odooTicketId: await this.expirations.createTicketForItem(live) };
   }
 
-  private async readItems(source: MonitoringSource): Promise<MonitoringItemDto[]> {
+  private async readItems(source: MonitoringSource, rules: EffectiveMonitoringRules): Promise<MonitoringItemDto[]> {
     switch (source) {
       case 'BACKUP': {
         const statuses = await this.backups.getAllClientStatuses();
@@ -222,14 +262,14 @@ export class MonitoringService {
             .filter((st) => st.monitored !== false && (st.status === 'disconnected' || st.status === 'no_data'))
             .map((st) => st.clientId),
         );
-        return this.tickets.attachOpenTickets(buildBackupItems(statuses), true, unreadable);
+        return this.tickets.attachOpenTickets(buildBackupItems(statuses, rules.resolve), true, unreadable);
       }
       case 'NETWORK': {
         const [alerts, sites] = await Promise.all([
           this.unifiAlerts.getAlerts(),
           this.unifiSites.findEnabled(),
         ]);
-        return buildNetworkItems(alerts, sites);
+        return buildNetworkItems(alerts, sites, rules.resolve);
       }
       case 'EXPIRATION': {
         const [items, odoo, clients] = await Promise.all([
