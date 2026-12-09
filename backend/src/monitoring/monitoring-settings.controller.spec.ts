@@ -37,6 +37,10 @@ describe('MonitoringSettingsController', () => {
     expect(() => controller.patch('foo', {})).toThrow(BadRequestException);
   });
 
+  it('invalid source message lists only backup and network', () => {
+    expect(() => controller.get('foo')).toThrow('Fuente inválida: foo. Use backup o network');
+  });
+
   it('is ADMIN only', () => {
     expect(Reflect.getMetadata('roles', MonitoringSettingsController)).toEqual([UserRole.ADMIN]);
   });

@@ -86,9 +86,54 @@ describe('MonitoringSignalRulesService', () => {
       await expect(service.upsertRule('backup.failed', { thresholdNumber: 5 })).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('clave desconocida o de vencimientos: NotFound', async () => {
-      await expect(service.upsertRule('nope', { enabled: false })).rejects.toBeInstanceOf(NotFoundException);
-      await expect(service.upsertRule('expiration.domain', { enabled: false })).rejects.toBeInstanceOf(NotFoundException);
+    it('clave desconocida o de vencimientos: BadRequest', async () => {
+      await expect(service.upsertRule('nope', { enabled: false })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.upsertRule('expiration.domain', { enabled: false })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    describe('autoTicketSince al re-habilitar', () => {
+      it('(a) enabled false -> true con autoTicket true setea since', async () => {
+        ruleRepo.findOne.mockResolvedValue(rule({ enabled: false, autoTicket: true, autoTicketSince: new Date('2026-01-01') }));
+        const before = Date.now();
+        await service.upsertRule('backup.stale', { enabled: true });
+        expect((ruleRepo.save.mock.calls[0][0] as MonitoringSignalRule).autoTicketSince!.getTime()).toBeGreaterThanOrEqual(before);
+      });
+
+      it('(a) con autoTicket false no toca since', async () => {
+        ruleRepo.findOne.mockResolvedValue(rule({ enabled: false, autoTicket: false, autoTicketSince: null }));
+        await service.upsertRule('backup.stale', { enabled: true });
+        expect((ruleRepo.save.mock.calls[0][0] as MonitoringSignalRule).autoTicketSince).toBeNull();
+      });
+
+      it('(b) override enabled false -> true con autoTicket true setea since de la regla', async () => {
+        overrideRepo.findOne.mockResolvedValue({ ...override({ enabled: false }), client: { name: 'ACME' } });
+        ruleRepo.findOne.mockResolvedValue(rule({ autoTicket: true, autoTicketSince: new Date('2026-01-01') }));
+        const before = Date.now();
+        await service.updateOverride('ov-1', { enabled: true });
+        expect((ruleRepo.save.mock.calls[0][0] as MonitoringSignalRule).autoTicketSince!.getTime()).toBeGreaterThanOrEqual(before);
+      });
+
+      it('(b) con autoTicket false no guarda la regla', async () => {
+        overrideRepo.findOne.mockResolvedValue({ ...override({ enabled: false }), client: { name: 'ACME' } });
+        ruleRepo.findOne.mockResolvedValue(rule({ autoTicket: false }));
+        await service.updateOverride('ov-1', { enabled: true });
+        expect(ruleRepo.save).not.toHaveBeenCalled();
+      });
+
+      it('(c) borrar un override enabled=false con autoTicket true setea since', async () => {
+        overrideRepo.findOne.mockResolvedValue({ ...override({ enabled: false }), client: { name: 'ACME' } });
+        ruleRepo.findOne.mockResolvedValue(rule({ autoTicket: true }));
+        const before = Date.now();
+        await service.removeOverride('ov-1');
+        expect((ruleRepo.save.mock.calls[0][0] as MonitoringSignalRule).autoTicketSince!.getTime()).toBeGreaterThanOrEqual(before);
+      });
+
+      it('(c) borrar un override enabled=true no toca la regla', async () => {
+        overrideRepo.findOne.mockResolvedValue({ ...override({ enabled: true }), client: { name: 'ACME' } });
+        ruleRepo.findOne.mockResolvedValue(rule({ autoTicket: true }));
+        await service.removeOverride('ov-1');
+        expect(ruleRepo.save).not.toHaveBeenCalled();
+      });
     });
 
     it('autoTicket false -> true setea autoTicketSince', async () => {

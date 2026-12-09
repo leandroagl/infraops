@@ -17,17 +17,20 @@ export class MonitoringFirstSeenService {
   /**
    * Alinea la tabla con los ítems activos de la fuente: inserta los nuevos (firstSeenAt = now),
    * borra los que dejaron de estar activos (si reaparecen cuentan como nuevos) y devuelve las filas activas.
+   * Las filas cuyo itemId empieza con un keepPrefix (cliente ilegible en esta corrida) no se borran.
    */
   async sync(
-    source: MonitoringSource, activeItemIds: string[], now: Date,
+    source: MonitoringSource, activeItemIds: string[], now: Date, keepPrefixes: string[] = [],
   ): Promise<Map<string, MonitoringItemFirstSeen>> {
     const prefix = `${source}:`;
-    const settings = await this.settingsRepo.findOne({ where: { source } }) ?? Object.assign(new MonitoringSourceSettings(), { source });
-    const previousSync = settings.lastSyncedAt ?? null;
+    const settings = await this.settingsRepo.findOne({ where: { source } });
+    const previousSync = settings?.lastSyncedAt ?? null;
     const active = new Set(activeItemIds);
     const existing = (await this.repo.find()).filter((r) => r.itemId.startsWith(prefix));
 
-    const stale = existing.filter((r) => !active.has(r.itemId)).map((r) => r.itemId);
+    const stale = existing
+      .filter((r) => !active.has(r.itemId) && !keepPrefixes.some((k) => r.itemId.startsWith(k)))
+      .map((r) => r.itemId);
     if (stale.length) await this.repo.delete(stale);
 
     const kept = existing.filter((r) => active.has(r.itemId));
@@ -37,8 +40,8 @@ export class MonitoringFirstSeenService {
       .map((itemId) => Object.assign(new MonitoringItemFirstSeen(), { itemId, firstSeenAt: now, autoTicketedAt: null, windowStartAt: previousSync }));
     if (fresh.length) await this.repo.save(fresh);
 
-    settings.lastSyncedAt = now;
-    await this.settingsRepo.save(settings);
+    // Solo la columna lastSyncedAt: nunca guardar una fila completa (pisaría un PATCH concurrente de equipo/tags).
+    await this.settingsRepo.upsert({ source, lastSyncedAt: now }, ['source']);
 
     return new Map([...kept, ...fresh].map((r) => [r.itemId, r]));
   }

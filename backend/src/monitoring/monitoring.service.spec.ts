@@ -226,6 +226,18 @@ describe('MonitoringService', () => {
       expect(spy).toHaveBeenCalledWith([], expect.any(Function));
     });
 
+    it('BACKUP devuelve unreadableClientIds (disconnected/no_data); NETWORK []', async () => {
+      backups.getAllClientStatuses.mockResolvedValue([
+        { clientId: 'c1', status: 'disconnected', monitored: true },
+        { clientId: 'c2', status: 'no_data', monitored: true },
+        { clientId: 'c3', status: 'ok', monitored: true },
+        { clientId: 'c4', status: 'no_data', monitored: false },
+      ]);
+      jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue([]);
+      expect((await service.readActiveItems('BACKUP')).unreadableClientIds).toEqual(['c1', 'c2']);
+      expect((await service.readActiveItems('NETWORK')).unreadableClientIds).toEqual([]);
+    });
+
     it('rechaza si la lectura falla', async () => {
       alerts.getAlerts.mockRejectedValue(new Error('boom'));
       await expect(service.readActiveItems('NETWORK')).rejects.toThrow('boom');
@@ -374,6 +386,17 @@ describe('MonitoringService', () => {
       await service.createTicket('BACKUP:c1:backup.failed');
       expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
         'c1', 3, [], 'Acme - Backup fallido', 'Revisar:\nJob A — Failed — sin espacio',
+      );
+    });
+
+    it('descripción personalizada sin {detalle} igual incluye el detalle al final', async () => {
+      mockItem(backupItem({ signalKey: 'backup.failed', title: 'Backup fallido' }));
+      signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
+        [textRule('backup.failed', { ticketDescription: 'Revisar con urgencia' })], [],
+      ));
+      await service.createTicket('BACKUP:c1:backup.failed');
+      expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
+        'c1', 3, [], expect.any(String), 'Revisar con urgencia\n\nJob A — Failed — sin espacio',
       );
     });
 

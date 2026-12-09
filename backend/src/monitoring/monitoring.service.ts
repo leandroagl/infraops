@@ -74,10 +74,11 @@ export class MonitoringService {
    */
   async readActiveItems(
     source: MonitoringSource,
-  ): Promise<{ items: MonitoringItemDto[]; rules: EffectiveMonitoringRules }> {
+  ): Promise<{ items: MonitoringItemDto[]; rules: EffectiveMonitoringRules; unreadableClientIds: string[] }> {
     const rules = await this.signalRules.getEffective();
-    const items = await this.onlyActiveClients(await this.readItems(source, rules));
-    return { items, rules };
+    const read = await this.readItems(source, rules);
+    const items = await this.onlyActiveClients(read.items);
+    return { items, rules, unreadableClientIds: read.unreadableClientIds };
   }
 
   /**
@@ -188,9 +189,12 @@ export class MonitoringService {
     const rule = rules.rule(item.signalKey);
     const defaults = MONITORING_TICKET_DEFAULTS[source];
     const vars = { cliente: item.clientName, 'señal': item.title, detalle };
+    const descriptionTemplate = rule.ticketDescription ?? defaults.description;
+    const rendered = renderTemplate(descriptionTemplate, vars);
     return {
       title: renderTemplate(rule.ticketTitle ?? defaults.title, vars),
-      description: renderTemplate(rule.ticketDescription ?? defaults.description, vars),
+      // Una plantilla sin {detalle} no debe perder el detalle del ítem.
+      description: descriptionTemplate.includes('{detalle}') ? rendered : `${rendered}\n\n${detalle}`,
     };
   }
 
@@ -253,7 +257,9 @@ export class MonitoringService {
     return { odooTicketId: await this.expirations.createTicketForItem(live) };
   }
 
-  private async readItems(source: MonitoringSource, rules: EffectiveMonitoringRules): Promise<MonitoringItemDto[]> {
+  private async readItems(
+    source: MonitoringSource, rules: EffectiveMonitoringRules,
+  ): Promise<{ items: MonitoringItemDto[]; unreadableClientIds: string[] }> {
     switch (source) {
       case 'BACKUP': {
         const statuses = await this.backups.getAllClientStatuses();
@@ -262,14 +268,15 @@ export class MonitoringService {
             .filter((st) => st.monitored !== false && (st.status === 'disconnected' || st.status === 'no_data'))
             .map((st) => st.clientId),
         );
-        return this.tickets.attachOpenTickets(buildBackupItems(statuses, rules.resolve), true, unreadable);
+        const items = await this.tickets.attachOpenTickets(buildBackupItems(statuses, rules.resolve), true, unreadable);
+        return { items, unreadableClientIds: [...unreadable] };
       }
       case 'NETWORK': {
         const [alerts, sites] = await Promise.all([
           this.unifiAlerts.getAlerts(),
           this.unifiSites.findEnabled(),
         ]);
-        return buildNetworkItems(alerts, sites, rules.resolve);
+        return { items: buildNetworkItems(alerts, sites, rules.resolve), unreadableClientIds: [] };
       }
       case 'EXPIRATION': {
         const [items, odoo, clients] = await Promise.all([
@@ -282,7 +289,7 @@ export class MonitoringService {
         ) as Record<ExpirationType, number>;
         const clientIdByInfradocId = new Map<number, string>();
         for (const c of clients) if (c.infradocId != null) clientIdByInfradocId.set(c.infradocId, c.id);
-        return buildExpirationItems(items, thresholds, clientIdByInfradocId);
+        return { items: buildExpirationItems(items, thresholds, clientIdByInfradocId), unreadableClientIds: [] };
       }
     }
   }

@@ -17,12 +17,14 @@ describe('MonitoringAutoTicketsCron', () => {
   let rule: jest.Mock;
   let cron: MonitoringAutoTicketsCron;
 
+  let unreadableClientIds: string[] = [];
   const setup = (items: MonitoringItemDto[], seen: MonitoringItemFirstSeen[]) => {
-    monitoring.readActiveItems.mockResolvedValue({ items, rules: { rule } });
+    monitoring.readActiveItems.mockResolvedValue({ items, rules: { rule }, unreadableClientIds });
     firstSeen.sync.mockResolvedValue(new Map(seen.map((s) => [s.itemId, s])));
   };
 
   beforeEach(() => {
+    unreadableClientIds = [];
     monitoring = { readActiveItems: jest.fn(), openTicketForItem: jest.fn().mockResolvedValue({ odooTicketId: 9 }) };
     firstSeen = { sync: jest.fn(), markTicketed: jest.fn().mockResolvedValue(undefined) };
     rule = jest.fn().mockReturnValue({ autoTicket: true, autoTicketSince: null });
@@ -35,6 +37,13 @@ describe('MonitoringAutoTicketsCron', () => {
     expect(monitoring.readActiveItems).toHaveBeenCalledWith('BACKUP');
     expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(1);
     expect(firstSeen.markTicketed).toHaveBeenCalledWith('BACKUP:1', expect.any(Date));
+  });
+
+  it('pasa BACKUP:<clientId>: como prefijo a conservar por cada cliente ilegible', async () => {
+    unreadableClientIds = ['c1', 'c2'];
+    setup([item('BACKUP:1')], [fs('BACKUP:1', before)]);
+    await cron.runBackups();
+    expect(firstSeen.sync).toHaveBeenCalledWith('BACKUP', ['BACKUP:1'], expect.any(Date), ['BACKUP:c1:', 'BACKUP:c2:']);
   });
 
   it('runNetwork lee la fuente NETWORK', async () => {
@@ -53,7 +62,7 @@ describe('MonitoringAutoTicketsCron', () => {
   it('un ítem OK ni abre ni se registra en first-seen', async () => {
     setup([item('BACKUP:ok', { severity: 'OK' }), item('BACKUP:1')], [fs('BACKUP:1', before)]);
     await cron.runBackups();
-    expect(firstSeen.sync).toHaveBeenCalledWith('BACKUP', ['BACKUP:1'], expect.any(Date));
+    expect(firstSeen.sync).toHaveBeenCalledWith('BACKUP', ['BACKUP:1'], expect.any(Date), []);
     expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(1);
   });
 

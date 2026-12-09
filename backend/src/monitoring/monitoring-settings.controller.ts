@@ -28,7 +28,7 @@ export class MonitoringSettingsController {
   private parseSource(source: string): MonitoringSource {
     const normalized = source.toUpperCase() as MonitoringSource;
     if (!MONITORING_SOURCES.includes(normalized)) {
-      throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
+      throw new BadRequestException(`Fuente inválida: ${source}. Use backup o network`);
     }
     if (normalized === 'EXPIRATION') {
       throw new BadRequestException('Vencimientos se configura en Admin');

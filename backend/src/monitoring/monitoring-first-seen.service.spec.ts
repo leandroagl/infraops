@@ -24,7 +24,7 @@ function fakeSettings(lastSyncedAt: Date | null = null) {
   return {
     store,
     findOne: jest.fn(async () => store.row),
-    save: jest.fn(async (r: { source: string; lastSyncedAt: Date | null }) => { store.row = r; return r; }),
+    upsert: jest.fn(async (r: { source: string; lastSyncedAt: Date | null }) => { store.row = { ...store.row, ...r }; }),
   };
 }
 
@@ -57,6 +57,28 @@ describe('MonitoringFirstSeenService', () => {
     const map = await svc.sync('BACKUP', ['BACKUP:a'], later);
     expect(map.get('BACKUP:a')!.firstSeenAt).toEqual(later);
     expect(map.get('BACKUP:a')!.autoTicketedAt).toBeNull();
+  });
+
+  it('conserva las filas con prefijo keep (cliente ilegible) y no pisa su windowStartAt al volver', async () => {
+    const win = new Date('2026-12-02T10:00:00Z');
+    const kept = { ...row('BACKUP:c1:backup.failed', old), windowStartAt: win } as MonitoringItemFirstSeen;
+    const repo = fakeRepo([kept, row('BACKUP:c2:backup.failed', old)]);
+    const svc = new MonitoringFirstSeenService(repo as never, fakeSettings(old) as never);
+    // corrida 1: c1 ilegible (sin ítems activos suyos), c2 sigue activo
+    await svc.sync('BACKUP', ['BACKUP:c2:backup.failed'], now, ['BACKUP:c1:']);
+    expect(repo.rows.map((r) => r.itemId).sort()).toEqual(['BACKUP:c1:backup.failed', 'BACKUP:c2:backup.failed']);
+    // corrida 2: c1 vuelve a ser legible: sigue con su ventana vieja
+    const later = new Date('2026-12-10T10:00:00Z');
+    const map = await svc.sync('BACKUP', ['BACKUP:c1:backup.failed', 'BACKUP:c2:backup.failed'], later);
+    expect(map.get('BACKUP:c1:backup.failed')!.windowStartAt).toEqual(win);
+    expect(map.get('BACKUP:c1:backup.failed')!.firstSeenAt).toEqual(old);
+  });
+
+  it('solo actualiza lastSyncedAt con upsert (nunca guarda la fila completa)', async () => {
+    const settings = fakeSettings();
+    const svc = new MonitoringFirstSeenService(fakeRepo([]) as never, settings as never);
+    await svc.sync('BACKUP', [], now);
+    expect(settings.upsert).toHaveBeenCalledWith({ source: 'BACKUP', lastSyncedAt: now }, ['source']);
   });
 
   it('markTicketed setea autoTicketedAt', async () => {

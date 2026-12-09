@@ -34,10 +34,12 @@ export class MonitoringAutoTicketsCron {
       return;
     }
 
-    const { items, rules } = read;
+    const { items, rules, unreadableClientIds } = read;
     const now = new Date();
     const active = items.filter((i) => i.severity === 'CRIT' || i.severity === 'WARN');
-    const seen = await this.firstSeen.sync(source, active.map((i) => i.id), now);
+    // Clientes ilegibles en esta corrida: se conservan sus filas para no perder la protección de backlog.
+    const keepPrefixes = unreadableClientIds.map((id) => `BACKUP:${id}:`);
+    const seen = await this.firstSeen.sync(source, active.map((i) => i.id), now, keepPrefixes);
 
     let opened = 0;
     for (const item of active) {

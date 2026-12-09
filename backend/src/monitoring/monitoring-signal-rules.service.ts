@@ -133,11 +133,14 @@ export class MonitoringSignalRulesService {
         autoTicketSince: null,
       });
 
+    // Re-habilitar no debe abrir tickets de lo que ya estaba activo: reinicia la ventana.
+    const reEnabled = dto.enabled === true && !rule.enabled;
     if (dto.enabled !== undefined) rule.enabled = dto.enabled;
     if (dto.autoTicket !== undefined) {
       if (dto.autoTicket && !rule.autoTicket) rule.autoTicketSince = new Date();
       rule.autoTicket = dto.autoTicket;
     }
+    if (reEnabled && rule.autoTicket) rule.autoTicketSince = new Date();
     if (dto.thresholdNumber !== undefined) rule.thresholdNumber = dto.thresholdNumber;
     if (dto.ticketTitle !== undefined) rule.ticketTitle = this.emptyToNull(dto.ticketTitle);
     if (dto.ticketDescription !== undefined) rule.ticketDescription = this.emptyToNull(dto.ticketDescription);
@@ -169,14 +172,27 @@ export class MonitoringSignalRulesService {
     const existing = await this.findOverrideOrFail(id);
     this.assertThreshold(this.resolveSignal(existing.signalKey), dto.thresholdNumber ?? undefined);
 
+    const reEnabled = dto.enabled === true && !existing.enabled;
     if (dto.enabled !== undefined) existing.enabled = dto.enabled;
     if (dto.thresholdNumber !== undefined) existing.thresholdNumber = dto.thresholdNumber;
+    if (reEnabled) await this.resetAutoTicketWindow(existing.signalKey);
     const saved = await this.overrideRepo.save(existing);
     return this.toOverrideView({ ...saved, client: existing.client });
   }
 
   async removeOverride(id: string): Promise<void> {
-    await this.overrideRepo.remove(await this.findOverrideOrFail(id));
+    const existing = await this.findOverrideOrFail(id);
+    const wasDisabled = !existing.enabled;
+    await this.overrideRepo.remove(existing);
+    if (wasDisabled) await this.resetAutoTicketWindow(existing.signalKey);
+  }
+
+  /** Reactivar una señal para un cliente no debe ticketear lo ya activo: autoTicketSince = ahora (solo si autoTicket). */
+  private async resetAutoTicketWindow(signalKey: string): Promise<void> {
+    const rule = await this.ruleRepo.findOne({ where: { signalKey } });
+    if (!rule?.autoTicket) return;
+    rule.autoTicketSince = new Date();
+    await this.ruleRepo.save(rule);
   }
 
   private toCatalogSignal(
@@ -220,7 +236,7 @@ export class MonitoringSignalRulesService {
 
   private resolveSignal(signalKey: string): MonitoringSignal {
     const signal = getCatalogSignalOrNull(signalKey);
-    if (!signal) throw new NotFoundException(`La señal "${signalKey}" no existe en el catálogo`);
+    if (!signal) throw new BadRequestException(`La señal "${signalKey}" no existe en el catálogo`);
     return signal;
   }
 

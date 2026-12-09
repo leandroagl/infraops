@@ -26,10 +26,11 @@ export class MonitoringSettingsService {
   }
 
   async patch(source: MonitoringSource, dto: PatchMonitoringSettingsDto): Promise<MonitoringSettingsResponseDto> {
-    const row = await this.getRow(source);
-    if (dto.helpdeskTeamId !== undefined) row.helpdeskTeamId = dto.helpdeskTeamId;
-    if (dto.tagIds !== undefined) row.tagIds = dto.tagIds;
-    await this.repo.save(row);
+    // upsert solo de las columnas enviadas: no pisa lastSyncedAt del first-seen.
+    const values: Partial<MonitoringSourceSettings> = { source };
+    if (dto.helpdeskTeamId !== undefined) values.helpdeskTeamId = dto.helpdeskTeamId;
+    if (dto.tagIds !== undefined) values.tagIds = dto.tagIds;
+    await this.repo.upsert(values, ['source']);
     return this.get(source);
   }
 }
