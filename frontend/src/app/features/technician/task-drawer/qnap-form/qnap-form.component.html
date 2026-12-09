@@ -3,13 +3,32 @@
   <div class="qf-section-lbl">Dispositivos NAS</div>
 
   <div class="qnap-devices-stack">
-    <app-qnap-device-card
-      *ngFor="let _ of qnapDeviceControls.controls; let i = index"
-      [device]="infrastructure.nas[i]"
-      [group]="getQnapGroup(i)"
-      [readOnly]="readOnly">
-    </app-qnap-device-card>
+    <div class="qnap-device" *ngFor="let _ of qnapDeviceControls.controls; let i = index">
+      <ng-container *ngIf="showDocCard(infrastructure.nas[i].assetId)">
+        <div class="qf-sub-lbl">Ficha InfraDoc</div>
+        <app-nas-doc-card
+          [doc]="nasDocs.get(infrastructure.nas[i].assetId) ?? null"
+          [saved]="savedDocFor(infrastructure.nas[i].assetId)"
+          [hostName]="infrastructure.nas[i].name"
+          [probe]="probes.get(infrastructure.nas[i].assetId) ?? null"
+          [probing]="probingIds.has(infrastructure.nas[i].assetId)"
+          [loadError]="docLoadError"
+          [readOnly]="readOnly"
+          (probeRequested)="onProbe(infrastructure.nas[i].assetId)">
+        </app-nas-doc-card>
+        <div class="qf-sub-lbl">Control mensual</div>
+      </ng-container>
+      <app-qnap-device-card
+        [device]="infrastructure.nas[i]"
+        [group]="getQnapGroup(i)"
+        [fixedStorage]="fixedStorageFor(i)"
+        [storageLoading]="docLoading && !readOnly"
+        [readOnly]="readOnly">
+      </app-qnap-device-card>
+    </div>
   </div>
+
+  <div class="qf-wait" *ngIf="submitAttempted && docLoading && !readOnly">Esperá a que cargue la ficha de InfraDoc para completar.</div>
 
   <div class="qf-section-lbl">Observaciones</div>
 

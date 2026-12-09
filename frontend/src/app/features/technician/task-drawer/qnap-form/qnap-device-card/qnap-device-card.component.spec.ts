@@ -128,4 +128,89 @@ describe('QnapDeviceCardComponent', () => {
       expect(component.firmwareUpdated).toBeTrue();
     });
   });
+
+  describe('con storage fijo de InfraDoc', () => {
+    const fixed = { driveBays: 4, drives: 4, drivesText: '4 x 4 TB', rawTb: 16, usableTb: 10.9, raid: 'RAID 5' };
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    beforeEach(() => {
+      component.fixedStorage = fixed;
+      fixture.detectChanges();
+    });
+
+    it('muestra el bloque fijo y oculta cantidad de discos / espacio', () => {
+      expect(text()).toContain('Bahías');
+      expect(text()).toContain('10.9 TB');
+      expect(text()).toContain('RAID 5');
+      expect(text()).not.toContain('Cantidad de discos');
+      expect(text()).not.toContain('Espacio útil');
+    });
+
+    it('muestra los discos como texto de InfraDoc y el bruto', () => {
+      expect(text()).toContain('4 x 4 TB');
+      expect(text()).toContain('Bruto');
+      expect(text()).toContain('16 TB');
+    });
+
+    it('sin texto de discos ni bruto (log guardado) muestra la cantidad y no el bruto', () => {
+      component.fixedStorage = { ...fixed, drivesText: null, rawTb: null };
+      fixture.detectChanges();
+      expect(text()).not.toContain('Bruto');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.qdc-fixed')?.textContent).toContain('4');
+    });
+
+    it('las opciones de discos con error salen de los discos de InfraDoc', () => {
+      component.group.patchValue({ diskCount: 2 });
+      expect(component.diskSlotOptions).toEqual(['Disk 1', 'Disk 2', 'Disk 3', 'Disk 4']);
+    });
+
+    it('% de uso contra la capacidad útil en TB', () => {
+      component.group.patchValue({ usedSpaceGB: 8.4, usedSpaceUnit: 'TB' });
+      expect(component.spaceRatio).toBeCloseTo(77.06, 1);
+    });
+
+    it('% de uso con usado en GB convierte a TB (1 TB = 1024 GB)', () => {
+      component.group.patchValue({ usedSpaceGB: 5580.8, usedSpaceUnit: 'GB' });
+      expect(component.spaceRatio).toBeCloseTo(50, 1);
+    });
+
+    it('badge con tipo de RAID y estado', () => {
+      component.group.patchValue({ raidStatus: 'degraded' });
+      expect(component.raidBadgeLabel()).toBe('RAID 5: Degradado');
+    });
+  });
+
+  describe('sin storage de InfraDoc (respaldo manual)', () => {
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('muestra los campos manuales y el aviso', () => {
+      component.fixedStorage = null;
+      fixture.detectChanges();
+      expect(text()).toContain('Cantidad de discos');
+      expect(text()).toContain('Espacio útil');
+      expect(text()).toContain('Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.');
+    });
+
+    it('mientras carga la ficha no muestra campos manuales ni aviso', () => {
+      component.fixedStorage = null;
+      component.storageLoading = true;
+      fixture.detectChanges();
+      expect(text()).not.toContain('Cantidad de discos');
+      expect(text()).not.toContain('Espacio útil');
+      expect(text()).not.toContain('Sin discos ni capacidad en InfraDoc');
+      expect(text()).toContain('Cargando discos y capacidad de InfraDoc');
+    });
+
+    it('en solo lectura no muestra el aviso', () => {
+      component.fixedStorage = null;
+      component.readOnly = true;
+      fixture.detectChanges();
+      expect(text()).not.toContain('Sin discos ni capacidad en InfraDoc');
+    });
+
+    it('badge sin tipo de RAID', () => {
+      component.group.patchValue({ raidStatus: 'degraded' });
+      expect(component.raidBadgeLabel()).toBe('RAID: Degradado');
+    });
+  });
 });

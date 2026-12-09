@@ -55,4 +55,23 @@ describe('InfradocService — ficha de servidores', () => {
     expect(req.request.body).toEqual({});
     req.flush({ assetId: 15, reachable: true, ms: 10, resolvedIp: '1.1.1.1' });
   });
+
+  it('getNasDoc hace GET a /infradoc/clients/:id/nas-doc', () => {
+    let result: unknown;
+    service.getNasDoc('c-1').subscribe((r: unknown) => (result = r));
+
+    const req = http.expectOne(`${environment.apiUrl}/infradoc/clients/c-1/nas-doc`);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+    expect(result).toEqual([]);
+  });
+
+  it('probeNasAccess hace POST a /infradoc/assets/:id/probe-nas-access sin URL en el body', () => {
+    service.probeNasAccess(7).subscribe();
+
+    const req = http.expectOne(`${environment.apiUrl}/infradoc/assets/7/probe-nas-access`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush({ assetId: 7, port: 808, reachable: true, ms: 10 });
+  });
 });

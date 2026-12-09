@@ -187,6 +187,11 @@ registeredAt, notes?
    `docCheck` guarda claves + etiquetas con nombres, nunca IPs ni CIDR (misma excepción acotada);
    `doc_gap_count` = faltantes + errores. El checklist de red (toggles) es obligatorio para completar y no
    suma al chip.
+   **NAS (`QNAP_MAINTENANCE`):** ficha por NAS (marca, modelo, serie, SO, compra, bahías, discos, útil TB, RAID,
+   puertos, IP, MAC, red vinculada, URL), error si discos > bahías, aviso si la URL no usa puerto **808–809**
+   (`NAS_PORTS`), probe por `assetId`. Bahías/discos/útil/RAID alimentan el control mensual (respaldo manual si
+   faltan); el log guarda `diskCount`/`totalSpaceGB` + `storageSource` (los usan las señales de desvío) y un
+   `docCheck` por NAS (claves y probe, misma excepción acotada). `doc_gap_count` = faltantes + errores.
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
    en PostgreSQL. No crear tablas separadas por tipo de control.

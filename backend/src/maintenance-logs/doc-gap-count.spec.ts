@@ -59,4 +59,28 @@ describe('docGapCountOf', () => {
       expect(docGapCountOf({ type: 'ROUTER_MAINTENANCE', router: [], docCheck: [] })).toBeNull();
     });
   });
+
+  describe('QNAP_MAINTENANCE', () => {
+    const entry = (missing: string[], errors: string[]) => ({
+      assetId: 7, hostName: 'NAS', missing, errors, warnings: ['URL_PORT_CONVENTION'], checkedAt: '2026-12-06T00:00:00Z',
+    });
+
+    it('suma faltantes + errores de cada NAS, no avisos', () => {
+      expect(
+        docGapCountOf({
+          type: 'QNAP_MAINTENANCE',
+          qnap: [],
+          docCheck: [entry(['mac', 'ports'], ['DRIVES_EXCEED_BAYS']), entry([], [])],
+        }),
+      ).toBe(3);
+    });
+
+    it('null sin docCheck', () => {
+      expect(docGapCountOf({ type: 'QNAP_MAINTENANCE', qnap: [] })).toBeNull();
+    });
+
+    it('0 con docCheck vacío', () => {
+      expect(docGapCountOf({ type: 'QNAP_MAINTENANCE', qnap: [], docCheck: [] })).toBe(0);
+    });
+  });
 });

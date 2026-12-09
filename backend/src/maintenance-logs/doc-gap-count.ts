@@ -1,7 +1,7 @@
-import { DocCheckEntry, RouterDocCheck } from './log-item.interface';
+import { DocCheckEntry, NasDocCheckEntry, RouterDocCheck } from './log-item.interface';
 
 /**
- * Cantidad de faltantes de documentación de un log de mantenimiento (servidores o routers).
+ * Cantidad de faltantes de documentación de un log de mantenimiento (servidores, routers o NAS).
  * null = el log no tiene control de documentación (otro tipo o anterior a la feature).
  */
 export function docGapCountOf(payload: unknown): number | null {
@@ -18,6 +18,14 @@ export function docGapCountOf(payload: unknown): number | null {
     if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
     // Errores de coherencia (red superpuesta, IP repetida, HA misma IP) cuentan igual que faltantes.
     return (doc.missing?.length ?? 0) + (doc.errors?.length ?? 0);
+  }
+
+  if (p.type === 'QNAP_MAINTENANCE') {
+    if (!Array.isArray(p.docCheck)) return null;
+    return (p.docCheck as NasDocCheckEntry[]).reduce(
+      (sum, e) => sum + (e.missing?.length ?? 0) + (e.errors?.length ?? 0),
+      0,
+    );
   }
 
   return null;

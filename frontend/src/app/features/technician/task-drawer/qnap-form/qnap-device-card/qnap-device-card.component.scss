@@ -196,3 +196,25 @@ mat-checkbox.qdc-check {
   background: var(--crit-bg);
   color: var(--crit);
 }
+
+// ── Storage fijo (ficha InfraDoc) ──────────────────────────────
+.qdc-fixed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--elevated);
+  border: 1px solid var(--border-lo);
+}
+
+.qdc-kv { display: flex; flex-direction: column; gap: 1px; }
+.qdc-kv-k { font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--tx-lo); }
+.qdc-kv-v { font-size: 11px; font-family: var(--font-mono); color: var(--tx-hi); }
+
+.qdc-progress-of { font-size: 10px; font-family: var(--font-mono); color: var(--tx-lo); flex-shrink: 0; }
+
+// Respaldo manual: el dato debería venir de InfraDoc.
+.qdc-fallback-hint { font-size: 10px; color: var(--warn); }
+.qdc-loading-hint { font-size: 10px; color: var(--tx-lo); }
+mat-form-field.qdc-fallback-ff { --mdc-outlined-text-field-outline-color: var(--warn-bd); }

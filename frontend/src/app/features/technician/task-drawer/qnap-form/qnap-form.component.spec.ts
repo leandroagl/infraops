@@ -10,6 +10,9 @@ import { QnapFormComponent } from './qnap-form.component';
 import { Task } from '../../../../core/models/task.models';
 import { ClientInfrastructure } from '../../../../core/models/infradoc.models';
 import { QnapPayload } from '../../../../core/models/maintenance-log.models';
+import { NasDoc, NasProbe } from '../../../../core/models/nas-doc.models';
+import { InfradocService } from '../../../../core/services/infradoc.service';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 const makeTask = (): Task => ({
   id: '1',
@@ -41,16 +44,26 @@ const makeSingleNasInfra = (): ClientInfrastructure => ({
   nas: [{ assetId: 10, name: 'QNAP-01', ip: '192.168.1.21', bmcIp: null, bmcType: null, os: null, make: 'QNAP', model: 'TS-453D', uri1: null, uri2: null }],
 });
 
+const makeNasDoc = (o: Partial<NasDoc> = {}): NasDoc => ({
+  assetId: 10, name: 'QNAP-01', make: 'QNAP', model: 'TS-453D', serial: 'Q1', os: 'QTS 5.2',
+  purchaseDate: '2022-01-10', driveBays: 4, drives: 4, drivesText: '4 x 4 TB', rawTb: 16, usableTb: 10.9, raid: 'RAID 5', ports: 2,
+  ip: '192.168.1.21', mac: 'AA', networkName: 'LAN', url: 'nas.ddns.net:808',
+  missing: [], errors: [], warnings: [], infradocUrl: 'https://doc/x',
+  ...o,
+});
+
 describe('QnapFormComponent', () => {
   let component: QnapFormComponent;
   let fixture: ComponentFixture<QnapFormComponent>;
+  let infradoc: { getNasDoc: jasmine.Spy; probeNasAccess: jasmine.Spy };
 
-  function init(infra = makeInfra(), savedPayload: QnapPayload | null = null): void {
+  function init(infra = makeInfra(), savedPayload: QnapPayload | null = null, readOnly = false): void {
     fixture = TestBed.createComponent(QnapFormComponent);
     component = fixture.componentInstance;
     component.task = makeTask();
     component.infrastructure = infra;
     component.savedPayload = savedPayload;
+    component.readOnly = readOnly;
     component.ngOnChanges({
       infrastructure: new SimpleChange(undefined, infra, true),
     });
@@ -58,8 +71,13 @@ describe('QnapFormComponent', () => {
   }
 
   beforeEach(async () => {
+    infradoc = {
+      getNasDoc: jasmine.createSpy('getNasDoc').and.returnValue(of([])),
+      probeNasAccess: jasmine.createSpy('probeNasAccess'),
+    };
     await TestBed.configureTestingModule({
       declarations: [QnapFormComponent],
+      providers: [{ provide: InfradocService, useValue: infradoc }],
       imports: [
         ReactiveFormsModule,
         NoopAnimationsModule,
@@ -277,6 +295,158 @@ describe('QnapFormComponent', () => {
       component.submitNotDone();
 
       expect(emitted).toBe(true);
+    });
+  });
+
+  describe('ficha InfraDoc', () => {
+    const fixedFrom = (doc: NasDoc) => ({
+      driveBays: doc.driveBays, drives: doc.drives!, drivesText: doc.drivesText, rawTb: doc.rawTb, usableTb: doc.usableTb!, raid: doc.raid,
+    });
+
+    it('pide la ficha del cliente una vez por tarea', () => {
+      init(makeSingleNasInfra());
+      expect(infradoc.getNasDoc).toHaveBeenCalledOnceWith('10');
+      component.ngOnChanges({ readOnly: new SimpleChange(false, false, false) });
+      expect(infradoc.getNasDoc).toHaveBeenCalledTimes(1);
+    });
+
+    it('en solo lectura no pide la ficha', () => {
+      init(makeSingleNasInfra(), null, true);
+      expect(infradoc.getNasDoc).not.toHaveBeenCalled();
+    });
+
+    it('fixedStorageFor: con discos y capacidad de InfraDoc', () => {
+      const doc = makeNasDoc();
+      infradoc.getNasDoc.and.returnValue(of([doc]));
+      init(makeSingleNasInfra());
+      expect(component.fixedStorageFor(0)).toEqual(fixedFrom(doc));
+    });
+
+    it('fixedStorageFor: sin capacidad útil → null (respaldo)', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ usableTb: null, missing: ['usableTb'] })]));
+      init(makeSingleNasInfra());
+      expect(component.fixedStorageFor(0)).toBeNull();
+    });
+
+    it('precarga la versión de firmware con el SO de InfraDoc', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ os: 'QTS 5.2.0.2802' })]));
+      init(makeSingleNasInfra());
+      expect(component.getQnapGroup(0).value.firmwareVersion).toBe('QTS 5.2.0.2802');
+    });
+
+    it('no pisa una versión de firmware ya cargada en el borrador', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ os: 'QTS 5.2.0.2802' })]));
+      const saved: QnapPayload = {
+        type: 'QNAP_MAINTENANCE',
+        qnap: [{
+          deviceId: 10, deviceName: 'QNAP-01', diskCount: 4, totalSpaceGB: 10.9, totalSpaceUnit: 'TB',
+          usedSpaceGB: 5, usedSpaceUnit: 'TB', disksWithError: [], raidStatus: 'ok', firmwareVersion: '5.1.0',
+          firmwareUpdated: false, storageSource: 'infradoc',
+        }],
+      };
+      init(makeSingleNasInfra(), saved);
+      expect(component.getQnapGroup(0).value.firmwareVersion).toBe('5.1.0');
+    });
+
+    it('sin SO en InfraDoc la versión queda vacía para cargar a mano', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ os: null, missing: ['os'] })]));
+      init(makeSingleNasInfra());
+      expect(component.getQnapGroup(0).value.firmwareVersion).toBe('');
+    });
+
+    it('fixedStorageFor en solo lectura: lo guardado si vino de InfraDoc', () => {
+      const saved: QnapPayload = {
+        type: 'QNAP_MAINTENANCE',
+        qnap: [{
+          deviceId: 10, deviceName: 'QNAP-01', diskCount: 4, totalSpaceGB: 10.9, totalSpaceUnit: 'TB',
+          usedSpaceGB: 5, usedSpaceUnit: 'TB', disksWithError: [], raidStatus: 'ok', firmwareVersion: '',
+          firmwareUpdated: false, storageSource: 'infradoc',
+        }],
+      };
+      init(makeSingleNasInfra(), saved, true);
+      expect(component.fixedStorageFor(0)).toEqual({ driveBays: null, drives: 4, drivesText: null, rawTb: null, usableTb: 10.9, raid: null });
+    });
+
+    it('fixedStorageFor en solo lectura: log viejo sin storageSource → null', () => {
+      const saved: QnapPayload = {
+        type: 'QNAP_MAINTENANCE',
+        qnap: [{
+          deviceId: 10, deviceName: 'QNAP-01', diskCount: 4, totalSpaceGB: 4, totalSpaceUnit: 'TB',
+          usedSpaceGB: 1, usedSpaceUnit: 'TB', disksWithError: [], raidStatus: 'ok', firmwareVersion: '',
+          firmwareUpdated: false,
+        }],
+      };
+      init(makeSingleNasInfra(), saved, true);
+      expect(component.fixedStorageFor(0)).toBeNull();
+    });
+
+    it('no completa mientras la ficha está cargando', () => {
+      infradoc.getNasDoc.and.returnValue(new Subject<NasDoc[]>() as Observable<NasDoc[]>);
+      init(makeSingleNasInfra());
+      const emitted: QnapPayload[] = [];
+      component.requestComplete.subscribe((p: QnapPayload) => emitted.push(p));
+      component.submit();
+      expect(emitted.length).toBe(0);
+    });
+
+    it('Completar mientras carga la ficha avisa que hay que esperar', () => {
+      infradoc.getNasDoc.and.returnValue(new Subject<NasDoc[]>() as Observable<NasDoc[]>);
+      init(makeSingleNasInfra());
+      component.submit();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent)
+        .toContain('Esperá a que cargue la ficha de InfraDoc para completar.');
+    });
+
+    it('payload con ficha: storage de InfraDoc y docCheck', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ missing: ['mac'], mac: null })]));
+      init(makeSingleNasInfra());
+      const p = component.buildPayload();
+      expect(p.qnap[0]).toEqual(jasmine.objectContaining({
+        diskCount: 4, totalSpaceGB: 10.9, totalSpaceUnit: 'TB', storageSource: 'infradoc',
+      }));
+      expect(p.docCheck!.length).toBe(1);
+      expect(p.docCheck![0]).toEqual(jasmine.objectContaining({ assetId: 10, hostName: 'QNAP-01', missing: ['mac'] }));
+    });
+
+    it('borrador manual + ficha con datos → manda InfraDoc', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc()]));
+      const draft: QnapPayload = {
+        type: 'QNAP_MAINTENANCE',
+        qnap: [{
+          deviceId: 10, deviceName: 'QNAP-01', diskCount: 2, totalSpaceGB: 3, totalSpaceUnit: 'TB',
+          usedSpaceGB: 1, usedSpaceUnit: 'TB', disksWithError: [], raidStatus: 'ok', firmwareVersion: '',
+          firmwareUpdated: false, storageSource: 'manual',
+        }],
+      };
+      init(makeSingleNasInfra(), draft);
+      const q = component.buildPayload().qnap[0];
+      expect(q.storageSource).toBe('infradoc');
+      expect(q.diskCount).toBe(4);
+      expect(q.totalSpaceGB).toBe(10.9);
+    });
+
+    it('InfraDoc caído: completa en modo manual y sin docCheck', () => {
+      infradoc.getNasDoc.and.returnValue(throwError(() => new Error('boom')));
+      init(makeSingleNasInfra());
+      component.getQnapGroup(0).patchValue({ diskCount: 2, totalSpaceGB: 3, totalSpaceUnit: 'TB' });
+      const emitted: QnapPayload[] = [];
+      component.requestComplete.subscribe((p: QnapPayload) => emitted.push(p));
+      component.submit();
+      expect(emitted.length).toBe(1);
+      expect(emitted[0].docCheck).toBeUndefined();
+      expect(emitted[0].qnap[0]).toEqual(jasmine.objectContaining({ diskCount: 2, totalSpaceGB: 3, storageSource: 'manual' }));
+    });
+
+    it('onProbe guarda el resultado y lo incluye en el docCheck', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc()]));
+      const probe: NasProbe = { assetId: 10, port: 808, reachable: true, ms: 120 };
+      infradoc.probeNasAccess.and.returnValue(of(probe));
+      init(makeSingleNasInfra());
+      component.onProbe(10);
+      expect(infradoc.getNasDoc).toHaveBeenCalledTimes(1);
+      expect(component.probes.get(10)).toEqual(probe);
+      expect(component.buildPayload().docCheck![0].probe).toEqual({ port: 808, reachable: true });
     });
   });
 });

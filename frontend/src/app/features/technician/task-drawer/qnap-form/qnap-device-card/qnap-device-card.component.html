@@ -15,11 +15,27 @@
 
   <div [formGroup]="group" class="qdc-body">
 
+    <!-- Storage fijo de la ficha InfraDoc -->
+    <div *ngIf="fixedStorage" class="qdc-fixed">
+      <div class="qdc-kv"><span class="qdc-kv-k">Bahías</span><span class="qdc-kv-v">{{ fixedStorage.driveBays ?? '—' }}</span></div>
+      <div class="qdc-kv"><span class="qdc-kv-k">Discos</span><span class="qdc-kv-v">{{ fixedStorage.drivesText ?? fixedStorage.drives }}</span></div>
+      <div class="qdc-kv" *ngIf="fixedStorage.rawTb !== null"><span class="qdc-kv-k">Bruto</span><span class="qdc-kv-v">{{ fixedStorage.rawTb }} TB</span></div>
+      <div class="qdc-kv"><span class="qdc-kv-k">Útil</span><span class="qdc-kv-v">{{ fixedStorage.usableTb }} TB</span></div>
+      <div class="qdc-kv"><span class="qdc-kv-k">RAID</span><span class="qdc-kv-v">{{ fixedStorage.raid ?? '—' }}</span></div>
+    </div>
+
+    <div *ngIf="storageLoading && !fixedStorage" class="qdc-loading-hint">Cargando discos y capacidad de InfraDoc…</div>
+
+    <div *ngIf="showManualStorage && !readOnly" class="qdc-fallback-hint">
+      ⚠ Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.
+    </div>
+
     <!-- Almacenamiento -->
     <div class="qdc-section-lbl">Almacenamiento</div>
 
     <div class="qdc-disks-row">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff">
+      <mat-form-field *ngIf="showManualStorage"
+                      appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
         <mat-label>Cantidad de discos</mat-label>
         <input matInput formControlName="diskCount" type="number" min="1" placeholder="0" />
       </mat-form-field>
@@ -38,8 +54,9 @@
     </div>
 
     <div class="qdc-space-row">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff">
-        <mat-label>Espacio total</mat-label>
+      <mat-form-field *ngIf="showManualStorage"
+                      appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
+        <mat-label>Espacio útil</mat-label>
         <input matInput formControlName="totalSpaceGB" type="number" min="0" placeholder="0" />
         <mat-select matSuffix formControlName="totalSpaceUnit" style="width:55px">
           <mat-option value="GB">GB</mat-option>
@@ -67,6 +84,7 @@
       <span class="qdc-progress-pct" [ngClass]="metricClass(spaceRatio, 70, 85)">
         {{ spaceRatio | number:'1.0-0' }}%
       </span>
+      <span *ngIf="fixedStorage" class="qdc-progress-of">de {{ fixedStorage.usableTb }} TB útil</span>
     </div>
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-field qdc-raid-field"

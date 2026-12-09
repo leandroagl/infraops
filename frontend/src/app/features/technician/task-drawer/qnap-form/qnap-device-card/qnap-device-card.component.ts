@@ -2,6 +2,20 @@ import { Component, Input } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 
+/** Storage que viene de la ficha InfraDoc (no cambia mes a mes). null = carga manual de respaldo. */
+export interface FixedStorage {
+  driveBays: number | null;
+  drives: number;
+  /** Texto de InfraDoc ("2 x 1.8 TB"); null en logs guardados. */
+  drivesText: string | null;
+  /** Bruto informativo; null en logs guardados. */
+  rawTb: number | null;
+  usableTb: number;
+  raid: string | null;
+}
+
+const GB_PER_TB = 1024;
+
 @Component({
   selector: 'app-qnap-device-card',
   templateUrl: './qnap-device-card.component.html',
@@ -11,6 +25,9 @@ export class QnapDeviceCardComponent {
   @Input() device!: InfraAsset;
   @Input() group!: FormGroup;
   @Input() readOnly = false;
+  @Input() fixedStorage: FixedStorage | null = null;
+  /** Ficha InfraDoc cargando: todavía no se sabe si hace falta la carga manual. */
+  @Input() storageLoading = false;
 
   get deviceLabel(): string {
     const parts = [this.device.make, this.device.model].filter(Boolean);
@@ -19,8 +36,10 @@ export class QnapDeviceCardComponent {
 
   get spaceRatio(): number {
     const v = this.group.value;
-    const total = Number(v.totalSpaceGB) * (v.totalSpaceUnit === 'TB' ? 1024 : 1);
-    const used  = Number(v.usedSpaceGB)  * (v.usedSpaceUnit  === 'TB' ? 1024 : 1);
+    const total = this.fixedStorage
+      ? this.fixedStorage.usableTb * GB_PER_TB
+      : Number(v.totalSpaceGB) * (v.totalSpaceUnit === 'TB' ? GB_PER_TB : 1);
+    const used  = Number(v.usedSpaceGB)  * (v.usedSpaceUnit  === 'TB' ? GB_PER_TB : 1);
     return total ? (used / total) * 100 : 0;
   }
 
@@ -33,9 +52,14 @@ export class QnapDeviceCardComponent {
   }
 
   get diskSlotOptions(): string[] {
-    const count = Number(this.group.get('diskCount')?.value);
+    const count = this.fixedStorage?.drives ?? Number(this.group.get('diskCount')?.value);
     if (!count || isNaN(count) || count <= 0) return [];
     return Array.from({ length: count }, (_, k) => `Disk ${k + 1}`);
+  }
+
+  /** Campos manuales de respaldo: sin storage de InfraDoc y con la ficha ya resuelta. */
+  get showManualStorage(): boolean {
+    return !this.fixedStorage && !this.storageLoading;
   }
 
   get firmwareUpdated(): boolean {
@@ -52,10 +76,11 @@ export class QnapDeviceCardComponent {
 
   raidBadgeLabel(): string {
     const v = this.group.get('raidStatus')?.value;
-    if (!v || v === 'ok')       return 'RAID: OK';
-    if (v === 'degraded')       return 'RAID: Degradado';
-    if (v === 'failed')         return 'RAID: Error';
-    return 'RAID: —';
+    const prefix = this.fixedStorage?.raid ? this.fixedStorage.raid : 'RAID';
+    if (!v || v === 'ok')       return `${prefix}: OK`;
+    if (v === 'degraded')       return `${prefix}: Degradado`;
+    if (v === 'failed')         return `${prefix}: Error`;
+    return `${prefix}: —`;
   }
 
   selectClass(value: string): string {

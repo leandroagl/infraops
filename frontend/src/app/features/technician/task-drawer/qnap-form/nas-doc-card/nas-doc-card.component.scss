@@ -1,0 +1,9 @@
+// Ficha InfraDoc de NAS — ver docs/mockups/nas-doc-check-v1.html
+// Cáscara (header, chip, colapsar) en shared/components/doc-card-shell.
+@use '../../../../../shared/components/doc-card-shell/doc-card-body';
+
+.fi-sub { font-size: 11px; color: var(--tx-lo); .miss { color: var(--crit); } }
+
+.fi-row-lbl.lbl--nas { color: var(--nas); }
+
+.kv-v.crit { color: var(--crit); }
