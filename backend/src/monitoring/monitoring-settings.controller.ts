@@ -24,14 +24,14 @@ export class MonitoringSettingsController {
     return this.svc.patch(this.parseSource(source), dto);
   }
 
-  // Fase 1: solo BACKUP; las otras fuentes se configuran en Admin.
+  // Solo BACKUP y NETWORK; Vencimientos se configura en Admin.
   private parseSource(source: string): MonitoringSource {
     const normalized = source.toUpperCase() as MonitoringSource;
     if (!MONITORING_SOURCES.includes(normalized)) {
       throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
     }
-    if (normalized !== 'BACKUP') {
-      throw new BadRequestException('Se configura en Admin hasta la Fase 2');
+    if (normalized === 'EXPIRATION') {
+      throw new BadRequestException('Vencimientos se configura en Admin');
     }
     return normalized;
   }
