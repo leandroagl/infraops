@@ -250,6 +250,50 @@ describe('MonitoringComponent', () => {
     expect(el().querySelector('.l-client')).toBeTruthy();
   });
 
+  describe('vista Tarjetas', () => {
+    const cards = (): HTMLElement[] => Array.from(el().querySelectorAll<HTMLElement>('.ccard'));
+
+    it('muestra una card por cliente, ordenadas por peor severidad, con color, fuentes y conteos', async () => {
+      await setup();
+      fixture.detectChanges();
+      expect(cards().length).toBe(0);
+
+      component.setView('cards');
+      fixture.detectChanges();
+      expect(el().querySelector('.client-list')).toBeNull();
+      expect(cards().map(c => c.querySelector('.ccard__name')?.textContent?.trim())).toEqual(['Acme', 'Beta']);
+
+      const acme = cards()[0];
+      expect(acme.classList).toContain('sev-crit');
+      expect(acme.querySelector('.ccard__srcs')?.textContent).toContain('Backups');
+      expect(acme.querySelector('.ccard__srcs')?.textContent).toContain('Vencimientos');
+      expect(acme.querySelector('.ccard__counts')?.textContent).toContain('1 crít');
+      expect(acme.querySelector('.ccard__counts')?.textContent).toContain('1 adv');
+      expect(acme.querySelector('.ccard__meta')?.textContent).toContain('2 sin ticket');
+
+      expect(cards()[1].classList).toContain('sev-warn');
+      expect(cards()[1].querySelector('.ccard__meta')?.textContent).toContain('todos con ticket');
+    });
+
+    it('click en una card abre el drawer con el peor ítem del cliente y la marca seleccionada', async () => {
+      await setup();
+      component.setView('cards');
+      fixture.detectChanges();
+
+      cards()[0].click();
+      fixture.detectChanges();
+      expect(component.selectedId).toBe(backup.id);
+      expect(component.relatedItems.map(i => i.id)).toEqual([expirationActive.id]);
+      expect(cards()[0].classList).toContain('ccard--selected');
+      expect(cards()[1].classList).not.toContain('ccard--selected');
+
+      // Elegir una señal relacionada en el drawer mantiene la card seleccionada
+      component.onItemSelected(expirationActive);
+      fixture.detectChanges();
+      expect(cards()[0].classList).toContain('ccard--selected');
+    });
+  });
+
   it('sin resultados muestra el estado vacío "Nada pendiente con estos filtros."', async () => {
     responses = { backup: of(result('BACKUP', [])), network: of(result('NETWORK', [])), expiration: of(result('EXPIRATION', [])) };
     await setup();

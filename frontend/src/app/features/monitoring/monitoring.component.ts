@@ -11,6 +11,8 @@ import {
 
 const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 
+export type MonitoringView = 'client' | 'list' | 'cards';
+
 export const SOURCE_LABEL: Record<MonitoringSource, string> = {
   BACKUP: 'Backups', NETWORK: 'Red', EXPIRATION: 'Vencimientos',
 };
@@ -40,7 +42,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   /** Hora de lo guardado que se muestra mientras llegan las lecturas en vivo. */
   backupSavedAt: string | null = null;
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
-  view: 'client' | 'list' = 'client';
+  view: MonitoringView = 'client';
   selectedId: string | null = null;
 
   // Derived state, recomputed on every change (see recompute)
@@ -137,7 +139,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.recompute();
   }
 
-  setView(view: 'client' | 'list'): void {
+  setView(view: MonitoringView): void {
     this.view = view;
   }
 
@@ -187,6 +189,15 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   onItemSelected(item: MonitoringItem): void {
     this.selectedId = item.id;
     this.updateRelated();
+  }
+
+  /** Card: abre el drawer con la señal más grave del cliente (las demás quedan como relacionadas). */
+  selectGroup(group: ClientGroup): void {
+    this.onItemSelected(group.items[0]);
+  }
+
+  isGroupSelected(group: ClientGroup): boolean {
+    return this.selectedId !== null && group.items.some(i => i.id === this.selectedId);
   }
 
   get selectedItem(): MonitoringItem | null {

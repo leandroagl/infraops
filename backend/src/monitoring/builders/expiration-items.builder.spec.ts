@@ -40,9 +40,9 @@ describe('buildExpirationItems', () => {
     expect(item.id).toBe('EXPIRATION:domain:99:2026-12-20');
   });
 
-  it('beyond threshold up to 90 -> UPCOMING; over 90 excluded', () => {
+  it('beyond threshold up to 45 -> UPCOMING; over 45 excluded', () => {
     const items = buildExpirationItems(
-      [exp({ sourceId: '1', daysUntil: 16 }), exp({ sourceId: '2', daysUntil: 91 })],
+      [exp({ sourceId: '1', daysUntil: 45 }), exp({ sourceId: '2', daysUntil: 46 })],
       thresholds,
       clients,
     );

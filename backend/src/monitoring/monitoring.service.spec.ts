@@ -138,7 +138,7 @@ describe('MonitoringService', () => {
     clientRepo.find.mockResolvedValue([{ id: 'c1', infradocId: 7 }]);
     const spy = jest.spyOn(expirationBuilder, 'buildExpirationItems').mockReturnValue([]);
     await service.getSource('EXPIRATION');
-    expect(expirations.getExpirationsWithTickets).toHaveBeenCalledWith(90);
+    expect(expirations.getExpirationsWithTickets).toHaveBeenCalledWith(45);
     const [, thresholds, map] = spy.mock.calls[0];
     expect(thresholds.domain).toBe(45);
     expect(thresholds.certificate).toBe(15);
