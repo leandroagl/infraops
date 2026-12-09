@@ -78,6 +78,17 @@ describe('JwtStrategy', () => {
     );
   });
 
+  it('acepta el token de un re-login en el mismo segundo del logout (iat no tiene milisegundos)', async () => {
+    const lastLogoutAt = new Date('2026-12-09T10:00:00.500Z');
+    const user = { id: 'user-1', isActive: true, lastLogoutAt } as User;
+    userRepository.findOne.mockResolvedValue(user);
+
+    // login a las 10:00:00.800 → iat = 10:00:00 (truncado)
+    const payload: JwtPayload = { ...basePayload, iat: Math.floor(Date.parse('2026-12-09T10:00:00.800Z') / 1000) };
+
+    await expect(strategy.validate(payload)).resolves.toEqual(payload);
+  });
+
   it('acepta el token si fue emitido después del último logout', async () => {
     const lastLogoutAt = new Date(Date.now() - 60_000); // logout hace 60s
     const user = { id: 'user-1', isActive: true, lastLogoutAt } as User;

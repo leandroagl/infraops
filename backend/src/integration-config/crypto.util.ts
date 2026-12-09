@@ -26,8 +26,13 @@ export function encrypt(plaintext: string, keyHex: string): string {
 }
 
 export function decrypt(stored: string, keyHex: string): string {
-  const [ivB64, authTagB64, ciphertextB64] = stored.split(':');
   const key = keyBuffer(keyHex);
+  const parts = stored.split(':');
+  if (parts.length !== 3 || parts.some(p => !p)) {
+    // Sin esto, un valor corrupto o guardado en texto plano revienta con un TypeError críptico.
+    throw new Error('Credencial cifrada con formato inválido (se espera iv:tag:cipher); volvé a guardarla');
+  }
+  const [ivB64, authTagB64, ciphertextB64] = parts;
   const iv = Buffer.from(ivB64, 'base64');
   const authTag = Buffer.from(authTagB64, 'base64');
   const ciphertext = Buffer.from(ciphertextB64, 'base64');

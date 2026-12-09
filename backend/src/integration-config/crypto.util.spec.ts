@@ -37,4 +37,11 @@ describe('crypto.util', () => {
     const stored = encrypt('valor', KEY);
     expect(() => decrypt(stored, '')).toThrow(/INTEGRATIONS_ENCRYPT_KEY/);
   });
+
+  it.each(['texto-plano', 'a:b', 'a:b:c:d', '::'])(
+    'decrypt lanza error descriptivo si el valor guardado no tiene formato iv:tag:cipher (%s)',
+    (stored) => {
+      expect(() => decrypt(stored, KEY)).toThrow('Credencial cifrada con formato inválido');
+    },
+  );
 });

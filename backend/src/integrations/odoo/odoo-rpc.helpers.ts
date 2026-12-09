@@ -15,9 +15,12 @@ export function buildOdooClient(baseUrl: string, path: string): xmlrpc.Client {
 export interface RpcCallOptions {
   /** Espera antes de cada reintento ante HTTP 429; su largo es la cantidad de reintentos. */
   retryDelaysMs?: number[];
+  /** Tiempo máximo de espera de cada intento; sin respuesta se corta para no colgar el request. */
+  timeoutMs?: number;
 }
 
 const DEFAULT_RETRY_DELAYS_MS = [1000, 2000, 4000];
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 // La lib xmlrpc solo trata el 404 como error HTTP: cualquier otra respuesta HTML (ej. el 429
 // "Rate limit exceeded" de Odoo SaaS) la intenta parsear y falla con "Unknown XML-RPC tag 'TITLE'".
@@ -27,9 +30,14 @@ function httpStatusOf(err: unknown): number | undefined {
   return typeof status === 'number' && status !== 200 ? status : undefined;
 }
 
-function singleCall<T>(client: xmlrpc.Client, method: string, params: unknown[]): Promise<T> {
+function singleCall<T>(client: xmlrpc.Client, method: string, params: unknown[], timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`Odoo RPC '${method}' sin respuesta tras ${timeoutMs} ms`)),
+      timeoutMs,
+    );
     client.methodCall(method, params as any[], (err: any, value: unknown) => {
+      clearTimeout(timer);
       if (err) reject(err);
       else resolve(value as T);
     });
@@ -42,7 +50,7 @@ export async function rpcCall<T>(
   const delays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
   for (let attempt = 0; ; attempt++) {
     try {
-      return await singleCall<T>(client, method, params);
+      return await singleCall<T>(client, method, params, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     } catch (err) {
       const status = httpStatusOf(err);
       if (status === 429) {
