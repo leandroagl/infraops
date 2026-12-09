@@ -262,7 +262,7 @@ Se genera junto con el resto del ciclo para los clientes que tienen al menos un 
 
 Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando. Solo aparecen clientes **activos** en InfraOps: los archivados (por ejemplo, un lead que dejó de ser cliente) quedan fuera.
 
-> Las vistas `/backups`, `/alertas` y `/notifications` (y sus secciones de Admin) siguen funcionando en paralelo hasta la Fase 3, cuando se retiren.
+> Monitoreo reemplazó a las vistas Backups y Alertas, que ya no existen. `/notifications` (Vencimientos) sigue funcionando en paralelo hasta su retiro.
 
 **KPIs (panel superior):** Críticos, Warnings, Sin ticket y Más viejo.
 
@@ -283,7 +283,7 @@ Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **
 
 Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y comparten un único ticket.
 
-**Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (Success / Warning / Failed) igual que en `/backups`. Muestra el detalle de la fuente (tabla completa de jobs del cliente con los afectados resaltados; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
+**Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (Success / Warning / Failed) como en el mantenimiento Veeam. Muestra el detalle de la fuente (tabla completa de jobs del cliente con los afectados resaltados; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
 
 **Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
 
@@ -424,7 +424,7 @@ Una señal sin configuración está activa y sin ticket automático.
 
 ### Sites UniFi (Admin → Por cliente → **Sites UniFi**, solo ADMIN)
 
-Asocia uno o más sites de UniFi a cada cliente, para que sus alertas aparezcan en `/alertas`. Las credenciales del controlador UniFi se configuran en Integraciones.
+Asocia uno o más sites de UniFi a cada cliente, para que sus alertas de red aparezcan en `/monitoreo`. Las credenciales del controlador UniFi se configuran en Integraciones.
 
 ### Configuración de Vencimientos (Admin → Monitoreo → **Vencimientos**, solo ADMIN)
 
@@ -509,7 +509,7 @@ Las flechas de año permiten navegar al historial de años anteriores.
 
 ### Configuración de Backups (Admin → Por cliente → **Backups**, solo ADMIN)
 
-Define qué backups monitorea la vista `/backups` para cada cliente. Hay dos tipos de backup, y un mismo cliente puede tener los dos (son ambientes distintos):
+Define qué backups monitorea `/monitoreo` para cada cliente. Hay dos tipos de backup, y un mismo cliente puede tener los dos (son ambientes distintos):
 
 | Tipo | Qué se configura por cliente | Credenciales |
 |---|---|---|
@@ -539,7 +539,7 @@ La tabla lista todas las configuraciones. La columna **Tipo** indica si cada fil
 
 Para cada job se toma la última ejecución registrada en JetBackup:
 
-| Situación | Resultado en `/backups` |
+| Situación | Resultado en `/monitoreo` |
 |---|---|
 | Terminó correctamente | Success |
 | Terminó con cualquier otro estado | Failed (se muestra el mensaje de JetBackup) |

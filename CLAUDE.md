@@ -386,20 +386,14 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
   vencer, con indicador de ticket automático ya creado en Odoo
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
   Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista/tarjetas, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
-  **Reemplazará a `/backups`, `/alertas` y `/notifications`** (Fase 1: conviven; retiro en Fase 3).
+  Reemplazó a `/backups` y `/alertas` (retiradas: sin ruta ni endpoints de estado; `BackupsService`/`UnifiAlertsService` del backend
+  siguen como services internos de Monitoreo). **`/notifications` convive hasta su retiro.**
   Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups),
   `monitoring_source_settings` (equipo/tags por fuente, incl. NETWORK, + `last_synced_at`), `monitoring_signal_rules` y
   `monitoring_signal_client_overrides` (catálogo de señales Backups/Red) y `monitoring_item_first_seen` (solo ids de ítems InfraOps + fechas,
   para no ticketear backlog): `monitoring_tickets` y `monitoring_item_first_seen` son otras **excepciones acotadas** a la regla 3.
   Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red.
   `unifi_auto_config` quedó sin uso.
-- `/backups` — Monitoreo de backups (Veeam y JetBackup) por cliente: grid de cards con semáforo +
-  drawer de detalle por cliente con tabla de jobs (un cliente puede tener ambos tipos; el peor
-  estado manda). Ver mockup `docs/mockups/backups-v1.html`.
-  **Patrón de diseño obligatorio:** KPI strip, tablas, chips de estado y estructura visual
-  deben seguir exactamente el mismo patrón que `/tasks` y `/notifications`. Ante cualquier
-  duda de estilo, referirse a esos módulos primero.
-- `/alertas` — Alertas de red UniFi por cliente (ex `/network`, redirige) con drawer de detalle y ticket Odoo
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
