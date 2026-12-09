@@ -2,18 +2,13 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import type { AvailableUnifiSite, NetworkAlert, UnifiSiteConfig, CreateUnifiSitesBulkRequest, UpdateUnifiSiteRequest } from '../models/alerts.models';
+import type { AvailableUnifiSite, UnifiSiteConfig, CreateUnifiSitesBulkRequest, UpdateUnifiSiteRequest } from '../models/alerts.models';
 
 @Injectable({ providedIn: 'root' })
 export class AlertsService {
   private readonly base = `${environment.apiUrl}/unifi`;
 
   constructor(private readonly http: HttpClient) {}
-
-  getAlerts(): Observable<NetworkAlert[]> { return this.http.get<NetworkAlert[]>(`${this.base}/alerts`); }
-  createTicket(alertId: string, body: { helpdeskTeamId: number; tagIds: number[]; clientId: string; siteId: string }): Observable<{ odooTicketId: number }> {
-    return this.http.post<{ odooTicketId: number }>(`${this.base}/alerts/${alertId}/ticket`, body);
-  }
 
   getSites(): Observable<UnifiSiteConfig[]>                                                        { return this.http.get<UnifiSiteConfig[]>(`${this.base}/sites`); }
   getAvailableSites(): Observable<AvailableUnifiSite[]>                                           { return this.http.get<AvailableUnifiSite[]>(`${this.base}/sites/available`); }

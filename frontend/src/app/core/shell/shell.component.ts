@@ -25,8 +25,6 @@ export class ShellComponent implements OnInit {
     { route: '/tasks',          label: 'Mis tareas',   icon: 'tasks'         },
     { route: '/monitoreo',       label: 'Monitoreo',    icon: 'monitoring'    },
     { route: '/notifications',  label: 'Vencimientos', icon: 'notifications' },
-    { route: '/backups',        label: 'Backups',      icon: 'backups'       },
-    { route: '/alertas',        label: 'Alertas',      icon: 'alerts'        },
     { route: '/admin',          label: 'Admin',        icon: 'admin'         },
     { route: '/schedules',      label: 'Schedules',    icon: 'schedules'     },
     { route: '/docs',           label: 'Documentación', icon: 'docs'         },

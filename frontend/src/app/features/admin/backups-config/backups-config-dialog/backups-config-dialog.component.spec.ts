@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BackupsConfigDialogComponent } from './backups-config-dialog.component';
-import { BackupsService } from '../../../../features/backups/services/backups.service';
+import { BackupsService } from '../../../../core/services/backups.service';
 import { ClientsService } from '../../../../core/services/clients.service';
 import { InfradocService } from '../../../../core/services/infradoc.service';
 

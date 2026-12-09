@@ -113,10 +113,10 @@ describe('ShellComponent', () => {
     expect(items[idx + 1].label).toBe('Vencimientos');
   });
 
-  it('el ítem Alertas apunta a /alertas con icono alerts', () => {
-    const item = fixture.componentInstance.navItems.find(i => i.label === 'Alertas');
-    expect(item?.route).toBe('/alertas');
-    expect(item?.icon).toBe('alerts');
+  it('el sidenav ya no lista Backups ni Alertas (reemplazadas por Monitoreo)', () => {
+    const routes = fixture.componentInstance.navItems.map(i => i.route);
+    expect(routes).not.toContain('/backups');
+    expect(routes).not.toContain('/alertas');
   });
 
   it('goToProfile() navega a /profile', () => {

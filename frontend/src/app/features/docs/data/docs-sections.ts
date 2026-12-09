@@ -19,7 +19,6 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'ejecucion',           title: 'Ejecutar mantenimiento',  file: '04-ejecutar-mantenimiento.md',  group: 'Tareas',         roles: ['*'] },
   { id: 'estados',             title: 'Estados de tarea',        file: '05-estados-tarea.md',           group: 'Tareas',         roles: ['*'] },
   { id: 'vencimientos',        title: 'Vencimientos',            file: '09-vencimientos.md',            group: 'Módulos',        roles: ['*'] },
-  { id: 'backups',             title: 'Backups',                 file: '10-backups.md',                 group: 'Módulos',        roles: ['*'] },
   { id: 'clientes',            title: 'Clientes',                file: '11-clientes.md',                group: 'Módulos',        roles: ['*'] },
   { id: 'asignacion',          title: 'Asignación de técnicos',  file: '06-asignacion-tecnicos.md',     group: 'Coordinación',   roles: ['TL', 'ADMIN'] },
   { id: 'visitas',             title: 'Coordinación de visitas', file: '07-coordinacion-visitas.md',    group: 'Coordinación',   roles: ['TL', 'ADMIN', 'COORDINATOR'] },
