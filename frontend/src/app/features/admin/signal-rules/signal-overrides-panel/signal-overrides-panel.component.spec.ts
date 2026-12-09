@@ -10,16 +10,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { of, throwError } from 'rxjs';
-import { DeviationOverridesPanelComponent } from './deviation-overrides-panel.component';
-import { DeviationRulesService } from '../../../../core/services/deviation-rules.service';
-import { DeviationCatalogSignal, DeviationOverrideView } from '../../../../core/models/deviation-rule.models';
+import { SignalOverridesPanelComponent } from './signal-overrides-panel.component';
+import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
+import { DeviationOverrideView } from '../../../../core/models/deviation-rule.models';
 import { Client } from '../../../../core/models/client.models';
 
 const OV: DeviationOverrideView = { id: 'ov-1', clientId: 'c1', clientName: 'ACME', enabled: true, thresholdNumber: 92 };
 
-function signal(overrides: Partial<DeviationCatalogSignal> = {}): DeviationCatalogSignal {
+function signal(overrides: Partial<SignalRuleView> = {}): SignalRuleView {
   return {
-    key: 'maxUsedSpacePct', label: '% de espacio usado', valueType: 'number', operator: 'gte',
+    key: 'maxUsedSpacePct', label: '% de espacio usado', valueType: 'number',
     phrase: { before: 'Espacio usado llega a', after: '% o más' }, enabled: true, thresholdNumber: 90,
     ticketTitle: null, ticketDescription: null, defaultTicketTitle: 't', defaultTicketDescription: 'd',
     overrides: [OV], ...overrides,
@@ -32,26 +32,25 @@ const CLIENTS = [
   { id: 'c3', name: 'Inactivo', isActive: false },
 ] as Client[];
 
-describe('DeviationOverridesPanelComponent', () => {
-  let fixture: ComponentFixture<DeviationOverridesPanelComponent>;
-  let component: DeviationOverridesPanelComponent;
-  let svc: jasmine.SpyObj<DeviationRulesService>;
+describe('SignalOverridesPanelComponent', () => {
+  let fixture: ComponentFixture<SignalOverridesPanelComponent>;
+  let component: SignalOverridesPanelComponent;
+  let svc: jasmine.SpyObj<SignalRulesApi>;
   let emitted: DeviationOverrideView[][];
 
   async function setup(s = signal()): Promise<void> {
-    svc = jasmine.createSpyObj('DeviationRulesService', ['createOverride', 'updateOverride', 'removeOverride']);
+    svc = jasmine.createSpyObj('SignalRulesApi', ['createOverride', 'updateOverride', 'removeOverride']);
     await TestBed.configureTestingModule({
-      declarations: [DeviationOverridesPanelComponent],
+      declarations: [SignalOverridesPanelComponent],
       imports: [
         NoopAnimationsModule, FormsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
         MatSlideToggleModule, MatButtonModule, MatIconModule, MatSnackBarModule,
       ],
-      providers: [{ provide: DeviationRulesService, useValue: svc }],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
-    fixture = TestBed.createComponent(DeviationOverridesPanelComponent);
+    fixture = TestBed.createComponent(SignalOverridesPanelComponent);
     component = fixture.componentInstance;
-    component.taskType = 'QNAP_MAINTENANCE';
+    component.api = svc;
     component.signal = s;
     component.clients = CLIENTS;
     emitted = [];
@@ -84,7 +83,7 @@ describe('DeviationOverridesPanelComponent', () => {
     component.newClientId = 'c2';
     component.newThreshold = 95;
     component.add();
-    expect(svc.createOverride).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', {
+    expect(svc.createOverride).toHaveBeenCalledWith('maxUsedSpacePct', {
       clientId: 'c2', enabled: true, thresholdNumber: 95,
     });
     expect(emitted[0]).toEqual([OV, created]);
@@ -98,7 +97,7 @@ describe('DeviationOverridesPanelComponent', () => {
     component.newThreshold = 95;
     component.newSkip = true;
     component.add();
-    expect(svc.createOverride).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', { clientId: 'c2', enabled: false });
+    expect(svc.createOverride).toHaveBeenCalledWith('maxUsedSpacePct', { clientId: 'c2', enabled: false });
   });
 
   it('agregar sin cliente no llama', async () => {
@@ -150,7 +149,7 @@ describe('DeviationOverridesPanelComponent', () => {
   });
 
   it('en señal booleana no muestra campo de umbral', async () => {
-    await setup(signal({ valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null, overrides: [{ ...OV, thresholdNumber: null }] }));
+    await setup(signal({ valueType: 'boolean', phrase: null, thresholdNumber: null, overrides: [{ ...OV, thresholdNumber: null }] }));
     expect(fixture.nativeElement.querySelector('.ov-threshold')).toBeNull();
   });
 
@@ -182,11 +181,11 @@ describe('DeviationOverridesPanelComponent', () => {
   });
 
   it('en señal booleana una excepción nueva siempre es "no aplicar"', async () => {
-    await setup(signal({ valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null, overrides: [] }));
+    await setup(signal({ valueType: 'boolean', phrase: null, thresholdNumber: null, overrides: [] }));
     component.newClientId = 'c2';
     expect(component.canAdd).toBe(true);
     svc.createOverride.and.returnValue(of({ ...OV, id: 'ov-2', clientId: 'c2', enabled: false, thresholdNumber: null }));
     component.add();
-    expect(svc.createOverride).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', { clientId: 'c2', enabled: false });
+    expect(svc.createOverride).toHaveBeenCalledWith('maxUsedSpacePct', { clientId: 'c2', enabled: false });
   });
 });

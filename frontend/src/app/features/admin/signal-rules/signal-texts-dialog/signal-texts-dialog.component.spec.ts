@@ -7,12 +7,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
-import { DeviationTextsDialogComponent, DeviationTextsDialogData } from './deviation-texts-dialog.component';
-import { DeviationRulesService } from '../../../../core/services/deviation-rules.service';
-import { DeviationCatalogSignal } from '../../../../core/models/deviation-rule.models';
+import { SignalTextsDialogComponent, SignalTextsDialogData } from './signal-texts-dialog.component';
+import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
 
-const SIGNAL: DeviationCatalogSignal = {
-  key: 'maxUsedSpacePct', label: '% de espacio usado', valueType: 'number', operator: 'gte',
+const SIGNAL: SignalRuleView = {
+  key: 'maxUsedSpacePct', label: '% de espacio usado', valueType: 'number',
   phrase: { before: 'Espacio usado llega a', after: '% o más' }, enabled: true, thresholdNumber: 90,
   ticketTitle: 'Título propio', ticketDescription: null,
   defaultTicketTitle: '[{tipo}] {cliente}: {señal} ({valor})',
@@ -20,26 +19,25 @@ const SIGNAL: DeviationCatalogSignal = {
   overrides: [],
 };
 
-describe('DeviationTextsDialogComponent', () => {
-  let fixture: ComponentFixture<DeviationTextsDialogComponent>;
-  let component: DeviationTextsDialogComponent;
-  let svc: jasmine.SpyObj<DeviationRulesService>;
-  let dialogRef: jasmine.SpyObj<MatDialogRef<DeviationTextsDialogComponent>>;
+describe('SignalTextsDialogComponent', () => {
+  let fixture: ComponentFixture<SignalTextsDialogComponent>;
+  let component: SignalTextsDialogComponent;
+  let svc: jasmine.SpyObj<SignalRulesApi>;
+  let dialogRef: jasmine.SpyObj<MatDialogRef<SignalTextsDialogComponent>>;
 
   beforeEach(async () => {
-    svc = jasmine.createSpyObj('DeviationRulesService', ['upsertRule']);
+    svc = jasmine.createSpyObj('SignalRulesApi', ['upsertRule']);
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
-    const data: DeviationTextsDialogData = { taskType: 'QNAP_MAINTENANCE', signal: SIGNAL, groupLabel: 'QNAP/NAS' };
+    const data: SignalTextsDialogData = { signal: SIGNAL, groupLabel: 'QNAP/NAS', api: svc };
     await TestBed.configureTestingModule({
-      declarations: [DeviationTextsDialogComponent],
+      declarations: [SignalTextsDialogComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatSnackBarModule],
       providers: [
-        { provide: DeviationRulesService, useValue: svc },
         { provide: MatDialogRef, useValue: dialogRef },
         { provide: MAT_DIALOG_DATA, useValue: data },
       ],
     }).compileComponents();
-    fixture = TestBed.createComponent(DeviationTextsDialogComponent);
+    fixture = TestBed.createComponent(SignalTextsDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
@@ -63,7 +61,7 @@ describe('DeviationTextsDialogComponent', () => {
     svc.upsertRule.and.returnValue(of(updated));
     component.form.setValue({ ticketTitle: 'Nuevo', ticketDescription: '  ' });
     component.save();
-    expect(svc.upsertRule).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', {
+    expect(svc.upsertRule).toHaveBeenCalledWith('maxUsedSpacePct', {
       ticketTitle: 'Nuevo', ticketDescription: null,
     });
     expect(dialogRef.close).toHaveBeenCalledWith(updated);
@@ -72,7 +70,7 @@ describe('DeviationTextsDialogComponent', () => {
   it('restaurar predeterminados envía null en ambos', () => {
     svc.upsertRule.and.returnValue(of({ ...SIGNAL, ticketTitle: null }));
     component.restoreDefaults();
-    expect(svc.upsertRule).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', {
+    expect(svc.upsertRule).toHaveBeenCalledWith('maxUsedSpacePct', {
       ticketTitle: null, ticketDescription: null,
     });
     expect(dialogRef.close).toHaveBeenCalled();

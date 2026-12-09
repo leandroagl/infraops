@@ -37,57 +37,14 @@
         </mat-form-field>
       </div>
 
-      <div *ngFor="let s of g.signals; trackBy: trackSignal" class="dr-row" [class.dr-row--off]="!s.enabled">
-        <mat-slide-toggle
-          [checked]="s.enabled"
-          (change)="toggleSignal(g, s, $event.checked)"
-          [attr.aria-label]="s.label"
-        ></mat-slide-toggle>
-
-        <div class="dr-phrase">
-          <ng-container *ngIf="s.valueType === 'number' && s.phrase; else boolLabel">
-            <span>{{ s.phrase.before }}</span>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-threshold-field">
-              <input
-                matInput
-                type="number"
-                #thr
-                [value]="s.thresholdNumber"
-                (change)="onThresholdChange(g, s, thr)"
-                (keydown.enter)="thr.blur()"
-                [attr.aria-label]="'Umbral ' + s.label"
-              />
-            </mat-form-field>
-            <span class="dr-unit">{{ s.phrase.after }}</span>
-          </ng-container>
-          <ng-template #boolLabel><span>{{ s.label }}</span></ng-template>
-        </div>
-
-        <div class="dr-meta">
-          <span *ngIf="hasCustomText(s)" class="dr-badge dr-badge--custom">texto propio</span>
-          <button
-            mat-button
-            class="dr-exc-btn"
-            [class.dr-exc-btn--has]="s.overrides.length > 0"
-            (click)="toggleOverrides(g, s)"
-          >
-            {{ s.overrides.length === 0 ? 'Excepciones' : s.overrides.length === 1 ? '1 excepción' : s.overrides.length + ' excepciones' }}
-          </button>
-        </div>
-
-        <button mat-icon-button (click)="openTexts(g, s)" [attr.aria-label]="'Textos del ticket de ' + s.label">
-          <mat-icon>edit</mat-icon>
-        </button>
-
-        <app-deviation-overrides-panel
-          *ngIf="isExpanded(g, s)"
-          class="dr-overrides"
-          [taskType]="g.taskType"
-          [signal]="s"
-          [clients]="clients"
-          (overridesChange)="onOverridesChange(g, s, $event)"
-        ></app-deviation-overrides-panel>
-      </div>
+      <app-signal-rule-row
+        *ngFor="let s of g.signals; trackBy: trackSignal"
+        [signal]="s"
+        [clients]="clients"
+        [api]="apis.get(g.taskType)!"
+        [groupLabel]="typeLabel(g.taskType)"
+        (signalChange)="onSignalChange(g, $event)"
+      ></app-signal-rule-row>
     </section>
   </ng-container>
 
