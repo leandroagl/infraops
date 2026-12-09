@@ -6,6 +6,11 @@ import * as backupBuilder from './builders/backup-items.builder';
 import * as networkBuilder from './builders/network-items.builder';
 import * as expirationBuilder from './builders/expiration-items.builder';
 import type { MonitoringItemDto } from './dto/monitoring-item.dto';
+import { EffectiveMonitoringRules } from './monitoring-signal-rules.service';
+import type { MonitoringSignalRule } from './entities/monitoring-signal-rule.entity';
+
+const textRule = (signalKey: string, over: Partial<MonitoringSignalRule>): MonitoringSignalRule =>
+  ({ signalKey, enabled: true, autoTicket: false, autoTicketSince: null, ticketTitle: null, ticketDescription: null, ...over }) as MonitoringSignalRule;
 
 function item(id: string, source: MonitoringItemDto['source']): MonitoringItemDto {
   return {
@@ -17,7 +22,7 @@ function item(id: string, source: MonitoringItemDto['source']): MonitoringItemDt
 
 describe('MonitoringService', () => {
   let backups: { getAllClientStatuses: jest.Mock };
-  let alerts: { getAlerts: jest.Mock; createManualTicket?: jest.Mock };
+  let alerts: { getAlerts: jest.Mock; createTicket?: jest.Mock };
   let sites: { findEnabled: jest.Mock };
   let expirations: { getExpirationsWithTickets: jest.Mock; createTicketForItem?: jest.Mock };
   let integrationConfig: { getOdoo: jest.Mock };
@@ -25,7 +30,7 @@ describe('MonitoringService', () => {
   let clientRepo: { find: jest.Mock };
   let settings: { get: jest.Mock };
   let odoo: { createDeviationTicket: jest.Mock };
-  let unifiAutoConfig: { get: jest.Mock };
+  let signalRules: { getEffective: jest.Mock };
   let service: MonitoringService;
 
   beforeEach(() => {
@@ -41,14 +46,14 @@ describe('MonitoringService', () => {
     };
     settings = { get: jest.fn().mockResolvedValue({ source: 'BACKUP', helpdeskTeamId: null, tagIds: [] }) };
     odoo = { createDeviationTicket: jest.fn().mockResolvedValue(555) };
-    unifiAutoConfig = { get: jest.fn().mockResolvedValue({ helpdeskTeamId: null, tagIds: [] }) };
-    alerts.createManualTicket = jest.fn().mockResolvedValue({ odooTicketId: 777 });
+    signalRules = { getEffective: jest.fn().mockResolvedValue(new EffectiveMonitoringRules([], [])) };
+    alerts.createTicket = jest.fn().mockResolvedValue({ odooTicketId: 777 });
     expirations.createTicketForItem = jest.fn().mockResolvedValue(888);
     clientRepo = { find: jest.fn().mockResolvedValue([{ id: 'c1', infradocId: 7, isActive: true }]) };
     service = new MonitoringService(
       backups as never, alerts as never, sites as never, expirations as never,
       integrationConfig as never, tickets as never, clientRepo as never,
-      settings as never, odoo as never, unifiAutoConfig as never,
+      settings as never, odoo as never, signalRules as never,
     );
     jest.restoreAllMocks();
   });
@@ -211,6 +216,34 @@ describe('MonitoringService', () => {
       await expect(service.getItem('NETWORK:a1')).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
   });
+  describe('readActiveItems', () => {
+    it('devuelve solo ítems de clientes activos y las reglas usadas, leyendo en vivo', async () => {
+      const built = [item('BACKUP:c1:backup.failed', 'BACKUP'), { ...item('BACKUP:c9:backup.failed', 'BACKUP'), clientId: 'c9' }];
+      const spy = jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue(built);
+      const res = await service.readActiveItems('BACKUP');
+      expect(res.items.map((i) => i.id)).toEqual(['BACKUP:c1:backup.failed']);
+      expect(res.rules).toBeInstanceOf(EffectiveMonitoringRules);
+      expect(spy).toHaveBeenCalledWith([], expect.any(Function));
+    });
+
+    it('BACKUP devuelve unreadableClientIds (disconnected/no_data); NETWORK []', async () => {
+      backups.getAllClientStatuses.mockResolvedValue([
+        { clientId: 'c1', status: 'disconnected', monitored: true },
+        { clientId: 'c2', status: 'no_data', monitored: true },
+        { clientId: 'c3', status: 'ok', monitored: true },
+        { clientId: 'c4', status: 'no_data', monitored: false },
+      ]);
+      jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue([]);
+      expect((await service.readActiveItems('BACKUP')).unreadableClientIds).toEqual(['c1', 'c2']);
+      expect((await service.readActiveItems('NETWORK')).unreadableClientIds).toEqual([]);
+    });
+
+    it('rechaza si la lectura falla', async () => {
+      alerts.getAlerts.mockRejectedValue(new Error('boom'));
+      await expect(service.readActiveItems('NETWORK')).rejects.toThrow('boom');
+    });
+  });
+
   describe('createTicket', () => {
     const backupItem = (over: Partial<MonitoringItemDto> = {}): MonitoringItemDto => ({
       ...item('BACKUP:c1:veeam.failed', 'BACKUP'),
@@ -310,27 +343,72 @@ describe('MonitoringService', () => {
       await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toThrow('db down');
     });
 
-    it('NETWORK calls createManualTicket with unprefixed alertId, site, team and tags', async () => {
-      const net = {
-        ...item('NETWORK:a1', 'NETWORK'),
-        detail: { kind: 'NETWORK', siteId: 's1', siteName: 'S', deviceName: '', deviceModel: '', alertType: 'wan_down', message: '' },
-      } as MonitoringItemDto;
-      mockItem(net);
-      unifiAutoConfig.get.mockResolvedValue({ helpdeskTeamId: 8, tagIds: [2] });
+    const netItem = (over: Partial<MonitoringItemDto> = {}): MonitoringItemDto => ({
+      ...item('NETWORK:a1', 'NETWORK'),
+      signalKey: 'network.wan_down',
+      clientName: 'Acme',
+      title: 'WAN caída',
+      detail: { kind: 'NETWORK', siteId: 's1', siteName: 'Sede', deviceName: 'UDM', deviceModel: '', alertType: 'wan_down', message: 'WAN down' },
+      ...over,
+    });
+
+    it('NETWORK uses NETWORK settings team/tags and the rendered default title', async () => {
+      mockItem(netItem());
+      settings.get.mockResolvedValue({ source: 'NETWORK', helpdeskTeamId: 8, tagIds: [2] });
       await expect(service.createTicket('NETWORK:a1')).resolves.toEqual({ odooTicketId: 777 });
-      expect(alerts.createManualTicket).toHaveBeenCalledWith('a1', 's1', 'c1', 8, [2]);
+      expect(settings.get).toHaveBeenCalledWith('NETWORK');
+      expect(alerts.createTicket).toHaveBeenCalledWith(
+        'a1', 's1', 'c1', 8, [2], '[UniFi] Acme: WAN caída', 'Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
+      );
     });
 
     it('400 with label Red when no team resolves (network)', async () => {
-      mockItem({ ...item('NETWORK:a1', 'NETWORK'), detail: { ...item('x', 'NETWORK').detail, siteId: 's1' } as never });
+      mockItem(netItem());
       integrationConfig.getOdoo.mockResolvedValue({ supportHelpdeskTeamId: null });
       await expect(service.createTicket('NETWORK:a1')).rejects.toThrow('No hay equipo de Odoo configurado para Red');
     });
 
     it('NETWORK falls back to Support team', async () => {
-      mockItem({ ...item('NETWORK:a1', 'NETWORK'), detail: { ...item('x', 'NETWORK').detail, siteId: 's1' } as never });
+      mockItem(netItem());
       await service.createTicket('NETWORK:a1');
-      expect(alerts.createManualTicket).toHaveBeenCalledWith('a1', 's1', 'c1', 3, []);
+      expect(alerts.createTicket).toHaveBeenCalledWith('a1', 's1', 'c1', 3, [], expect.any(String), expect.any(String));
+    });
+
+    it('BACKUP renders the default title and the rule texts when set', async () => {
+      mockItem(backupItem({ signalKey: 'backup.failed', title: 'Backup fallido' }));
+      await service.createTicket('BACKUP:c1:backup.failed');
+      expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
+        'c1', 3, [], '[Backup] Acme: Backup fallido', 'Job A — Failed — sin espacio',
+      );
+      signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
+        [textRule('backup.failed', { ticketTitle: '{cliente} - {señal}', ticketDescription: 'Revisar:\n{detalle}' })], [],
+      ));
+      await service.createTicket('BACKUP:c1:backup.failed');
+      expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
+        'c1', 3, [], 'Acme - Backup fallido', 'Revisar:\nJob A — Failed — sin espacio',
+      );
+    });
+
+    it('descripción personalizada sin {detalle} igual incluye el detalle al final', async () => {
+      mockItem(backupItem({ signalKey: 'backup.failed', title: 'Backup fallido' }));
+      signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
+        [textRule('backup.failed', { ticketDescription: 'Revisar con urgencia' })], [],
+      ));
+      await service.createTicket('BACKUP:c1:backup.failed');
+      expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
+        'c1', 3, [], expect.any(String), 'Revisar con urgencia\n\nJob A — Failed — sin espacio',
+      );
+    });
+
+    it('NETWORK renders rule texts', async () => {
+      mockItem(netItem());
+      signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
+        [textRule('network.wan_down', { ticketTitle: 'Caída {cliente}', ticketDescription: '{señal}: {detalle}' })], [],
+      ));
+      await service.createTicket('NETWORK:a1');
+      expect(alerts.createTicket).toHaveBeenCalledWith(
+        'a1', 's1', 'c1', 3, [], 'Caída Acme', 'WAN caída: Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
+      );
     });
 
     it('EXPIRATION re-reads the InfraDoc item and calls createTicketForItem', async () => {

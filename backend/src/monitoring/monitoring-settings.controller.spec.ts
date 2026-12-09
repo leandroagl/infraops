@@ -18,9 +18,16 @@ describe('MonitoringSettingsController', () => {
     expect(svc.patch).toHaveBeenCalledWith('BACKUP', { tagIds: [1] });
   });
 
-  it('NETWORK and EXPIRATION -> 400 until Phase 2', () => {
-    expect(() => controller.get('network')).toThrow(BadRequestException);
-    expect(() => controller.patch('expiration', {})).toThrow('Se configura en Admin hasta la Fase 2');
+  it('accepts network', async () => {
+    await controller.get('network');
+    await controller.patch('NETWORK', { tagIds: [2] });
+    expect(svc.get).toHaveBeenCalledWith('NETWORK');
+    expect(svc.patch).toHaveBeenCalledWith('NETWORK', { tagIds: [2] });
+  });
+
+  it('EXPIRATION -> 400', () => {
+    expect(() => controller.get('expiration')).toThrow(BadRequestException);
+    expect(() => controller.patch('expiration', {})).toThrow(BadRequestException);
     expect(svc.get).not.toHaveBeenCalled();
     expect(svc.patch).not.toHaveBeenCalled();
   });
@@ -28,6 +35,10 @@ describe('MonitoringSettingsController', () => {
   it('invalid source -> 400', () => {
     expect(() => controller.get('foo')).toThrow(BadRequestException);
     expect(() => controller.patch('foo', {})).toThrow(BadRequestException);
+  });
+
+  it('invalid source message lists only backup and network', () => {
+    expect(() => controller.get('foo')).toThrow('Fuente inválida: foo. Use backup o network');
   });
 
   it('is ADMIN only', () => {

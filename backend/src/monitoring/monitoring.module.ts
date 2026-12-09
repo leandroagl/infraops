@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MonitoringTicket } from './entities/monitoring-ticket.entity';
 import { MonitoringSourceSettings } from './entities/monitoring-source-settings.entity';
+import { MonitoringSignalRule } from './entities/monitoring-signal-rule.entity';
+import { MonitoringSignalClientOverride } from './entities/monitoring-signal-client-override.entity';
+import { MonitoringItemFirstSeen } from './entities/monitoring-item-first-seen.entity';
+import { MonitoringSignalRulesService } from './monitoring-signal-rules.service';
 import { Client } from '../clients/client.entity';
 import { BackupsModule } from '../backups/backups.module';
 import { UnifiModule } from '../unifi/unifi.module';
@@ -13,18 +17,23 @@ import { MonitoringService } from './monitoring.service';
 import { MonitoringController } from './monitoring.controller';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringSettingsController } from './monitoring-settings.controller';
+import { MonitoringSignalRulesController } from './monitoring-signal-rules.controller';
+import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
+import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MonitoringTicket, MonitoringSourceSettings, Client]),
+    TypeOrmModule.forFeature([MonitoringTicket, MonitoringSourceSettings,
+      MonitoringSignalRule, MonitoringSignalClientOverride, MonitoringItemFirstSeen, Client]),
     BackupsModule,
     UnifiModule,
     NotificationsModule,
     IntegrationConfigModule,
     OdooIntegrationModule,
   ],
-  controllers: [MonitoringController, MonitoringSettingsController],
-  providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService],
-  exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService],
+  controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
+  providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,
+    MonitoringFirstSeenService, MonitoringAutoTicketsCron],
+  exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService, MonitoringSignalRulesService],
 })
 export class MonitoringModule {}

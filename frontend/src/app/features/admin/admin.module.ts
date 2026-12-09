@@ -34,15 +34,15 @@ import { NotificationsConfigComponent } from './notifications-config/notificatio
 import { NotificationsTypeEditDialogComponent } from './notifications-config/type-edit-dialog/notifications-type-edit-dialog.component';
 import { UrgentTicketsDialogComponent } from './notifications-config/urgent-tickets-dialog/urgent-tickets-dialog.component';
 import { DeviationRulesComponent } from './deviation-rules/deviation-rules.component';
-import { DeviationOverridesPanelComponent } from './deviation-rules/deviation-overrides-panel/deviation-overrides-panel.component';
-import { DeviationTextsDialogComponent } from './deviation-rules/deviation-texts-dialog/deviation-texts-dialog.component';
+import { SignalOverridesPanelComponent } from './signal-rules/signal-overrides-panel/signal-overrides-panel.component';
+import { SignalTextsDialogComponent } from './signal-rules/signal-texts-dialog/signal-texts-dialog.component';
+import { SignalRuleRowComponent } from './signal-rules/signal-rule-row/signal-rule-row.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
 import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
-import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
 import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
-import { BackupTicketRouteComponent } from './monitoring-config/backup-ticket-route/backup-ticket-route.component';
+import { SourceRulesComponent } from './monitoring-config/source-rules/source-rules.component';
 import { MatTabsModule } from '@angular/material/tabs';
 
 @NgModule({
@@ -59,15 +59,15 @@ import { MatTabsModule } from '@angular/material/tabs';
     NotificationsTypeEditDialogComponent,
     UrgentTicketsDialogComponent,
     DeviationRulesComponent,
-    DeviationOverridesPanelComponent,
-    DeviationTextsDialogComponent,
+    SignalOverridesPanelComponent,
+    SignalTextsDialogComponent,
+    SignalRuleRowComponent,
     BackupsConfigComponent,
     BackupsConfigDialogComponent,
     UnifiSitesComponent,
     UnifiSiteDialogComponent,
-    AlertsConfigComponent,
     MonitoringConfigComponent,
-    BackupTicketRouteComponent,
+    SourceRulesComponent,
   ],
   imports: [
     CommonModule,

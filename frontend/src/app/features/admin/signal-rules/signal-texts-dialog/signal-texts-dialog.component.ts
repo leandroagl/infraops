@@ -2,23 +2,23 @@ import { Component, Inject } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DeviationRulesService } from '../../../../core/services/deviation-rules.service';
-import { DeviationCatalogSignal } from '../../../../core/models/deviation-rule.models';
-import { TaskType } from '../../../../core/models/task.models';
+import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
 
-export interface DeviationTextsDialogData {
-  taskType: TaskType;
-  signal: DeviationCatalogSignal;
+export interface SignalTextsDialogData {
+  signal: SignalRuleView;
   groupLabel: string;
+  api: SignalRulesApi;
+  /** Variables que acepta el texto del ticket de esta fuente (se muestran en el hint). */
+  variables: string[];
 }
 
 /** Título y descripción del ticket de una señal; vacío = texto predeterminado. */
 @Component({
-  selector: 'app-deviation-texts-dialog',
-  templateUrl: './deviation-texts-dialog.component.html',
-  styleUrl: './deviation-texts-dialog.component.scss',
+  selector: 'app-signal-texts-dialog',
+  templateUrl: './signal-texts-dialog.component.html',
+  styleUrl: './signal-texts-dialog.component.scss',
 })
-export class DeviationTextsDialogComponent {
+export class SignalTextsDialogComponent {
   saving = false;
 
   form = new FormGroup({
@@ -27,9 +27,8 @@ export class DeviationTextsDialogComponent {
   });
 
   constructor(
-    private dialogRef: MatDialogRef<DeviationTextsDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: DeviationTextsDialogData,
-    private rulesSvc: DeviationRulesService,
+    private dialogRef: MatDialogRef<SignalTextsDialogComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: SignalTextsDialogData,
     private snackBar: MatSnackBar,
   ) {
     this.form.setValue({
@@ -58,8 +57,8 @@ export class DeviationTextsDialogComponent {
 
   private persist(ticketTitle: string | null, ticketDescription: string | null): void {
     this.saving = true;
-    this.rulesSvc
-      .upsertRule(this.data.taskType, this.data.signal.key, { ticketTitle, ticketDescription })
+    this.data.api
+      .upsertRule(this.data.signal.key, { ticketTitle, ticketDescription })
       .subscribe({
         next: updated => this.dialogRef.close(updated),
         error: err => {

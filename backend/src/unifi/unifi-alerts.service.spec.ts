@@ -191,9 +191,16 @@ describe('UnifiAlertsService', () => {
     });
   });
 
-  it('createManualTicket throws ConflictException when ticket already exists', async () => {
+  it('createTicket throws ConflictException when ticket already exists', async () => {
     ticketRepo.findOne.mockResolvedValue({ alertId: 'a1', odooTicketId: 99 });
-    await expect(service.createManualTicket('a1', 'site-1', 'c1', 1, [])).rejects.toThrow(ConflictException);
+    await expect(service.createTicket('a1', 'site-1', 'c1', 1, [], 'T', 'D')).rejects.toThrow(ConflictException);
+  });
+
+  it('createTicket opens the Odoo ticket with the given texts and stores it', async () => {
+    ticketRepo.findOne.mockResolvedValue(null);
+    odooSvc.createDeviationTicket.mockResolvedValue(42);
+    await expect(service.createTicket('a1', 'site-1', 'c1', 7, [2], 'Título', 'Detalle')).resolves.toEqual({ odooTicketId: 42 });
+    expect(odooSvc.createDeviationTicket).toHaveBeenCalledWith('c1', 7, [2], 'Título', 'Detalle');
   });
 
   it('getAlerts uses local API for shared-host site when local config is set', async () => {

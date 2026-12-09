@@ -380,21 +380,43 @@ Las señales en sí (qué se controla y cómo se calcula) se definen en el códi
 
 ### Monitoreo (Admin → Automatización → **Monitoreo**, solo ADMIN)
 
-Junta la configuración de tickets de las tres fuentes de `/monitoreo` en tabs. Las rutas viejas (`/admin/alertas`, `/admin/vencimientos`) redirigen al tab correspondiente.
+Junta la configuración de las tres fuentes de `/monitoreo` en tabs. Las rutas viejas (`/admin/alertas`, `/admin/red`, `/admin/vencimientos`) redirigen al tab correspondiente.
 
-- **Backups:** equipo y tags de Odoo con que se abren los tickets de backups (sin equipo se usa Soporte).
-- **Red:** tickets automáticos de alertas UniFi (ver abajo).
+- **Backups** y **Red:** catálogo de señales (ver abajo).
 - **Vencimientos:** creación automática de tickets por tipo (ver "Configuración de Vencimientos").
 
 Qué clientes entran en cada fuente se sigue definiendo en "Por cliente": Backups (servidores/jobs por cliente) y Sites UniFi.
 
-### Tickets automáticos de alertas (Admin → Monitoreo → **Red**, solo ADMIN)
+### Señales y tickets automáticos de Backups y Red (Admin → Monitoreo → **Backups** / **Red**, solo ADMIN)
 
-Crea tickets en Odoo automáticamente a partir de las alertas de red de UniFi (vista `/alertas`). Se configura:
+Ambos tabs funcionan igual que Reglas de desvío. Arriba hay un banner con el **equipo de Odoo** donde se abren los tickets ("Soporte (por defecto)"). Debajo, una tarjeta por fuente, con sus tags y un contador "N de M activas". Cada señal es una fila:
 
-- **Habilitar** la creación automática
-- **Severidades** que generan ticket
-- **Equipo Odoo** donde se abre el ticket
+- **Interruptor:** activa o apaga la señal. Si está apagada, no aparece en `/monitoreo`.
+- **Umbral:** va dentro de la frase. Hoy solo `backup.stale` lo tiene: "Un job no corre hace más de N h" (48 por defecto).
+- **Excepciones:** para un cliente puntual, otro umbral o "no aplicar".
+- **Textos del ticket (lápiz):** título y descripción; vacío = texto predeterminado. Variables: `{cliente}`, `{señal}` y `{detalle}`. Predeterminados: `[Backup] {cliente}: {señal}` / `[UniFi] {cliente}: {señal}`, con descripción `{detalle}`.
+- **Ticket automático:** abre el ticket solo, sin técnico asignado. Viene apagado.
+
+**Señales de Backups:** job fallido, job con advertencia, job que no corre hace más de N h, y sin datos de backup.
+**Señales de Red:** WAN caída, consola UniFi offline, WAN en failover y dispositivo de red offline.
+
+Una señal sin configuración está activa y sin ticket automático.
+
+**Cómo corren los tickets automáticos:**
+
+- Cron diario: **7:30 para Backups** (lectura en vivo) y **8:00 para Red**. El de Red reemplaza al formulario anterior (habilitar / severidades / equipo), que se eliminó; la configuración previa se migró por señal.
+- Sin alud: al activar "Ticket automático" solo se abren tickets para problemas que aparezcan después, nunca para lo que ya estaba activo.
+- Un ticket por incidente: si alguien cierra el ticket y el problema sigue, no se abre otro. Si el problema se resuelve y vuelve, sí se puede abrir uno nuevo.
+- Si Odoo falla, se reintenta en la próxima corrida.
+
+**Qué no genera ticket automático (importante):**
+
+- Los problemas que aparecen **entre que se activa "Ticket automático" y la próxima corrida del cron** no se ticketean; solo cuentan los que aparezcan a partir de esa corrida.
+- En **Red**, si una alerta de un dispositivo o consola se resuelve y vuelve con la misma alerta, conserva su ticket anterior (no se abre otro).
+- **Bajar un umbral** hace que los ítems que ahora coinciden cuenten como nuevos, y por lo tanto pueden generar ticket.
+- **Volver a activar una señal o una excepción** no ticketea lo que ya estaba activo en ese momento; solo lo que aparezca después.
+- Una caída transitoria de la lectura (cliente sin conexión con su servidor de backup) no reinicia la protección: al volver, los problemas viejos siguen sin ticket.
+- Si la descripción personalizada no incluye `{detalle}`, el detalle del problema se agrega igual al final del ticket.
 
 ### Sites UniFi (Admin → Por cliente → **Sites UniFi**, solo ADMIN)
 

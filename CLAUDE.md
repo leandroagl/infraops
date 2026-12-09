@@ -387,8 +387,12 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
   Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista/tarjetas, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
   **Reemplazará a `/backups`, `/alertas` y `/notifications`** (Fase 1: conviven; retiro en Fase 3).
-  Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups) y
-  `monitoring_source_settings` (equipo/tags por fuente): `monitoring_tickets` es otra **excepción acotada** a la regla 3.
+  Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups),
+  `monitoring_source_settings` (equipo/tags por fuente, incl. NETWORK, + `last_synced_at`), `monitoring_signal_rules` y
+  `monitoring_signal_client_overrides` (catálogo de señales Backups/Red) y `monitoring_item_first_seen` (solo ids de ítems InfraOps + fechas,
+  para no ticketear backlog): `monitoring_tickets` y `monitoring_item_first_seen` son otras **excepciones acotadas** a la regla 3.
+  Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red.
+  `unifi_auto_config` quedó sin uso.
 - `/backups` — Monitoreo de backups (Veeam y JetBackup) por cliente: grid de cards con semáforo +
   drawer de detalle por cliente con tabla de jobs (un cliente puede tener ambos tipos; el peor
   estado manda). Ver mockup `docs/mockups/backups-v1.html`.
@@ -400,7 +404,7 @@ Cuando un componente nuevo duplique lógica existente, **refactorizar primero** 
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
   - **Automatización:** Mantenimientos (config. por tipo de tarea), Reglas de desvío (`/admin/reglas-desvio`, catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
-    Monitoreo (`/admin/monitoreo`, tabs Backups = ruta del ticket, Red = tickets automáticos UniFi, Vencimientos = creación
+    Monitoreo (`/admin/monitoreo`, tabs Backups y Red = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
     automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`)
   - **Por cliente:** Backups (columna Tipo: Veeam = host + puerto + habilitado; JetBackup = uno o más jobs
     elegidos del WHM, los ya asignados se muestran como "ya configurado"), Sites UniFi (`/admin/sites-unifi`)

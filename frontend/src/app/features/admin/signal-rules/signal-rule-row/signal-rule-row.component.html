@@ -1,0 +1,58 @@
+<div class="dr-row" [class.dr-row--off]="!signal.enabled" [class.dr-row--auto]="showAutoTicket">
+  <mat-slide-toggle
+    [checked]="signal.enabled"
+    (change)="toggleEnabled($event.checked)"
+    [attr.aria-label]="signal.label"
+  ></mat-slide-toggle>
+
+  <div class="dr-phrase">
+    <ng-container *ngIf="signal.valueType === 'number' && signal.phrase; else boolLabel">
+      <span>{{ signal.phrase.before }}</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-threshold-field">
+        <input
+          matInput
+          type="number"
+          #thr
+          [value]="signal.thresholdNumber"
+          (change)="onThresholdChange(thr)"
+          (keydown.enter)="thr.blur()"
+          [attr.aria-label]="'Umbral ' + signal.label"
+        />
+      </mat-form-field>
+      <span class="dr-unit">{{ signal.phrase.after }}</span>
+    </ng-container>
+    <ng-template #boolLabel><span>{{ signal.label }}</span></ng-template>
+  </div>
+
+  <mat-slide-toggle
+    *ngIf="showAutoTicket"
+    class="dr-auto"
+    [checked]="!!signal.autoTicket"
+    (change)="toggleAutoTicket($event.checked)"
+  >Ticket automático</mat-slide-toggle>
+
+  <div class="dr-meta">
+    <span *ngIf="hasCustomText" class="dr-badge dr-badge--custom">texto propio</span>
+    <button
+      mat-button
+      class="dr-exc-btn"
+      [class.dr-exc-btn--has]="signal.overrides.length > 0"
+      (click)="toggleOverrides()"
+    >
+      {{ signal.overrides.length === 0 ? 'Excepciones' : signal.overrides.length === 1 ? '1 excepción' : signal.overrides.length + ' excepciones' }}
+    </button>
+  </div>
+
+  <button mat-icon-button (click)="openTexts()" [attr.aria-label]="'Textos del ticket de ' + signal.label">
+    <mat-icon>edit</mat-icon>
+  </button>
+
+  <app-signal-overrides-panel
+    *ngIf="overridesExpanded"
+    class="dr-overrides"
+    [signal]="signal"
+    [api]="api"
+    [clients]="clients"
+    (overridesChange)="onOverridesChange($event)"
+  ></app-signal-overrides-panel>
+</div>

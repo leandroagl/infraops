@@ -7,10 +7,10 @@
   <mat-tab-group animationDuration="0" mat-stretch-tabs="false"
                  [selectedIndex]="selectedIndex" (selectedIndexChange)="onTabChange($event)">
     <mat-tab label="Backups">
-      <app-backup-ticket-route></app-backup-ticket-route>
+      <ng-template matTabContent><app-source-rules source="backup"></app-source-rules></ng-template>
     </mat-tab>
     <mat-tab label="Red">
-      <ng-template matTabContent><app-alerts-config></app-alerts-config></ng-template>
+      <ng-template matTabContent><app-source-rules source="network"></app-source-rules></ng-template>
     </mat-tab>
     <mat-tab label="Vencimientos">
       <ng-template matTabContent><app-notifications-config></app-notifications-config></ng-template>

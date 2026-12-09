@@ -11,7 +11,9 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { of, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
 import { DeviationRulesComponent } from './deviation-rules.component';
+import { SignalRuleRowComponent } from '../signal-rules/signal-rule-row/signal-rule-row.component';
 import { DeviationRulesService } from '../../../core/services/deviation-rules.service';
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
 import { ClientsService } from '../../../core/services/clients.service';
@@ -73,7 +75,7 @@ describe('DeviationRulesComponent', () => {
     clients.getAll.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
-      declarations: [DeviationRulesComponent],
+      declarations: [DeviationRulesComponent, SignalRuleRowComponent],
       imports: [
         NoopAnimationsModule, RouterTestingModule, MatDialogModule, MatSnackBarModule, MatSlideToggleModule,
         MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatButtonModule,
@@ -104,6 +106,12 @@ describe('DeviationRulesComponent', () => {
     expect(el().textContent).toContain('Espacio usado llega a');
   });
 
+  it('pasa las variables de Desvíos a las filas', async () => {
+    await setup();
+    expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.textVariables)
+      .toEqual(['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}']);
+  });
+
   it('muestra el nombre del equipo de Soporte', async () => {
     await setup(2);
     expect(el().querySelector('.dr-route')?.textContent).toContain('Soporte');
@@ -121,59 +129,23 @@ describe('DeviationRulesComponent', () => {
     expect(el().querySelectorAll('.dr-group-count')[1].textContent).toContain('0 de 1 activas');
   });
 
-  it('toggle llama upsertRule({enabled}) y reemplaza la señal con la respuesta, sin volver a pedir el catálogo', async () => {
+  it('una fila guarda vía upsertRule del tipo correcto y el padre reemplaza la señal sin recargar', async () => {
     await setup();
-    const g = component.groups[1];
-    svc.upsertRule.and.returnValue(of(signal({ ...g.signals[0], enabled: true })));
-    component.toggleSignal(g, g.signals[0], true);
+    svc.upsertRule.and.returnValue(of(signal({ key: 'anyAlarmPresent', label: 'Alguna UPS con alarma activa', valueType: 'boolean', phrase: null, thresholdNumber: null, enabled: true })));
+    const rows = fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent));
+    rows[2].componentInstance.toggleEnabled(true);
     expect(svc.upsertRule).toHaveBeenCalledWith('UPS_CONTROL', 'anyAlarmPresent', { enabled: true });
     expect(component.groups[1].signals[0].enabled).toBe(true);
     expect(svc.getCatalog).toHaveBeenCalledTimes(1);
     expect(component.saved).toBe(true);
   });
 
-  it('error en upsertRule revierte enabled y abre snackbar', async () => {
+  it('error al guardar desde la fila no marca guardado y abre snackbar', async () => {
     await setup();
-    const g = component.groups[1];
     svc.upsertRule.and.returnValue(throwError(() => ({ error: { message: 'boom' } })));
-    component.toggleSignal(g, g.signals[0], true);
+    fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent))[2].componentInstance.toggleEnabled(true);
     expect(component.groups[1].signals[0].enabled).toBe(false);
-    expect(snackBar.open).toHaveBeenCalled();
-  });
-
-  it('onThresholdChange con número llama upsertRule({thresholdNumber})', async () => {
-    await setup();
-    const g = component.groups[0];
-    svc.upsertRule.and.returnValue(of(signal({ thresholdNumber: 85 })));
-    component.onThresholdChange(g, g.signals[1], { value: '85' });
-    expect(svc.upsertRule).toHaveBeenCalledWith('QNAP_MAINTENANCE', 'maxUsedSpacePct', { thresholdNumber: 85 });
-    expect(component.groups[0].signals[1].thresholdNumber).toBe(85);
-  });
-
-  it('onThresholdChange vacío no llama y restaura el valor del input', async () => {
-    await setup();
-    const g = component.groups[0];
-    const input = { value: '' };
-    component.onThresholdChange(g, g.signals[1], input);
-    expect(svc.upsertRule).not.toHaveBeenCalled();
-    expect(input.value).toBe('90');
-  });
-
-  it('onThresholdChange igual al actual no llama', async () => {
-    await setup();
-    const g = component.groups[0];
-    component.onThresholdChange(g, g.signals[1], { value: '90' });
-    expect(svc.upsertRule).not.toHaveBeenCalled();
-  });
-
-  it('error al guardar umbral restaura el input y abre snackbar', async () => {
-    await setup();
-    const g = component.groups[0];
-    const input = { value: '70' };
-    svc.upsertRule.and.returnValue(throwError(() => ({})));
-    component.onThresholdChange(g, g.signals[1], input);
-    expect(input.value).toBe('90');
-    expect(component.groups[0].signals[1].thresholdNumber).toBe(90);
+    expect(component.saved).toBe(false);
     expect(snackBar.open).toHaveBeenCalled();
   });
 
@@ -191,41 +163,5 @@ describe('DeviationRulesComponent', () => {
     component.saveTags(component.groups[0], [99]);
     expect(component.groups[0].tagIds).toEqual([16]);
     expect(snackBar.open).toHaveBeenCalled();
-  });
-
-  it('openTexts abre el dialog y reemplaza la señal al cerrar con cambios', async () => {
-    await setup();
-    const g = component.groups[0];
-    const updated = signal({ ticketTitle: 'Nuevo' });
-    dialog.open.and.returnValue({ afterClosed: () => of(updated) } as any);
-    component.openTexts(g, g.signals[1]);
-    expect(dialog.open).toHaveBeenCalled();
-    expect(component.groups[0].signals[1].ticketTitle).toBe('Nuevo');
-  });
-
-  it('openTexts cancelado no cambia nada', async () => {
-    await setup();
-    const g = component.groups[0];
-    const before = component.groups;
-    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as any);
-    component.openTexts(g, g.signals[1]);
-    expect(component.groups).toBe(before);
-  });
-
-  it('onOverridesChange reemplaza las excepciones de la señal', async () => {
-    await setup();
-    const g = component.groups[0];
-    const list = [{ id: 'ov-1', clientId: 'c1', clientName: 'ACME', enabled: false, thresholdNumber: null }];
-    component.onOverridesChange(g, g.signals[1], list);
-    expect(component.groups[0].signals[1].overrides).toEqual(list);
-  });
-
-  it('toggleOverrides expande y colapsa el panel de una señal', async () => {
-    await setup();
-    const g = component.groups[0];
-    component.toggleOverrides(g, g.signals[1]);
-    expect(component.isExpanded(g, g.signals[1])).toBe(true);
-    component.toggleOverrides(g, g.signals[1]);
-    expect(component.isExpanded(g, g.signals[1])).toBe(false);
   });
 });

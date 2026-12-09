@@ -1,23 +1,21 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DeviationRulesService } from '../../../../core/services/deviation-rules.service';
 import {
   CreateDeviationOverridePayload,
-  DeviationCatalogSignal,
   DeviationOverrideView,
 } from '../../../../core/models/deviation-rule.models';
 import { Client } from '../../../../core/models/client.models';
-import { TaskType } from '../../../../core/models/task.models';
+import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
 
 /** Excepciones por cliente de una señal: otro umbral o "no aplicar". */
 @Component({
-  selector: 'app-deviation-overrides-panel',
-  templateUrl: './deviation-overrides-panel.component.html',
-  styleUrl: './deviation-overrides-panel.component.scss',
+  selector: 'app-signal-overrides-panel',
+  templateUrl: './signal-overrides-panel.component.html',
+  styleUrl: './signal-overrides-panel.component.scss',
 })
-export class DeviationOverridesPanelComponent {
-  @Input() taskType!: TaskType;
-  @Input() signal!: DeviationCatalogSignal;
+export class SignalOverridesPanelComponent {
+  @Input() signal!: SignalRuleView;
+  @Input() api!: SignalRulesApi;
   @Input() clients: Client[] = [];
   @Output() overridesChange = new EventEmitter<DeviationOverrideView[]>();
 
@@ -26,7 +24,7 @@ export class DeviationOverridesPanelComponent {
   newSkip = false;
   adding = false;
 
-  constructor(private rulesSvc: DeviationRulesService, private snackBar: MatSnackBar) {}
+  constructor(private snackBar: MatSnackBar) {}
 
   get isNumber(): boolean {
     return this.signal.valueType === 'number';
@@ -50,7 +48,7 @@ export class DeviationOverridesPanelComponent {
     if (!skip && this.newThreshold !== null) payload.thresholdNumber = this.newThreshold;
 
     this.adding = true;
-    this.rulesSvc.createOverride(this.taskType, this.signal.key, payload).subscribe({
+    this.api.createOverride(this.signal.key, payload).subscribe({
       next: created => {
         this.adding = false;
         this.overridesChange.emit([...this.signal.overrides, created]);
@@ -81,7 +79,7 @@ export class DeviationOverridesPanelComponent {
   }
 
   remove(ov: DeviationOverrideView): void {
-    this.rulesSvc.removeOverride(ov.id).subscribe({
+    this.api.removeOverride(ov.id).subscribe({
       next: () => this.overridesChange.emit(this.signal.overrides.filter(o => o.id !== ov.id)),
       error: err => this.showError(err?.error?.message ?? 'No se pudo quitar la excepción.'),
     });
@@ -92,7 +90,7 @@ export class DeviationOverridesPanelComponent {
     payload: { enabled?: boolean; thresholdNumber?: number | null },
     onError?: () => void,
   ): void {
-    this.rulesSvc.updateOverride(ov.id, payload).subscribe({
+    this.api.updateOverride(ov.id, payload).subscribe({
       next: updated => this.overridesChange.emit(this.signal.overrides.map(o => (o.id === ov.id ? updated : o))),
       error: err => {
         onError?.();

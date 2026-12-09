@@ -234,12 +234,14 @@ export class UnifiAlertsService {
     return this.unifiLocalSvc.getRawPath(url, apiKey, path);
   }
 
-  async createManualTicket(
+  async createTicket(
     alertId: string,
     siteId: string,
     clientId: string,
     helpdeskTeamId: number,
     tagIds: number[],
+    title: string,
+    description: string,
   ): Promise<{ odooTicketId: number }> {
     const existing = await this.ticketRepo.findOne({ where: { alertId } });
     if (existing) throw new ConflictException('Esta alerta ya tiene un ticket de Odoo asociado');
@@ -248,8 +250,8 @@ export class UnifiAlertsService {
       clientId,
       helpdeskTeamId,
       tagIds,
-      `[UniFi] Dispositivo offline — ${alertId}`,
-      `Alerta UniFi ID: ${alertId}\nSite: ${siteId}`,
+      title,
+      description,
     );
 
     await this.ticketRepo.save({ alertId, siteId, clientId, odooTicketId, createdAt: new Date() });

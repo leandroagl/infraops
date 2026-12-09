@@ -36,10 +36,11 @@ describe('Admin MonitoringConfigComponent', () => {
     expect(fixture.componentInstance.selectedIndex).toBe(0);
   });
 
-  it('?tab=red abre Red con la config de Alertas', async () => {
+  it('?tab=red abre Red con las reglas de la fuente', async () => {
     await setup('red');
     expect(fixture.componentInstance.selectedIndex).toBe(1);
-    expect(el().querySelector('app-alerts-config')).not.toBeNull();
+    expect(el().querySelector('app-source-rules[source="network"]')).not.toBeNull();
+    expect(el().querySelector('app-alerts-config')).toBeNull();
   });
 
   it('?tab=vencimientos abre Vencimientos', async () => {
@@ -48,9 +49,10 @@ describe('Admin MonitoringConfigComponent', () => {
     expect(el().querySelector('app-notifications-config')).not.toBeNull();
   });
 
-  it('Backups muestra la ruta del ticket', async () => {
+  it('Backups muestra las reglas de la fuente', async () => {
     await setup('backups');
-    expect(el().querySelector('app-backup-ticket-route')).not.toBeNull();
+    expect(el().querySelector('app-source-rules[source="backup"]')).not.toBeNull();
+    expect(el().querySelector('app-backup-ticket-route')).toBeNull();
   });
 
   it('cambiar de tab actualiza el query param', async () => {

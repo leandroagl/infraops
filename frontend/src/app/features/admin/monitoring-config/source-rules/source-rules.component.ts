@@ -1,26 +1,43 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription, catchError, forkJoin, of } from 'rxjs';
+import { Client } from '../../../../core/models/client.models';
 import { MonitoringSettings, MonitoringSettingsPatch } from '../../../../core/models/monitoring.models';
+import { MonitoringCatalogSignal, MonitoringCatalogSource } from '../../../../core/models/monitoring-signal-rules.models';
+import { ClientsService } from '../../../../core/services/clients.service';
 import {
   HelpdeskTagDto, HelpdeskTeamDto, IntegrationConfigService,
 } from '../../../../core/services/integration-config.service';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
+import { MonitoringSignalRulesService } from '../../../../core/services/monitoring-signal-rules.service';
+import { SignalRuleView, SignalRulesApi } from '../../signal-rules/signal-rules.models';
 
+const SOURCE_UI: Record<MonitoringCatalogSource, { label: string; cardTitle: string; ticketsOf: string; color: string }> = {
+  backup: { label: 'Backups', cardTitle: 'Veeam · JetBackup · Acronis', ticketsOf: 'backups', color: 'var(--bkp)' },
+  network: { label: 'Red', cardTitle: 'UniFi', ticketsOf: 'red', color: 'var(--accent)' },
+};
+
+/** Reglas de señales de una fuente de Monitoreo (Backups o Red): ruta del ticket + filas del catálogo. */
 @Component({
-  selector: 'app-backup-ticket-route',
-  templateUrl: './backup-ticket-route.component.html',
-  styleUrl: './backup-ticket-route.component.scss',
+  selector: 'app-source-rules',
+  templateUrl: './source-rules.component.html',
+  styleUrl: './source-rules.component.scss',
 })
-export class BackupTicketRouteComponent implements OnInit, OnDestroy {
+export class SourceRulesComponent implements OnInit, OnDestroy {
+  @Input() source: MonitoringCatalogSource = 'backup';
+
+  readonly textVariables = ['{cliente}', '{señal}', '{detalle}'];
+
+  signals: MonitoringCatalogSignal[] = [];
   teams: HelpdeskTeamDto[] = [];
   tags: HelpdeskTagDto[] = [];
+  clients: Client[] = [];
   settings: MonitoringSettings | null = null;
+  api!: SignalRulesApi;
   loading = false;
   loadError = false;
   saving = false;
-  /** Indicador "Cambios guardados" (mismo patrón que Reglas de desvío). */
   saved = false;
 
   readonly teamCtrl = new FormControl<number | null>(null);
@@ -31,22 +48,35 @@ export class BackupTicketRouteComponent implements OnInit, OnDestroy {
 
   constructor(
     private readonly monitoring: MonitoringService,
+    private readonly rules: MonitoringSignalRulesService,
     private readonly integration: IntegrationConfigService,
+    private readonly clientsSvc: ClientsService,
     private readonly snack: MatSnackBar,
   ) {}
+
+  get ui() { return SOURCE_UI[this.source]; }
+
+  get activeCount(): number {
+    return this.signals.filter(s => s.enabled).length;
+  }
 
   ngOnInit(): void {
     this.loading = true;
     this.loadError = false;
+    this.api = this.rules.asApi();
     this.loadSub?.unsubscribe();
     this.loadSub = forkJoin({
       teams: this.integration.getHelpdeskTeams().pipe(catchError(() => of([] as HelpdeskTeamDto[]))),
       tags: this.integration.getHelpdeskTags().pipe(catchError(() => of([] as HelpdeskTagDto[]))),
-      settings: this.monitoring.getSettings('backup'),
+      clients: this.clientsSvc.getAll().pipe(catchError(() => of([] as Client[]))),
+      settings: this.monitoring.getSettings(this.source),
+      signals: this.rules.getCatalog(this.source),
     }).subscribe({
-      next: ({ teams, tags, settings }) => {
+      next: ({ teams, tags, clients, settings, signals }) => {
         this.teams = teams;
         this.tags = tags;
+        this.clients = [...clients].sort((a, b) => a.name.localeCompare(b.name));
+        this.signals = signals;
         this.loading = false;
         this.applySettings(settings);
       },
@@ -62,6 +92,8 @@ export class BackupTicketRouteComponent implements OnInit, OnDestroy {
     this.saveSub?.unsubscribe();
   }
 
+  trackSignal = (_: number, s: MonitoringCatalogSignal): string => s.key;
+
   onTeamChange(helpdeskTeamId: number | null): void {
     this.save({ helpdeskTeamId });
   }
@@ -70,12 +102,18 @@ export class BackupTicketRouteComponent implements OnInit, OnDestroy {
     this.save({ tagIds });
   }
 
+  /** Reemplazo inmutable de la señal editada, sin recargar. */
+  onSignalChange(updated: SignalRuleView): void {
+    this.signals = this.signals.map(s => (s.key === updated.key ? ({ ...s, ...updated } as MonitoringCatalogSignal) : s));
+    this.saved = true;
+  }
+
   private save(dto: MonitoringSettingsPatch): void {
     this.saving = true;
     this.teamCtrl.disable({ emitEvent: false });
     this.tagsCtrl.disable({ emitEvent: false });
     this.saveSub?.unsubscribe();
-    this.saveSub = this.monitoring.patchSettings('backup', dto).subscribe({
+    this.saveSub = this.monitoring.patchSettings(this.source, dto).subscribe({
       next: settings => {
         this.endSaving();
         this.applySettings(settings);
@@ -83,7 +121,6 @@ export class BackupTicketRouteComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.endSaving();
-        // Revertir los controles al último valor confirmado.
         if (this.settings) this.applySettings(this.settings);
         this.snack.open('No se pudo guardar la ruta del ticket', 'Cerrar', { duration: 4000 });
       },

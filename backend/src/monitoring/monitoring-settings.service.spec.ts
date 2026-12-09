@@ -4,6 +4,7 @@ import { MonitoringSourceSettings } from './entities/monitoring-source-settings.
 describe('MonitoringSettingsService', () => {
   let rows: Map<string, MonitoringSourceSettings>;
   let service: MonitoringSettingsService;
+  let repoMock: { save: jest.Mock; upsert: jest.Mock };
 
   beforeEach(() => {
     rows = new Map();
@@ -13,7 +14,11 @@ describe('MonitoringSettingsService', () => {
         rows.set(row.source, { ...row });
         return row;
       }),
+      upsert: jest.fn(async (row: Partial<MonitoringSourceSettings>, _keys: string[]) => {
+        rows.set(row.source!, { ...(rows.get(row.source!) ?? {}), ...row } as MonitoringSourceSettings);
+      }),
     };
+    repoMock = repo;
     service = new MonitoringSettingsService(repo as never);
   });
 
@@ -25,6 +30,16 @@ describe('MonitoringSettingsService', () => {
     const result = await service.patch('BACKUP', { helpdeskTeamId: 7, tagIds: [1, 2] });
     expect(result).toEqual({ source: 'BACKUP', helpdeskTeamId: 7, tagIds: [1, 2] });
     expect(await service.get('BACKUP')).toEqual(result);
+  });
+
+  it('patch no pisa lastSyncedAt (no guarda la fila completa)', async () => {
+    const synced = new Date('2026-12-09T10:00:00Z');
+    rows.set('BACKUP', { source: 'BACKUP', lastSyncedAt: synced } as MonitoringSourceSettings);
+    await service.patch('BACKUP', { helpdeskTeamId: 7 });
+    expect(repoMock.save).not.toHaveBeenCalled();
+    const [payload] = repoMock.upsert.mock.calls[0];
+    expect(payload).not.toHaveProperty('lastSyncedAt');
+    expect(rows.get('BACKUP')!.lastSyncedAt).toEqual(synced);
   });
 
   it('partial patch keeps the field not sent', async () => {
