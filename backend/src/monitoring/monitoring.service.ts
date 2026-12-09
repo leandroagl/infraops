@@ -73,7 +73,7 @@ export class MonitoringService {
    * Rechaza si la lectura falla: quien la usa (cron) necesita distinguir "sin ítems" de "no se pudo leer".
    */
   async readActiveItems(
-    source: 'BACKUP' | 'NETWORK',
+    source: MonitoringSource,
   ): Promise<{ items: MonitoringItemDto[]; rules: EffectiveMonitoringRules }> {
     const rules = await this.signalRules.getEffective();
     const items = await this.onlyActiveClients(await this.readItems(source, rules));
