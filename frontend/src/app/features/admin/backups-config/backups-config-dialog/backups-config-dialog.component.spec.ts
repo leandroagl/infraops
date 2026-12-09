@@ -42,7 +42,7 @@ describe('BackupsConfigDialogComponent', () => {
   let mockInfradocSvc: jasmine.SpyObj<InfradocService>;
   let mockDialogRef: jasmine.SpyObj<MatDialogRef<BackupsConfigDialogComponent>>;
 
-  async function setup(data: any = null) {
+  async function setup(data: any = null, clients = mockClients) {
     mockSvc        = jasmine.createSpyObj('BackupsService',  [
       'createConfig', 'updateConfig', 'listJetbackupJobs', 'createJetbackupConfigs', 'updateJetbackupConfig',
       'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig',
@@ -53,7 +53,7 @@ describe('BackupsConfigDialogComponent', () => {
     mockInfradocSvc = jasmine.createSpyObj('InfradocService', ['getClientInfrastructure']);
     mockDialogRef  = jasmine.createSpyObj('MatDialogRef',    ['close']);
 
-    mockClientsSvc.getAll.and.returnValue(of(mockClients));
+    mockClientsSvc.getAll.and.returnValue(of(clients));
 
     await TestBed.configureTestingModule({
       declarations: [BackupsConfigDialogComponent],
@@ -157,11 +157,10 @@ describe('BackupsConfigDialogComponent', () => {
   });
 
   it('carga solo clientes activos en el selector', async () => {
-    mockClientsSvc.getAll.and.returnValue(of([
+    const { comp } = await setup(null, [
       ...mockClients,
       { id: 'c3', name: 'Inactivo', isActive: false, primaryAddress: null, createdAt: '2024-01-01' },
-    ]));
-    const { comp } = await setup(null);
+    ]);
     expect(comp.clients.length).toBe(2);
     expect(comp.clients.every(c => c.isActive)).toBe(true);
   });
