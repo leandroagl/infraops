@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { HaPairDoc, RouterDocEntry, RouterDocField, RouterProbe } from '../../../../../core/models/router-doc.models';
-import { DocCardState } from '../../../../../shared/components/doc-card-shell/doc-card-shell.component';
+import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 import { haSameIp } from '../router-doc-check';
 
 /**
@@ -63,7 +63,7 @@ export class RouterDocCardComponent implements OnChanges {
     return this.routers.reduce((sum, r) => sum + r.missing.length, 0) + (this.sameIp ? 1 : 0);
   }
 
-  get state(): DocCardState {
+  get state(): CardState {
     if (this.pair) return 'ha';
     if (this.gapCount === null) return 'err';
     return this.gapCount === 0 ? 'ok' : 'warn';

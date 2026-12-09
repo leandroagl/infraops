@@ -2,31 +2,33 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
-import { DocCardShellComponent } from './doc-card-shell.component';
+import { CardShellComponent, CardState } from './card-shell.component';
 
 @Component({
   template: `
-    <app-doc-card-shell
+    <app-card-shell
       [title]="title" [subtitle]="subtitle" [state]="state" [gapCount]="gapCount"
       [readOnlyBadge]="readOnlyBadge" [expanded]="expanded" [collapsible]="collapsible"
       (expandedChange)="changes.push($event)">
       <span badges class="extra-badge">Hyper-V</span>
       <div class="projected-body">cuerpo</div>
-    </app-doc-card-shell>
+      <div foot *ngIf="withFoot" class="projected-foot">Se resuelve solo</div>
+    </app-card-shell>
   `,
 })
 class HostComponent {
   title = 'RT-01';
   subtitle: string | null = 'Mikrotik RB4011';
-  state: 'ok' | 'warn' | 'err' | 'ha' = 'warn';
+  state: CardState = 'warn';
   gapCount: number | null = 3;
   readOnlyBadge = false;
   expanded = false;
   collapsible = true;
+  withFoot = false;
   changes: boolean[] = [];
 }
 
-describe('DocCardShellComponent', () => {
+describe('CardShellComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   const el = () => fixture.nativeElement as HTMLElement;
@@ -39,7 +41,7 @@ describe('DocCardShellComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [DocCardShellComponent, HostComponent],
+      declarations: [CardShellComponent, HostComponent],
       imports: [NoopAnimationsModule, MatButtonModule],
     }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
@@ -73,7 +75,7 @@ describe('DocCardShellComponent', () => {
 
   it('click en el botón emite expandedChange(true)', () => {
     render({ expanded: false });
-    (el().querySelector('button.fi-toggle') as HTMLButtonElement).click();
+    (el().querySelector('button.cs-toggle') as HTMLButtonElement).click();
     expect(host.changes).toEqual([true]);
   });
 
@@ -86,7 +88,7 @@ describe('DocCardShellComponent', () => {
 
   it('collapsible=false oculta el botón', () => {
     render({ collapsible: false });
-    expect(el().querySelector('button.fi-toggle')).toBeNull();
+    expect(el().querySelector('button.cs-toggle')).toBeNull();
   });
 
   it('readOnlyBadge muestra "Solo lectura"', () => {
@@ -94,10 +96,22 @@ describe('DocCardShellComponent', () => {
     expect(text()).toContain('Solo lectura');
   });
 
-  it('state aplica la clase de la card', () => {
-    render({ state: 'ha' });
-    expect(el().querySelector('.fi')!.classList).toContain('fi--ha');
-    render({ state: 'ok' });
-    expect(el().querySelector('.fi')!.classList).toContain('fi--ok');
+  it('state aplica la clase de la card (incluye crit e info)', () => {
+    const states: CardState[] = ['ok', 'warn', 'crit', 'info', 'ha', 'err'];
+    for (const state of states) {
+      render({ state });
+      expect(el().querySelector('.cs')!.classList).toContain('cs--' + state);
+    }
+  });
+
+  it('proyecta la banda de pie [foot] aunque el cuerpo esté colapsado', () => {
+    render({ withFoot: true, expanded: false });
+    expect(el().querySelector('.cs-foot .projected-foot')).not.toBeNull();
+  });
+
+  it('sin [foot] la banda de pie vacía no se muestra', () => {
+    render({ withFoot: false });
+    const foot = el().querySelector('.cs-foot') as HTMLElement;
+    expect(getComputedStyle(foot).display).toBe('none');
   });
 });

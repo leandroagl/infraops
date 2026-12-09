@@ -185,6 +185,9 @@ $infraops-theme: mat.define-dark-theme((
 // ── Componentes globales ──────────────────────────────────────
 @import 'styles/components';
 
+// ── Contenido de drawers: .sec-label, .kv-grid ───────────────
+@import 'app/shared/styles/drawer-cards';
+
 // ── Docs: estilos de contenido markdown ──────────────────────
 // Necesita estar en el scope global porque ngx-markdown inyecta
 // el HTML directamente en el DOM sin los atributos de encapsulación

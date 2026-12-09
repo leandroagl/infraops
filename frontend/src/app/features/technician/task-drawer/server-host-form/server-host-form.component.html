@@ -5,7 +5,7 @@
 
       <!-- Ficha InfraDoc: en vivo, o lo guardado si la tarea está cerrada -->
       <ng-container *ngIf="showDocCard(host.assetId)">
-        <div class="shf-section-lbl">Ficha InfraDoc</div>
+        <div class="sec-label">Ficha InfraDoc</div>
         <app-server-doc-card
           [doc]="serverDocs.get(host.assetId) ?? null"
           [saved]="savedDocCheck.get(host.assetId) ?? null"
@@ -21,7 +21,7 @@
 
       <!-- VMware ESXi host -->
       <ng-container *ngIf="!isWindowsHost(host)">
-        <div class="shf-section-lbl">VMware ESXi</div>
+        <div class="sec-label">VMware ESXi</div>
         <app-esxi-host-card
           [host]="host"
           [result]="vmwareResults.get(host.assetId) ?? null"
@@ -34,7 +34,7 @@
 
       <!-- Windows bare-metal host -->
       <ng-container *ngIf="isWindowsHost(host)">
-        <div class="shf-section-lbl">Windows Server</div>
+        <div class="sec-label">Windows Server</div>
         <div class="shf-win-row" [ngClass]="'st-' + windowsRowState(host.assetId)">
           <div class="shf-win-stripe"></div>
           <div class="shf-win-inner">
@@ -65,7 +65,7 @@
       </ng-container>
 
       <!-- BMC (todos los hosts) -->
-      <div class="shf-section-lbl">BMC</div>
+      <div class="sec-label">BMC</div>
       <app-bmc-host-card
         [host]="host"
         [savedEntry]="bmcData.get(host.assetId) ?? null"

@@ -2,7 +2,7 @@
 
   <!-- ── Ficha de redes del cliente (una por tarea) ── -->
   <ng-container *ngIf="!readOnly || savedDocCheck">
-    <div class="rf-section-lbl">Redes del cliente · InfraDoc</div>
+    <div class="sec-label">Redes del cliente · InfraDoc</div>
     <app-network-doc-card
       [doc]="routerDoc"
       [saved]="savedDocCheck"
@@ -15,7 +15,7 @@
   <!-- ── Fichas de routers y pares HA (en vivo) ── -->
   <ng-container *ngIf="!readOnly && routerDoc">
     <ng-container *ngFor="let pair of routerDoc.haPairs">
-      <div class="rf-section-lbl">Par HA · {{ pair.locationName }}</div>
+      <div class="sec-label">Par HA · {{ pair.locationName }}</div>
       <app-router-doc-card
         [pair]="pair"
         [probes]="probes"
@@ -29,7 +29,7 @@
     </ng-container>
 
     <ng-container *ngIf="routerDoc.routers.length">
-      <div class="rf-section-lbl">Ficha InfraDoc · routers</div>
+      <div class="sec-label">Ficha InfraDoc · routers</div>
       <div class="rf-devices-stack">
         <app-router-doc-card *ngFor="let r of routerDoc.routers" [entry]="r"></app-router-doc-card>
       </div>
@@ -38,7 +38,7 @@
 
   <!-- ── Fichas guardadas (solo lectura) ── -->
   <ng-container *ngIf="readOnly && savedDocCards.length">
-    <div class="rf-section-lbl">Ficha InfraDoc · routers</div>
+    <div class="sec-label">Ficha InfraDoc · routers</div>
     <div class="rf-devices-stack">
       <app-router-doc-card
         *ngFor="let c of savedDocCards"
@@ -50,13 +50,13 @@
   </ng-container>
   <ng-container *ngIf="readOnly">
     <ng-container *ngFor="let slot of haPairSlots; let i = index">
-      <div class="rf-section-lbl">Controles del par HA · {{ slot.title }}</div>
+      <div class="sec-label">Controles del par HA · {{ slot.title }}</div>
       <app-ha-pair-checks [group]="getHaPairGroup(i)" [readOnly]="true"></app-ha-pair-checks>
     </ng-container>
   </ng-container>
 
   <!-- ── Checklist por router ── -->
-  <div class="rf-section-lbl">Checklist por router</div>
+  <div class="sec-label">Checklist por router</div>
   <div class="rf-devices-stack">
     <app-router-device-card
       *ngFor="let _ of routerControls.controls; let i = index"
@@ -72,7 +72,7 @@
     ✕ Completá todos los controles del checklist (y la versión instalada si actualizaste) para cerrar la tarea
   </div>
 
-  <div class="rf-section-lbl">Observaciones</div>
+  <div class="sec-label">Observaciones</div>
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rf-notes-field">
     <mat-label>Notas</mat-label>

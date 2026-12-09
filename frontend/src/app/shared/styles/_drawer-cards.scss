@@ -1,0 +1,21 @@
+// Estilos globales de contenido de drawers (Monitoreo y Mis Tareas). Importado en styles.scss.
+// Fuentes con fs(): el drawer de Monitoreo las agranda con --fs-bump.
+@use 'fs' as *;
+
+// Título de sección con línea a la derecha.
+.sec-label {
+  font-size: fs(9px); font-weight: 600; color: var(--tx-lo); letter-spacing: .8px; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px; white-space: nowrap;
+  &::after { content: ''; flex: 1; height: 1px; background: var(--border-lo); }
+  &--gap { margin-top: 14px; }
+}
+
+// Pares etiqueta/valor (<dl>): etiqueta apagada, valor claro. `dd.num` en mono.
+.kv-grid {
+  display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0;
+  dt { color: var(--tx-lo); font-size: fs(11px); }
+  dd { color: var(--tx-hi); font-size: fs(11px); margin: 0; word-break: break-word; }
+  dd.num { font-family: var(--font-mono); }
+  // Variante con superficie propia (fuera de una card).
+  &--card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; }
+}

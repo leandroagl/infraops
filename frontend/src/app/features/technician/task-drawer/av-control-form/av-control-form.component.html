@@ -8,7 +8,7 @@
   <ng-container *ngIf="licenses.length">
 
     <!-- ── Resumen ───────────────────────────────────────── -->
-    <div class="av-section-lbl">Resumen</div>
+    <div class="sec-label">Resumen</div>
     <div class="av-summary">
       <span class="av-pill" [ngClass]="usagePill().cls">{{ usagePill().text }}</span>
       <span class="av-pill" [ngClass]="offlinePill().cls">{{ offlinePill().text }}</span>
@@ -16,7 +16,7 @@
     </div>
 
     <!-- ── Licencias ─────────────────────────────────────── -->
-    <div class="av-section-lbl">Licencias de seguridad · InfraDoc</div>
+    <div class="sec-label">Licencias de seguridad · InfraDoc</div>
 
     <div class="av-lic-list" formArrayName="licenseRows">
       <div
@@ -145,7 +145,7 @@
   </ng-container>
 
   <!-- ── Observaciones ─────────────────────────────────── -->
-  <div class="av-section-lbl">Observaciones</div>
+  <div class="sec-label">Observaciones</div>
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="av-notes-ff">
     <mat-label>Notas</mat-label>
     <textarea matInput formControlName="notes" rows="3"

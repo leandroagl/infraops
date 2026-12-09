@@ -8,6 +8,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { BackupJobsTableComponent } from '../../../../shared/components/backup-jobs-table/backup-jobs-table.component';
 import { DrawerShellComponent } from '../../../../shared/components/drawer-shell/drawer-shell.component';
+import { CardShellComponent } from '../../../../shared/components/card-shell/card-shell.component';
 import { MonitoringDrawerComponent } from './monitoring-drawer.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
@@ -43,7 +44,7 @@ describe('MonitoringDrawerComponent', () => {
     service = jasmine.createSpyObj('MonitoringService', ['createTicket']);
     snack = jasmine.createSpyObj('MatSnackBar', ['open']);
     await TestBed.configureTestingModule({
-      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent, DrawerShellComponent],
+      declarations: [MonitoringDrawerComponent, BackupJobsTableComponent, DrawerShellComponent, CardShellComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatSnackBarModule],
       providers: [
         { provide: MonitoringService, useValue: service },
@@ -81,16 +82,16 @@ describe('MonitoringDrawerComponent', () => {
 
   it('la ficha de estado toma el color de la severidad', () => {
     render(makeItem());
-    expect(el().querySelector('[data-testid="state-section"] .st-card')?.classList).toContain('st-card--crit');
+    expect(el().querySelector('[data-testid="state-section"] .cs')?.classList).toContain('cs--crit');
     render(makeItem({ severity: 'WARN' }));
-    expect(el().querySelector('[data-testid="state-section"] .st-card')?.classList).toContain('st-card--warn');
+    expect(el().querySelector('[data-testid="state-section"] .cs')?.classList).toContain('cs--warn');
   });
 
   it('la ficha separa la señal (título) del detalle (subtítulo)', () => {
     render(makeItem({ title: 'Job sin ejecutar > 48 h', subtitle: 'IIS2 — sin correr hace más de 48 h' }));
-    const card = el().querySelector('[data-testid="state-section"] .st-card') as HTMLElement;
-    expect(card.querySelector('.st-card__title')?.textContent?.trim()).toBe('Job sin ejecutar > 48 h');
-    expect(card.querySelector('.st-card__sub')?.textContent?.trim()).toBe('IIS2 — sin correr hace más de 48 h');
+    const card = el().querySelector('[data-testid="state-section"] .cs') as HTMLElement;
+    expect(card.querySelector('.cs-name')?.textContent?.trim()).toBe('Job sin ejecutar > 48 h');
+    expect(card.querySelector('.cs-sub')?.textContent?.trim()).toBe('IIS2 — sin correr hace más de 48 h');
   });
 
   it('el drawer agranda 2 px las fuentes vía --fs-bump (incluye componentes compartidos)', () => {

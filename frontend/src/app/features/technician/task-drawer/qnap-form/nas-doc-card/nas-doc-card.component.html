@@ -1,4 +1,4 @@
-<app-doc-card-shell
+<app-card-shell
   [title]="title"
   [state]="loadError || isLoading ? 'err' : gapCount === 0 ? 'ok' : 'warn'"
   [gapCount]="loadError || isLoading ? null : gapCount"
@@ -114,7 +114,7 @@
       </button>
     </div>
   </ng-container>
-</app-doc-card-shell>
+</app-card-shell>
 
 <!-- Valor de la ficha: dato o "falta" -->
 <ng-template #kv let-k="k" let-v="v" let-f="f" let-mono="mono" let-crit="crit">

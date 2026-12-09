@@ -1,9 +1,8 @@
-<div class="fi" [ngClass]="'fi--' + state">
-  <div class="fi-hdr">
-    <div class="fi-dot"></div>
-    <div class="fi-title">
-      <span class="fi-name">{{ title }}</span>
-      <span class="fi-sub" *ngIf="subtitle !== null; else richSub">{{ subtitle }}</span>
+<div class="cs" [ngClass]="'cs--' + state">
+  <div class="cs-hdr">
+    <div class="cs-title">
+      <span class="cs-name">{{ title }}</span>
+      <span class="cs-sub" *ngIf="subtitle !== null; else richSub">{{ subtitle }}</span>
       <ng-template #richSub><ng-content select="[sub]"></ng-content></ng-template>
     </div>
     <ng-content select="[badges]"></ng-content>
@@ -12,7 +11,7 @@
       <span class="badge badge--warn" *ngIf="gapCount > 0">doc incompleta · {{ gapCount }}</span>
       <span class="badge badge--ok" *ngIf="gapCount === 0">doc completa</span>
     </ng-container>
-    <button mat-icon-button type="button" class="fi-toggle" *ngIf="collapsible" (click)="toggle()"
+    <button mat-icon-button type="button" class="cs-toggle" *ngIf="collapsible" (click)="toggle()"
             [attr.aria-label]="expanded ? 'Colapsar ficha' : 'Expandir ficha'">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="expanded">
         <path d="M6 9l6 6 6-6"/>
@@ -20,7 +19,9 @@
     </button>
   </div>
 
-  <div class="fi-body" *ngIf="expanded">
+  <div class="cs-body" *ngIf="expanded">
     <ng-content></ng-content>
   </div>
+
+  <div class="cs-foot"><ng-content select="[foot]"></ng-content></div>
 </div>

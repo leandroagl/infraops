@@ -1,0 +1,38 @@
+// Card común de los drawers — look de la ficha de estado de Monitoreo (franja lateral + título con
+// el color del estado). Fuentes con fs() para que el drawer de Monitoreo las agrande con --fs-bump.
+@use 'card-body';
+@use '../../styles/fs' as *;
+
+.cs {
+  --st: var(--warn); --st-bd: var(--warn-bd); --st-bg: var(--warn-bg);
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--st-bd); border-radius: var(--radius-sm);
+  &::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--st); }
+
+  &.cs--ok   { --st: var(--ok);     --st-bd: var(--ok-bd);      --st-bg: var(--ok-bg); }
+  &.cs--crit { --st: var(--crit);   --st-bd: var(--crit-bd);    --st-bg: var(--crit-bg); }
+  &.cs--info { --st: var(--tx-md);  --st-bd: var(--neutral-bd); --st-bg: var(--neutral-bg); }
+  &.cs--ha   { --st: var(--purple); --st-bd: var(--purple-bd);  --st-bg: var(--purple-bg, var(--neutral-bg)); }
+  &.cs--err  { --st: var(--tx-lo);  --st-bd: var(--border);     --st-bg: var(--neutral-bg); }
+}
+
+.cs-hdr { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 10px 14px 10px 17px; }
+.cs-hdr:has(.cs-toggle) { padding: 4px 6px 4px 17px; }
+.cs-title { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 3px; }
+.cs-name { font-size: fs(13px); font-weight: 600; color: var(--st); word-break: break-word; }
+.cs-sub { font-size: fs(11px); color: var(--tx-md); word-break: break-word; }
+
+.cs-toggle svg { width: 14px; height: 14px; color: var(--tx-lo); transition: transform var(--transition); }
+.cs-toggle svg.flip { transform: rotate(180deg); }
+
+.cs-body {
+  padding: 0 14px 12px 17px;
+  display: flex; flex-direction: column; gap: 9px;
+}
+
+.cs-foot {
+  padding: 8px 14px 8px 17px;
+  background: var(--st-bg); border-top: 1px solid var(--st-bd);
+  font-size: fs(11px); color: var(--tx-md);
+  &:empty { display: none; }
+}

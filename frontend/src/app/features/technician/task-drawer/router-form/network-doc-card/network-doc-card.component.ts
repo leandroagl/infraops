@@ -1,7 +1,7 @@
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { NetworkFinding, NetworkRow, RouterDoc } from '../../../../../core/models/router-doc.models';
 import { RouterDocCheck } from '../../../../../core/models/maintenance-log.models';
-import { DocCardState } from '../../../../../shared/components/doc-card-shell/doc-card-shell.component';
+import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 
 /** Claves del docCheck que no son de la red (routers y par HA). */
 const isNetworkKey = (k: string) => !k.startsWith('r:') && !k.startsWith('HA_SAME_IP:') && !k.startsWith('HA_UNTAGGED:');
@@ -62,7 +62,7 @@ export class NetworkDocCardComponent implements OnChanges {
     return this.isSavedView && !!this.saved!.networkUnavailable;
   }
 
-  get state(): DocCardState {
+  get state(): CardState {
     if (this.failed || this.isLoading || this.savedUnavailable) return 'err';
     return this.gapCount === 0 ? 'ok' : 'warn';
   }
