@@ -845,6 +845,20 @@ describe('TasksService', () => {
       expect(taskRepository.update).not.toHaveBeenCalled();
     });
 
+    it('permite PENDING → NOT_DONE sin técnico (cierre automático de fin de mes)', async () => {
+      const sinTecnico = { ...mockTask, technicianId: null, technician: null };
+      taskRepository.findOne
+        .mockResolvedValueOnce(sinTecnico)
+        .mockResolvedValueOnce({ ...sinTecnico, status: TaskStatus.NOT_DONE });
+      taskRepository.update.mockResolvedValue({ affected: 1 });
+
+      const result = await service.updateStatus('task-1', TaskStatus.NOT_DONE, {
+        reason: 'Cierre automático de fin de mes',
+      });
+
+      expect(result.status).toBe(TaskStatus.NOT_DONE);
+    });
+
     it('transiciona PENDING → IN_PROGRESS correctamente', async () => {
       taskRepository.findOne
         .mockResolvedValueOnce(mockTask)

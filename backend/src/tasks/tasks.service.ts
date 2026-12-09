@@ -237,7 +237,9 @@ export class TasksService {
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
 
-    if (task.technicianId === null && newStatus !== TaskStatus.PENDING) {
+    // NOT_DONE no requiere técnico: el cierre automático de fin de mes cierra también
+    // tareas que nunca se asignaron.
+    if (task.technicianId === null && newStatus !== TaskStatus.PENDING && newStatus !== TaskStatus.NOT_DONE) {
       throw new BadRequestException('Asigná un técnico antes de continuar');
     }
 
