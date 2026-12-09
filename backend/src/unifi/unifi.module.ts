@@ -5,7 +5,6 @@ import { UnifiTicket } from './entities/unifi-ticket.entity';
 import { UnifiSitesService } from './unifi-sites.service';
 import { UnifiSitesController } from './unifi-sites.controller';
 import { UnifiAlertsService } from './unifi-alerts.service';
-import { UnifiAlertsController } from './unifi-alerts.controller';
 import { UnifiModule as UnifiIntegrationModule } from '../integrations/unifi/unifi.module';
 import { IntegrationConfigModule } from '../integration-config/integration-config.module';
 import { OdooIntegrationModule } from '../integrations/odoo/odoo-integration.module';
@@ -17,7 +16,7 @@ import { OdooIntegrationModule } from '../integrations/odoo/odoo-integration.mod
     IntegrationConfigModule,
     OdooIntegrationModule,
   ],
-  controllers: [UnifiSitesController, UnifiAlertsController],
+  controllers: [UnifiSitesController],
   providers: [UnifiSitesService, UnifiAlertsService],
   exports: [UnifiSitesService, UnifiAlertsService],
 })

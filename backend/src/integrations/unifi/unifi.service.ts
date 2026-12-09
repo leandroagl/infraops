@@ -85,20 +85,4 @@ export class UnifiService {
     }
     return map;
   }
-
-  async getRawPath(apiKey: string, path: string, params?: Record<string, string>): Promise<unknown> {
-    try {
-      const res = await firstValueFrom(
-        this.httpService.get(`${this.BASE}${path}`, {
-          headers: this.headers(apiKey),
-          params,
-          timeout: 15000,
-        }),
-      );
-      return res.data;
-    } catch (err: unknown) {
-      const e = err as { response?: { status: number; data: unknown } };
-      return { error: true, status: e.response?.status, data: e.response?.data };
-    }
-  }
 }
