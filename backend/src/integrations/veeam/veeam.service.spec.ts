@@ -154,6 +154,58 @@ describe('VeeamService', () => {
       warn.mockRestore();
     });
 
+    describe('paginado de sesiones', () => {
+      const PAGE = 500;
+      const malware = (n: number) => Array.from({ length: n }, () => session('mw', 'MalwareDetection', 0.5));
+
+      // pages[i] = respuesta para skip = i * PAGE
+      const mockPaged = (jobs: unknown[], pages: unknown[][]) => {
+        mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok' })));
+        mockHttpService.get.mockImplementation((url: string, cfg: { params?: { skip?: number } }) => {
+          if (url.endsWith('/jobs')) return of(mockAxios({ data: jobs }));
+          const idx = (cfg?.params?.skip ?? 0) / PAGE;
+          return of(mockAxios({ data: pages[idx] ?? [] }));
+        });
+      };
+      const sessionCalls = () => mockHttpService.get.mock.calls.filter(([url]) => String(url).endsWith('/sessions'));
+
+      it('si la primera página viene llena y falta un job, pide la siguiente con skip', async () => {
+        mockPaged([job('j1', 'DC'), job('j2', 'Semanal')], [
+          [session('j1', 'BackupJob'), ...malware(PAGE - 1)],
+          [session('j2', 'BackupJob', 150)],
+        ]);
+        const result = await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(result.map(r => r.lastResult)).toEqual(['Success', 'Success']);
+        expect(sessionCalls().map(([, cfg]) => cfg.params.skip)).toEqual([0, PAGE]);
+      });
+
+      it('no pide más páginas si todos los jobs ya tienen sesión', async () => {
+        mockPaged([job('j1', 'DC')], [[session('j1', 'BackupJob'), ...malware(PAGE - 1)]]);
+        await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(sessionCalls()).toHaveLength(1);
+      });
+
+      it('deja de paginar cuando una página viene incompleta', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        mockPaged([job('j1', 'DC'), job('j2', 'Nunca')], [
+          [session('j1', 'BackupJob'), ...malware(PAGE - 1)],
+          malware(10),
+        ]);
+        const result = await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(result[1].lastResult).toBeNull();
+        expect(sessionCalls()).toHaveLength(2);
+        warn.mockRestore();
+      });
+
+      it('corta en 10 páginas aunque sigan viniendo llenas', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        mockPaged([job('j1', 'Nunca')], Array.from({ length: 20 }, () => malware(PAGE)));
+        await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(sessionCalls()).toHaveLength(10);
+        warn.mockRestore();
+      });
+    });
+
     it('no loguea warn si todos los jobs tienen sesión', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       mockVeeam([job('j1', 'DC')], [session('j1', 'BackupJob')]);
