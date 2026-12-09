@@ -213,6 +213,28 @@ describe('BackupsService', () => {
     expect(result[0].jobs[0].provider).toBe('VEEAM');
   });
 
+  it('getLastSnapshot usa como lastReadAt la lectura más reciente (read_at) del día', async () => {
+    mockConfigRepo.find.mockResolvedValue([
+      { id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null },
+    ]);
+    mockSnapshotRepo.findOne.mockResolvedValue({ clientId: 'c1', jobId: 'j1', snapshotDate: '2026-12-09' });
+    const row = (jobId: string, readAt: string) => ({
+      clientId: 'c1', provider: 'VEEAM', jobId, jobName: jobId, jobType: 'Backup', result: 'Success',
+      message: null, lastRunAt: null, hoursAgo: 2, snapshotDate: '2026-12-09', readAt: new Date(readAt),
+    });
+    mockSnapshotRepo.find.mockResolvedValue([row('j1', '2026-12-09T10:15:00Z'), row('j2', '2026-12-09T11:40:00Z')]);
+    const [status] = await svc.getLastSnapshot();
+    expect(status.lastReadAt).toBe('2026-12-09T11:40:00.000Z');
+  });
+
+  it('saveSnapshot guarda la hora de la lectura en readAt', async () => {
+    await svc.saveSnapshot('c1', 'VEEAM', [{
+      jobId: 'j', jobName: 'J', jobType: 'Backup', isRunning: false, lastResult: 'Success', lastMessage: null,
+      lastRunAt: null, hoursAgo: 1, isStale: false,
+    }]);
+    expect(mockSnapshotRepo.upsert.mock.calls[0][0][0].readAt).toBeInstanceOf(Date);
+  });
+
   it('getLastSnapshot retorna disconnectedDto para clientes deshabilitados', async () => {
     mockConfigRepo.find.mockResolvedValue([
       { id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: false, lastConnectedAt: null },
