@@ -77,8 +77,6 @@
 
       <span class="toolbar__spacer"></span>
 
-      <mat-checkbox [checked]="filters.onlyNoTicket" (change)="setOnlyNoTicket($event.checked)">Solo sin ticket</mat-checkbox>
-
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="toolbar__search">
         <mat-label>Buscar cliente, equipo, job…</mat-label>
         <input matInput [ngModel]="filters.query" (ngModelChange)="setQuery($event)" />
@@ -93,6 +91,7 @@
     <div class="loading" *ngIf="isLoading">
       <mat-spinner diameter="16"></mat-spinner>
       <span>Leyendo {{ loadingLabel }}…</span>
+      <span class="loading__saved" *ngIf="backupSavedAt" data-testid="saved-at">Backups: mostrando lo guardado a las {{ backupSavedAt | date:'HH:mm' }} mientras se actualiza</span>
     </div>
 
     <!-- ── Contenido ── -->

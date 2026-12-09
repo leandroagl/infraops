@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { MonitoringSettings, MonitoringSettingsPatch, MonitoringSourceResult } from '../models/monitoring.models';
+import { BackupSnapshotResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourceResult } from '../models/monitoring.models';
 
 @Injectable({ providedIn: 'root' })
 export class MonitoringService {
@@ -11,6 +11,16 @@ export class MonitoringService {
 
   getSource(source: 'backup' | 'network' | 'expiration'): Observable<MonitoringSourceResult> {
     return this.http.get<MonitoringSourceResult>(`${this.base}/sources/${source}`);
+  }
+
+  /** Backups al instante desde el snapshot guardado, con la lista de clientes a leer en vivo. */
+  getBackupSnapshot(): Observable<BackupSnapshotResult> {
+    return this.http.get<BackupSnapshotResult>(`${this.base}/sources/backup/snapshot`);
+  }
+
+  /** Lectura en vivo de los backups de un cliente. */
+  getBackupClient(clientId: string): Observable<MonitoringSourceResult> {
+    return this.http.get<MonitoringSourceResult>(`${this.base}/sources/backup/clients/${clientId}`);
   }
 
   createTicket(itemId: string): Observable<{ odooTicketId: number }> {

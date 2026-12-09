@@ -5,7 +5,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -64,13 +63,15 @@ describe('MonitoringComponent', () => {
   const el = (): HTMLElement => fixture.nativeElement;
 
   async function setup(): Promise<void> {
-    service = jasmine.createSpyObj('MonitoringService', ['getSource', 'createTicket']);
+    service = jasmine.createSpyObj('MonitoringService', ['getSource', 'createTicket', 'getBackupSnapshot', 'getBackupClient']);
+    // Por defecto el snapshot falla y Backups cae a la lectura completa de siempre (getSource).
+    service.getBackupSnapshot.and.returnValue(throwError(() => new Error('sin snapshot')));
     router = jasmine.createSpyObj('Router', ['navigate']);
     service.getSource.and.callFake(s => responses[s]);
     await TestBed.configureTestingModule({
       declarations: [MonitoringComponent, MonitoringItemRowComponent, MonitoringDrawerComponent],
       imports: [
-        NoopAnimationsModule, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule,
+        NoopAnimationsModule, FormsModule, MatButtonModule, MatButtonToggleModule,
         MatExpansionModule, MatFormFieldModule, MatInputModule, MatProgressSpinnerModule, MatChipsModule,
       ],
       providers: [
@@ -162,6 +163,65 @@ describe('MonitoringComponent', () => {
     (el().querySelector('[data-kpi="noTicket"]') as HTMLElement).click();
     expect(component.filters.onlyNoTicket).toBeTrue();
     expect(component.visible.every(i => i.odooTicketId === null)).toBeTrue();
+  });
+
+  it('KPI Sin ticket es el único filtro de "sin ticket": no hay check en la toolbar', async () => {
+    await setup();
+    fixture.detectChanges();
+    expect(el().querySelector('.toolbar mat-checkbox')).toBeNull();
+  });
+
+  describe('carga de Backups en dos etapas', () => {
+    const c1Saved = makeItem({ id: 'BACKUP:c1:backup.stale', severity: 'WARN', detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: '2026-12-09T10:15:00Z' } });
+    const c2Saved = makeItem({ id: 'BACKUP:c2:ok', clientId: 'c2', clientName: 'Beta', severity: 'OK' });
+    const c1Live = makeItem({ id: 'BACKUP:c1:backup.failed', severity: 'CRIT' });
+    let c1$: Subject<MonitoringSourceResult>;
+    let c2$: Subject<MonitoringSourceResult>;
+
+    beforeEach(async () => {
+      await setup();
+      c1$ = new Subject(); c2$ = new Subject();
+      service.getBackupSnapshot.and.returnValue(of({ ...result('BACKUP', [c1Saved, c2Saved]), pendingClientIds: ['c1', 'c2'] }));
+      service.getBackupClient.and.callFake(id => (id === 'c1' ? c1$ : c2$));
+      fixture.detectChanges();
+    });
+
+    it('muestra al instante lo guardado y no hace la lectura completa', () => {
+      expect(component.items.map(i => i.id)).toContain(c1Saved.id);
+      expect(service.getSource).not.toHaveBeenCalledWith('backup');
+      expect(service.getBackupClient.calls.allArgs()).toEqual([['c1'], ['c2']]);
+      expect(component.loading.BACKUP).toBeTrue();
+    });
+
+    it('reemplaza cada cliente apenas llega su lectura en vivo y muestra el avance', () => {
+      c1$.next(result('BACKUP', [c1Live])); c1$.complete();
+      fixture.detectChanges();
+      const ids = component.items.filter(i => i.source === 'BACKUP').map(i => i.id);
+      expect(ids).toContain(c1Live.id);
+      expect(ids).not.toContain(c1Saved.id);
+      expect(ids).toContain(c2Saved.id);
+      expect(component.loadingLabel).toContain('Backups 1/2');
+      expect(el().querySelector('[data-testid="saved-at"]')?.textContent).toContain('guardado');
+
+      c2$.next(result('BACKUP', [])); c2$.complete();
+      expect(component.items.some(i => i.id === c2Saved.id)).toBeFalse();
+      expect(component.loading.BACKUP).toBeFalse();
+    });
+
+    it('si la lectura en vivo de un cliente falla, conserva lo guardado de ese cliente', () => {
+      c1$.error(new Error('timeout'));
+      c2$.next(result('BACKUP', [], false)); c2$.complete();
+      expect(component.items.map(i => i.id)).toContain(c1Saved.id);
+      expect(component.items.map(i => i.id)).toContain(c2Saved.id);
+      expect(component.loading.BACKUP).toBeFalse();
+    });
+  });
+
+  it('si el snapshot falla, Backups usa la lectura completa', async () => {
+    await setup();
+    fixture.detectChanges();
+    expect(service.getSource).toHaveBeenCalledWith('backup');
+    expect(component.items.map(i => i.id)).toContain(backup.id);
   });
 
   it('toggle Lista muestra columna Cliente', async () => {

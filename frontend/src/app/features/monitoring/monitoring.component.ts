@@ -1,7 +1,9 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
+import { Observable, Subscription, catchError, concat, from, map, mergeMap, of, switchMap } from 'rxjs';
+import {
+  BackupSnapshotResult, MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult,
+} from '../../core/models/monitoring.models';
 import { AuthService } from '../../core/services/auth.service';
 import { MonitoringService } from '../../core/services/monitoring.service';
 import {
@@ -15,6 +17,14 @@ const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
 const SERVICE_SOURCE: Record<MonitoringSource, ServiceSource> = {
   BACKUP: 'backup', NETWORK: 'network', EXPIRATION: 'expiration',
 };
+
+/** Lecturas en vivo de clientes de Backups en paralelo (cada una pega a un servidor distinto). */
+const BACKUP_CLIENT_CONCURRENCY = 6;
+
+type BackupLoadEvent =
+  | { kind: 'snapshot'; snap: BackupSnapshotResult }
+  | { kind: 'client'; clientId: string; result: MonitoringSourceResult | null }
+  | { kind: 'full'; result: MonitoringSourceResult | null };
 
 export const SOURCE_LABEL: Record<MonitoringSource, string> = {
   BACKUP: 'Backups', NETWORK: 'Red', EXPIRATION: 'Vencimientos',
@@ -40,6 +50,10 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   items: MonitoringItem[] = [];
   sourceErrors: Partial<Record<MonitoringSource, string>> = {};
   loading: Record<MonitoringSource, boolean> = { BACKUP: false, NETWORK: false, EXPIRATION: false };
+  /** Avance de las lecturas en vivo de Backups (null fuera de la etapa 2). */
+  backupProgress: { done: number; total: number } | null = null;
+  /** Hora de lo guardado que se muestra mientras llegan las lecturas en vivo. */
+  backupSavedAt: string | null = null;
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: 'client' | 'list' = 'client';
   selectedId: string | null = null;
@@ -88,7 +102,11 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
   get loadingLabel(): string {
-    return ALL_SOURCES.filter(s => this.loading[s]).map(s => SOURCE_LABEL[s]).join(', ');
+    return ALL_SOURCES.filter(s => this.loading[s])
+      .map(s => s === 'BACKUP' && this.backupProgress
+        ? `${SOURCE_LABEL[s]} ${this.backupProgress.done}/${this.backupProgress.total}`
+        : SOURCE_LABEL[s])
+      .join(', ');
   }
 
   get oldestLabel(): string {
@@ -127,6 +145,10 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
   private refreshSource(source: MonitoringSource): void {
+    if (source === 'BACKUP') {
+      this.refreshBackups();
+      return;
+    }
     this.loading = { ...this.loading, [source]: true };
     // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
     this.subscriptions.get(source)?.unsubscribe();
@@ -214,6 +236,70 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   trackGroup(_: number, group: ClientGroup): string { return group.key; }
   trackItem(_: number, item: MonitoringItem): string { return item.id; }
 
+  /**
+   * Backups en dos etapas: lo guardado al instante y después cada cliente en vivo, reemplazando
+   * su grupo apenas responde su servidor. Sin snapshot, cae a la lectura completa.
+   */
+  private refreshBackups(): void {
+    this.loading = { ...this.loading, BACKUP: true };
+    this.backupProgress = null;
+    this.backupSavedAt = null;
+    this.subscriptions.get('BACKUP')?.unsubscribe();
+    const load$: Observable<BackupLoadEvent> = this.monitoring.getBackupSnapshot().pipe(
+      catchError(() => of(null)),
+      switchMap(snap => {
+        if (!snap?.ok) {
+          return this.monitoring.getSource('backup').pipe(
+            map(result => ({ kind: 'full' as const, result })),
+            catchError(() => of({ kind: 'full' as const, result: null })),
+          );
+        }
+        const live$ = from(snap.pendingClientIds).pipe(
+          mergeMap(clientId => this.monitoring.getBackupClient(clientId).pipe(
+            map(result => ({ kind: 'client' as const, clientId, result })),
+            catchError(() => of({ kind: 'client' as const, clientId, result: null })),
+          ), BACKUP_CLIENT_CONCURRENCY),
+        );
+        return concat(of({ kind: 'snapshot' as const, snap }), live$);
+      }),
+    );
+    this.subscriptions.set('BACKUP', load$.subscribe({
+      next: ev => this.applyBackupEvent(ev),
+      complete: () => {
+        this.loading = { ...this.loading, BACKUP: false };
+        this.backupProgress = null;
+        this.backupSavedAt = null;
+      },
+    }));
+  }
+
+  private applyBackupEvent(ev: BackupLoadEvent): void {
+    switch (ev.kind) {
+      case 'full':
+        if (ev.result) this.applyResult('BACKUP', ev.result);
+        else this.applyFailure('BACKUP', 'No se pudo leer la fuente');
+        return;
+      case 'snapshot': {
+        const { BACKUP: _removed, ...rest } = this.sourceErrors;
+        this.sourceErrors = rest;
+        this.backupProgress = { done: 0, total: ev.snap.pendingClientIds.length };
+        this.backupSavedAt = latestReadAt(ev.snap.items);
+        this.setSourceItems('BACKUP', ev.snap.items);
+        return;
+      }
+      case 'client':
+        if (this.backupProgress) this.backupProgress = { ...this.backupProgress, done: this.backupProgress.done + 1 };
+        // Si la lectura en vivo falla se conserva lo guardado de ese cliente.
+        if (ev.result?.ok) this.setClientBackupItems(ev.clientId, ev.result.items);
+        return;
+    }
+  }
+
+  private setClientBackupItems(clientId: string, items: MonitoringItem[]): void {
+    this.items = [...this.items.filter(i => !(i.source === 'BACKUP' && i.clientId === clientId)), ...items];
+    this.recompute();
+  }
+
   private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
     this.loading = { ...this.loading, [source]: false };
     if (!result.ok) {
@@ -260,4 +346,12 @@ export class MonitoringComponent implements OnInit, OnDestroy {
       .filter(i => i.id !== sel.id && (sel.clientId ? i.clientId === sel.clientId : i.clientId === null && i.clientName === sel.clientName))
       .sort(compareItems);
   }
+}
+
+/** Lectura más reciente entre los ítems guardados de Backups. */
+function latestReadAt(items: MonitoringItem[]): string | null {
+  const times = items
+    .map(i => (i.detail.kind === 'BACKUP' ? Date.parse(i.detail.lastReadAt) : NaN))
+    .filter(t => !Number.isNaN(t));
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
 }
