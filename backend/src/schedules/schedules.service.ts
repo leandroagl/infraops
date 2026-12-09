@@ -285,7 +285,17 @@ export class SchedulesService {
     }
   }
 
-  async generateMonth(year: number, month: number): Promise<GenerationResultDto> {
+  // El chequeo "existe → skip" no es atómico (no hay unique en tasks): si el cron y el botón
+  // manual coinciden, ambos verían la tarea como inexistente y la duplicarían. Se ejecutan en serie.
+  private generationQueue: Promise<unknown> = Promise.resolve();
+
+  generateMonth(year: number, month: number): Promise<GenerationResultDto> {
+    const run = this.generationQueue.then(() => this.runGenerateMonth(year, month));
+    this.generationQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async runGenerateMonth(year: number, month: number): Promise<GenerationResultDto> {
     await this.closeUnfinishedTasksFromPreviousMonth(year, month);
     await this.applyRotationIfNeeded();
     const group = MONTH_TO_GROUP[month];

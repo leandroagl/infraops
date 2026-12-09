@@ -269,6 +269,37 @@ describe('SchedulesService', () => {
       jest.useRealTimers();
     });
 
+    it('dos llamadas simultáneas no duplican tareas (se ejecutan en serie)', async () => {
+      jest.useFakeTimers();
+      scheduleRepo.find.mockResolvedValue([{
+        clientId: 'c-1', scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN, technicianId: 't-1', isActive: true,
+        client: { name: 'A' } as Client, technician: {} as Technician,
+      }]);
+      // Simula la DB: una tarea "existe" una vez que se creó.
+      const created = new Set<string>();
+      taskRepo.findOne.mockImplementation(async ({ where }: { where: { type?: string } }) =>
+        where?.type && created.has(where.type) ? { id: 'x' } : null);
+      tasksService.create.mockImplementation(async (dto: { type: string }) => {
+        created.add(dto.type);
+        return { id: `task-${dto.type}` };
+      });
+
+      const both = Promise.all([service.generateMonth(2026, 8), service.generateMonth(2026, 8)]);
+      await jest.runAllTimersAsync();
+      const [first, second] = await both;
+
+      expect(tasksService.create).toHaveBeenCalledTimes(created.size);
+      expect(second.tasksCreated).toBe(0);
+      expect(first.tasksCreated).toBe(created.size);
+      jest.useRealTimers();
+    });
+
+    it('si una generación falla, la siguiente igual corre', async () => {
+      scheduleRepo.find.mockRejectedValueOnce(new Error('db caída')).mockResolvedValue([]);
+      await expect(service.generateMonth(2026, 8)).rejects.toThrow('db caída');
+      await expect(service.generateMonth(2026, 8)).resolves.toMatchObject({ tasksCreated: 0 });
+    });
+
     it('genera también la tarea AV_CONTROL del cliente', async () => {
       jest.useFakeTimers();
       const rules: Partial<ClientSchedule>[] = [
