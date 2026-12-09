@@ -1,20 +1,15 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { MonitoringItem, MonitoringSeverity, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
+import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
 import { AuthService } from '../../core/services/auth.service';
-import { MonitoringService } from '../../core/services/monitoring.service';
+import { MonitoringState, MonitoringStore } from '../../core/services/monitoring-store.service';
 import {
   ClientGroup, compareItems, computeKpis, filterItems, formatAge, groupByClient, sourceClass, MonitoringFilters, MonitoringKpis, MonitoringMode,
   sourceCounts,
 } from './monitoring-view.utils';
 
-type ServiceSource = 'backup' | 'network' | 'expiration';
-
 const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
-const SERVICE_SOURCE: Record<MonitoringSource, ServiceSource> = {
-  BACKUP: 'backup', NETWORK: 'network', EXPIRATION: 'expiration',
-};
 
 export const SOURCE_LABEL: Record<MonitoringSource, string> = {
   BACKUP: 'Backups', NETWORK: 'Red', EXPIRATION: 'Vencimientos',
@@ -40,6 +35,10 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   items: MonitoringItem[] = [];
   sourceErrors: Partial<Record<MonitoringSource, string>> = {};
   loading: Record<MonitoringSource, boolean> = { BACKUP: false, NETWORK: false, EXPIRATION: false };
+  /** Avance de las lecturas en vivo de Backups (null fuera de la etapa 2). */
+  backupProgress: { done: number; total: number } | null = null;
+  /** Hora de lo guardado que se muestra mientras llegan las lecturas en vivo. */
+  backupSavedAt: string | null = null;
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: 'client' | 'list' = 'client';
   selectedId: string | null = null;
@@ -57,20 +56,23 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   clientCount = 0;
 
   private readonly groupOverrides = new Map<string, boolean>();
-  private readonly subscriptions = new Map<MonitoringSource, Subscription>();
+  private stateSub?: Subscription;
 
   constructor(
-    private readonly monitoring: MonitoringService,
+    private readonly store: MonitoringStore,
     private readonly auth: AuthService,
     private readonly router: Router,
   ) {}
 
+  /** El estado vive en MonitoringStore: al volver se ve lo último al instante y se refresca atrás. */
   ngOnInit(): void {
-    this.refresh();
+    this.stateSub = this.store.state$.subscribe(state => this.applyState(state));
+    this.store.open();
   }
 
+  /** Solo se deja de escuchar: las lecturas en curso siguen y quedan en el store. */
   ngOnDestroy(): void {
-    this.subscriptions.forEach(sub => sub.unsubscribe());
+    this.stateSub?.unsubscribe();
   }
 
   get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }
@@ -88,7 +90,11 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
   get loadingLabel(): string {
-    return ALL_SOURCES.filter(s => this.loading[s]).map(s => SOURCE_LABEL[s]).join(', ');
+    return ALL_SOURCES.filter(s => this.loading[s])
+      .map(s => s === 'BACKUP' && this.backupProgress
+        ? `${SOURCE_LABEL[s]} ${this.backupProgress.done}/${this.backupProgress.total}`
+        : SOURCE_LABEL[s])
+      .join(', ');
   }
 
   get oldestLabel(): string {
@@ -116,24 +122,14 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     return this.horizonCount > 0 && this.filters.mode === 'active' && this.filters.sources.includes('EXPIRATION');
   }
 
-  /** Cada fuente se pide y se pinta por separado: una lenta o caída no frena a las demás. */
+  /** "Actualizar": cada fuente se pide y se pinta por separado; una lenta o caída no frena a las demás. */
   refresh(): void {
-    for (const source of ALL_SOURCES) this.refreshSource(source);
+    this.store.refresh();
   }
 
   /** El drawer detectó datos viejos (409): se relee solo esa fuente. */
   onSourceStale(source: MonitoringSource): void {
-    this.refreshSource(source);
-  }
-
-  private refreshSource(source: MonitoringSource): void {
-    this.loading = { ...this.loading, [source]: true };
-    // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
-    this.subscriptions.get(source)?.unsubscribe();
-    this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
-      next: result => this.applyResult(source, result),
-      error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
-    }));
+    this.store.refreshSource(source);
   }
 
   setMode(mode: MonitoringMode): void {
@@ -198,12 +194,9 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
 
+  /** Actualización local inmediata (vía store), sin releer la fuente. */
   onTicketCreated(event: { itemId: string; odooTicketId: number }): void {
-    const idx = this.items.findIndex(i => i.id === event.itemId);
-    if (idx === -1) return;
-    this.items[idx] = { ...this.items[idx], odooTicketId: event.odooTicketId };
-    this.items = [...this.items];
-    this.recompute();
+    this.store.setTicket(event.itemId, event.odooTicketId);
   }
 
   closeDrawer(): void {
@@ -214,25 +207,12 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   trackGroup(_: number, group: ClientGroup): string { return group.key; }
   trackItem(_: number, item: MonitoringItem): string { return item.id; }
 
-  private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
-    this.loading = { ...this.loading, [source]: false };
-    if (!result.ok) {
-      this.applyFailure(source, result.error ?? 'Sin lectura');
-      return;
-    }
-    const { [source]: _removed, ...rest } = this.sourceErrors;
-    this.sourceErrors = rest;
-    this.setSourceItems(source, result.items);
-  }
-
-  private applyFailure(source: MonitoringSource, error: string): void {
-    this.loading = { ...this.loading, [source]: false };
-    this.sourceErrors = { ...this.sourceErrors, [source]: error };
-    this.setSourceItems(source, []);
-  }
-
-  private setSourceItems(source: MonitoringSource, items: MonitoringItem[]): void {
-    this.items = [...this.items.filter(i => i.source !== source), ...items];
+  private applyState(state: MonitoringState): void {
+    this.items = state.items;
+    this.loading = state.loading;
+    this.sourceErrors = state.sourceErrors;
+    this.backupProgress = state.backupProgress;
+    this.backupSavedAt = state.backupSavedAt;
     this.recompute();
   }
 
@@ -261,3 +241,4 @@ export class MonitoringComponent implements OnInit, OnDestroy {
       .sort(compareItems);
   }
 }
+

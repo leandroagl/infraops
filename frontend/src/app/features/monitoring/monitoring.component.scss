@@ -96,6 +96,7 @@
 .active-filters__clear { --mdc-text-button-label-text-color: var(--accent); min-width: 0; padding: 0 6px; }
 
 .loading { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--tx-lo); }
+.loading__saved { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--border-lo); }
 
 // ── Por cliente ──
 .client-list { display: flex; flex-direction: column; gap: 8px; }

@@ -21,6 +21,8 @@ export class MonitoringTicketsService {
     items: MonitoringItemDto[],
     readOk: boolean,
     unreadableClientIds: ReadonlySet<string> = new Set(),
+    /** Lectura de un solo cliente: solo se pueden dar por resueltos los tickets de ese cliente. */
+    onlyClientId?: string,
   ): Promise<MonitoringItemDto[]> {
     const open = await this.repo.find({ where: { resolvedAt: IsNull() } });
     const byItemId = new Map(open.map((r) => [r.itemId, r]));
@@ -28,6 +30,7 @@ export class MonitoringTicketsService {
     if (readOk) {
       const present = new Set(items.map((i) => i.id));
       const goneIds = open
+        .filter((r) => onlyClientId === undefined || r.clientId === onlyClientId)
         .filter((r) => !present.has(r.itemId) && !unreadableClientIds.has(r.clientId))
         .map((r) => r.id);
       if (goneIds.length > 0) {

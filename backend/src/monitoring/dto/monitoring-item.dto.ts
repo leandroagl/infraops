@@ -56,3 +56,8 @@ export interface MonitoringSourceResultDto {
   readAt: string;
   items: MonitoringItemDto[];
 }
+
+/** Primera etapa de Backups: lo último guardado + los clientes que el front lee en vivo de a uno. */
+export interface BackupSnapshotResultDto extends MonitoringSourceResultDto {
+  pendingClientIds: string[];
+}

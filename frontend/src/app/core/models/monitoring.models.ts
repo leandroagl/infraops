@@ -56,6 +56,11 @@ export interface MonitoringSourceResult {
   items: MonitoringItem[];
 }
 
+/** Backups, etapa 1: lo último guardado + los clientes a leer en vivo de a uno. */
+export interface BackupSnapshotResult extends MonitoringSourceResult {
+  pendingClientIds: string[];
+}
+
 export interface MonitoringSettings {
   source: MonitoringSource;
   helpdeskTeamId: number | null;

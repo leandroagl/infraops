@@ -199,16 +199,36 @@ export class BackupsService {
     });
   }
 
-  async getClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
+  private async loadClientSources(clientId: string): Promise<ClientSources> {
     const [veeam, jets, acronis] = await Promise.all([
       this.configRepo.findOne({ where: { clientId } }),
       this.jetbackupRepo.find({ where: { clientId } }),
       this.acronisRepo.find({ where: { clientId } }),
     ]);
     if (!veeam && !jets.length && !acronis.length) throw new NotFoundException('Config not found');
-    const [sources] = this.groupSources(veeam ? [veeam] : [], jets, acronis);
+    return this.groupSources(veeam ? [veeam] : [], jets, acronis)[0];
+  }
+
+  async getClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
+    const sources = await this.loadClientSources(clientId);
     if (!this.hasEnabledSource(sources)) return this.disconnectedDto(sources.clientId, sources.clientName);
     return this.statusFor(sources);
+  }
+
+  /** Clientes con alguna fuente de backup habilitada: los que Monitoreo lee en vivo de a uno. */
+  async getMonitoredClientIds(): Promise<string[]> {
+    return (await this.loadAllSources()).filter(s => this.hasEnabledSource(s)).map(s => s.clientId);
+  }
+
+  /** Lectura en vivo de un cliente con la misma semántica que getAllClientStatuses: nunca propaga. */
+  async getMonitoredClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
+    const sources = await this.loadClientSources(clientId);
+    if (!this.hasEnabledSource(sources)) return this.disconnectedDto(sources.clientId, sources.clientName, false);
+    try {
+      return await this.statusFor(sources);
+    } catch {
+      return this.disconnectedDto(sources.clientId, sources.clientName);
+    }
   }
 
   private snapshotToDto(s: ClientSources, snaps: VeeamDailySnapshot[]): ClientBackupStatusDto {
@@ -232,8 +252,14 @@ export class BackupsService {
       };
     });
     return this.buildStatus(s.clientId, s.clientName, jobs, {
-      lastReadAt: snaps[0].snapshotDate, hasRunningJob: false, isSnapshot: true,
+      lastReadAt: this.latestReadAt(snaps), hasRunningJob: false, isSnapshot: true,
     });
+  }
+
+  /** Hora de la lectura más reciente del día; filas viejas sin read_at caen a la fecha del snapshot. */
+  private latestReadAt(snaps: VeeamDailySnapshot[]): string {
+    const times = snaps.map(s => s.readAt?.getTime()).filter((t): t is number => t !== undefined);
+    return times.length ? new Date(Math.max(...times)).toISOString() : snaps[0].snapshotDate;
   }
 
   async getLastSnapshot(): Promise<ClientBackupStatusDto[]> {
@@ -298,7 +324,8 @@ export class BackupsService {
 
   async saveSnapshot(clientId: string, provider: BackupProvider, jobs: BackupJobStatus[]): Promise<void> {
     if (!jobs.length) return;
-    const date = new Date().toISOString().split('T')[0];
+    const readAt = new Date();
+    const date = readAt.toISOString().split('T')[0];
     const rows = jobs.map(j => ({
       clientId,
       provider,
@@ -313,6 +340,7 @@ export class BackupsService {
         ? { items: j.items ?? [], aggregate: j.aggregate ?? null }
         : null,
       snapshotDate: date,
+      readAt,
     }));
     await this.snapshotRepo.upsert(rows, ['clientId', 'provider', 'jobId', 'snapshotDate']);
   }
