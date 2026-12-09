@@ -1,0 +1,58 @@
+import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
+import type { MonitoringItemFirstSeen } from './entities/monitoring-item-first-seen.entity';
+
+/** Repo en memoria con la porción de la API de TypeORM que usa el servicio. */
+function fakeRepo(rows: MonitoringItemFirstSeen[]) {
+  return {
+    rows,
+    find: jest.fn(async () => [...rows]),
+    save: jest.fn(async (r: MonitoringItemFirstSeen[]) => { rows.push(...r); return r; }),
+    delete: jest.fn(async (ids: string[]) => {
+      for (const id of ids) { const i = rows.findIndex((x) => x.itemId === id); if (i >= 0) rows.splice(i, 1); }
+    }),
+    update: jest.fn(async (id: string, patch: Partial<MonitoringItemFirstSeen>) => {
+      const r = rows.find((x) => x.itemId === id); if (r) Object.assign(r, patch);
+    }),
+  };
+}
+const row = (itemId: string, firstSeenAt: Date, autoTicketedAt: Date | null = null) =>
+  ({ itemId, firstSeenAt, autoTicketedAt }) as MonitoringItemFirstSeen;
+
+describe('MonitoringFirstSeenService', () => {
+  const now = new Date('2026-12-09T10:00:00Z');
+  const old = new Date('2026-12-01T10:00:00Z');
+
+  it('inserta los faltantes con firstSeenAt = now y conserva los existentes', async () => {
+    const repo = fakeRepo([row('BACKUP:a', old)]);
+    const svc = new MonitoringFirstSeenService(repo as never);
+    const map = await svc.sync('BACKUP', ['BACKUP:a', 'BACKUP:b'], now);
+    expect(map.get('BACKUP:a')!.firstSeenAt).toEqual(old);
+    expect(map.get('BACKUP:b')!.firstSeenAt).toEqual(now);
+    expect(map.get('BACKUP:b')!.autoTicketedAt).toBeNull();
+  });
+
+  it('borra los ítems de la fuente que ya no están activos, sin tocar otras fuentes', async () => {
+    const repo = fakeRepo([row('BACKUP:a', old), row('BACKUP:gone', old), row('NETWORK:x', old)]);
+    const svc = new MonitoringFirstSeenService(repo as never);
+    const map = await svc.sync('BACKUP', ['BACKUP:a'], now);
+    expect([...map.keys()]).toEqual(['BACKUP:a']);
+    expect(repo.rows.map((r) => r.itemId).sort()).toEqual(['BACKUP:a', 'NETWORK:x']);
+  });
+
+  it('un ítem que desaparece y reaparece tiene firstSeenAt nuevo y autoTicketedAt null', async () => {
+    const repo = fakeRepo([row('BACKUP:a', old, old)]);
+    const svc = new MonitoringFirstSeenService(repo as never);
+    await svc.sync('BACKUP', [], now);
+    const later = new Date('2026-12-10T10:00:00Z');
+    const map = await svc.sync('BACKUP', ['BACKUP:a'], later);
+    expect(map.get('BACKUP:a')!.firstSeenAt).toEqual(later);
+    expect(map.get('BACKUP:a')!.autoTicketedAt).toBeNull();
+  });
+
+  it('markTicketed setea autoTicketedAt', async () => {
+    const repo = fakeRepo([row('BACKUP:a', old)]);
+    const svc = new MonitoringFirstSeenService(repo as never);
+    await svc.markTicketed('BACKUP:a', now);
+    expect(repo.update).toHaveBeenCalledWith('BACKUP:a', { autoTicketedAt: now });
+  });
+});

@@ -18,6 +18,8 @@ import { MonitoringController } from './monitoring.controller';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringSettingsController } from './monitoring-settings.controller';
 import { MonitoringSignalRulesController } from './monitoring-signal-rules.controller';
+import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
+import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
 
 @Module({
   imports: [
@@ -30,7 +32,8 @@ import { MonitoringSignalRulesController } from './monitoring-signal-rules.contr
     OdooIntegrationModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
-  providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService],
+  providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,
+    MonitoringFirstSeenService, MonitoringAutoTicketsCron],
   exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService, MonitoringSignalRulesService],
 })
 export class MonitoringModule {}
