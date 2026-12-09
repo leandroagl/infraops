@@ -21,6 +21,20 @@ describe('MonitoringController', () => {
     expect(svc.getSource).not.toHaveBeenCalled();
   });
 
+  it('GET sources/backup/snapshot delega en getBackupSnapshot', async () => {
+    const getBackupSnapshot = jest.fn().mockResolvedValue({ ok: true, pendingClientIds: [] });
+    Object.assign(svc, { getBackupSnapshot });
+    await controller.getBackupSnapshot();
+    expect(getBackupSnapshot).toHaveBeenCalled();
+  });
+
+  it('GET sources/backup/clients/:clientId delega en getBackupClient', async () => {
+    const getBackupClient = jest.fn().mockResolvedValue({ ok: true });
+    Object.assign(svc, { getBackupClient });
+    await controller.getBackupClient('7b1f6a2e-0000-4000-8000-000000000001');
+    expect(getBackupClient).toHaveBeenCalledWith('7b1f6a2e-0000-4000-8000-000000000001');
+  });
+
   it('POST tickets delegates itemId from the body', async () => {
     await expect(controller.createTicket({ itemId: 'NETWORK:a1' })).resolves.toEqual({ odooTicketId: 5 });
     expect(svc.createTicket).toHaveBeenCalledWith('NETWORK:a1');

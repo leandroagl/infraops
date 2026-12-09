@@ -199,16 +199,36 @@ export class BackupsService {
     });
   }
 
-  async getClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
+  private async loadClientSources(clientId: string): Promise<ClientSources> {
     const [veeam, jets, acronis] = await Promise.all([
       this.configRepo.findOne({ where: { clientId } }),
       this.jetbackupRepo.find({ where: { clientId } }),
       this.acronisRepo.find({ where: { clientId } }),
     ]);
     if (!veeam && !jets.length && !acronis.length) throw new NotFoundException('Config not found');
-    const [sources] = this.groupSources(veeam ? [veeam] : [], jets, acronis);
+    return this.groupSources(veeam ? [veeam] : [], jets, acronis)[0];
+  }
+
+  async getClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
+    const sources = await this.loadClientSources(clientId);
     if (!this.hasEnabledSource(sources)) return this.disconnectedDto(sources.clientId, sources.clientName);
     return this.statusFor(sources);
+  }
+
+  /** Clientes con alguna fuente de backup habilitada: los que Monitoreo lee en vivo de a uno. */
+  async getMonitoredClientIds(): Promise<string[]> {
+    return (await this.loadAllSources()).filter(s => this.hasEnabledSource(s)).map(s => s.clientId);
+  }
+
+  /** Lectura en vivo de un cliente con la misma semántica que getAllClientStatuses: nunca propaga. */
+  async getMonitoredClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
+    const sources = await this.loadClientSources(clientId);
+    if (!this.hasEnabledSource(sources)) return this.disconnectedDto(sources.clientId, sources.clientName, false);
+    try {
+      return await this.statusFor(sources);
+    } catch {
+      return this.disconnectedDto(sources.clientId, sources.clientName);
+    }
   }
 
   private snapshotToDto(s: ClientSources, snaps: VeeamDailySnapshot[]): ClientBackupStatusDto {

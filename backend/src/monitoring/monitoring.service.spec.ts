@@ -72,6 +72,45 @@ describe('MonitoringService', () => {
     expect(tickets.attachOpenTickets).toHaveBeenCalledWith([], true, new Set(['c2', 'c3']));
   });
 
+  describe('carga en dos etapas de BACKUP', () => {
+    const st = (clientId: string, extra: Record<string, unknown> = {}) =>
+      ({ clientId, clientName: clientId, status: 'ok', jobs: [], ...extra }) as never;
+
+    it('getBackupSnapshot arma ítems solo con snapshots reales, sin resolver tickets, y lista los clientes a leer', async () => {
+      Object.assign(backups, {
+        getLastSnapshot: jest.fn().mockResolvedValue([st('c1', { isSnapshot: true }), st('c2', { status: 'disconnected' })]),
+        getMonitoredClientIds: jest.fn().mockResolvedValue(['c1', 'c2', 'c3']),
+      });
+      clientRepo.find.mockResolvedValue([{ id: 'c1' }, { id: 'c2' }]); // c3 inactivo
+      const built = [{ ...item('BACKUP:c1:ok', 'BACKUP'), clientId: 'c1' }];
+      const spy = jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue(built);
+
+      const res = await service.getBackupSnapshot();
+
+      expect(spy.mock.calls[0][0].map((s) => s.clientId)).toEqual(['c1']);
+      expect(tickets.attachOpenTickets).toHaveBeenCalledWith(built, false);
+      expect(res).toMatchObject({ source: 'BACKUP', ok: true, items: built, pendingClientIds: ['c1', 'c2'] });
+    });
+
+    it('getBackupClient lee un cliente y solo resuelve tickets de ese cliente', async () => {
+      Object.assign(backups, { getMonitoredClientStatus: jest.fn().mockResolvedValue(st('c1', { status: 'disconnected' })) });
+      const built = [{ ...item('BACKUP:c1:backup.no_data', 'BACKUP'), clientId: 'c1' }];
+      jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue(built);
+
+      const res = await service.getBackupClient('c1');
+
+      expect(tickets.attachOpenTickets).toHaveBeenCalledWith(built, true, new Set(['c1']), 'c1');
+      expect(res).toMatchObject({ source: 'BACKUP', ok: true, items: built });
+    });
+
+    it('getBackupClient con error devuelve ok:false sin tocar tickets', async () => {
+      Object.assign(backups, { getMonitoredClientStatus: jest.fn().mockRejectedValue(new Error('Config not found')) });
+      const res = await service.getBackupClient('c9');
+      expect(res).toMatchObject({ ok: false, error: 'Config not found', items: [] });
+      expect(tickets.attachOpenTickets).not.toHaveBeenCalled();
+    });
+  });
+
   it('BACKUP read failure returns ok:false without touching tickets', async () => {
     backups.getAllClientStatuses.mockRejectedValue(new Error('veeam caído'));
     const res = await service.getSource('BACKUP');

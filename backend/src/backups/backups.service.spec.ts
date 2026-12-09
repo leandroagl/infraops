@@ -171,6 +171,33 @@ describe('BackupsService', () => {
     expect(result[0].monitored).not.toBe(false);
   });
 
+  it('getMonitoredClientIds devuelve solo clientes con alguna fuente habilitada', async () => {
+    mockConfigRepo.find.mockResolvedValue([
+      { id: '1', clientId: 'c1', clientName: 'C1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null },
+      { id: '2', clientId: 'c2', clientName: 'C2', host: 'h', port: 9419, isEnabled: false, lastConnectedAt: null },
+    ]);
+    expect(await svc.getMonitoredClientIds()).toEqual(['c1']);
+  });
+
+  it('getMonitoredClientStatus: si la lectura falla devuelve disconnected en vez de propagar', async () => {
+    const cfg = { id: '1', clientId: 'c1', clientName: 'C1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null };
+    mockConfigRepo.findOne.mockResolvedValue(cfg);
+    mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' });
+    mockVeeamService.getJobStatuses.mockRejectedValue(new Error('Connection refused'));
+    const status = await svc.getMonitoredClientStatus('c1');
+    expect(status.status).toBe('disconnected');
+    expect(status.clientName).toBe('C1');
+    expect(status.monitored).not.toBe(false);
+  });
+
+  it('getMonitoredClientStatus: cliente sin fuente habilitada queda monitored false', async () => {
+    mockConfigRepo.findOne.mockResolvedValue(
+      { id: '1', clientId: 'c1', clientName: 'C1', host: 'h', port: 9419, isEnabled: false, lastConnectedAt: null });
+    const status = await svc.getMonitoredClientStatus('c1');
+    expect(status.monitored).toBe(false);
+    expect(mockVeeamService.getJobStatuses).not.toHaveBeenCalled();
+  });
+
   it('getClientStatus llama saveSnapshot tras conexión exitosa', async () => {
     mockConfigRepo.findOne.mockResolvedValue({
       id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null,

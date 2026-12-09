@@ -27,6 +27,7 @@ import type {
   MonitoringItemDto,
   MonitoringSource,
   MonitoringSourceResultDto,
+  BackupSnapshotResultDto,
 } from './dto/monitoring-item.dto';
 
 const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software'];
@@ -65,11 +66,57 @@ export class MonitoringService {
     }
   }
 
+  /**
+   * Backups, etapa 1: lo último guardado en el snapshot diario, instantáneo. Nunca resuelve tickets
+   * (los datos pueden ser viejos). Los clientes sin snapshot no aparecen hasta su lectura en vivo.
+   */
+  async getBackupSnapshot(): Promise<BackupSnapshotResultDto> {
+    const readAt = new Date().toISOString();
+    try {
+      const [statuses, monitored, active] = await Promise.all([
+        this.backups.getLastSnapshot(),
+        this.backups.getMonitoredClientIds(),
+        this.activeClientIds(),
+      ]);
+      const saved = statuses.filter((s) => s.isSnapshot === true);
+      const items = await this.tickets.attachOpenTickets(buildBackupItems(saved), false);
+      return {
+        source: 'BACKUP', ok: true, error: null, readAt,
+        items: items.filter((i) => i.clientId !== null && active.has(i.clientId)),
+        pendingClientIds: monitored.filter((id) => active.has(id)),
+      };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      return { source: 'BACKUP', ok: false, error, readAt, items: [], pendingClientIds: [] };
+    }
+  }
+
+  /** Backups, etapa 2: lectura en vivo de un cliente. Solo puede resolver tickets de ese cliente. */
+  async getBackupClient(clientId: string): Promise<MonitoringSourceResultDto> {
+    const readAt = new Date().toISOString();
+    try {
+      const status = await this.backups.getMonitoredClientStatus(clientId);
+      const unreadable = new Set(
+        status.monitored !== false && (status.status === 'disconnected' || status.status === 'no_data')
+          ? [status.clientId] : [],
+      );
+      const items = await this.tickets.attachOpenTickets(buildBackupItems([status]), true, unreadable, clientId);
+      return { source: 'BACKUP', ok: true, error: null, readAt, items: await this.onlyActiveClients(items) };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      return { source: 'BACKUP', ok: false, error, readAt, items: [] };
+    }
+  }
+
+  private async activeClientIds(): Promise<Set<string>> {
+    const active = await this.clientRepo.find({ where: { isActive: true }, select: { id: true } });
+    return new Set(active.map((c) => c.id));
+  }
+
   /** Clientes archivados (ej. leads que dejaron de ser clientes) o sin vínculo en InfraOps quedan fuera de Monitoreo. */
   private async onlyActiveClients(items: MonitoringItemDto[]): Promise<MonitoringItemDto[]> {
     if (!items.length) return items;
-    const active = await this.clientRepo.find({ where: { isActive: true }, select: { id: true } });
-    const ids = new Set(active.map((c) => c.id));
+    const ids = await this.activeClientIds();
     return items.filter((i) => i.clientId !== null && ids.has(i.clientId));
   }
 
