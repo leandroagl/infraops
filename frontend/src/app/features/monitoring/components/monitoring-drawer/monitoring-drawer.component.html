@@ -15,17 +15,19 @@
   <!-- ── Body ── -->
   <div data-testid="state-section">
     <div class="sec-label">Estado</div>
-    <dl class="kv">
-      <dt>Señal</dt><dd class="ui">{{ item.title }}</dd>
-      <dt>Detalle</dt><dd>{{ item.subtitle }}</dd>
-      <dt>Desde</dt><dd>{{ sinceLabel }}</dd>
-      <ng-container *ngIf="isActive">
-        <dt>Se resuelve</dt><dd class="ui">solo, cuando {{ resolvesWhen }}</dd>
-      </ng-container>
-      <ng-container *ngIf="item.detail.kind === 'BACKUP'">
-        <dt>Lectura</dt><dd>{{ item.detail.lastReadAt | date:'HH:mm' }}</dd>
-      </ng-container>
-    </dl>
+    <div class="st-card" [ngClass]="stateCardClass">
+      <div class="st-card__head">
+        <div class="st-card__title">{{ item.title }}</div>
+        <div class="st-card__sub">{{ item.subtitle }}</div>
+      </div>
+      <dl class="kv">
+        <dt>Desde</dt><dd class="num">{{ sinceLabel }}</dd>
+        <ng-container *ngIf="item.detail.kind === 'BACKUP'">
+          <dt>Última lectura</dt><dd class="num">{{ item.detail.lastReadAt | date:'HH:mm' }}</dd>
+        </ng-container>
+      </dl>
+      <div class="st-card__foot" *ngIf="isActive">Se resuelve solo cuando {{ resolvesWhen }}.</div>
+    </div>
   </div>
 
   <div *ngIf="isActive" data-testid="ticket-section">
@@ -37,7 +39,7 @@
     <ng-template #noTicket>
       <div class="ticket-box ticket-box--none">
         <div class="ticket-box__t">Sin ticket</div>
-        <div class="ticket-box__s">nadie lo tomó</div>
+        <div class="ticket-box__s">Nadie lo tomó todavía</div>
       </div>
     </ng-template>
   </div>
@@ -56,7 +58,7 @@
     <div *ngSwitchCase="'NETWORK'">
       <ng-container *ngIf="item.detail.kind === 'NETWORK' && item.detail as d">
         <div class="sec-label">Detalle</div>
-        <dl class="kv">
+        <dl class="kv kv--card">
           <dt>Site</dt><dd>{{ d.siteName }}</dd>
           <dt>Equipo</dt><dd>{{ d.deviceName }}</dd>
           <dt>Modelo</dt><dd>{{ d.deviceModel }}</dd>
@@ -70,11 +72,11 @@
     <div *ngSwitchCase="'EXPIRATION'">
       <ng-container *ngIf="item.detail.kind === 'EXPIRATION' && item.detail as d">
         <div class="sec-label">Detalle</div>
-        <dl class="kv">
+        <dl class="kv kv--card">
           <dt>Ítem</dt><dd>{{ d.itemName }}</dd>
-          <dt>Vence</dt><dd>{{ d.expireDate | date:'dd/MM/yyyy' }}</dd>
-          <dt>Días</dt><dd>{{ d.daysUntil }}</dd>
-          <dt>Umbral</dt><dd>Umbral: {{ d.thresholdDays }} días</dd>
+          <dt>Vence</dt><dd class="num">{{ d.expireDate | date:'dd/MM/yyyy' }}</dd>
+          <dt>Días</dt><dd class="num">{{ d.daysUntil }}</dd>
+          <dt>Umbral</dt><dd>{{ d.thresholdDays }} días</dd>
         </dl>
       </ng-container>
     </div>

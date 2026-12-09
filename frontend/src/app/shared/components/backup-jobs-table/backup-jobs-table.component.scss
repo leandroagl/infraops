@@ -1,3 +1,4 @@
+@use '../../styles/fs' as *;
 @use '../../styles/sum-pill';
 @use '../../styles/status-rows';
 
@@ -21,7 +22,7 @@
 .col-hours  { width: 44px; flex-shrink: 0; text-align: right; }
 
 .provider-chip {
-  font-size: 9px;
+  font-size: fs(9px);
   font-family: var(--font-mono);
   padding: 2px 7px;
   border-radius: 20px;
@@ -36,7 +37,7 @@
 }
 
 .job-msg-full {
-  font-size: 10px;
+  font-size: fs(10px);
   font-family: var(--font-mono);
   color: var(--tx-hi);
   padding: 6px 8px;
@@ -51,7 +52,7 @@
 }
 
 .result-chip {
-  font-size: 9px;
+  font-size: fs(9px);
   font-family: var(--font-mono);
   padding: 2px 7px;
   border-radius: 20px;
@@ -66,7 +67,7 @@
 }
 
 .job-hours {
-  font-size: 10px;
+  font-size: fs(10px);
   font-family: var(--font-mono);
   color: var(--tx-md);
   text-align: right;
@@ -95,7 +96,7 @@
 }
 
 .job-agg-label {
-  font-size: 9px;
+  font-size: fs(9px);
   font-family: var(--font-mono);
   color: var(--tx-lo);
   text-transform: uppercase;
@@ -104,7 +105,7 @@
 
 .job-agg-worst {
   flex-basis: 100%;
-  font-size: 10px;
+  font-size: fs(10px);
   font-family: var(--font-mono);
   color: var(--tx-md);
   word-break: break-word;
@@ -119,7 +120,7 @@
 .job-item-name {
   flex: 1;
   min-width: 0;
-  font-size: 10px;
+  font-size: fs(10px);
   font-family: var(--font-mono);
   color: var(--tx-hi);
   overflow: hidden;
@@ -130,7 +131,7 @@
 .job-item-meta {
   min-width: 44px;
   text-align: right;
-  font-size: 10px;
+  font-size: fs(10px);
   font-family: var(--font-mono);
   color: var(--tx-md);
 }

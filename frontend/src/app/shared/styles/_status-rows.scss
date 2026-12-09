@@ -1,3 +1,4 @@
+@use 'fs' as *;
 // Lista de filas con franja de estado lateral + pills de resumen.
 // Diseño del mantenimiento VEEAM_BACKUP (VMs), compartido con la lista de jobs de backups.
 // Estados: st-ok · st-warn · st-no (crítico) · st-run (en ejecución) · st-neutral.
@@ -11,7 +12,7 @@
 .sr-pill {
   padding: 3px 10px;
   border-radius: 20px;
-  font-size: 9px;
+  font-size: fs(9px);
   font-family: var(--font-mono);
   font-weight: 500;
   border: 1px solid var(--border);
@@ -28,7 +29,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 10px 0 13px; // 10px padding + 3px stripe
-  font-size: 9px;
+  font-size: fs(9px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.6px;
@@ -84,7 +85,7 @@
 }
 
 .sr-name {
-  font-size: 12px;
+  font-size: fs(12px);
   font-weight: 500;
   color: var(--tx-hi);
   white-space: nowrap;
@@ -93,7 +94,7 @@
 }
 
 .sr-hint {
-  font-size: 10px;
+  font-size: fs(10px);
   font-family: var(--font-mono);
   color: var(--tx-lo);
   white-space: nowrap;

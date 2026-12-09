@@ -79,6 +79,25 @@ describe('MonitoringDrawerComponent', () => {
     expect(el().querySelector('[data-testid="state-section"]')?.textContent).toContain('Backup fallido');
   });
 
+  it('la ficha de estado toma el color de la severidad', () => {
+    render(makeItem());
+    expect(el().querySelector('[data-testid="state-section"] .st-card')?.classList).toContain('st-card--crit');
+    render(makeItem({ severity: 'WARN' }));
+    expect(el().querySelector('[data-testid="state-section"] .st-card')?.classList).toContain('st-card--warn');
+  });
+
+  it('la ficha separa la señal (título) del detalle (subtítulo)', () => {
+    render(makeItem({ title: 'Job sin ejecutar > 48 h', subtitle: 'IIS2 — sin correr hace más de 48 h' }));
+    const card = el().querySelector('[data-testid="state-section"] .st-card') as HTMLElement;
+    expect(card.querySelector('.st-card__title')?.textContent?.trim()).toBe('Job sin ejecutar > 48 h');
+    expect(card.querySelector('.st-card__sub')?.textContent?.trim()).toBe('IIS2 — sin correr hace más de 48 h');
+  });
+
+  it('el drawer agranda 2 px las fuentes vía --fs-bump (incluye componentes compartidos)', () => {
+    render(makeItem());
+    expect(getComputedStyle(el()).getPropertyValue('--fs-bump').trim()).toBe('2px');
+  });
+
   it('usa el mismo esqueleto de drawer que Mis Tareas', () => {
     render(makeItem());
     expect(fixture.debugElement.query(By.directive(DrawerShellComponent))).toBeTruthy();
@@ -255,7 +274,7 @@ describe('MonitoringDrawerComponent', () => {
       detail: { kind: 'EXPIRATION', type: 'domain', itemName: 'acme.com', expireDate: '2026-12-20', daysUntil: 12, thresholdDays: 15 },
     }));
     const text = el().textContent!;
-    for (const t of ['acme.com', '20/12/2026', '12', 'Umbral: 15 días']) expect(text).toContain(t);
+    for (const t of ['acme.com', '20/12/2026', '12', '15 días']) expect(text).toContain(t);
     expect(text).toContain('InfraDoc registre la renovación');
   });
 

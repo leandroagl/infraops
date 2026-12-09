@@ -1,6 +1,7 @@
+@use 'fs' as *;
 // Pill de conteo por estado (ok/warn/crit), compartida por el drawer y la tabla de jobs de backups.
 .d-sum-pill {
-  font-size: 9px;
+  font-size: fs(9px);
   font-family: var(--font-mono);
   padding: 3px 9px;
   border-radius: 20px;
