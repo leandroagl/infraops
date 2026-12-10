@@ -1,57 +1,75 @@
-<div class="tc-page">
-  <div class="tc-card">
-    <div class="tc-card-header">
-      <div>
-        <h2 class="tc-card-title">Configuración de tipos de tarea</h2>
-        <p class="tc-card-subtitle">Tiempo predefinido y tags de Odoo por tipo de tarea</p>
-      </div>
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Tipos de tarea</h2>
+      <p class="dr-subtitle">Tiempo predefinido, tags de Odoo y textos del ticket por tipo de tarea</p>
     </div>
-
-    <mat-table [dataSource]="configs" class="task-config-table">
-
-      <ng-container matColumnDef="taskType">
-        <mat-header-cell *matHeaderCellDef>Tipo de tarea</mat-header-cell>
-        <mat-cell *matCellDef="let row">{{ taskTypeLabels[row.taskType] ?? row.taskType }}</mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="defaultTimeMinutes">
-        <mat-header-cell *matHeaderCellDef>Tiempo predefinido</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span *ngIf="row.defaultTimeMinutes != null" class="time-chip">{{ formatMinutes(row.defaultTimeMinutes) }}</span>
-          <span *ngIf="row.defaultTimeMinutes == null" class="time-unset">— sin configurar</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="odooTags">
-        <mat-header-cell *matHeaderCellDef>Tags Odoo</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span *ngFor="let name of row.odooTagNames" class="tag-badge">{{ name }}</span>
-          <span *ngIf="row.odooTagNames.length === 0" class="time-unset">—</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="ondraHosts">
-        <mat-header-cell *matHeaderCellDef>Hosts ONDRA</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <ng-container *ngIf="row.taskType === 'SERVER_HOST_MAINTENANCE'">
-            <span *ngIf="row.ondraOwnedHosts?.length" class="hosts-badge">{{ row.ondraOwnedHosts.length }} hosts</span>
-            <span *ngIf="!row.ondraOwnedHosts?.length" class="time-unset">— sin configurar</span>
-          </ng-container>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="actions">
-        <mat-header-cell *matHeaderCellDef></mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <button mat-icon-button (click)="openEdit(row)" aria-label="Editar configuración">
-            <mat-icon>edit</mat-icon>
-          </button>
-        </mat-cell>
-      </ng-container>
-
-      <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-      <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
-    </mat-table>
   </div>
 
+  <ng-container *ngIf="!loading">
+    <div class="dr-route tc-summary">
+      <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" /></svg>
+      <span><b>{{ summary.total }}</b> tipos</span>
+      <span class="tc-sep">·</span>
+      <span><b>{{ summary.withTime }}</b> con tiempo</span>
+      <span class="tc-sep">·</span>
+      <span><b>{{ summary.withTags }}</b> con tags</span>
+      <ng-container *ngIf="summary.unconfigured > 0">
+        <span class="tc-sep">·</span>
+        <span class="tc-summary-warn"><b>{{ summary.unconfigured }}</b> sin configurar</span>
+      </ng-container>
+    </div>
+
+    <div class="tc-grid">
+      <section *ngFor="let c of configs; trackBy: trackConfig"
+               class="dr-group tc-card"
+               [class.tc-card--incomplete]="c.defaultTimeMinutes == null">
+        <div class="dr-group-hd">
+          <span class="dr-dot" [style.background]="typeColor(c.taskType)"></span>
+          <span class="dr-group-title">{{ taskTypeLabels[c.taskType] ?? c.taskType }}</span>
+          <span *ngIf="c.defaultTimeMinutes == null" class="tc-badge tc-badge--warn">sin configurar</span>
+          <button mat-icon-button class="tc-edit" (click)="openEdit(c)"
+                  [attr.aria-label]="'Editar ' + (taskTypeLabels[c.taskType] ?? c.taskType)">
+            <mat-icon>edit</mat-icon>
+          </button>
+        </div>
+
+        <dl class="kv-grid tc-kv">
+          <dt>Tiempo</dt>
+          <dd>
+            <span *ngIf="c.defaultTimeMinutes != null" class="tc-num">{{ formatMinutes(c.defaultTimeMinutes) }}</span>
+            <span *ngIf="c.defaultTimeMinutes == null" class="tc-unset tc-unset--warn">— sin tiempo</span>
+          </dd>
+
+          <dt>Tags Odoo</dt>
+          <dd>
+            <span *ngFor="let name of c.odooTagNames" class="tc-tag">{{ name }}</span>
+            <span *ngIf="c.odooTagNames.length === 0" class="tc-unset">—</span>
+          </dd>
+
+          <dt>Textos</dt>
+          <dd>
+            <span class="tc-txt" [class.tc-txt--custom]="isCustomText(c.ticketDescription, c.defaultTicketDescription)">
+              ticket {{ isCustomText(c.ticketDescription, c.defaultTicketDescription) ? 'propio' : 'default' }}
+            </span>
+            <span class="tc-txt" [class.tc-txt--custom]="isCustomText(c.timesheetDescription, c.defaultTimesheetDescription)">
+              timesheet {{ isCustomText(c.timesheetDescription, c.defaultTimesheetDescription) ? 'propio' : 'default' }}
+            </span>
+          </dd>
+
+          <ng-container *ngIf="c.taskType === 'SERVER_HOST_MAINTENANCE'">
+            <dt>Hosts ONDRA</dt>
+            <dd>
+              <span *ngIf="c.ondraOwnedHosts?.length" class="tc-hosts">
+                {{ c.ondraOwnedHosts.length }} hosts
+              </span>
+              <span *ngIf="!c.ondraOwnedHosts?.length" class="tc-unset">— sin configurar</span>
+            </dd>
+          </ng-container>
+        </dl>
+      </section>
+    </div>
+  </ng-container>
+
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
 </div>

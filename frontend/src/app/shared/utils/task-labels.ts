@@ -94,3 +94,8 @@ export function typeBadge(type: TaskType): string {
 export function typeIntent(type: TaskType): DialogIntent {
   return typeBadge(type).replace('badge--', '') as DialogIntent;
 }
+
+/** Color CSS de un TaskType (mismo que su badge), para puntos y acentos de cards. */
+export function typeColor(type: TaskType): string {
+  return `var(--${typeIntent(type)})`;
+}

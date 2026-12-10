@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Admin · Mantenimientos · Tipos de tarea v1 (cards)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);
+  --neutral:#546e7a;
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --purple:#a78bfa;--vmware:#4ade80;--win:#818cf8;--nas:#2dd4bf;--bkp:#a3e635;--net:#f97316;--ups:#f5a623;--av:#d946ef;
+  --font-ui:'DM Sans',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-lg:12px;--radius-sm:4px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--base);color:var(--tx-hi);font:13px var(--font-ui);display:flex;min-height:100vh}
+svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* sub-nav admin (contexto) */
+.subnav{width:210px;background:var(--surface);border-right:1px solid var(--border-lo);padding:20px 12px;flex-shrink:0}
+.subnav .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);padding:14px 10px 6px}
+.subnav a{display:block;padding:7px 10px;border-radius:var(--radius-sm);color:var(--tx-md);text-decoration:none}
+.subnav a.on{background:var(--accent-bg);color:var(--accent)}
+
+main{flex:1;padding:24px 28px}
+.page-title{font-size:18px;font-weight:600}
+.page-sub{color:var(--tx-md);margin:4px 0 14px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border-lo);margin-bottom:24px}
+.tabs span{padding:10px 16px;color:var(--tx-md)}
+.tabs span.on{color:var(--accent);border-bottom:2px solid var(--accent)}
+
+.variant{font-family:var(--font-mono);font-size:10px;color:var(--accent);letter-spacing:.8px;text-transform:uppercase;margin:0 0 10px}
+.variant-sep{border:none;border-top:1px dashed var(--border);margin:36px 0 24px}
+
+/* ── Layout = _rules-layout (dr-*) ─────────────────────────────── */
+.dr-page{max-width:1080px}
+.dr-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.dr-title{font-size:15px;font-weight:600;margin:0 0 4px}
+.dr-subtitle{font-size:12px;color:var(--tx-md)}
+.dr-saved{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ok)}
+
+/* banda resumen (mismo look que .dr-route) */
+.dr-route{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:16px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);color:var(--tx-md)}
+.dr-route b{color:var(--tx-hi);font-weight:500;font-family:var(--font-mono)}
+.dr-route .sep{color:var(--tx-lo)}
+.dr-route .warn{color:var(--warn)}
+.dr-route .warn b{color:var(--warn)}
+
+/* ── Grilla de cards ───────────────────────────────────────────── */
+.tc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+
+.tc-card{
+  --type:var(--accent);
+  position:relative;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card);overflow:hidden;display:flex;flex-direction:column;
+}
+.tc-card:hover{border-color:var(--border)}
+
+.tc-hd{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--border-lo)}
+.dr-dot{width:8px;height:8px;border-radius:50%;background:var(--type)}
+.tc-title{font-size:14px;font-weight:600}
+.tc-badge{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:var(--radius-sm)}
+.tc-badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd)}
+.icon-btn{margin-left:auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--tx-md);cursor:pointer}
+.icon-btn:hover{background:var(--hover);color:var(--tx-hi)}
+
+/* cuerpo: .kv-grid */
+.kv-grid{display:grid;grid-template-columns:96px 1fr;gap:9px 12px;padding:12px 16px 14px;align-items:center}
+.kv-grid dt{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo)}
+.kv-grid dd{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:20px}
+.num{font-family:var(--font-mono);font-size:12px;color:var(--tx-hi)}
+.unset{font-size:12px;color:var(--tx-lo);font-style:italic}
+.unset--warn{color:var(--warn);font-style:normal;font-family:var(--font-mono);font-size:11px}
+
+.tag{font-size:10px;font-weight:600;padding:2px 7px;border-radius:100px;background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd)}
+.txt{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:var(--radius-sm);background:var(--hover);color:var(--tx-md)}
+.txt--custom{background:var(--accent-bg);color:var(--accent)}
+.hosts{font-family:var(--font-mono);font-size:11px;padding:2px 8px;border-radius:var(--radius-sm);
+  color:var(--type);background:color-mix(in srgb,var(--type) 12%,transparent);border:1px solid color-mix(in srgb,var(--type) 25%,transparent)}
+
+/* card sin tiempo configurado */
+.tc-card--incomplete{border-color:var(--warn-bd)}
+
+/* colores por tipo (mismos que typeBadge) */
+.t-vmware{--type:var(--vmware)} .t-win{--type:var(--win)} .t-nas{--type:var(--nas)} .t-bkp{--type:var(--bkp)}
+.t-net{--type:var(--net)} .t-purple{--type:var(--purple)} .t-av{--type:var(--av)} .t-ups{--type:var(--ups)} .t-neutral{--type:var(--neutral)}
+
+/* ── Variante B: filas apiladas como grupos de desvío ─────────── */
+.dr-group{position:relative;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);margin-bottom:10px;overflow:hidden}
+.dr-group::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--type)}
+.row{display:grid;grid-template-columns:200px 90px 1fr 150px 32px;align-items:center;gap:14px;padding:9px 10px 9px 16px}
+.row .name{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.row .cell{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.rows-hd{display:grid;grid-template-columns:200px 90px 1fr 150px 32px;gap:14px;padding:0 10px 6px 16px;font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo)}
+</style>
+</head>
+<body>
+
+<nav class="subnav">
+  <div class="lbl">Plataforma</div><a>Integraciones</a>
+  <div class="lbl">Automatización</div><a class="on">Mantenimientos</a><a>Monitoreo</a>
+  <div class="lbl">Por cliente</div><a>Backups</a><a>Sites UniFi</a>
+  <div class="lbl">Acceso</div><a>Usuarios</a>
+</nav>
+
+<main>
+  <h1 class="page-title">Mantenimientos</h1>
+  <p class="page-sub">Tipos de tarea y reglas de desvío del drawer de mantenimiento</p>
+  <div class="tabs"><span class="on">Tipos de tarea</span><span>Reglas de desvío</span></div>
+
+  <!-- ═══════════════ VARIANTE A: grilla 2 columnas ═══════════════ -->
+  <p class="variant">Variante A · grilla de cards (aprobada: sin franja ni degradé, solo el punto)</p>
+  <div class="dr-page">
+    <div class="dr-header">
+      <div>
+        <h2 class="dr-title">Tipos de tarea</h2>
+        <p class="dr-subtitle">Tiempo predefinido, tags de Odoo y textos del ticket por tipo de tarea</p>
+      </div>
+      <span class="dr-saved"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Cambios guardados</span>
+    </div>
+
+    <div class="dr-route">
+      <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+      <span><b>10</b> tipos</span><span class="sep">·</span>
+      <span><b>8</b> con tiempo</span><span class="sep">·</span>
+      <span><b>7</b> con tags</span><span class="sep">·</span>
+      <span class="warn"><b>2</b> sin configurar</span>
+    </div>
+
+    <div class="tc-grid">
+
+      <section class="tc-card t-vmware">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Hosts VMware / BMC</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">1h 30m</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Mantenimiento</span><span class="tag">Servidores</span></dd>
+          <dt>Textos</dt><dd><span class="txt txt--custom">ticket propio</span><span class="txt">timesheet default</span></dd>
+          <dt>Hosts ONDRA</dt><dd><span class="hosts">3 hosts</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-win">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Servidores Windows</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">1h</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Mantenimiento</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-nas">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">QNAP / NAS</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">45m</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Mantenimiento</span><span class="tag">Storage</span></dd>
+          <dt>Textos</dt><dd><span class="txt txt--custom">ticket propio</span><span class="txt txt--custom">timesheet propio</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-bkp">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Veeam Backup</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">30m</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Backup</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-net">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Router / Firewall</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">45m</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Redes</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-purple">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Terminales</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">3h</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Visita</span><span class="tag">Terminales</span></dd>
+          <dt>Textos</dt><dd><span class="txt txt--custom">ticket propio</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-purple tc-card--incomplete">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Visita presencial</span>
+          <span class="tc-badge tc-badge--warn">sin configurar</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="unset unset--warn">— sin tiempo</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="unset">—</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-av">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Control de antivirus</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">20m</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="tag">Antivirus</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-ups">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Control de UPS</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="num">15m</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="unset">—</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+      <section class="tc-card t-neutral tc-card--incomplete">
+        <div class="tc-hd"><span class="dr-dot"></span><span class="tc-title">Inventario de endpoints</span>
+          <span class="tc-badge tc-badge--warn">sin configurar</span>
+          <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <dl class="kv-grid">
+          <dt>Tiempo</dt><dd><span class="unset unset--warn">— sin tiempo</span></dd>
+          <dt>Tags Odoo</dt><dd><span class="unset">—</span></dd>
+          <dt>Textos</dt><dd><span class="txt">ticket default</span><span class="txt">timesheet default</span></dd>
+        </dl>
+      </section>
+
+    </div>
+  </div>
+
+  <hr class="variant-sep">
+
+  <!-- ═══════════════ VARIANTE B: filas apiladas ═══════════════ -->
+  <p class="variant">Variante B · una fila-card por tipo, ancho completo (más compacta)</p>
+  <div class="dr-page">
+    <div class="rows-hd"><span>Tipo</span><span>Tiempo</span><span>Tags Odoo</span><span>Textos</span><span></span></div>
+
+    <section class="dr-group t-vmware"><div class="row">
+      <span class="name"><span class="dr-dot"></span>Hosts VMware / BMC</span>
+      <span class="num">1h 30m</span>
+      <span class="cell"><span class="tag">Mantenimiento</span><span class="tag">Servidores</span><span class="hosts">3 hosts ONDRA</span></span>
+      <span class="cell"><span class="txt txt--custom">ticket propio</span></span>
+      <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+    </div></section>
+
+    <section class="dr-group t-win"><div class="row">
+      <span class="name"><span class="dr-dot"></span>Servidores Windows</span>
+      <span class="num">1h</span>
+      <span class="cell"><span class="tag">Mantenimiento</span></span>
+      <span class="cell"><span class="txt">default</span></span>
+      <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+    </div></section>
+
+    <section class="dr-group t-nas"><div class="row">
+      <span class="name"><span class="dr-dot"></span>QNAP / NAS</span>
+      <span class="num">45m</span>
+      <span class="cell"><span class="tag">Mantenimiento</span><span class="tag">Storage</span></span>
+      <span class="cell"><span class="txt txt--custom">ticket + timesheet propios</span></span>
+      <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+    </div></section>
+
+    <section class="dr-group t-purple tc-card--incomplete"><div class="row">
+      <span class="name"><span class="dr-dot"></span>Visita presencial</span>
+      <span class="unset unset--warn">— sin tiempo</span>
+      <span class="cell"><span class="unset">—</span></span>
+      <span class="cell"><span class="txt">default</span></span>
+      <span class="icon-btn"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+    </div></section>
+  </div>
+</main>
+</body>
+</html>
