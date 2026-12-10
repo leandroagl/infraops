@@ -112,6 +112,21 @@ describe('TaskCreateDialogComponent', () => {
 
   beforeEach(async () => setup());
 
+  it('usa app-dialog-shell "Nueva tarea" con intención accent y botón primario', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const shell = el.querySelector('app-dialog-shell');
+    expect(shell).not.toBeNull();
+    expect(shell!.classList.contains('dlg-intent--accent')).toBe(true);
+    expect(el.querySelector('.dlg-title')?.textContent?.trim()).toBe('Nueva tarea');
+    expect(el.querySelector('.dlg-primary')?.textContent).toContain('Crear tarea');
+  });
+
+  it('campos en grilla: cliente c8 y fecha c4', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.dlg-grid > .c8 mat-select[formControlName="clientId"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c4 input[formControlName="scheduledDate"]')).not.toBeNull();
+  });
+
   it('crea el componente correctamente', () => {
     expect(component).toBeTruthy();
   });
@@ -189,7 +204,7 @@ describe('TaskCreateDialogComponent', () => {
       fixture.detectChanges();
 
       expect(component.infraError).toBeTruthy();
-      const button = fixture.nativeElement.querySelector('button[color="primary"]');
+      const button = fixture.nativeElement.querySelector('button.dlg-primary');
       expect(button.disabled).toBeTrue();
     });
 

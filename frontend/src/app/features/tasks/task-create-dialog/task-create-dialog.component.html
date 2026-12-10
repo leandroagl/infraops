@@ -1,75 +1,87 @@
-<h2 mat-dialog-title>Nueva tarea</h2>
+<app-dialog-shell title="Nueva tarea" intent="accent">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5v14M5 12h14"/>
+  </svg>
 
-<mat-dialog-content>
+  <div *ngIf="loading" class="tcd-muted">Cargando...</div>
 
-  <div *ngIf="loading" style="color:var(--tx-lo);font-size:12px;padding:8px 0">
-    Cargando...
-  </div>
+  <form *ngIf="!loading" [formGroup]="form">
 
-  <form *ngIf="!loading" [formGroup]="form" class="dialog-form">
+    <div class="sec-label">Qué y dónde</div>
+    <div class="dlg-grid">
+      <div class="c8">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Cliente</mat-label>
+          <mat-select formControlName="clientId">
+            <mat-option value="">Seleccioná un cliente...</mat-option>
+            <mat-option *ngFor="let c of clients" [value]="c.id">{{ c.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Cliente</mat-label>
-      <mat-select formControlName="clientId">
-        <mat-option value="">Seleccioná un cliente...</mat-option>
-        <mat-option *ngFor="let c of clients" [value]="c.id">{{ c.name }}</mat-option>
-      </mat-select>
-    </mat-form-field>
+      <div class="c4">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Fecha programada</mat-label>
+          <input matInput [matDatepicker]="picker" formControlName="scheduledDate" />
+          <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
+          <mat-datepicker #picker></mat-datepicker>
+        </mat-form-field>
+      </div>
 
-    <div *ngIf="loadingInfra" style="color:var(--tx-lo);font-size:12px;padding:2px 0 6px">
-      Verificando infraestructura...
-    </div>
-    <div *ngIf="infraError" class="error-banner" style="margin-bottom:8px">{{ infraError }}</div>
+      <div class="c12" *ngIf="loadingInfra || infraError">
+        <div *ngIf="loadingInfra" class="tcd-muted">Verificando infraestructura...</div>
+        <div *ngIf="infraError" class="dlg-callout dlg-callout--crit">{{ infraError }}</div>
+      </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Técnico</mat-label>
-      <mat-select formControlName="technicianId">
-        <mat-select-trigger>
-          <ng-container *ngIf="selectedTechForDialog as t">
-            <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
-            {{ t.user.name }}
-          </ng-container>
-          <span *ngIf="!selectedTechForDialog" style="color:var(--tx-lo)">Seleccioná un técnico...</span>
-        </mat-select-trigger>
-        <mat-option value="">Seleccioná un técnico...</mat-option>
-        <mat-option *ngFor="let t of technicians" [value]="t.id">
-          <div style="display:flex;align-items:center;gap:8px">
-            <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
-            {{ t.user.name }}
-          </div>
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
-
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Tipo de tarea</mat-label>
-      <mat-select formControlName="type">
-        <mat-option *ngFor="let t of availableTaskTypes" [value]="t.value">{{ t.label }}</mat-option>
-      </mat-select>
-    </mat-form-field>
-    <div style="color:var(--tx-lo);font-size:12px;padding:2px 0 6px">
-      Sólo se listan tipos de tarea con tags de Odoo configurados.
+      <div class="c12">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Tipo de tarea</mat-label>
+          <mat-select formControlName="type">
+            <mat-option *ngFor="let t of availableTaskTypes" [value]="t.value">{{ t.label }}</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <div class="tcd-hint">Solo se listan tipos de tarea con tags de Odoo configurados.</div>
+      </div>
     </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Fecha programada</mat-label>
-      <input matInput [matDatepicker]="picker" formControlName="scheduledDate" />
-      <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
-      <mat-datepicker #picker></mat-datepicker>
-    </mat-form-field>
+    <div class="sec-label">Asignación</div>
+    <div class="dlg-grid">
+      <div class="c6">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Técnico</mat-label>
+          <mat-select formControlName="technicianId">
+            <mat-select-trigger>
+              <ng-container *ngIf="selectedTechForDialog as t">
+                <span class="tcd-tech">
+                  <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
+                  {{ t.user.name }}
+                </span>
+              </ng-container>
+              <span *ngIf="!selectedTechForDialog" class="tcd-muted">Seleccioná un técnico...</span>
+            </mat-select-trigger>
+            <mat-option value="">Seleccioná un técnico...</mat-option>
+            <mat-option *ngFor="let t of technicians" [value]="t.id">
+              <span class="tcd-tech">
+                <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
+                {{ t.user.name }}
+              </span>
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+    </div>
 
   </form>
 
-  <div *ngIf="error" class="error-banner" style="margin-top:4px">{{ error }}</div>
+  <div *ngIf="error" class="dlg-callout dlg-callout--crit tcd-error">{{ error }}</div>
 
-</mat-dialog-content>
-
-<mat-dialog-actions align="end">
-  <button mat-button (click)="cancel()">Cancelar</button>
-  <button mat-flat-button color="primary"
-          [disabled]="!form || form.invalid || saving || loadingInfra || !!infraError"
-          (click)="confirm()">
-    <mat-spinner *ngIf="saving" diameter="16" style="display:inline-block;margin-right:6px"></mat-spinner>
-    {{ saving ? 'Creando...' : 'Crear tarea' }}
-  </button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()">Cancelar</button>
+    <button mat-flat-button class="dlg-primary"
+            [disabled]="!form || form.invalid || saving || loadingInfra || !!infraError"
+            (click)="confirm()">
+      <mat-spinner *ngIf="saving" diameter="16" class="tcd-spinner"></mat-spinner>
+      {{ saving ? 'Creando...' : 'Crear tarea' }}
+    </button>
+  </ng-container>
+</app-dialog-shell>

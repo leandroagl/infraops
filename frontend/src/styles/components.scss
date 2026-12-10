@@ -341,43 +341,70 @@
 .w-full       { width: 100%; }
 .overflow-hidden { overflow: hidden; }
 
-// ── Dialog inner layout ───────────────────────────────────────
-.dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--border-lo);
+// ── Popups: app-dialog-shell (docs/mockups/dialogs-v1.html) ────
+// Tamaños fijos vía panelClass en dialog.open(): dlg-sm 420 · dlg-md 560 · dlg-lg 760 (+ maxWidth '92vw').
+.cdk-overlay-pane.dlg-sm { width: 420px; }
+.cdk-overlay-pane.dlg-md { width: 560px; }
+.cdk-overlay-pane.dlg-lg { width: 760px; }
+
+.cdk-overlay-dark-backdrop {
+  background: rgba(5, 7, 10, 0.62);
+  backdrop-filter: blur(2px);
 }
 
-.dialog-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--tx-hi);
-  margin: 0;
+// Intención → color del header (--c*) y del botón primario (--dlg-btn).
+.dlg-intent--accent  { --c: var(--accent);  --c-bg: var(--accent-bg);  --c-bd: var(--accent-bd);  --dlg-btn: var(--accent); }
+.dlg-intent--ok      { --c: var(--ok);      --c-bg: var(--ok-bg);      --c-bd: var(--ok-bd);      --dlg-btn: var(--ok); }
+.dlg-intent--warn    { --c: var(--warn);    --c-bg: var(--warn-bg);    --c-bd: var(--warn-bd);    --dlg-btn: var(--warn); }
+.dlg-intent--crit    { --c: var(--crit);    --c-bg: var(--crit-bg);    --c-bd: var(--crit-bd);    --dlg-btn: var(--crit); --dlg-btn-tx: #fff; }
+.dlg-intent--vmware  { --c: var(--vmware);  --c-bg: var(--vmware-bg);  --c-bd: var(--vmware-bd);  --dlg-btn: var(--accent); }
+.dlg-intent--win     { --c: var(--win);     --c-bg: var(--win-bg);     --c-bd: var(--win-bd);     --dlg-btn: var(--accent); }
+.dlg-intent--nas     { --c: var(--nas);     --c-bg: var(--nas-bg);     --c-bd: var(--nas-bd);     --dlg-btn: var(--accent); }
+.dlg-intent--bkp     { --c: var(--bkp);     --c-bg: var(--bkp-bg);     --c-bd: var(--bkp-bd);     --dlg-btn: var(--accent); }
+.dlg-intent--net     { --c: var(--net);     --c-bg: var(--net-bg);     --c-bd: var(--net-bd);     --dlg-btn: var(--accent); }
+.dlg-intent--purple  { --c: var(--purple);  --c-bg: var(--purple-bg);  --c-bd: var(--purple-bd);  --dlg-btn: var(--accent); }
+.dlg-intent--av      { --c: var(--av);      --c-bg: var(--av-bg);      --c-bd: var(--av-bd);      --dlg-btn: var(--accent); }
+.dlg-intent--ups     { --c: var(--ups);     --c-bg: var(--ups-bg);     --c-bd: var(--ups-bd);     --dlg-btn: var(--accent); }
+.dlg-intent--neutral { --c: var(--neutral); --c-bg: var(--neutral-bg); --c-bd: var(--neutral-bd); --dlg-btn: var(--accent); }
+
+.dlg-icon svg { width: 16px; height: 16px; }
+
+// Botón primario del pie (mat-flat-button) con el color de la intención.
+.mat-mdc-unelevated-button.dlg-primary:not(:disabled) {
+  --mdc-filled-button-container-color: var(--dlg-btn, var(--accent));
+  --mdc-filled-button-label-text-color: var(--dlg-btn-tx, var(--base));
 }
 
-.dialog-body {
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+// Grilla de 12 columnas para campos: cada campo ocupa lo que necesita.
+.dlg-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px 12px;
+
+  & + .sec-label { margin-top: 20px; }
+  > .c3  { grid-column: span 3; }
+  > .c4  { grid-column: span 4; }
+  > .c6  { grid-column: span 6; }
+  > .c8  { grid-column: span 8; }
+  > .c9  { grid-column: span 9; }
+  > .c12 { grid-column: span 12; }
+
+  @media (max-width: 560px) {
+    > [class^='c'], > [class*=' c'] { grid-column: span 12; }
+  }
 }
 
-.dialog-footer {
+// Aviso dentro del cuerpo del popup.
+.dlg-callout {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
-  padding: 0 24px 20px;
-}
+  padding: 9px 11px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.45;
 
-// ── Dialog form ───────────────────────────────────────────────
-.dialog-form {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 340px;
-  padding-top: 4px;
+  &--warn { background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn); }
+  &--crit { background: var(--crit-bg); border: 1px solid var(--crit-bd); color: var(--crit); }
 }
 
 // ── Form field ────────────────────────────────────────────────
@@ -559,4 +586,14 @@
   color: var(--tx-lo);
   font-family: var(--font-ui);
   text-align: center;
+}
+// Texto plano en el cuerpo de un popup (confirmaciones).
+app-dialog-shell .dlg-body > p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tx-md);
+
+  &:last-child { margin-bottom: 0; }
+  strong, b { color: var(--tx-hi); }
 }

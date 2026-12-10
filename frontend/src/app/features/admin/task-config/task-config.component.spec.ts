@@ -75,7 +75,7 @@ describe('TaskConfigComponent', () => {
     component.openEdit(config);
 
     expect(dialog.open).toHaveBeenCalledWith(TaskEditDialogComponent, {
-      data: { config }, width: '720px', maxWidth: '90vw',
+      data: { config }, panelClass: 'dlg-lg', maxWidth: '92vw',
     });
   });
 

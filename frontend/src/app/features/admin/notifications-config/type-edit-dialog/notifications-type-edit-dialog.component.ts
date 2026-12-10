@@ -11,6 +11,7 @@ import {
 } from '../../../../core/services/integration-config.service';
 import { ExpirationType, ExpirationTypeConfigEntry } from '../../../../core/models/notification.models';
 import { TIME_PATTERN, minutesToTime, timeToMinutes } from '../../../../shared/utils/time-format';
+import { expirationTypeLabel } from '../../../../shared/utils/task-labels';
 
 @Component({
   selector: 'app-notifications-type-edit-dialog',
@@ -44,6 +45,8 @@ export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
     private notificationsService: NotificationsService,
     private integrationConfigService: IntegrationConfigService,
   ) {}
+
+  get typeLabel(): string { return expirationTypeLabel(this.data.type); }
 
   ngOnInit(): void {
     const { enabled, helpdeskTeamId, daysAhead, tagIds, taskName, defaultTimeMinutes, ticketDescription, timesheetDescription } = this.data.entry;

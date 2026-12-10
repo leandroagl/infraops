@@ -10,6 +10,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { DialogShellComponent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 import { BackupsConfigDialogComponent } from './backups-config-dialog.component';
 import { BackupsService } from '../../../../core/services/backups.service';
 import { ClientsService } from '../../../../core/services/clients.service';
@@ -56,7 +57,7 @@ describe('BackupsConfigDialogComponent', () => {
     mockClientsSvc.getAll.and.returnValue(of(clients));
 
     await TestBed.configureTestingModule({
-      declarations: [BackupsConfigDialogComponent],
+      declarations: [BackupsConfigDialogComponent, DialogShellComponent],
       imports: [
         NoopAnimationsModule,
         ReactiveFormsModule,
@@ -82,6 +83,15 @@ describe('BackupsConfigDialogComponent', () => {
     fixture.detectChanges();
     return { fixture, comp: fixture.componentInstance };
   }
+
+  it('usa dialog-shell con intención bkp; Veeam con host c9 y puerto c3', async () => {
+    const { fixture } = await setup(null);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-dialog-shell')!.classList.contains('dlg-intent--bkp')).toBe(true);
+    expect(el.querySelector('.dlg-grid > .c9 input[formControlName="host"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c3 input[formControlName="port"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-primary')).not.toBeNull();
+  });
 
   it('auto-popula el host con el hostname de uri1 (sin puerto) al seleccionar cliente', async () => {
     const { comp } = await setup(null);
@@ -270,7 +280,7 @@ describe('BackupsConfigDialogComponent · tipo Acronis', () => {
     clientsSvc.getAll.and.returnValue(of(mockClients));
     mockDialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     await TestBed.configureTestingModule({
-      declarations: [BackupsConfigDialogComponent],
+      declarations: [BackupsConfigDialogComponent, DialogShellComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule,
         MatSelectModule, MatCheckboxModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
       providers: [

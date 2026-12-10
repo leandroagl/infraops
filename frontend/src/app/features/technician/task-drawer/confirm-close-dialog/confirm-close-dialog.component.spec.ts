@@ -10,6 +10,7 @@ import {
   ConfirmCloseDialogComponent,
   ConfirmCloseDialogData,
 } from './confirm-close-dialog.component';
+import { DialogShellComponent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 
 const baseData: ConfirmCloseDialogData = {
   mode: 'DONE',
@@ -37,7 +38,7 @@ describe('ConfirmCloseDialogComponent', () => {
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     TestBed.resetTestingModule();
     return TestBed.configureTestingModule({
-      declarations: [ConfirmCloseDialogComponent],
+      declarations: [ConfirmCloseDialogComponent, DialogShellComponent],
       imports: [
         NoopAnimationsModule,
         CommonModule,
@@ -57,6 +58,28 @@ describe('ConfirmCloseDialogComponent', () => {
       fixture.detectChanges();
     });
   }
+
+  describe('dialog-shell', () => {
+    const shell = () => (fixture.nativeElement as HTMLElement).querySelector('app-dialog-shell')!;
+
+    it('DONE sin alertas → intención ok, subtítulo con el tipo de tarea', async () => {
+      await setup(baseData);
+      expect(shell().classList.contains('dlg-intent--ok')).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.dlg-subtitle')?.textContent?.trim())
+        .toBe('Mantenimiento de hosts VMware');
+    });
+
+    it('DONE con alertas → intención warn', async () => {
+      await setup({ ...baseData, issuesSummary: { dcdiagErrors: ['x'], veeamMissing: false, emptyFields: [] } });
+      expect(shell().classList.contains('dlg-intent--warn')).toBe(true);
+    });
+
+    it('NOT_DONE → intención warn y aviso como dlg-callout', async () => {
+      await setup({ ...baseData, mode: 'NOT_DONE' });
+      expect(shell().classList.contains('dlg-intent--warn')).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.dlg-callout--warn')).not.toBeNull();
+    });
+  });
 
   describe('modo DONE', () => {
     it('muestra el tiempo formateado', async () => {

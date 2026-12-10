@@ -1,23 +1,26 @@
-<h2 mat-dialog-title>{{ signalText }}</h2>
+<app-dialog-shell [title]="signalText" [subtitle]="data.groupLabel + ' · textos del ticket en Odoo'" intent="accent">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 6h16M4 12h10M4 18h7"/>
+  </svg>
 
-<mat-dialog-content [formGroup]="form">
-  <p class="dt-sub">{{ data.groupLabel }} · textos del ticket en Odoo</p>
+  <div [formGroup]="form" class="dlg-grid">
+    <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Título del ticket</mat-label>
+      <input matInput formControlName="ticketTitle" [placeholder]="data.signal.defaultTicketTitle" />
+      <mat-hint>Vacío = predeterminado. Variables: {{ data.variables.join(' ') }}</mat-hint>
+    </mat-form-field>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Título del ticket</mat-label>
-    <input matInput formControlName="ticketTitle" [placeholder]="data.signal.defaultTicketTitle" />
-    <mat-hint>Vacío = predeterminado. Variables: {{ data.variables.join(' ') }}</mat-hint>
-  </mat-form-field>
+    <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Descripción del ticket</mat-label>
+      <textarea matInput formControlName="ticketDescription" rows="6" [placeholder]="data.signal.defaultTicketDescription"></textarea>
+      <mat-hint>Texto plano: línea en blanco separa párrafos y "- " arma listas. Vacío = predeterminada. Acepta las mismas variables que el título.</mat-hint>
+    </mat-form-field>
+  </div>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dt-gap">
-    <mat-label>Descripción del ticket</mat-label>
-    <textarea matInput formControlName="ticketDescription" rows="6" [placeholder]="data.signal.defaultTicketDescription"></textarea>
-    <mat-hint>Texto plano: línea en blanco separa párrafos y "- " arma listas. Vacío = predeterminada. Acepta las mismas variables que el título.</mat-hint>
-  </mat-form-field>
-</mat-dialog-content>
+  <button foot-note mat-button (click)="restoreDefaults()" [disabled]="saving">Restaurar predeterminados</button>
 
-<mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="restoreDefaults()" [disabled]="saving">Restaurar predeterminados</button>
-  <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
-  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving">Guardar</button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
+    <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="saving">Guardar</button>
+  </ng-container>
+</app-dialog-shell>

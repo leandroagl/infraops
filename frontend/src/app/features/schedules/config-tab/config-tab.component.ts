@@ -133,7 +133,7 @@ export class ConfigTabComponent implements OnInit, OnDestroy {
 
   openRotationModal(): void {
     const ref = this.dialog.open(RotationModalComponent, {
-      width: '540px',
+      panelClass: 'dlg-md', maxWidth: '92vw',
       data: this.rotationConfig,
     });
     ref.afterClosed().subscribe((saved: RotationConfig | undefined) => {

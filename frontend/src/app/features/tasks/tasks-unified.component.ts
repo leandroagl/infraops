@@ -307,7 +307,7 @@ export class TasksUnifiedComponent implements OnInit {
 
   openCreateDialog(): void {
     const ref = this.dialog.open(TaskCreateDialogComponent, {
-      width: '520px',
+      panelClass: 'dlg-md', maxWidth: '92vw',
       disableClose: true,
     });
     ref.afterClosed().pipe(

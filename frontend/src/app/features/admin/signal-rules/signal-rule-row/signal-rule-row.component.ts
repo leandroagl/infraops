@@ -67,7 +67,7 @@ export class SignalRuleRowComponent {
       signal: this.signal, groupLabel: this.groupLabel, api: this.api, variables: this.textVariables,
     };
     this.dialog
-      .open(SignalTextsDialogComponent, { data, width: '620px' })
+      .open(SignalTextsDialogComponent, { data, panelClass: 'dlg-lg', maxWidth: '92vw' })
       .afterClosed()
       .subscribe((updated: SignalRuleView | undefined) => {
         if (!updated) return;

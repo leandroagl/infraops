@@ -68,12 +68,17 @@ $infraops-theme: mat.define-dark-theme((
 }
 
 .mat-mdc-dialog-container {
-  --mdc-dialog-container-color: var(--elevated);
-  border: 1px solid var(--border) !important;
+  --mdc-dialog-container-color: var(--dialog);
+  border: 1px solid var(--border-md) !important;
   border-radius: var(--radius-lg) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
 }
 
-.mat-mdc-dialog-container .mdc-dialog__surface,
+.mat-mdc-dialog-container .mdc-dialog__surface {
+  background: var(--dialog) !important;
+}
+
 .mat-mdc-menu-panel,
 .mat-mdc-select-panel,
 .mat-mdc-autocomplete-panel {

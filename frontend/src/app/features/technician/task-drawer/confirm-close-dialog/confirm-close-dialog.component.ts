@@ -2,6 +2,7 @@ import { Component, Inject } from '@angular/core';
 import { FormControl, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TaskType, TaskTypeConfigDto } from '../../../../core/models/task.models';
+import { typeLabelLong } from '../../../../shared/utils/task-labels';
 
 export interface ConfirmCloseDialogData {
   mode: 'DONE' | 'NOT_DONE';
@@ -43,6 +44,13 @@ export class ConfirmCloseDialogComponent {
   get hasAlerts(): boolean {
     const { dcdiagErrors, veeamMissing } = this.data.issuesSummary;
     return dcdiagErrors.length > 0 || veeamMissing;
+  }
+
+  get typeLabel(): string { return typeLabelLong(this.data.taskType); }
+
+  /** ok = cierre limpio · warn = cierre con alertas o no realizada (efecto en Odoo). */
+  get intent(): 'ok' | 'warn' {
+    return this.data.mode === 'NOT_DONE' || this.hasAlerts ? 'warn' : 'ok';
   }
 
   get showTags(): boolean {

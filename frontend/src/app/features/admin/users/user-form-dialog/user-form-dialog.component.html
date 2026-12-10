@@ -1,40 +1,45 @@
-<h2 mat-dialog-title>
-  {{ data.mode === 'create' ? 'Nuevo usuario' : 'Editar usuario' }}
-</h2>
+<app-dialog-shell
+  [title]="data.mode === 'create' ? 'Nuevo usuario' : 'Editar usuario'"
+  [subtitle]="data.mode === 'edit' ? (data.user?.email ?? null) : null"
+  intent="accent">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>
+  </svg>
 
-<mat-dialog-content>
-  <form [formGroup]="form" class="dialog-form">
+  <form [formGroup]="form" class="dlg-grid">
+    <div class="c12">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Nombre</mat-label>
+        <input matInput formControlName="name" placeholder="Nombre completo" />
+        <mat-error *ngIf="form.get('name')?.hasError('required')">Requerido</mat-error>
+      </mat-form-field>
+    </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Nombre</mat-label>
-      <input matInput formControlName="name" placeholder="Nombre completo" />
-      <mat-error *ngIf="form.get('name')?.hasError('required')">Requerido</mat-error>
-    </mat-form-field>
+    <div class="c6">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Email</mat-label>
+        <input matInput formControlName="email" type="email" placeholder="email@ondra.com.ar" />
+        <mat-error *ngIf="form.get('email')?.hasError('email')">Email inválido</mat-error>
+      </mat-form-field>
+    </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Email</mat-label>
-      <input matInput formControlName="email" type="email" placeholder="email@ondra.com.ar" />
-      <mat-error *ngIf="form.get('email')?.hasError('email')">Email inválido</mat-error>
-    </mat-form-field>
+    <div class="c6">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Rol</mat-label>
+        <mat-select formControlName="role">
+          <mat-option *ngFor="let r of roles" [value]="r.value">{{ r.label }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Rol</mat-label>
-      <mat-select formControlName="role">
-        <mat-option *ngFor="let r of roles" [value]="r.value">{{ r.label }}</mat-option>
-      </mat-select>
-    </mat-form-field>
-
-    <div *ngIf="error" class="error-banner">{{ error }}</div>
-
+    <div *ngIf="error" class="c12 dlg-callout dlg-callout--crit">{{ error }}</div>
   </form>
-</mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-button (click)="cancel()">Cancelar</button>
-  <button mat-flat-button color="primary"
-          [disabled]="form.invalid || loading"
-          (click)="submit()">
-    <mat-spinner *ngIf="loading" diameter="16" style="display:inline-block;margin-right:6px"></mat-spinner>
-    {{ loading ? 'Guardando…' : data.mode === 'create' ? 'Crear usuario' : 'Guardar cambios' }}
-  </button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()">Cancelar</button>
+    <button mat-flat-button class="dlg-primary" [disabled]="form.invalid || loading" (click)="submit()">
+      <mat-spinner *ngIf="loading" diameter="16" class="ufd-spinner"></mat-spinner>
+      {{ loading ? 'Guardando…' : data.mode === 'create' ? 'Crear usuario' : 'Guardar cambios' }}
+    </button>
+  </ng-container>
+</app-dialog-shell>

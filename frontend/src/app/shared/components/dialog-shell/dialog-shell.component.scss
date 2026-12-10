@@ -1,0 +1,112 @@
+// Colores por intención (--c, --c-bg, --c-bd, --dlg-btn) viven en styles/components.scss (.dlg-intent--*),
+// porque los botones proyectados en [actions] también los usan.
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  color: var(--tx-hi);
+}
+
+.dlg-header {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+
+  &--closable { padding-right: 56px; }
+  background: linear-gradient(180deg, var(--c-bg), transparent);
+  border-bottom: 1px solid var(--c-bd);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--c);
+  }
+}
+
+.dlg-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c);
+  background: var(--c-bg);
+  border: 1px solid var(--c-bd);
+
+}
+
+.dlg-heading { flex: 1; min-width: 0; }
+
+.dlg-title {
+  // Anula el padding y el ::before de .mdc-dialog__title (lo trae mat-dialog-title, que se usa por el aria-labelledby).
+  &.mdc-dialog__title { padding: 0; }
+  &::before { display: none; }
+
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tx-hi);
+}
+
+.dlg-subtitle {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--tx-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlg-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: var(--tx-lo);
+
+  svg { width: 16px; height: 16px; }
+}
+
+.dlg-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 20px;
+  font-size: 13px;
+}
+
+.dlg-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  background: rgba(0, 0, 0, 0.18);
+  border-top: 1px solid var(--border);
+}
+
+.dlg-foot-note {
+  font-size: 11px;
+  color: var(--tx-lo);
+
+  &:empty { display: none; }
+}
+
+.dlg-spacer { flex: 1; }
+
+.dlg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}

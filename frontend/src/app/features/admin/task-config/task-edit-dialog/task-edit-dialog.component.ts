@@ -4,6 +4,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TaskConfigService } from '../../../../core/services/task-config.service';
 import { OdooHelpdeskTagDto, TaskTypeConfigDto } from '../../../../core/models/task.models';
 import { TIME_PATTERN, minutesToTime, timeToMinutes } from '../../../../shared/utils/time-format';
+import { typeIntent, typeLabelLong } from '../../../../shared/utils/task-labels';
+import { DialogIntent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 
 @Component({
   selector: 'app-task-edit-dialog',
@@ -23,6 +25,9 @@ export class TaskEditDialogComponent implements OnInit {
     ticketDescription:    new FormControl<string>(''),
     timesheetDescription: new FormControl<string>(''),
   });
+
+  get typeLabel(): string { return typeLabelLong(this.data.config.taskType); }
+  get intent(): DialogIntent { return typeIntent(this.data.config.taskType); }
 
   constructor(
     private dialogRef: MatDialogRef<TaskEditDialogComponent>,

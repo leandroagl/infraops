@@ -1,7 +1,14 @@
-<h2 mat-dialog-title>{{ isEdit ? 'Editar configuración de backup' : 'Nueva configuración de backup' }}</h2>
+<app-dialog-shell
+  [title]="isEdit ? 'Editar configuración de backup' : 'Nueva configuración de backup'"
+  [subtitle]="data?.clientName ?? 'Admin · Backups'"
+  intent="bkp">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>
+  </svg>
 
-<mat-dialog-content [formGroup]="form">
+<div [formGroup]="form" class="dlg-grid">
 
+  <div class="c4">
   <mat-form-field appearance="outline" subscriptSizing="dynamic"
     [matTooltip]="isEdit ? 'No se puede cambiar el tipo de una configuración existente' : ''">
     <mat-label>Tipo de backup</mat-label>
@@ -11,8 +18,10 @@
       <mat-option value="ACRONIS">Acronis</mat-option>
     </mat-select>
   </mat-form-field>
+  </div>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;"
+  <div class="c8">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"
     [matTooltip]="isEdit ? 'No se puede cambiar el cliente de una configuración existente' : ''">
     <mat-label>Cliente</mat-label>
     <mat-select formControlName="clientId" (selectionChange)="onClientChange($event.value)">
@@ -20,27 +29,32 @@
     </mat-select>
     <mat-error *ngIf="form.controls.clientId.invalid">Campo requerido</mat-error>
   </mat-form-field>
+  </div>
 
   <!-- Veeam: servidor propio del cliente -->
   <ng-container *ngIf="provider === 'VEEAM'">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
+    <div class="c9">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Host del servidor Veeam</mat-label>
       <input matInput formControlName="host" placeholder="cliente.ondravirtual.com.ar" />
       <span matSuffix *ngIf="loadingHost"><mat-spinner [diameter]="16"></mat-spinner></span>
       <mat-hint *ngIf="!loadingHost && !isEdit">Se auto-completa con el DNS del cliente desde InfraDoc</mat-hint>
       <mat-error *ngIf="form.controls.host.invalid">Campo requerido</mat-error>
     </mat-form-field>
+    </div>
 
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
+    <div class="c3">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Puerto</mat-label>
       <input matInput type="number" formControlName="port" min="1" max="65535" />
       <mat-error *ngIf="form.controls.port.invalid">Puerto inválido (1–65535)</mat-error>
     </mat-form-field>
+    </div>
   </ng-container>
 
   <!-- JetBackup: jobs del WHM compartido -->
   <ng-container *ngIf="provider === 'JETBACKUP'">
-    <mat-form-field *ngIf="!isEdit" appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
+    <mat-form-field *ngIf="!isEdit" class="c12" appearance="outline" subscriptSizing="dynamic">
       <mat-label>Jobs de JetBackup</mat-label>
       <mat-select multiple formControlName="jobIds">
         <mat-option *ngFor="let job of jobs" [value]="job.jobId" [disabled]="job.configured">
@@ -53,9 +67,9 @@
       <mat-hint *ngIf="!loadingJobs && !jobsError">Podés elegir más de un job. Los ya asignados no se pueden volver a elegir.</mat-hint>
       <mat-error *ngIf="form.controls.jobIds.invalid">Elegí al menos un job</mat-error>
     </mat-form-field>
-    <div class="job-error" *ngIf="jobsError">{{ jobsError }}</div>
+    <div class="job-error c12" *ngIf="jobsError">{{ jobsError }}</div>
 
-    <div class="job-readonly" *ngIf="isEdit" style="margin-top: 16px;">
+    <div class="job-readonly c12" *ngIf="isEdit">
       <span class="job-readonly-label">Job</span>
       <span class="job-readonly-value">{{ editJobName }}</span>
     </div>
@@ -63,7 +77,7 @@
 
   <!-- Acronis: planes de la nube compartida -->
   <ng-container *ngIf="provider === 'ACRONIS'">
-    <mat-form-field *ngIf="!isEdit" appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
+    <mat-form-field *ngIf="!isEdit" class="c12" appearance="outline" subscriptSizing="dynamic">
       <mat-label>Planes de Acronis</mat-label>
       <mat-select multiple formControlName="planIds">
         <mat-option *ngFor="let plan of plans" [value]="plan.policyId" [disabled]="plan.configured">
@@ -76,28 +90,29 @@
       <mat-hint *ngIf="!loadingPlans && !plansError">Podés elegir más de un plan. Los ya asignados no se pueden volver a elegir.</mat-hint>
       <mat-error *ngIf="form.controls.planIds.invalid">Elegí al menos un plan</mat-error>
     </mat-form-field>
-    <div class="job-error" *ngIf="plansError">{{ plansError }}</div>
-    <div class="job-note" *ngIf="plansPartial" style="margin-top: 8px;">
+    <div class="job-error c12" *ngIf="plansError">{{ plansError }}</div>
+    <div class="job-note c12" *ngIf="plansPartial">
       El listado puede estar incompleto: solo aparecen los planes con corridas recientes.
     </div>
 
-    <div class="job-readonly" *ngIf="isEdit" style="margin-top: 16px;">
+    <div class="job-readonly c12" *ngIf="isEdit">
       <span class="job-readonly-label">Plan</span>
       <span class="job-readonly-value">{{ editPlanName }}</span>
     </div>
   </ng-container>
 
-  <div style="margin-top: 16px;">
+  <div class="c12">
     <mat-checkbox formControlName="isEnabled">Habilitado</mat-checkbox>
   </div>
 
-  <div class="job-error" *ngIf="errorMessage" style="margin-top: 12px;">{{ errorMessage }}</div>
+  <div class="c12 dlg-callout dlg-callout--crit" *ngIf="errorMessage">{{ errorMessage }}</div>
 
-</mat-dialog-content>
+</div>
 
-<mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
-  <button mat-flat-button color="primary" (click)="save()" [disabled]="!isValid || saving">
-    {{ saving ? 'Guardando…' : 'Guardar' }}
-  </button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
+    <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="!isValid || saving">
+      {{ saving ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </ng-container>
+</app-dialog-shell>

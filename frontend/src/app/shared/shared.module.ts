@@ -7,13 +7,14 @@ import { BackupJobsTableComponent } from './components/backup-jobs-table/backup-
 import { BackupJobsSummaryComponent } from './components/backup-jobs-summary/backup-jobs-summary.component';
 import { ConfirmDialogComponent } from './components/confirm-dialog/confirm-dialog.component';
 import { DrawerShellComponent } from './components/drawer-shell/drawer-shell.component';
+import { DialogShellComponent } from './components/dialog-shell/dialog-shell.component';
 import { CardShellComponent } from './components/card-shell/card-shell.component';
 import { UserAvatarComponent } from './components/user-avatar/user-avatar.component';
 import { LocalDatePipe } from './pipes/local-date.pipe';
 
 @NgModule({
-  declarations: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, BackupJobsTableComponent, BackupJobsSummaryComponent, DrawerShellComponent],
+  declarations: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupJobsSummaryComponent, DrawerShellComponent],
   imports: [CommonModule, MatDialogModule, MatButtonModule, MatTableModule],
-  exports: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, BackupJobsTableComponent, BackupJobsSummaryComponent, DrawerShellComponent],
+  exports: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupJobsSummaryComponent, DrawerShellComponent],
 })
 export class SharedModule {}

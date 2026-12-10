@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
+import { DialogShellComponent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 import { SignalTextsDialogComponent, SignalTextsDialogData } from './signal-texts-dialog.component';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
 
@@ -30,7 +31,7 @@ describe('SignalTextsDialogComponent', () => {
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     const data: SignalTextsDialogData = { signal: SIGNAL, groupLabel: 'QNAP/NAS', api: svc, variables: ['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}'] };
     await TestBed.configureTestingModule({
-      declarations: [SignalTextsDialogComponent],
+      declarations: [SignalTextsDialogComponent, DialogShellComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatSnackBarModule],
       providers: [
         { provide: MatDialogRef, useValue: dialogRef },
@@ -40,6 +41,13 @@ describe('SignalTextsDialogComponent', () => {
     fixture = TestBed.createComponent(SignalTextsDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('usa dialog-shell accent con la señal de título y el grupo de subtítulo', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-dialog-shell')!.classList.contains('dlg-intent--accent')).toBe(true);
+    expect(el.querySelector('.dlg-subtitle')?.textContent).toContain(component.data.groupLabel);
+    expect(el.querySelector('.dlg-primary')?.textContent?.trim()).toBe('Guardar');
   });
 
   it('carga los textos actuales y muestra los defaults como placeholder', () => {

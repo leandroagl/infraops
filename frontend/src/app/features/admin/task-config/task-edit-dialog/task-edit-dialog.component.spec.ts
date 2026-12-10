@@ -9,6 +9,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { of, throwError } from 'rxjs';
+import { DialogShellComponent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
+import { typeIntent, typeLabelLong } from '../../../../shared/utils/task-labels';
 import { TaskEditDialogComponent } from './task-edit-dialog.component';
 import { TaskConfigService } from '../../../../core/services/task-config.service';
 import { OdooHelpdeskTagDto, TaskTypeConfigDto } from '../../../../core/models/task.models';
@@ -44,7 +46,7 @@ describe('TaskEditDialogComponent', () => {
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
 
     TestBed.configureTestingModule({
-      declarations: [TaskEditDialogComponent],
+      declarations: [TaskEditDialogComponent, DialogShellComponent],
       imports: [
         NoopAnimationsModule, ReactiveFormsModule,
         MatDialogModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatIconModule,
@@ -63,6 +65,15 @@ describe('TaskEditDialogComponent', () => {
   }
 
   beforeEach(() => setup());
+
+  it('usa dialog-shell con el color y label del tipo de tarea; tiempo c4 y tags c8', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const type = component.data.config.taskType;
+    expect(el.querySelector('app-dialog-shell')!.classList.contains(`dlg-intent--${typeIntent(type)}`)).toBe(true);
+    expect(el.querySelector('.dlg-title')?.textContent?.trim()).toBe(typeLabelLong(type));
+    expect(el.querySelector('.dlg-grid > .c4 input[formControlName="time"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c8 mat-select[formControlName="tagIds"]')).not.toBeNull();
+  });
 
   it('popula el form con el tiempo formateado, tagIds y hosts de la config', () => {
     expect(component.form.value.time).toBe('01:30');
