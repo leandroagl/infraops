@@ -11,7 +11,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
 import { UserRole } from '../../../core/models/auth.models';
 import { ClientInfrastructure, SecurityLicense, UpsAsset } from '../../../core/models/infradoc.models';
@@ -54,6 +53,7 @@ import { statusLabel, statusBadge, typeLabel, typeBadge, expirationTypeLabel } f
 import { daysUntilCycleClose, urgencyLabel, urgencyClass, daysUntilLabel, daysUntilLevel } from '../../../shared/utils/urgency';
 import { formatOdooTicketId } from '../../../shared/utils/odoo';
 import { OdooUrlService } from '../../../core/services/odoo-url.service';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
   selector: 'app-task-drawer',
@@ -118,7 +118,7 @@ export class TaskDrawerComponent implements OnChanges {
     private notificationsService?: NotificationsService,
     private maintenanceDeviationsService?: MaintenanceDeviationsService,
     private deviationRulesService?: DeviationRulesService,
-    private snackBar?: MatSnackBar,
+    private toast?: ToastService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -169,11 +169,7 @@ export class TaskDrawerComponent implements OnChanges {
       error: (err: HttpErrorResponse) => {
         // El select ya muestra la opción elegida: lo devolvemos al técnico real.
         if (this.techSelect) this.techSelect.value = this.effectiveTechnicianId;
-        this.snackBar?.open(
-          err.error?.message ?? 'No se pudo reasignar la tarea.',
-          '',
-          { duration: 4000, panelClass: 'snack-error' },
-        );
+        this.toast?.error(err.error?.message ?? 'No se pudo reasignar la tarea.');
       },
     });
   }
@@ -321,10 +317,10 @@ export class TaskDrawerComponent implements OnChanges {
       deviation,
       'CONFIRMED',
       updated => {
-        this.snackBar?.open(
-          `Ticket #${updated.odooTicketId} creado — ${this.deviationSignalLabel(deviation)}`,
-          '',
-          { duration: 4000 },
+        const ticketId = updated.odooTicketId;
+        this.toast?.ok(
+          `Ticket creado — ${this.deviationSignalLabel(deviation)}`,
+          ticketId == null ? undefined : { label: formatOdooTicketId(ticketId), url: this.odooUrl.ticketUrl(ticketId) },
         );
       },
       'No se pudo crear el ticket. Intentá de nuevo.',
@@ -352,7 +348,7 @@ export class TaskDrawerComponent implements OnChanges {
       },
       error: (err: HttpErrorResponse) => {
         this.processingDeviationIds.delete(deviation.id);
-        this.snackBar?.open(err.error?.message ?? errorMessage, '', { duration: 4000, panelClass: 'snack-error' });
+        this.toast?.error(err.error?.message ?? errorMessage);
       },
     });
   }

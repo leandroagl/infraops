@@ -3,7 +3,8 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BackupsConfigComponent } from './backups-config.component';
@@ -56,14 +57,19 @@ describe('BackupsConfigComponent', () => {
     expect((fixture.componentInstance as any).destroyRef).toBeDefined();
   });
 
-  it('testConnection debería mostrar resultado en snackBar', () => {
+  it('testConnection muestra el resultado en un toast ok, o de error si falló', () => {
     mockSvc.listConfigs.and.returnValue(of([]));
     mockSvc.testConnection.and.returnValue(of({ success: true, message: 'Conectado. 12 jobs.' }));
     fixture.detectChanges();
+    const toast = TestBed.inject(ToastService);
+    const ok = spyOn(toast, 'ok');
+    const error = spyOn(toast, 'error');
     const comp = fixture.componentInstance;
-    const snackSpy = spyOn((comp as any).snackBar, 'open');
     comp.testConnection({ id: 'x' } as any);
-    expect(snackSpy).toHaveBeenCalledWith('Conectado. 12 jobs.', 'Cerrar', jasmine.any(Object));
+    expect(ok).toHaveBeenCalledWith('Conectado. 12 jobs.');
+    mockSvc.testConnection.and.returnValue(of({ success: false, message: 'Timeout' }));
+    comp.testConnection({ id: 'x' } as any);
+    expect(error).toHaveBeenCalledWith('Timeout');
   });
 
   describe('columna Tipo', () => {
@@ -128,17 +134,14 @@ describe('BackupsConfigComponent', () => {
       expect(openSpy).toHaveBeenCalled();
     });
 
-    it('muestra snackBar de error si la API de eliminación falla', () => {
+    it('muestra toast de error si la API de eliminación falla', () => {
       mockSvc.deleteConfig.and.returnValue(throwError(() => new Error('Server error')));
       spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
-      const snackBar = TestBed.inject(MatSnackBar);
-      const snackSpy = spyOn(snackBar, 'open');
+      const errorSpy = spyOn(TestBed.inject(ToastService), 'error');
 
       fixture.componentInstance.delete(veeamRow);
 
-      expect(snackSpy).toHaveBeenCalledWith(
-        'No se pudo eliminar la configuración.', 'Cerrar', jasmine.any(Object),
-      );
+      expect(errorSpy).toHaveBeenCalledWith('No se pudo eliminar la configuración.');
     });
   });
 });

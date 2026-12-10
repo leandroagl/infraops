@@ -1,12 +1,12 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { AlertsService } from '../../../core/services/alerts.service';
 import { UnifiSiteDialogComponent } from './unifi-site-dialog/unifi-site-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { UnifiSiteConfig } from '../../../core/models/alerts.models';
 import type { UnifiSiteDialogData } from './unifi-site-dialog/unifi-site-dialog.component';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
   selector: 'app-unifi-sites',
@@ -22,7 +22,7 @@ export class UnifiSitesComponent implements OnInit {
   constructor(
     private readonly svc: AlertsService,
     private readonly dialog: MatDialog,
-    private readonly snackBar: MatSnackBar,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnInit(): void { this.loadSites(); }
@@ -63,9 +63,9 @@ export class UnifiSitesComponent implements OnInit {
       this.svc.deleteSite(site.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.sites = this.sites.filter(s => s.id !== site.id);
-          this.snackBar.open('Site eliminado', 'Cerrar', { duration: 3000 });
+          this.toast.ok('Site eliminado');
         },
-        error: () => this.snackBar.open('Error al eliminar el site', 'Cerrar', { duration: 3000 }),
+        error: () => this.toast.error('Error al eliminar el site'),
       });
     });
   }

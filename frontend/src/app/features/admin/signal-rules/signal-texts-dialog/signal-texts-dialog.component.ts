@@ -1,8 +1,8 @@
 import { Component, Inject } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 export interface SignalTextsDialogData {
   signal: SignalRuleView;
@@ -29,7 +29,7 @@ export class SignalTextsDialogComponent {
   constructor(
     private dialogRef: MatDialogRef<SignalTextsDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: SignalTextsDialogData,
-    private snackBar: MatSnackBar,
+    private toast: ToastService,
   ) {
     this.form.setValue({
       ticketTitle: data.signal.ticketTitle ?? '',
@@ -63,10 +63,7 @@ export class SignalTextsDialogComponent {
         next: updated => this.dialogRef.close(updated),
         error: err => {
           this.saving = false;
-          this.snackBar.open(err?.error?.message ?? 'No se pudieron guardar los textos.', '', {
-            duration: 3000,
-            panelClass: 'snack-error',
-          });
+          this.toast.error(err?.error?.message ?? 'No se pudieron guardar los textos.');
         },
       });
   }

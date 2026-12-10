@@ -1,7 +1,6 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { User } from '../../../core/models/user.models';
 import { UserRole } from '../../../core/models/auth.models';
 import { UsersService } from '../../../core/services/users.service';
@@ -9,6 +8,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { UserFormDialogComponent } from './user-form-dialog/user-form-dialog.component';
 import { PasswordDisplayDialogComponent } from './password-display-dialog/password-display-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const SEED_ADMIN_EMAIL = 'admininfraops@ondra.com.ar';
 
@@ -30,7 +30,7 @@ export class UsersComponent implements OnInit {
     private usersService: UsersService,
     private authService: AuthService,
     private dialog: MatDialog,
-    private snackBar: MatSnackBar,
+    private toast: ToastService,
   ) {
     this.currentUserId = this.authService.getCurrentUser()?.id ?? '';
   }
@@ -121,10 +121,7 @@ export class UsersComponent implements OnInit {
         if (idx !== -1) this.users[idx] = { ...this.users[idx], isActive: updated.isActive };
       },
       error: () =>
-        this.snackBar.open('No se pudo actualizar el estado.', '', {
-          duration: 3000,
-          panelClass: 'snack-error',
-        }),
+        this.toast.error('No se pudo actualizar el estado.'),
     });
   }
 
@@ -143,10 +140,7 @@ export class UsersComponent implements OnInit {
           this.users = this.users.filter(u => u.id !== user.id);
         },
         error: err =>
-          this.snackBar.open(err.error?.message ?? 'No se pudo eliminar el usuario.', '', {
-            duration: 3000,
-            panelClass: 'snack-error',
-          }),
+          this.toast.error(err.error?.message ?? 'No se pudo eliminar el usuario.'),
       });
     });
   }
@@ -159,10 +153,7 @@ export class UsersComponent implements OnInit {
           panelClass: 'dlg-sm', maxWidth: '92vw',
         }),
       error: () =>
-        this.snackBar.open('No se pudo resetear la contraseña.', '', {
-          duration: 3000,
-          panelClass: 'snack-error',
-        }),
+        this.toast.error('No se pudo resetear la contraseña.'),
     });
   }
 }

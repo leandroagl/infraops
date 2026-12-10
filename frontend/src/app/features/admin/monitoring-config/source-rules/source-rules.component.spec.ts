@@ -6,7 +6,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { of, throwError } from 'rxjs';
 import { SourceRulesComponent } from './source-rules.component';
 import { SignalRuleRowComponent } from '../../signal-rules/signal-rule-row/signal-rule-row.component';
@@ -16,6 +16,7 @@ import { IntegrationConfigService } from '../../../../core/services/integration-
 import { ClientsService } from '../../../../core/services/clients.service';
 import { MonitoringCatalogSignal } from '../../../../core/models/monitoring-signal-rules.models';
 import { MonitoringSettings } from '../../../../core/models/monitoring.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 function sig(over: Partial<MonitoringCatalogSignal> = {}): MonitoringCatalogSignal {
   return {
@@ -31,7 +32,7 @@ describe('SourceRulesComponent', () => {
   let component: SourceRulesComponent;
   let monitoring: jasmine.SpyObj<MonitoringService>;
   let rules: jasmine.SpyObj<MonitoringSignalRulesService>;
-  let snack: jasmine.SpyObj<MatSnackBar>;
+  let toast: jasmine.SpyObj<ToastService>;
   const el = (): HTMLElement => fixture.nativeElement;
   const settings: MonitoringSettings = { source: 'NETWORK', helpdeskTeamId: 3, tagIds: [10] };
 
@@ -46,7 +47,7 @@ describe('SourceRulesComponent', () => {
     integration.getHelpdeskTags.and.returnValue(of([{ id: 10, name: 'Red' }]));
     const clients = jasmine.createSpyObj('ClientsService', ['getAll']);
     clients.getAll.and.returnValue(of([]));
-    snack = jasmine.createSpyObj('MatSnackBar', ['open']);
+    toast = jasmine.createSpyObj('ToastService', ['ok', 'error']);
     await TestBed.configureTestingModule({
       declarations: [SourceRulesComponent, SignalRuleRowComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatButtonModule, MatSnackBarModule],
@@ -57,7 +58,7 @@ describe('SourceRulesComponent', () => {
         { provide: ClientsService, useValue: clients },
       ],
       schemas: [NO_ERRORS_SCHEMA],
-    }).overrideProvider(MatSnackBar, { useValue: snack }).compileComponents();
+    }).overrideProvider(ToastService, { useValue: toast }).compileComponents();
     fixture = TestBed.createComponent(SourceRulesComponent);
     component = fixture.componentInstance;
     component.source = source;
@@ -99,13 +100,13 @@ describe('SourceRulesComponent', () => {
     expect(el().querySelector('.dr-saved')?.textContent).toContain('Cambios guardados');
   });
 
-  it('error al guardar: snackbar, revierte y no muestra guardado', async () => {
+  it('error al guardar: toast de error, revierte y no muestra guardado', async () => {
     await setup('network');
     monitoring.patchSettings.and.returnValue(throwError(() => new Error('500')));
     component.teamCtrl.setValue(5);
     component.onTeamChange(5);
     fixture.detectChanges();
-    expect(snack.open).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
     expect(component.teamCtrl.value).toBe(3);
     expect(el().querySelector('.dr-saved')).toBeNull();
   });

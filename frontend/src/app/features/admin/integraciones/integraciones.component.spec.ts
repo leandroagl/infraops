@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -15,6 +15,7 @@ import { IntegracionesComponent } from './integraciones.component';
 import { IntegrationPanelComponent } from './integration-panel/integration-panel.component';
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
 import { SyncService } from '../../../core/services/sync.service';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const MASK = '••••••••';
 
@@ -139,8 +140,8 @@ describe('IntegracionesComponent', () => {
       expect(btn?.textContent).toContain('Sincronizar ahora');
     });
 
-    it('corre clientes y después partners, y resume el resultado en un snackbar', () => {
-      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+    it('corre clientes y después partners, y resume el resultado en un toast ok', () => {
+      const openSpy = spyOn(TestBed.inject(ToastService), 'ok');
 
       comp.syncNow();
 
@@ -149,29 +150,28 @@ describe('IntegracionesComponent', () => {
       expect(comp.syncing).toBe(false);
       expect(openSpy).toHaveBeenCalledWith(
         'Clientes: 2 creados · 1 actualizados · 0 archivados — Odoo: 32/33 emparejados',
-        '', jasmine.any(Object),
       );
     });
 
     it('si falla el sync de clientes no llama a Odoo y muestra el error', () => {
-      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+      const openSpy = spyOn(TestBed.inject(ToastService), 'error');
       mockSync.syncClients.and.returnValue(throwError(() => ({ error: { message: 'Sync ejecutado recientemente.' } })));
 
       comp.syncNow();
 
       expect(mockSync.syncOdooPartners).not.toHaveBeenCalled();
       expect(comp.syncing).toBe(false);
-      expect(openSpy).toHaveBeenCalledWith('Sync ejecutado recientemente.', '', jasmine.any(Object));
+      expect(openSpy).toHaveBeenCalledWith('Sync ejecutado recientemente.');
     });
 
     it('si falla Odoo muestra un mensaje por defecto', () => {
-      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+      const openSpy = spyOn(TestBed.inject(ToastService), 'error');
       mockSync.syncOdooPartners.and.returnValue(throwError(() => ({})));
 
       comp.syncNow();
 
       expect(comp.syncing).toBe(false);
-      expect(openSpy).toHaveBeenCalledWith('Error al sincronizar partners de Odoo', '', jasmine.any(Object));
+      expect(openSpy).toHaveBeenCalledWith('Error al sincronizar partners de Odoo');
     });
   });
 
@@ -233,14 +233,13 @@ describe('IntegracionesComponent', () => {
   });
 
   it('muestra el mensaje de error del backend al fallar el guardado de Odoo', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    const openSpy = spyOn(snackBar, 'open');
+    const openSpy = spyOn(TestBed.inject(ToastService), 'error');
     mockSvc.patchOdoo.and.returnValue(throwError(() => ({ error: { message: 'INTEGRATIONS_ENCRYPT_KEY no está configurada' } })));
 
     comp.saveOdoo();
 
     expect(comp.odoo.saving).toBe(false);
-    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada', '', jasmine.any(Object));
+    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada');
   });
 
   it('buildVeeamPatchDto omite password cuando es MASK', () => {
@@ -284,14 +283,13 @@ describe('IntegracionesComponent', () => {
   });
 
   it('muestra el mensaje de error del backend al fallar el guardado de JetBackup', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    const openSpy = spyOn(snackBar, 'open');
+    const openSpy = spyOn(TestBed.inject(ToastService), 'error');
     mockSvc.patchJetbackup.and.returnValue(throwError(() => ({ error: { message: 'INTEGRATIONS_ENCRYPT_KEY no está configurada' } })));
 
     comp.saveJetbackup();
 
     expect(comp.jetbackup.saving).toBe(false);
-    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada', '', jasmine.any(Object));
+    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada');
   });
 
   it('popula el form de Acronis con la URL recibida y secretos enmascarados', () => {
@@ -329,13 +327,12 @@ describe('IntegracionesComponent', () => {
   });
 
   it('muestra el mensaje de error del backend al fallar el guardado de Acronis', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    const openSpy = spyOn(snackBar, 'open');
+    const openSpy = spyOn(TestBed.inject(ToastService), 'error');
     mockSvc.patchAcronis.and.returnValue(throwError(() => ({ error: { message: 'INTEGRATIONS_ENCRYPT_KEY no está configurada' } })));
 
     comp.saveAcronis();
 
     expect(comp.acronis.saving).toBe(false);
-    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada', '', jasmine.any(Object));
+    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada');
   });
 });

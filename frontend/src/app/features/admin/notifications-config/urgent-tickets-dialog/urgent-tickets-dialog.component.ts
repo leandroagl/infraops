@@ -1,10 +1,10 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { UrgentBacklogPreview, UrgentBacklogPreviewItem } from '../../../../core/models/notification.models';
 import { ExpirationType } from '../../../../core/models/notification.models';
 import { daysUntilLabel, daysUntilLevel } from '../../../../shared/utils/urgency';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 export interface UrgentTicketsDialogData {
   minDays: number;
@@ -27,7 +27,7 @@ export class UrgentTicketsDialogComponent implements OnInit {
     private readonly dialogRef: MatDialogRef<UrgentTicketsDialogComponent>,
     @Inject(MAT_DIALOG_DATA) readonly data: UrgentTicketsDialogData,
     private readonly svc: NotificationsService,
-    private readonly snackBar: MatSnackBar,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnInit(): void {
@@ -48,12 +48,10 @@ export class UrgentTicketsDialogComponent implements OnInit {
     this.svc.createUrgentBacklogTickets(this.data.minDays, this.data.maxDays).subscribe({
       next: (result) => {
         this.dialogRef.close(result);
-        this.snackBar.open(
-          `${result.created} ticket${result.created !== 1 ? 's' : ''} creado${result.created !== 1 ? 's' : ''}` +
-          (result.errors > 0 ? ` (${result.errors} error${result.errors !== 1 ? 'es' : ''})` : ''),
-          'OK',
-          { duration: 5000 },
-        );
+        const message = `${result.created} ticket${result.created !== 1 ? 's' : ''} creado${result.created !== 1 ? 's' : ''}` +
+          (result.errors > 0 ? ` (${result.errors} error${result.errors !== 1 ? 'es' : ''})` : '');
+        if (result.errors > 0) this.toast.warn(message);
+        else this.toast.ok(message);
       },
       error: () => {
         this.creating = false;

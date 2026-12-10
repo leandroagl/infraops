@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { of, throwError } from 'rxjs';
 import { SignalRuleRowComponent } from './signal-rule-row.component';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 function signal(overrides: Partial<SignalRuleView> = {}): SignalRuleView {
   return {
@@ -26,7 +27,7 @@ describe('SignalRuleRowComponent', () => {
   let component: SignalRuleRowComponent;
   let api: jasmine.SpyObj<SignalRulesApi>;
   let dialog: jasmine.SpyObj<MatDialog>;
-  let snackBar: MatSnackBar;
+  let toast: ToastService;
   let emitted: SignalRuleView[];
 
   async function setup(s = signal(), showAutoTicket = false): Promise<void> {
@@ -46,8 +47,8 @@ describe('SignalRuleRowComponent', () => {
     component.showAutoTicket = showAutoTicket;
     emitted = [];
     component.signalChange.subscribe(v => emitted.push(v));
-    snackBar = TestBed.inject(MatSnackBar);
-    spyOn(snackBar, 'open');
+    toast = TestBed.inject(ToastService);
+    spyOn(toast, 'error');
     fixture.detectChanges();
   }
 
@@ -62,13 +63,13 @@ describe('SignalRuleRowComponent', () => {
     expect(emitted).toEqual([res]);
   });
 
-  it('error en toggle revierte enabled, no emite y abre snackbar', async () => {
+  it('error en toggle revierte enabled, no emite y abre toast de error', async () => {
     await setup();
     api.upsertRule.and.returnValue(throwError(() => ({ error: { message: 'boom' } })));
     component.toggleEnabled(false);
     expect(component.signal.enabled).toBe(true);
     expect(emitted.length).toBe(0);
-    expect(snackBar.open).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it('umbral "170" llama upsertRule({thresholdNumber: 170})', async () => {
@@ -93,14 +94,14 @@ describe('SignalRuleRowComponent', () => {
     expect(api.upsertRule).not.toHaveBeenCalled();
   });
 
-  it('error al guardar umbral restaura el input y abre snackbar', async () => {
+  it('error al guardar umbral restaura el input y abre toast de error', async () => {
     await setup();
     const input = { value: '70' };
     api.upsertRule.and.returnValue(throwError(() => ({})));
     component.onThresholdChange(input);
     expect(input.value).toBe('90');
     expect(component.signal.thresholdNumber).toBe(90);
-    expect(snackBar.open).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it('showAutoTicket=false no muestra el toggle "Ticket automático"', async () => {

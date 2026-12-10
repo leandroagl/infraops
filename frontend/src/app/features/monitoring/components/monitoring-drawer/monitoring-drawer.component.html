@@ -96,7 +96,10 @@
   <!-- ── Footer: acciones, como en Mis Tareas ── -->
   <ng-container ngProjectAs="[drawer-footer]">
     <button *ngIf="isActive && !ticketLabel" mat-flat-button color="primary" data-testid="open-ticket"
-            [disabled]="creating" (click)="openTicket()">Abrir ticket</button>
+            [disabled]="creating" (click)="openTicket()">
+      <ng-container *ngIf="!creating">Abrir ticket</ng-container>
+      <span *ngIf="creating" class="btn-busy"><mat-progress-spinner mode="indeterminate" diameter="14"></mat-progress-spinner>Abriendo ticket…</span>
+    </button>
     <a *ngIf="ticketUrl" mat-stroked-button data-testid="odoo-link" [href]="ticketUrl" target="_blank" rel="noopener">Ver en Odoo ↗</a>
     <button mat-stroked-button data-testid="footer-close" (click)="drawerClosed.emit()">Cerrar</button>
     <span class="d-footer__id">id: {{ item.id }}</span>

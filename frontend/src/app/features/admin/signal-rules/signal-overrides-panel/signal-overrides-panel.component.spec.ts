@@ -8,12 +8,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { of, throwError } from 'rxjs';
 import { SignalOverridesPanelComponent } from './signal-overrides-panel.component';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
 import { DeviationOverrideView } from '../../../../core/models/deviation-rule.models';
 import { Client } from '../../../../core/models/client.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 const OV: DeviationOverrideView = { id: 'ov-1', clientId: 'c1', clientName: 'ACME', enabled: true, thresholdNumber: 92 };
 
@@ -55,7 +56,7 @@ describe('SignalOverridesPanelComponent', () => {
     component.clients = CLIENTS;
     emitted = [];
     component.overridesChange.subscribe(list => emitted.push(list));
-    spyOn(TestBed.inject(MatSnackBar), 'open');
+    spyOn(TestBed.inject(ToastService), 'error');
     fixture.detectChanges();
   }
 
@@ -138,14 +139,14 @@ describe('SignalOverridesPanelComponent', () => {
     expect(emitted[0]).toEqual([]);
   });
 
-  it('error al agregar abre snackbar y no emite', async () => {
+  it('error al agregar abre toast de error y no emite', async () => {
     await setup();
     svc.createOverride.and.returnValue(throwError(() => ({ error: { message: 'dup' } })));
     component.newClientId = 'c2';
     component.newThreshold = 95;
     component.add();
     expect(emitted.length).toBe(0);
-    expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalled();
+    expect(TestBed.inject(ToastService).error).toHaveBeenCalled();
   });
 
   it('en señal booleana no muestra campo de umbral', async () => {

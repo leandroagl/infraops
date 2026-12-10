@@ -1,6 +1,5 @@
 import { Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { FormControl } from '@angular/forms';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { Client } from '../../../../core/models/client.models';
 import { MonitoringSettings, MonitoringSettingsPatch } from '../../../../core/models/monitoring.models';
@@ -12,6 +11,7 @@ import {
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { MonitoringSignalRulesService } from '../../../../core/services/monitoring-signal-rules.service';
 import { SignalRuleView, SignalRulesApi } from '../../signal-rules/signal-rules.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 const SOURCE_UI: Record<MonitoringCatalogSource, { label: string; cardTitle: string; ticketsOf: string; color: string }> = {
   backup: { label: 'Backups', cardTitle: 'Veeam · JetBackup · Acronis', ticketsOf: 'backups', color: 'var(--bkp)' },
@@ -51,7 +51,7 @@ export class SourceRulesComponent implements OnInit, OnDestroy {
     private readonly rules: MonitoringSignalRulesService,
     private readonly integration: IntegrationConfigService,
     private readonly clientsSvc: ClientsService,
-    private readonly snack: MatSnackBar,
+    private readonly toast: ToastService,
   ) {}
 
   get ui() { return SOURCE_UI[this.source]; }
@@ -122,7 +122,7 @@ export class SourceRulesComponent implements OnInit, OnDestroy {
       error: () => {
         this.endSaving();
         if (this.settings) this.applySettings(this.settings);
-        this.snack.open('No se pudo guardar la ruta del ticket', 'Cerrar', { duration: 4000 });
+        this.toast.error('No se pudo guardar la ruta del ticket');
       },
     });
   }

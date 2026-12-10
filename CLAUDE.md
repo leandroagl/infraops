@@ -405,6 +405,18 @@ ocultarla), cuerpo con scroll propio, `[foot-note]` (texto o acción secundaria 
 - **Botones:** Cancelar `mat-stroked-button`; primario `mat-flat-button class="dlg-primary"` (toma el color de ok/warn/crit,
   si no accent). Confirmaciones genéricas → `ConfirmDialogComponent` (`confirmLabel`, `intent`).
 
+### Toasts — formato único
+
+Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(msg, link?)` · `info` · `warn` · `error`.
+**Nunca `MatSnackBar.open` directo.** Abajo al centro; color por intención (franja + fondo tintado + ícono), ✕ para cerrar.
+- **Intención:** `ok` acción completada · `error` falló (el mensaje del backend si viene, `err.error?.message ?? fallback`) ·
+  `warn` completado con problemas parciales · `info` neutro. Resultados de "probar conexión" → `ok`/`error` según el resultado.
+- **Link opcional** `{ label, url }` (abre en otra pestaña): ej. ticket de Odoo recién creado →
+  `toast.ok('Ticket creado · Cliente', { label: formatOdooTicketId(id), url: odooUrl.ticketUrl(id) })`.
+- Duraciones fijas en el servicio (ok/info 4 s, warn/error 7 s, con link 8 s): no pasar duración.
+- **Specs:** espiar `TestBed.inject(ToastService)` (`spyOn(toast, 'error')`) o proveer `jasmine.createSpyObj('ToastService', ['ok', 'error'])`.
+- Acciones lentas contra Odoo (abrir ticket): botón deshabilitado con spinner + texto en gerundio ("Abriendo ticket…") y toast al terminar.
+
 ### Vistas definidas
 - `/tasks` — Vista unificada de tareas por ciclo (todos los roles, comportamiento varía por rol)
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)

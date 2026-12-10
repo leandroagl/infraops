@@ -470,11 +470,22 @@
   }
 }
 
-// ── Snackbar semántico ────────────────────────────────────────
-.snack--ok {
-  --mdc-snackbar-container-color: var(--ok-bg);
-  --mdc-snackbar-supporting-text-color: var(--ok);
-  border: 1px solid var(--ok-bd);
+// ── Toast (ToastService) ──────────────────────────────────────
+// Contenedor del snackbar: superficie opaca; el color de la intención lo pinta app-toast encima.
+.mat-mdc-snack-bar-container.toast-panel {
+  --mdc-snackbar-container-color: var(--dialog);
+  --mdc-snackbar-supporting-text-color: var(--tx-hi);
+  --mdc-snackbar-container-shape: var(--radius);
+  margin: 16px;
+
+  .mdc-snackbar__surface {
+    min-width: 320px;
+    max-width: 480px;
+    padding: 0;
+    box-shadow: var(--shadow-modal);
+  }
+
+  .mdc-snackbar__label { padding: 0; }
 }
 
 // ── Panel del filtro de cliente (cycle-table) ─────────────────

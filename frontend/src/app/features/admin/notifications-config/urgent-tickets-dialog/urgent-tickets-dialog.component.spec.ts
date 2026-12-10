@@ -4,11 +4,11 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatButtonModule } from '@angular/material/button';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { UrgentTicketsDialogComponent } from './urgent-tickets-dialog.component';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { SharedModule } from '../../../../shared/shared.module';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 describe('UrgentTicketsDialogComponent', () => {
   let fixture: ComponentFixture<UrgentTicketsDialogComponent>;
@@ -21,7 +21,7 @@ describe('UrgentTicketsDialogComponent', () => {
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { minDays: 6, maxDays: 17 } },
         { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
-        { provide: MatSnackBar, useValue: { open: jasmine.createSpy('open') } },
+        { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['ok', 'warn', 'error']) },
         { provide: NotificationsService, useValue: { getUrgentBacklogPreview: () => of({ count: 0, items: [] }) } },
       ],
     }).compileComponents();

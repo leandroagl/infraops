@@ -2,7 +2,6 @@ import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, map } from 'rxjs';
 import { FormBuilder, FormGroup } from '@angular/forms';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   IntegrationConfigService, OdooConfigDto, InfraDocConfigDto, VmwareConfigDto, VeeamIntegrationConfigDto,
   JetbackupIntegrationConfigDto, AcronisIntegrationConfigDto, UnifiIntegrationConfigDto, UnifiLocalIntegrationConfigDto,
@@ -10,6 +9,7 @@ import {
 import { SyncService } from '../../../core/services/sync.service';
 
 import { initCard } from './integration-card-state';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const MASK = '••••••••';
 
@@ -65,7 +65,7 @@ export class IntegracionesComponent implements OnInit {
   constructor(
     private readonly fb: FormBuilder,
     private readonly svc: IntegrationConfigService,
-    private readonly snackBar: MatSnackBar,
+    private readonly toast: ToastService,
     private readonly syncService: SyncService,
   ) {
     this.odooForm     = this.fb.group({
@@ -162,10 +162,9 @@ export class IntegracionesComponent implements OnInit {
     ).subscribe({
       next: ({ clients, odoo }) => {
         this.syncing = false;
-        this.snackBar.open(
+        this.toast.ok(
           `Clientes: ${clients.created} creados · ${clients.updated} actualizados · ${clients.archived} archivados`
             + ` — Odoo: ${odoo.matched}/${odoo.total} emparejados`,
-          '', { duration: 5000 },
         );
       },
       error: (e: { error?: { message?: string } }) => {
@@ -173,7 +172,7 @@ export class IntegracionesComponent implements OnInit {
         const fallback = failedStep === 'clients'
           ? 'Error al sincronizar clientes desde InfraDoc'
           : 'Error al sincronizar partners de Odoo';
-        this.snackBar.open(e?.error?.message ?? fallback, '', { duration: 5000 });
+        this.toast.error(e?.error?.message ?? fallback);
       },
     });
   }
@@ -209,11 +208,11 @@ export class IntegracionesComponent implements OnInit {
         this.odoo.saving            = false;
         this.odoo.updatedAt         = d.updatedAt;
         this.odoo.updatedBy         = d.updatedBy;
-        this.snackBar.open('Configuración de Odoo guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de Odoo guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.odoo.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de Odoo', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de Odoo');
       },
     });
   }
@@ -225,13 +224,13 @@ export class IntegracionesComponent implements OnInit {
         this.odoo.testing           = false;
         this.odoo.connectionStatus  = r.ok ? 'ok' : 'error';
         this.odoo.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: (e: { error?: { message?: string } }) => {
         this.odoo.testing           = false;
         this.odoo.connectionStatus  = 'error';
         this.odoo.connectionMessage = e?.error?.message ?? 'Error de conexión';
-        this.snackBar.open(this.odoo.connectionMessage, '', { duration: 5000 });
+        this.toast.error(this.odoo.connectionMessage);
       },
     });
   }
@@ -244,11 +243,11 @@ export class IntegracionesComponent implements OnInit {
         this.infradoc.saving            = false;
         this.infradoc.updatedAt         = d.updatedAt;
         this.infradoc.updatedBy         = d.updatedBy;
-        this.snackBar.open('Configuración de InfraDoc guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de InfraDoc guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.infradoc.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de InfraDoc', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de InfraDoc');
       },
     });
   }
@@ -260,13 +259,13 @@ export class IntegracionesComponent implements OnInit {
         this.infradoc.testing           = false;
         this.infradoc.connectionStatus  = r.ok ? 'ok' : 'error';
         this.infradoc.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: (e: { error?: { message?: string } }) => {
         this.infradoc.testing           = false;
         this.infradoc.connectionStatus  = 'error';
         this.infradoc.connectionMessage = e?.error?.message ?? 'Error de conexión';
-        this.snackBar.open(this.infradoc.connectionMessage, '', { duration: 5000 });
+        this.toast.error(this.infradoc.connectionMessage);
       },
     });
   }
@@ -279,11 +278,11 @@ export class IntegracionesComponent implements OnInit {
         this.vmware.saving            = false;
         this.vmware.updatedAt         = d.updatedAt;
         this.vmware.updatedBy         = d.updatedBy;
-        this.snackBar.open('Configuración de VMware guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de VMware guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.vmware.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de VMware', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de VMware');
       },
     });
   }
@@ -295,12 +294,12 @@ export class IntegracionesComponent implements OnInit {
         this.vmware.testing           = false;
         this.vmware.connectionStatus  = r.ok ? 'ok' : 'error';
         this.vmware.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: 3000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: () => {
         this.vmware.testing          = false;
         this.vmware.connectionStatus = 'error';
-        this.snackBar.open('Error al probar VMware', '', { duration: 5000 });
+        this.toast.error('Error al probar VMware');
       },
     });
   }
@@ -320,11 +319,11 @@ export class IntegracionesComponent implements OnInit {
         this.veeam.saving    = false;
         this.veeam.updatedAt = d.updatedAt;
         this.veeam.updatedBy = d.updatedBy;
-        this.snackBar.open('Configuración de Veeam guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de Veeam guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.veeam.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de Veeam', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de Veeam');
       },
     });
   }
@@ -336,12 +335,12 @@ export class IntegracionesComponent implements OnInit {
         this.veeam.testing           = false;
         this.veeam.connectionStatus  = r.ok ? 'ok' : 'error';
         this.veeam.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: () => {
         this.veeam.testing          = false;
         this.veeam.connectionStatus = 'error';
-        this.snackBar.open('Error al probar Veeam', '', { duration: 5000 });
+        this.toast.error('Error al probar Veeam');
       },
     });
   }
@@ -361,11 +360,11 @@ export class IntegracionesComponent implements OnInit {
         this.jetbackup.saving    = false;
         this.jetbackup.updatedAt = d.updatedAt;
         this.jetbackup.updatedBy = d.updatedBy;
-        this.snackBar.open('Configuración de JetBackup guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de JetBackup guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.jetbackup.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de JetBackup', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de JetBackup');
       },
     });
   }
@@ -377,13 +376,13 @@ export class IntegracionesComponent implements OnInit {
         this.jetbackup.testing           = false;
         this.jetbackup.connectionStatus  = r.ok ? 'ok' : 'error';
         this.jetbackup.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: (e: { error?: { message?: string } }) => {
         this.jetbackup.testing           = false;
         this.jetbackup.connectionStatus  = 'error';
         this.jetbackup.connectionMessage = e?.error?.message ?? 'Error de conexión';
-        this.snackBar.open(this.jetbackup.connectionMessage, '', { duration: 5000 });
+        this.toast.error(this.jetbackup.connectionMessage);
       },
     });
   }
@@ -404,11 +403,11 @@ export class IntegracionesComponent implements OnInit {
         this.acronis.saving    = false;
         this.acronis.updatedAt = d.updatedAt;
         this.acronis.updatedBy = d.updatedBy;
-        this.snackBar.open('Configuración de Acronis guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de Acronis guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.acronis.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de Acronis', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de Acronis');
       },
     });
   }
@@ -420,13 +419,13 @@ export class IntegracionesComponent implements OnInit {
         this.acronis.testing           = false;
         this.acronis.connectionStatus  = r.ok ? 'ok' : 'error';
         this.acronis.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: (e: { error?: { message?: string } }) => {
         this.acronis.testing           = false;
         this.acronis.connectionStatus  = 'error';
         this.acronis.connectionMessage = e?.error?.message ?? 'Error de conexión';
-        this.snackBar.open(this.acronis.connectionMessage, '', { duration: 5000 });
+        this.toast.error(this.acronis.connectionMessage);
       },
     });
   }
@@ -446,11 +445,11 @@ export class IntegracionesComponent implements OnInit {
         this.unifi.saving    = false;
         this.unifi.updatedAt = d.updatedAt;
         this.unifi.updatedBy = d.updatedBy;
-        this.snackBar.open('Configuración de UniFi guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de UniFi guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.unifi.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración de UniFi', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de UniFi');
       },
     });
   }
@@ -462,13 +461,13 @@ export class IntegracionesComponent implements OnInit {
         this.unifi.testing           = false;
         this.unifi.connectionStatus  = r.ok ? 'ok' : 'error';
         this.unifi.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: (e: { error?: { message?: string } }) => {
         this.unifi.testing           = false;
         this.unifi.connectionStatus  = 'error';
         this.unifi.connectionMessage = e?.error?.message ?? 'Error de conexión';
-        this.snackBar.open(this.unifi.connectionMessage, '', { duration: 5000 });
+        this.toast.error(this.unifi.connectionMessage);
       },
     });
   }
@@ -488,11 +487,11 @@ export class IntegracionesComponent implements OnInit {
         this.unifiLocal.saving    = false;
         this.unifiLocal.updatedAt = d.updatedAt;
         this.unifiLocal.updatedBy = d.updatedBy;
-        this.snackBar.open('Configuración de servidor UniFi local guardada', '', { duration: 3000 });
+        this.toast.ok('Configuración de servidor UniFi local guardada');
       },
       error: (e: { error?: { message?: string } }) => {
         this.unifiLocal.saving = false;
-        this.snackBar.open(e?.error?.message ?? 'Error al guardar configuración del servidor UniFi local', '', { duration: 4000 });
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración del servidor UniFi local');
       },
     });
   }
@@ -504,13 +503,13 @@ export class IntegracionesComponent implements OnInit {
         this.unifiLocal.testing           = false;
         this.unifiLocal.connectionStatus  = r.ok ? 'ok' : 'error';
         this.unifiLocal.connectionMessage = r.message;
-        this.snackBar.open(r.message, '', { duration: r.ok ? 3000 : 5000 });
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
       },
       error: (e: { error?: { message?: string } }) => {
         this.unifiLocal.testing           = false;
         this.unifiLocal.connectionStatus  = 'error';
         this.unifiLocal.connectionMessage = e?.error?.message ?? 'Error de conexión';
-        this.snackBar.open(this.unifiLocal.connectionMessage, '', { duration: 5000 });
+        this.toast.error(this.unifiLocal.connectionMessage);
       },
     });
   }

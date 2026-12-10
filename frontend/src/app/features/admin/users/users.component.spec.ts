@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError, Subject } from 'rxjs';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -12,6 +12,7 @@ import { UsersService } from '../../../core/services/users.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { User } from '../../../core/models/user.models';
 import { SharedModule } from '../../../shared/shared.module';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const seedAdmin: User = {
   id: 'seed-id',
@@ -260,16 +261,11 @@ describe('UsersComponent', () => {
       usersServiceSpy.remove.and.returnValue(
         throwError(() => ({ error: { message: 'Este usuario tiene un perfil técnico vinculado.' } })),
       );
-      const snackBar = TestBed.inject(MatSnackBar);
-      const snackSpy = spyOn(snackBar, 'open');
+      const snackSpy = spyOn(TestBed.inject(ToastService), 'error');
 
       component.deleteUser(techUser);
 
-      expect(snackSpy).toHaveBeenCalledWith(
-        'Este usuario tiene un perfil técnico vinculado.',
-        '',
-        jasmine.any(Object),
-      );
+      expect(snackSpy).toHaveBeenCalledWith('Este usuario tiene un perfil técnico vinculado.');
     });
   });
 });

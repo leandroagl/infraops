@@ -3,7 +3,6 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { BackupJobsTableComponent } from '../../../../shared/components/backup-jobs-table/backup-jobs-table.component';
@@ -13,6 +12,8 @@ import { MonitoringDrawerComponent } from './monitoring-drawer.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
 import { MonitoringItem } from '../../../../core/models/monitoring.models';
+import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 function makeItem(overrides: Partial<MonitoringItem> = {}): MonitoringItem {
   return {
@@ -28,7 +29,8 @@ describe('MonitoringDrawerComponent', () => {
   let fixture: ComponentFixture<MonitoringDrawerComponent>;
   let component: MonitoringDrawerComponent;
   let service: jasmine.SpyObj<MonitoringService>;
-  let snack: jasmine.SpyObj<MatSnackBar>;
+  let toast: jasmine.SpyObj<ToastService>;
+  let store: jasmine.SpyObj<MonitoringStore>;
   const el = (): HTMLElement => fixture.nativeElement;
   const ticketBtn = (): HTMLButtonElement | null => el().querySelector('[data-testid="open-ticket"]');
 
@@ -42,14 +44,16 @@ describe('MonitoringDrawerComponent', () => {
 
   beforeEach(async () => {
     service = jasmine.createSpyObj('MonitoringService', ['createTicket']);
-    snack = jasmine.createSpyObj('MatSnackBar', ['open']);
+    toast = jasmine.createSpyObj('ToastService', ['ok', 'error']);
+    store = jasmine.createSpyObj('MonitoringStore', ['setTicket']);
     await TestBed.configureTestingModule({
       declarations: [MonitoringDrawerComponent, BackupJobsTableComponent, DrawerShellComponent, CardShellComponent],
-      imports: [NoopAnimationsModule, MatButtonModule, MatSnackBarModule],
+      imports: [NoopAnimationsModule, MatButtonModule],
       providers: [
         { provide: MonitoringService, useValue: service },
         { provide: OdooUrlService, useValue: { ticketUrl: (id: number) => `https://odoo/t/${id}` } },
-        { provide: MatSnackBar, useValue: snack },
+        { provide: ToastService, useValue: toast },
+        { provide: MonitoringStore, useValue: store },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -155,35 +159,56 @@ describe('MonitoringDrawerComponent', () => {
     expect((el().querySelector('a[data-testid="odoo-link"]') as HTMLAnchorElement).href).toBe('https://odoo/t/18342');
   });
 
-  it('click en Abrir ticket llama createTicket una vez, deshabilita hasta la respuesta y emite ticketCreated', () => {
+  it('click en Abrir ticket llama createTicket una vez, muestra "Abriendo ticket…" con spinner hasta la respuesta', () => {
     const res$ = new Subject<{ odooTicketId: number }>();
     service.createTicket.and.returnValue(res$);
     render(makeItem());
-    const emitted: { itemId: string; odooTicketId: number }[] = [];
-    component.ticketCreated.subscribe(e => emitted.push(e));
 
     ticketBtn()!.click();
     fixture.detectChanges();
     expect(ticketBtn()!.disabled).toBeTrue();
+    expect(ticketBtn()!.textContent).toContain('Abriendo ticket…');
+    expect(ticketBtn()!.querySelector('mat-progress-spinner')).not.toBeNull();
     ticketBtn()!.click();
     component.openTicket();
     expect(service.createTicket).toHaveBeenCalledTimes(1);
     expect(service.createTicket).toHaveBeenCalledWith('BACKUP:c1:failed');
+  });
 
-    res$.next({ odooTicketId: 777 });
+  it('al crear el ticket lo guarda en el store y avisa con toast ok + link a Odoo', () => {
+    const res$ = new Subject<{ odooTicketId: number }>();
+    service.createTicket.and.returnValue(res$);
+    render(makeItem());
+    component.openTicket();
+
+    res$.next({ odooTicketId: 7866 });
     res$.complete();
-    expect(emitted).toEqual([{ itemId: 'BACKUP:c1:failed', odooTicketId: 777 }]);
+    expect(store.setTicket).toHaveBeenCalledWith('BACKUP:c1:failed', 7866);
+    expect(toast.ok).toHaveBeenCalledWith('Ticket creado · Acme', { label: '#07866', url: 'https://odoo/t/7866' });
+  });
+
+  it('si el drawer se cerró mientras creaba, igual guarda el ticket y avisa', () => {
+    const res$ = new Subject<{ odooTicketId: number }>();
+    service.createTicket.and.returnValue(res$);
+    render(makeItem());
+    component.openTicket();
+    fixture.destroy();
+
+    res$.next({ odooTicketId: 12 });
+    res$.complete();
+    expect(store.setTicket).toHaveBeenCalledWith('BACKUP:c1:failed', 12);
+    expect(toast.ok).toHaveBeenCalled();
   });
 
   for (const status of [409, 400]) {
-    it(`error ${status} muestra el mensaje del backend en snackbar y rehabilita el botón`, () => {
+    it(`error ${status} muestra el mensaje del backend en un toast de error y rehabilita el botón`, () => {
       service.createTicket.and.returnValue(
         throwError(() => new HttpErrorResponse({ status, error: { message: 'Mensaje del backend' } })),
       );
       render(makeItem());
       ticketBtn()!.click();
       fixture.detectChanges();
-      expect(snack.open).toHaveBeenCalledWith('Mensaje del backend', 'Cerrar', jasmine.anything());
+      expect(toast.error).toHaveBeenCalledWith('Mensaje del backend');
       expect(ticketBtn()!.disabled).toBeFalse();
     });
   }
@@ -209,7 +234,7 @@ describe('MonitoringDrawerComponent', () => {
     service.createTicket.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     render(makeItem());
     component.openTicket();
-    expect(snack.open).toHaveBeenCalledWith('No se pudo abrir el ticket', 'Cerrar', jasmine.anything());
+    expect(toast.error).toHaveBeenCalledWith('No se pudo abrir el ticket');
   });
 
   it('Escape emite drawerClosed', () => {
