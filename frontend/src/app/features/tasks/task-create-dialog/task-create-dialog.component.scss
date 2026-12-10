@@ -1,10 +1,7 @@
-.dialog-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding-top: 8px;
+mat-form-field { width: 100%; }
 
-  mat-form-field {
-    width: 100%;
-  }
-}
+.tcd-muted { color: var(--tx-lo); font-size: 12px; }
+.tcd-hint  { color: var(--tx-lo); font-size: 11px; margin-top: 5px; }
+.tcd-error { margin-top: 12px; }
+.tcd-tech  { display: inline-flex; align-items: center; gap: 8px; }
+.tcd-spinner { display: inline-block; margin-right: 6px; }
