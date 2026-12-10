@@ -533,7 +533,7 @@ export class TaskDrawerComponent implements OnChanges {
       issuesSummary: this.detectIssues(payload),
     };
 
-    this.dialog.open(ConfirmCloseDialogComponent, { data, width: '420px' })
+    this.dialog.open(ConfirmCloseDialogComponent, { data, panelClass: 'dlg-sm', maxWidth: '92vw' })
       .afterClosed()
       .subscribe((result: { confirmed: boolean; reason?: string } | null) => {
         if (result?.confirmed) this.saveAndComplete(this.taskConfig!.defaultTimeMinutes!);
@@ -571,7 +571,7 @@ export class TaskDrawerComponent implements OnChanges {
       issuesSummary: { dcdiagErrors: [], veeamMissing: false, emptyFields: [] },
     };
 
-    this.dialog.open(ConfirmCloseDialogComponent, { data, width: '420px' })
+    this.dialog.open(ConfirmCloseDialogComponent, { data, panelClass: 'dlg-sm', maxWidth: '92vw' })
       .afterClosed()
       .subscribe((result: { confirmed: boolean; reason?: string } | null) => {
         if (!result?.confirmed) return;
