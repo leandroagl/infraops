@@ -379,6 +379,18 @@ frontend/src/app/shared/
 
 Cuando un componente nuevo duplique lógica existente, **refactorizar primero** y luego continuar.
 
+### Cards de drawer — formato único
+
+Toda card dentro de un drawer (Monitoreo, Mis Tareas) usa **`<app-card-shell>`** (`shared/components/card-shell`):
+franja lateral de 3px y título con el color del `state` (`ok | warn | crit | info | ha | err`), slots `[badges]`, `[sub]`,
+cuerpo (visible con `[expanded]`, colapsable con `[collapsible]`) y `[foot]` (banda de pie con fondo del estado, para
+avisos o acciones). Contenido con los estilos globales de `shared/styles/_drawer-cards.scss`:
+- `.sec-label` → título de sección con línea (no crear `*-section-lbl` por componente)
+- `.kv-grid` (`<dl>`, `dd.num` en mono) → pares etiqueta/valor; `.kv-grid--card` si va fuera de una card
+
+Ya migrado: ficha de estado de Monitoreo, fichas InfraDoc (servidor/router/redes/NAS), banners del task-drawer
+(desvíos, vencimiento). **Pendiente:** cards de equipo de cada form (QNAP, ESXi, BMC, router, DC, UPS) — migrarlas de a una.
+
 ### Vistas definidas
 - `/tasks` — Vista unificada de tareas por ciclo (todos los roles, comportamiento varía por rol)
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
