@@ -105,7 +105,7 @@ describe('NotificationsConfigComponent', () => {
 
     expect(dialog.open).toHaveBeenCalledWith(NotificationsTypeEditDialogComponent, {
       data: { type: row.type, entry: row },
-      width: '640px', maxWidth: '90vw',
+      panelClass: 'dlg-lg', maxWidth: '92vw',
     });
   });
 

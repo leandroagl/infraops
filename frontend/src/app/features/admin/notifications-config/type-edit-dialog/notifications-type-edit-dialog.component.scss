@@ -1,8 +1,30 @@
-mat-dialog-content {
+mat-form-field { width: 100%; }
+
+.ted-toggle-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+
+  &--on {
+    border-color: var(--ok-bd);
+    background: var(--ok-bg);
+  }
 }
 
-mat-form-field {
-  width: 100%;
+.ted-toggle-label { font-size: 12.5px; font-weight: 600; color: var(--tx-hi); }
+.ted-toggle-sub   { font-size: 11px; color: var(--tx-md); margin-top: 2px; }
+
+.ted-sla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--tx-lo);
 }

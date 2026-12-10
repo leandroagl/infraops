@@ -9,6 +9,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatButtonModule } from '@angular/material/button';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { of, throwError } from 'rxjs';
+import { expirationTypeLabel } from '../../../../shared/utils/task-labels';
+import { DialogShellComponent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 import { NotificationsTypeEditDialogComponent } from './notifications-type-edit-dialog.component';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { IntegrationConfigService, HelpdeskTeamDto, HelpdeskTagDto } from '../../../../core/services/integration-config.service';
@@ -48,7 +50,7 @@ describe('NotificationsTypeEditDialogComponent', () => {
     dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
 
     TestBed.configureTestingModule({
-      declarations: [NotificationsTypeEditDialogComponent],
+      declarations: [NotificationsTypeEditDialogComponent, DialogShellComponent],
       imports: [
         NoopAnimationsModule, ReactiveFormsModule, MatDialogModule,
         MatFormFieldModule, MatInputModule, MatSelectModule, MatSlideToggleModule, MatButtonModule,
@@ -68,6 +70,17 @@ describe('NotificationsTypeEditDialogComponent', () => {
   }
 
   beforeEach(() => setup());
+
+  it('usa dialog-shell accent con el label del tipo y secciones en grilla', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-dialog-shell')!.classList.contains('dlg-intent--accent')).toBe(true);
+    expect(el.querySelector('.dlg-title')?.textContent?.trim()).toBe(expirationTypeLabel(component.data.type));
+    expect(el.querySelector('.dlg-subtitle')?.textContent?.trim()).toBe('Vencimientos · creación automática de tickets');
+    expect(el.querySelector('.dlg-grid > .c6 mat-select[formControlName="helpdeskTeamId"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c3 input[formControlName="daysAhead"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c3 input[formControlName="time"]')).not.toBeNull();
+    expect(el.querySelectorAll('.sec-label').length).toBe(2);
+  });
 
   it('popula el form con los valores de la entrada', () => {
     expect(component.form.value.enabled).toBe(true);
