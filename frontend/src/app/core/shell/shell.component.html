@@ -62,17 +62,17 @@
         <div class="sb-scroll">
         <!-- MODO CLIENTE -->
         <ng-container *ngIf="clientContext; else globalNav">
-          <a class="client-nav-item client-nav-item--back"
-             routerLink="/clients"
-             title="Volver a Clientes">
-            <svg viewBox="0 0 24 24"
-                 style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
-              <polyline points="15 18 9 12 15 6"/>
-            </svg>
-            <span class="client-nav-item__label">Clientes</span>
-          </a>
-
           <nav class="sb-card sidebar__nav sidebar__nav--client">
+            <a class="client-nav-item client-nav-item--back"
+               routerLink="/clients"
+               title="Volver a Clientes">
+              <svg viewBox="0 0 24 24"
+                   style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+              <span class="client-nav-item__label">Clientes</span>
+            </a>
+
             <a class="client-nav-item"
                [routerLink]="['/clients', clientContext.id, 'overview']"
                routerLinkActive="active"

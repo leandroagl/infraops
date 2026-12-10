@@ -104,10 +104,26 @@ describe('ShellComponent', () => {
   });
 
   it('el header de Operación muestra el mes actual', () => {
-    const label = fixture.componentInstance.monthLabel;
-    expect(label).toMatch(/^[a-zñ]{3} · \d{4}$/);
     const head: HTMLElement = fixture.nativeElement.querySelector('.sb-card--ops .sb-card__head');
-    expect(head.textContent).toContain(label);
+    expect(head.textContent).toContain(fixture.componentInstance.monthLabel);
+  });
+
+  describe('monthLabel con fecha fija', () => {
+    afterEach(() => jasmine.clock().uninstall());
+
+    const labelAt = (date: Date): string => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(date);
+      return TestBed.createComponent(ShellComponent).componentInstance.monthLabel;
+    };
+
+    it('diciembre → "dic · 2026"', () => {
+      expect(labelAt(new Date(2026, 11, 10))).toBe('dic · 2026');
+    });
+
+    it('septiembre (abreviatura de 4 letras en es-AR) → sin punto', () => {
+      expect(labelAt(new Date(2026, 8, 15))).toMatch(/^sept? · 2026$/);
+    });
   });
 
   it('en modo cliente mantiene header y card de usuario', () => {
@@ -117,6 +133,12 @@ describe('ShellComponent', () => {
     expect(el.querySelector('.sb-head')).toBeTruthy();
     expect(el.querySelector('.sb-user')).toBeTruthy();
     expect(el.querySelector('.sb-card--ops')).toBeFalsy();
+  });
+
+  it('en modo cliente el link Volver vive dentro de la card de nav del cliente', () => {
+    clientSubject.next({ id: '1', name: 'ACME Corp' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sb-card.sidebar__nav--client .client-nav-item--back')).toBeTruthy();
   });
 
   it('aplica sidenav--wide en mat-sidenav cuando hay cliente activo', () => {
