@@ -391,6 +391,20 @@ avisos o acciones). Contenido con los estilos globales de `shared/styles/_drawer
 Ya migrado: ficha de estado de Monitoreo, fichas InfraDoc (servidor/router/redes/NAS), banners del task-drawer
 (desvíos, vencimiento). **Pendiente:** cards de equipo de cada form (QNAP, ESXi, BMC, router, DC, UPS) — migrarlas de a una.
 
+### Popups (MatDialog) — formato único
+
+Todo popup usa **`<app-dialog-shell>`** (`shared/components/dialog-shell`, mockup `docs/mockups/dialogs-v1.html`):
+header tintado con el color de `intent`, ícono SVG en el slot `[icon]`, `title`, `subtitle`, ✕ (`[closable]="false"` para
+ocultarla), cuerpo con scroll propio, `[foot-note]` (texto o acción secundaria a la izquierda del pie) y `[actions]`.
+- **Intent = color según intención:** `accent` crear/editar (default) · `ok` confirmación positiva · `warn` acción con efecto
+  en Odoo · `crit` borrar · color del tipo (`typeIntent(taskType)`, `bkp`, `net`…) cuando el popup es de un tipo/dispositivo.
+- **Tamaño** solo por `panelClass` en `dialog.open()`: `dlg-sm` 420 (confirmaciones) · `dlg-md` 560 (forms cortos) ·
+  `dlg-lg` 760 (configuración), siempre con `maxWidth: '92vw'`. Nunca `width:` a mano.
+- **Campos en grilla** `.dlg-grid` de 12 columnas (`.c3 .c4 .c6 .c8 .c9 .c12`): cada campo ocupa lo que necesita;
+  secciones con `.sec-label`; avisos con `.dlg-callout--warn|crit`.
+- **Botones:** Cancelar `mat-stroked-button`; primario `mat-flat-button class="dlg-primary"` (toma el color de ok/warn/crit,
+  si no accent). Confirmaciones genéricas → `ConfirmDialogComponent` (`confirmLabel`, `intent`).
+
 ### Vistas definidas
 - `/tasks` — Vista unificada de tareas por ciclo (todos los roles, comportamiento varía por rol)
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
