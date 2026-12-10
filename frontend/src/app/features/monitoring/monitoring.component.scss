@@ -131,6 +131,8 @@
 .ltable {
   background: var(--surface); border: 1px solid var(--border-lo); border-radius: var(--radius);
   overflow: hidden; box-shadow: var(--shadow-card);
+  // Flex item de .body con overflow:hidden → min-height pasa a 0 y se recorta sin scroll.
+  flex-shrink: 0;
 }
 .lhead {
   display: grid; grid-template-columns: 78px 104px 160px 1fr 96px 100px 18px; gap: 6px;
