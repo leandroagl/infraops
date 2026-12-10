@@ -8,7 +8,6 @@
 .sr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .sr-row {
-  &.st-neutral .sr-stripe { background: var(--neutral); }
   &.j-highlight { box-shadow: inset 0 0 0 1px var(--accent-bd); background: var(--accent-bg); }
   &.j-expandable { cursor: pointer; &:hover { border-color: var(--border-md); } }
 }
