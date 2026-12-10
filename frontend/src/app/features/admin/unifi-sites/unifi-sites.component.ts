@@ -57,7 +57,7 @@ export class UnifiSitesComponent implements OnInit {
   deleteSite(site: UnifiSiteConfig): void {
     this.dialog.open(ConfirmDialogComponent, {
       data: { title: 'Eliminar site', message: `¿Eliminar el site "${site.siteName}" del cliente ${site.clientName}?` },
-      width: '420px',
+      panelClass: 'dlg-sm', maxWidth: '92vw',
     }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) return;
       this.svc.deleteSite(site.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

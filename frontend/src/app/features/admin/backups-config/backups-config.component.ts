@@ -77,7 +77,7 @@ export class BackupsConfigComponent implements OnInit {
 
     this.dialog.open(ConfirmDialogComponent, {
       data: { title: 'Eliminar configuración', message },
-      width: '420px',
+      panelClass: 'dlg-sm', maxWidth: '92vw',
     }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) return;
       const call$ = config.provider === 'JETBACKUP'

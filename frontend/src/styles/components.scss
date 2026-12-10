@@ -626,3 +626,13 @@
   font-family: var(--font-ui);
   text-align: center;
 }
+// Texto plano en el cuerpo de un popup (confirmaciones).
+app-dialog-shell .dlg-body > p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tx-md);
+
+  &:last-child { margin-bottom: 0; }
+  strong, b { color: var(--tx-hi); }
+}

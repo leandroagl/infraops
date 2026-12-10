@@ -1,8 +1,15 @@
-<h2 mat-dialog-title>{{ data.title }}</h2>
-<mat-dialog-content>
-  <p>{{ data.message }}</p>
-</mat-dialog-content>
-<mat-dialog-actions align="end">
-  <button mat-stroked-button mat-dialog-close>Cancelar</button>
-  <button mat-flat-button color="warn" [mat-dialog-close]="true">Eliminar</button>
-</mat-dialog-actions>
+<app-dialog-shell [title]="data.title" [subtitle]="subtitle" [intent]="intent">
+  <svg icon *ngIf="intent === 'crit'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>
+  </svg>
+  <svg icon *ngIf="intent === 'warn'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>
+  </svg>
+
+  <p class="confirm-message">{{ data.message }}</p>
+
+  <ng-container actions>
+    <button mat-stroked-button mat-dialog-close>Cancelar</button>
+    <button mat-flat-button class="dlg-primary" [mat-dialog-close]="true">{{ confirmLabel }}</button>
+  </ng-container>
+</app-dialog-shell>

@@ -134,7 +134,7 @@ export class UsersComponent implements OnInit {
         title: 'Eliminar usuario',
         message: `¿Estás seguro de que querés eliminar a ${user.name}? Esta acción no se puede deshacer.`,
       },
-      width: '420px',
+      panelClass: 'dlg-sm', maxWidth: '92vw',
     });
     ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) return;
