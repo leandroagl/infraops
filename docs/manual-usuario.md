@@ -285,7 +285,7 @@ Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y co
 
 **Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (Success / Warning / Failed) como en el mantenimiento Veeam. Muestra el detalle de la fuente (tabla completa de jobs del cliente con los afectados resaltados; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
 
-**Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
+**Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. Mientras Odoo responde el botón muestra "Abriendo ticket…" (puede tardar unos segundos); al terminar aparece abajo un aviso verde con el número de ticket, que es un link directo a Odoo, y la tabla se actualiza sola, aunque hayas cerrado el panel. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
 
 **Configuración (solo ADMIN):** el ícono de engranaje lleva a Admin → Automatización → **Monitoreo**.
 
