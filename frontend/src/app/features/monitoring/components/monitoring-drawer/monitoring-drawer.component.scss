@@ -41,3 +41,12 @@
 }
 .also__t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .also__ticket { margin-left: auto; font-size: fs(10px); }
+
+// Botón "Abrir ticket" mientras Odoo responde: spinner + texto.
+.btn-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  mat-progress-spinner { --mdc-circular-progress-active-indicator-color: currentColor; }
+}

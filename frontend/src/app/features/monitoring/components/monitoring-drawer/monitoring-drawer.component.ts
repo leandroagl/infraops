@@ -1,9 +1,10 @@
 import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../../../core/models/monitoring.models';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
+import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { formatOdooTicketId } from '../../../../shared/utils/odoo';
 import { formatAge, sourceClass } from '../../monitoring-view.utils';
 import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
@@ -35,7 +36,6 @@ export class MonitoringDrawerComponent implements OnChanges {
   @Input({ required: true }) item!: MonitoringItem;
   /** Otras señales del mismo cliente. */
   @Input() related: MonitoringItem[] = [];
-  @Output() ticketCreated = new EventEmitter<{ itemId: string; odooTicketId: number }>();
   @Output() relatedSelected = new EventEmitter<MonitoringItem>();
   /** El ticket ya existía (409): el padre debe releer la fuente para reflejarlo. */
   @Output() sourceStale = new EventEmitter<MonitoringSource>();
@@ -46,7 +46,8 @@ export class MonitoringDrawerComponent implements OnChanges {
   constructor(
     private readonly monitoring: MonitoringService,
     private readonly odooUrl: OdooUrlService,
-    private readonly snackBar: MatSnackBar,
+    private readonly store: MonitoringStore,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -82,20 +83,27 @@ export class MonitoringDrawerComponent implements OnChanges {
   severityClass(i: MonitoringItem): string { return SEVERITY_CLASS[i.severity]; }
   sourceClass(i: MonitoringItem): string { return sourceClass(i.source); }
 
+  /**
+   * El resultado va al store (no a un @Output): si el drawer se cierra mientras Odoo responde, la
+   * tabla igual refleja el ticket y el toast avisa.
+   */
   openTicket(): void {
     if (this.creating) return;
     this.creating = true;
-    const itemId = this.item.id;
-    const source = this.item.source;
+    const { id: itemId, source, clientName } = this.item;
     this.monitoring.createTicket(itemId).subscribe({
       next: ({ odooTicketId }) => {
         this.creating = false;
-        this.ticketCreated.emit({ itemId, odooTicketId });
+        this.store.setTicket(itemId, odooTicketId);
+        this.toast.ok(`Ticket creado · ${clientName}`, {
+          label: formatOdooTicketId(odooTicketId),
+          url: this.odooUrl.ticketUrl(odooTicketId),
+        });
       },
       error: (err: HttpErrorResponse) => {
         this.creating = false;
         const message = (err.error as { message?: string } | null)?.message ?? 'No se pudo abrir el ticket';
-        this.snackBar.open(message, 'Cerrar', { duration: 6000 });
+        this.toast.error(message);
         if (err.status === 409) this.sourceStale.emit(source);
       },
     });

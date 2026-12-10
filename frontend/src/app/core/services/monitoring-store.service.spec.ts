@@ -103,6 +103,36 @@ describe('MonitoringStore', () => {
     expect(service.getSource).not.toHaveBeenCalled();
   });
 
+  describe('ticket recién abierto vs lecturas en curso', () => {
+    it('una lectura de Backups que arrancó antes del ticket no lo borra', () => {
+      const c1$ = new Subject<MonitoringSourceResult>();
+      service.getBackupClient.and.returnValue(c1$);
+      store.open();
+      jasmine.clock().tick(1000);
+      store.setTicket(live.id, 999);
+      c1$.next(result('BACKUP', [live])); c1$.complete();
+      expect(store.state.items.find(i => i.id === live.id)?.odooTicketId).toBe(999);
+    });
+
+    it('una lectura de Red que arrancó antes del ticket no lo borra', () => {
+      const net$ = new Subject<MonitoringSourceResult>();
+      service.getSource.and.callFake((s: string) => (s === 'network' ? net$ : of(result('EXPIRATION', []))));
+      store.open();
+      jasmine.clock().tick(1000);
+      store.setTicket(network.id, 555);
+      net$.next(result('NETWORK', [network])); net$.complete();
+      expect(store.state.items.find(i => i.id === network.id)?.odooTicketId).toBe(555);
+    });
+
+    it('una lectura que arrancó después del ticket manda (ya trae lo del backend)', () => {
+      store.open();
+      store.setTicket(network.id, 555);
+      jasmine.clock().tick(1000);
+      store.refreshSource('NETWORK');
+      expect(store.state.items.find(i => i.id === network.id)?.odooTicketId).toBeNull();
+    });
+  });
+
   it('setTicket actualiza el ítem en memoria', () => {
     store.open();
     store.setTicket(live.id, 999);

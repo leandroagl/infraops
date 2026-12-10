@@ -48,6 +48,11 @@ export class MonitoringStore {
   /** Última vez que arrancó la lectura de cada fuente. */
   private readonly startedAt = new Map<MonitoringSource, number>();
   private hasBackupData = false;
+  /**
+   * Tickets abiertos desde el drawer, con su hora: una lectura que arrancó antes no los trae
+   * todavía y no debe borrarlos; una que arrancó después ya los trae del backend.
+   */
+  private readonly localTickets = new Map<string, { odooTicketId: number; at: number }>();
 
   constructor(private readonly monitoring: MonitoringService) {}
 
@@ -86,6 +91,7 @@ export class MonitoringStore {
 
   /** Ticket recién abierto desde el drawer: se refleja en memoria sin releer la fuente. */
   setTicket(itemId: string, odooTicketId: number): void {
+    this.localTickets.set(itemId, { odooTicketId, at: Date.now() });
     const items = this.state.items.map(i => (i.id === itemId ? { ...i, odooTicketId } : i));
     this.patch({ items });
   }
@@ -155,7 +161,7 @@ export class MonitoringStore {
         }
         const items = [
           ...this.state.items.filter(i => !(i.source === 'BACKUP' && i.clientId === ev.clientId)),
-          ...ev.result.items,
+          ...this.withLocalTickets('BACKUP', ev.result.items),
         ];
         this.patch({ backupProgress, items });
         return;
@@ -190,7 +196,22 @@ export class MonitoringStore {
   }
 
   private replaceSource(source: MonitoringSource, items: MonitoringItem[]): MonitoringItem[] {
-    return [...this.state.items.filter(i => i.source !== source), ...items];
+    return [...this.state.items.filter(i => i.source !== source), ...this.withLocalTickets(source, items)];
+  }
+
+  /** Reaplica los tickets abiertos acá sobre una lectura que arrancó antes que ellos. */
+  private withLocalTickets(source: MonitoringSource, items: MonitoringItem[]): MonitoringItem[] {
+    if (!this.localTickets.size) return items;
+    const started = this.startedAt.get(source) ?? 0;
+    return items.map(i => {
+      const local = this.localTickets.get(i.id);
+      if (!local) return i;
+      if (started > local.at) {
+        this.localTickets.delete(i.id);
+        return i;
+      }
+      return i.odooTicketId === null ? { ...i, odooTicketId: local.odooTicketId } : i;
+    });
   }
 
   private patch(changes: Partial<MonitoringState>): void {

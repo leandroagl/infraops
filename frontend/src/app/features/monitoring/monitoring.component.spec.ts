@@ -17,6 +17,7 @@ import { MonitoringItemRowComponent } from './components/monitoring-item-row/mon
 import { OdooUrlService } from '../../core/services/odoo-url.service';
 import { AuthService } from '../../core/services/auth.service';
 import { MonitoringService } from '../../core/services/monitoring.service';
+import { MonitoringStore } from '../../core/services/monitoring-store.service';
 import { MonitoringItem, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
 
 function makeItem(overrides: Partial<MonitoringItem> = {}): MonitoringItem {
@@ -403,11 +404,11 @@ describe('MonitoringComponent', () => {
       expect(service.getSource).toHaveBeenCalledOnceWith('backup');
     });
 
-    it('onTicketCreated actualiza items[idx] sin volver a pedir las fuentes', async () => {
+    it('un ticket guardado en el store se refleja en la vista sin volver a pedir las fuentes', async () => {
       await setup();
       fixture.detectChanges();
       service.getSource.calls.reset();
-      component.onTicketCreated({ itemId: backup.id, odooTicketId: 999 });
+      TestBed.inject(MonitoringStore).setTicket(backup.id, 999);
       expect(component.items.find(i => i.id === backup.id)?.odooTicketId).toBe(999);
       expect(component.kpis.noTicket).toBe(1);
       expect(service.getSource).not.toHaveBeenCalled();

@@ -205,11 +205,6 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
 
-  /** Actualización local inmediata (vía store), sin releer la fuente. */
-  onTicketCreated(event: { itemId: string; odooTicketId: number }): void {
-    this.store.setTicket(event.itemId, event.odooTicketId);
-  }
-
   closeDrawer(): void {
     this.selectedId = null;
     this.updateRelated();
