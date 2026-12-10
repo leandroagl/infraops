@@ -8,7 +8,7 @@ const LONG_MS = 7000;
 const LINK_MS = 8000;
 
 /**
- * Formato único de toasts: abajo a la derecha, color por intención (ok · warn · error · info),
+ * Formato único de toasts: abajo al centro, color por intención (ok · warn · error · info),
  * link opcional (ej. el ticket de Odoo recién creado). No usar `MatSnackBar.open` directo.
  */
 @Injectable({ providedIn: 'root' })
@@ -26,7 +26,7 @@ export class ToastService {
     this.snackBar.openFromComponent(ToastComponent, {
       data,
       duration: link ? LINK_MS : base,
-      horizontalPosition: 'end',
+      horizontalPosition: 'center',
       verticalPosition: 'bottom',
       panelClass: 'toast-panel',
       politeness: intent === 'error' ? 'assertive' : 'polite',

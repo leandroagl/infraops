@@ -22,7 +22,7 @@ No es cache de InfraDoc en DB (regla 3 intacta).
 ## Parte 2 — `feature/toast-shell` (frontend)
 - `ToastService` + `ToastComponent` en `shared/` (no standalone): `ok | warn | error | info`, franja de
   color + fondo tintado, ícono SVG, mensaje, link opcional (`{ label, url }`, nueva pestaña) y ✕.
-  Abajo a la derecha. Duraciones: ok/info 4 s, warn/error 7 s, con link 8 s.
+  Abajo al centro. Duraciones: ok/info 4 s, warn/error 7 s, con link 8 s.
 - Migrar las ~50 llamadas a `snackBar.open`; borrar `.snack--ok` y la clase inexistente `snack-error`.
 - "Abrir ticket": spinner + "Abriendo ticket…" mientras crea; al terminar toast ok
   "Ticket creado · #NNNNN ↗" (aunque el drawer se haya cerrado) o toast error.

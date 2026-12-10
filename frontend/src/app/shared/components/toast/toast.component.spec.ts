@@ -64,13 +64,13 @@ describe('ToastService', () => {
 
   const config = () => snackBar.openFromComponent.calls.mostRecent().args[1];
 
-  it('ok: 4 s, abajo a la derecha, panel toast', () => {
+  it('ok: 4 s, abajo al centro, panel toast', () => {
     service.ok('Guardado');
     expect(snackBar.openFromComponent).toHaveBeenCalledWith(ToastComponent, jasmine.anything());
     expect(config()).toEqual(jasmine.objectContaining({
       data: { intent: 'ok', message: 'Guardado', link: undefined },
       duration: 4000,
-      horizontalPosition: 'end',
+      horizontalPosition: 'center',
       verticalPosition: 'bottom',
       panelClass: 'toast-panel',
       politeness: 'polite',
