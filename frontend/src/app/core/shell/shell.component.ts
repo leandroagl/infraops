@@ -13,21 +13,46 @@ interface NavItem {
   icon: 'dashboard' | 'clients' | 'tasks' | 'monitoring' | 'notifications' | 'backups' | 'alerts' | 'admin' | 'docs';
 }
 
+interface NavGroup {
+  id: 'ops' | 'clients' | 'tools';
+  title?: string;
+  items: NavItem[];
+}
+
 @Component({
   selector: 'app-shell',
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.scss',
 })
 export class ShellComponent implements OnInit {
-  readonly navItems: NavItem[] = [
-    { route: '/dashboard',      label: 'Dashboard',    icon: 'dashboard'     },
-    { route: '/clients',        label: 'Clientes',     icon: 'clients'       },
-    { route: '/tasks',          label: 'Mis tareas',   icon: 'tasks'         },
-    { route: '/monitoreo',       label: 'Monitoreo',    icon: 'monitoring'    },
-    { route: '/notifications',  label: 'Vencimientos', icon: 'notifications' },
-    { route: '/admin',          label: 'Admin',        icon: 'admin'         },
-    { route: '/docs',           label: 'Documentación', icon: 'docs'         },
+  readonly navGroups: NavGroup[] = [
+    {
+      id: 'ops',
+      title: 'Operación',
+      items: [
+        { route: '/dashboard',     label: 'Dashboard',     icon: 'dashboard'     },
+        { route: '/tasks',         label: 'Mis tareas',    icon: 'tasks'         },
+        { route: '/monitoreo',     label: 'Monitoreo',     icon: 'monitoring'    },
+        { route: '/notifications', label: 'Vencimientos',  icon: 'notifications' },
+      ],
+    },
+    {
+      id: 'clients',
+      items: [{ route: '/clients', label: 'Clientes', icon: 'clients' }],
+    },
+    {
+      id: 'tools',
+      items: [
+        { route: '/docs',  label: 'Documentación', icon: 'docs'  },
+        { route: '/admin', label: 'Admin',         icon: 'admin' },
+      ],
+    },
   ];
+
+  readonly navItems: NavItem[] = this.navGroups.flatMap(g => g.items);
+
+  // Mes actual para el header de Operación, ej. "dic · 2026"
+  readonly monthLabel = ShellComponent.buildMonthLabel(new Date());
 
   @ViewChild(MatSidenavContainer) private readonly sidenavContainer!: MatSidenavContainer;
 
@@ -75,6 +100,11 @@ export class ShellComponent implements OnInit {
       fragment: 'ignored',
       matrixParams: 'ignored',
     });
+  }
+
+  private static buildMonthLabel(date: Date): string {
+    const month = new Intl.DateTimeFormat('es-AR', { month: 'short' }).format(date).replace('.', '');
+    return `${month} · ${date.getFullYear()}`;
   }
 
   goToProfile(): void {

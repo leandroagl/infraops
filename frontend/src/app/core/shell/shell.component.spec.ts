@@ -84,9 +84,39 @@ describe('ShellComponent', () => {
     expect(container).toBeTruthy();
   });
 
-  it('usa mat-toolbar como topbar', () => {
-    const toolbar = fixture.nativeElement.querySelector('mat-toolbar');
-    expect(toolbar).toBeTruthy();
+  it('no renderiza mat-toolbar', () => {
+    expect(fixture.nativeElement.querySelector('mat-toolbar')).toBeFalsy();
+  });
+
+  it('muestra el logo y la campana en el header del sidenav', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('mat-sidenav .sb-head img.sb-logo[src="assets/img/infraops-logo.svg"]')).toBeTruthy();
+    expect(el.querySelector('mat-sidenav .sb-head app-notification-bell')).toBeTruthy();
+  });
+
+  it('agrupa la nav en cards Operación, Clientes y Docs+Admin', () => {
+    const labels = (sel: string) =>
+      Array.from(fixture.nativeElement.querySelectorAll(`${sel} .nav-item`) as NodeListOf<HTMLElement>)
+        .map(e => e.textContent!.trim());
+    expect(labels('.sb-card--ops')).toEqual(['Dashboard', 'Mis tareas', 'Monitoreo', 'Vencimientos']);
+    expect(labels('.sb-card--clients')).toEqual(['Clientes']);
+    expect(labels('.sb-card--tools')).toEqual(['Documentación', 'Admin']);
+  });
+
+  it('el header de Operación muestra el mes actual', () => {
+    const label = fixture.componentInstance.monthLabel;
+    expect(label).toMatch(/^[a-zñ]{3} · \d{4}$/);
+    const head: HTMLElement = fixture.nativeElement.querySelector('.sb-card--ops .sb-card__head');
+    expect(head.textContent).toContain(label);
+  });
+
+  it('en modo cliente mantiene header y card de usuario', () => {
+    clientSubject.next({ id: '1', name: 'ACME Corp' });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.sb-head')).toBeTruthy();
+    expect(el.querySelector('.sb-user')).toBeTruthy();
+    expect(el.querySelector('.sb-card--ops')).toBeFalsy();
   });
 
   it('aplica sidenav--wide en mat-sidenav cuando hay cliente activo', () => {
@@ -96,9 +126,10 @@ describe('ShellComponent', () => {
     expect(sidenav?.classList.contains('sidenav--wide')).toBeTrue();
   });
 
-  it('muestra el botón de usuario en el toolbar', () => {
-    const userBtn = fixture.nativeElement.querySelector('.toolbar__user-btn');
-    expect(userBtn).toBeTruthy();
+  it('muestra la card de usuario en el sidenav', () => {
+    const card: HTMLElement = fixture.nativeElement.querySelector('mat-sidenav .sb-user');
+    expect(card).toBeTruthy();
+    expect(card.querySelector('app-user-avatar')).toBeTruthy();
   });
 
   it('no muestra el botón de logout en el sidebar', () => {
@@ -159,6 +190,11 @@ describe('ShellComponent', () => {
 
     it('no inicia el polling de notificaciones (el backend le responde 403)', () => {
       expect(startPolling).not.toHaveBeenCalled();
+    });
+
+    it('no renderiza toolbar ni card de usuario', () => {
+      expect(displayFixture.nativeElement.querySelector('mat-toolbar')).toBeFalsy();
+      expect(displayFixture.nativeElement.querySelector('.sb-user')).toBeFalsy();
     });
 
     it('sigue mostrando el contenido (router-outlet)', () => {
