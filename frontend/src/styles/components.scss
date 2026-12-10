@@ -407,45 +407,6 @@
   &--crit { background: var(--crit-bg); border: 1px solid var(--crit-bd); color: var(--crit); }
 }
 
-// ── Dialog inner layout (legacy: se retira al terminar la migración a app-dialog-shell) ──
-.dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--border-lo);
-}
-
-.dialog-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--tx-hi);
-  margin: 0;
-}
-
-.dialog-body {
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 0 24px 20px;
-}
-
-// ── Dialog form ───────────────────────────────────────────────
-.dialog-form {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 340px;
-  padding-top: 4px;
-}
-
 // ── Form field ────────────────────────────────────────────────
 .field {
   display: flex;

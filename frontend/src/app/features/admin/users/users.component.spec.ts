@@ -7,6 +7,7 @@ import { MatTableModule } from '@angular/material/table';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { UsersComponent } from './users.component';
+import { PasswordDisplayDialogComponent } from './password-display-dialog/password-display-dialog.component';
 import { UsersService } from '../../../core/services/users.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { User } from '../../../core/models/user.models';
@@ -54,7 +55,7 @@ describe('UsersComponent', () => {
     });
 
     await TestBed.configureTestingModule({
-      declarations: [UsersComponent],
+      declarations: [UsersComponent, PasswordDisplayDialogComponent],
       imports: [
         MatDialogModule,
         MatMenuModule,
