@@ -7,7 +7,9 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import type { UnifiSiteConfig } from '../../../core/models/alerts.models';
 import type { UnifiSiteDialogData } from './unifi-site-dialog/unifi-site-dialog.component';
 import { ToastService } from '../../../shared/components/toast/toast.service';
+import { matchesSearch } from '../../../shared/utils/search';
 
+/** Admin → Sites UniFi: un grupo con una fila por site, formato dr-* (ver _admin-list). */
 @Component({
   selector: 'app-unifi-sites',
   templateUrl: './unifi-sites.component.html',
@@ -16,7 +18,9 @@ import { ToastService } from '../../../shared/components/toast/toast.service';
 export class UnifiSitesComponent implements OnInit {
   sites: UnifiSiteConfig[] = [];
   loadingSites = false;
-  readonly siteCols = ['clientName', 'siteName', 'isEnabled', 'actions'];
+  loadError = false;
+  saved = false;
+  search = '';
   private readonly destroyRef = inject(DestroyRef);
 
   constructor(
@@ -25,15 +29,34 @@ export class UnifiSitesComponent implements OnInit {
     private readonly toast: ToastService,
   ) {}
 
+  get filtered(): UnifiSiteConfig[] {
+    return this.sites.filter(s => matchesSearch(this.search, s.clientName, s.siteName, s.siteId));
+  }
+
+  get enabledCount(): number {
+    return this.sites.filter(s => s.isEnabled).length;
+  }
+
+  get summary() {
+    return {
+      sites: this.sites.length,
+      clients: new Set(this.sites.map(s => s.clientId)).size,
+      disabled: this.sites.length - this.enabledCount,
+    };
+  }
+
   ngOnInit(): void { this.loadSites(); }
 
   loadSites(): void {
     this.loadingSites = true;
+    this.loadError = false;
     this.svc.getSites().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: sites => { this.sites = sites; this.loadingSites = false; },
-      error: () => { this.loadingSites = false; },
+      error: () => { this.loadingSites = false; this.loadError = true; },
     });
   }
+
+  trackSite = (_: number, s: UnifiSiteConfig): string => s.id;
 
   openSiteDialog(site?: UnifiSiteConfig): void {
     const dialogData: UnifiSiteDialogData = {
@@ -56,7 +79,7 @@ export class UnifiSitesComponent implements OnInit {
 
   deleteSite(site: UnifiSiteConfig): void {
     this.dialog.open(ConfirmDialogComponent, {
-      data: { title: 'Eliminar site', message: `¿Eliminar el site "${site.siteName}" del cliente ${site.clientName}?` },
+      data: { title: 'Eliminar site', message: `¿Eliminar el site "${site.siteName ?? site.siteId}" del cliente ${site.clientName}?` },
       panelClass: 'dlg-sm', maxWidth: '92vw',
     }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) return;
@@ -70,13 +93,21 @@ export class UnifiSitesComponent implements OnInit {
     });
   }
 
-  toggleEnabled(site: UnifiSiteConfig): void {
-    this.svc.updateSite(site.id, { isEnabled: !site.isEnabled })
+  /** Habilita/deshabilita inline con actualización optimista; si falla, vuelve atrás. */
+  toggleEnabled(site: UnifiSiteConfig, isEnabled: boolean): void {
+    this.replace({ ...site, isEnabled });
+    this.svc.updateSite(site.id, { isEnabled })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: updated => {
-          const idx = this.sites.findIndex(s => s.id === site.id);
-          if (idx !== -1) this.sites[idx] = { ...this.sites[idx], isEnabled: updated.isEnabled };
+        next: () => { this.saved = true; },
+        error: (err: { error?: { message?: string } }) => {
+          this.replace(site);
+          this.saved = false;
+          this.toast.error(err?.error?.message ?? 'No se pudo guardar el cambio.');
         },
       });
+  }
+
+  private replace(updated: UnifiSiteConfig): void {
+    this.sites = this.sites.map(s => (s.id === updated.id ? updated : s));
   }
 }
