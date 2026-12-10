@@ -91,7 +91,7 @@ export class NotificationsConfigComponent implements OnInit {
   openUrgentTickets(): void {
     this.dialog.open(UrgentTicketsDialogComponent, {
       data: { minDays: 6, maxDays: 17 },
-      width: '560px', maxWidth: '90vw',
+      panelClass: 'dlg-lg', maxWidth: '92vw',
     });
   }
 

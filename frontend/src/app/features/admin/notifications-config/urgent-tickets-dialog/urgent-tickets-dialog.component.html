@@ -1,6 +1,10 @@
-<h2 mat-dialog-title>Tickets urgentes</h2>
-
-<mat-dialog-content>
+<app-dialog-shell
+  title="Tickets urgentes"
+  [subtitle]="'Vencimientos entre ' + data.minDays + ' y ' + data.maxDays + ' días sin ticket'"
+  intent="warn">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 3L5 14h6l-1 7 8-11h-6z"/>
+  </svg>
 
   <div *ngIf="loading" class="utd-loading">
     <mat-spinner [diameter]="28"></mat-spinner>
@@ -45,18 +49,18 @@
     </ng-container>
   </ng-container>
 
-  <p *ngIf="error" class="utd-error">{{ error }}</p>
+  <div *ngIf="error" class="dlg-callout dlg-callout--crit">{{ error }}</div>
 
-</mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cancel()" [disabled]="creating">Cancelar</button>
-  <button
-    mat-flat-button color="primary"
-    (click)="confirm()"
-    [disabled]="loading || creating || !preview?.count"
-  >
-    <mat-spinner *ngIf="creating" [diameter]="16" class="btn-spinner"></mat-spinner>
-    {{ creating ? 'Creando…' : 'Crear tickets' }}
-  </button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()" [disabled]="creating">Cancelar</button>
+    <button
+      mat-flat-button class="dlg-primary"
+      (click)="confirm()"
+      [disabled]="loading || creating || !preview?.count"
+    >
+      <mat-spinner *ngIf="creating" [diameter]="16" class="btn-spinner"></mat-spinner>
+      {{ creating ? 'Creando…' : 'Crear tickets' }}
+    </button>
+  </ng-container>
+</app-dialog-shell>
