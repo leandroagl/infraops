@@ -45,6 +45,9 @@ import { MonitoringConfigComponent } from './monitoring-config/monitoring-config
 import { SourceRulesComponent } from './monitoring-config/source-rules/source-rules.component';
 import { MaintenanceConfigComponent } from './maintenance-config/maintenance-config.component';
 import { MatTabsModule } from '@angular/material/tabs';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MaintenancePlanningComponent } from './maintenance-planning/maintenance-planning.component';
+import { RotationModalComponent } from './maintenance-planning/rotation-modal/rotation-modal.component';
 
 @NgModule({
   declarations: [
@@ -70,6 +73,8 @@ import { MatTabsModule } from '@angular/material/tabs';
     MonitoringConfigComponent,
     SourceRulesComponent,
     MaintenanceConfigComponent,
+    MaintenancePlanningComponent,
+    RotationModalComponent,
   ],
   imports: [
     CommonModule,
@@ -95,6 +100,7 @@ import { MatTabsModule } from '@angular/material/tabs';
     MatSlideToggleModule,
     MatExpansionModule,
     MatTabsModule,
+    MatButtonToggleModule,
     AdminRoutingModule,
     SharedModule,
   ],

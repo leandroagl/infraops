@@ -1,0 +1,76 @@
+// Formato de listas de Admin (ver admin/_admin-list.scss) + tira del año y toggles de grupo.
+@use '../admin-list';
+
+// Colores de grupo: A = --srv (meses pares), B = --purple (impares), sin grupo = --tx-lo.
+.mp-g--BIMONTHLY_EVEN { --grp: var(--srv);    --grp-bg: var(--srv-bg); }
+.mp-g--BIMONTHLY_ODD  { --grp: var(--purple); --grp-bg: var(--purple-bg); }
+.mp-g--NONE           { --grp: var(--tx-md);  --grp-bg: var(--hover); }
+.mp-dot { background: var(--grp); }
+.mp-mono { font-family: var(--font-mono); }
+
+.mp-rot-on  { color: var(--ok); margin-left: 4px; }
+.mp-rot-off { color: var(--tx-lo); margin-left: 4px; }
+.adm-hd-right button svg { margin-right: 6px; }
+
+// ── tira de 12 meses ─────────────────────────────────────────
+.mp-year { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.mp-year-label { font-family: var(--font-mono); font-size: 13px; color: var(--tx-hi); min-width: 44px; text-align: center; }
+
+.mp-strip { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; margin-bottom: 16px; }
+
+.mp-month {
+  --g: var(--srv);
+  min-height: 62px;
+  padding: 7px 8px;
+  background: var(--card);
+  border: 1px solid var(--border-lo);
+  border-top: 2px solid var(--g);
+  border-radius: var(--radius);
+}
+.mp-month--b { --g: var(--purple); }
+.mp-month--future { opacity: .45; }
+.mp-month--now { background: var(--elevated); border-color: var(--accent-bd); border-top-color: var(--g); }
+
+.mp-month-hd {
+  display: flex; justify-content: space-between;
+  font-size: 11px; font-weight: 600; color: var(--tx-hi);
+  i { font-style: normal; font-family: var(--font-mono); font-size: 9px; color: var(--g); }
+}
+.mp-month-stats { margin-top: 6px; font-family: var(--font-mono); font-size: 10px; line-height: 1.5; color: var(--tx-md); }
+.mp-bad { color: var(--crit); }
+
+// ── banda resumen ────────────────────────────────────────────
+.mp-a, .mp-a b { color: var(--srv); }
+.mp-b, .mp-b b { color: var(--purple); }
+.mp-warn, .mp-warn b { color: var(--warn); }
+.mp-tech-filter { margin-left: auto; width: 170px; }
+.mp-search { margin-left: 0; }
+
+// ── filas ────────────────────────────────────────────────────
+.mp-row { grid-template-columns: minmax(180px, 1.3fr) 220px 1fr 210px; }
+
+.mp-grp {
+  font-size: 11px;
+  --mat-standard-button-toggle-height: 28px;
+  --mat-standard-button-toggle-background-color: transparent;
+  --mat-standard-button-toggle-divider-color: var(--border);
+  --mat-standard-button-toggle-text-color: var(--tx-lo);
+  // Seleccionado con el color del grupo de la card donde está la fila.
+  --mat-standard-button-toggle-selected-state-background-color: var(--grp-bg);
+  --mat-standard-button-toggle-selected-state-text-color: var(--grp);
+  justify-self: start;
+}
+
+.mp-months {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .3px; color: var(--tx-lo);
+  b { font-weight: 400; margin-right: 6px; }
+  b.on { color: var(--grp); font-weight: 700; }
+  i { font-style: normal; }
+}
+
+.mp-tech { width: 210px; }
+mat-form-field.mp-tech--empty {
+  --mdc-outlined-text-field-container-color: var(--warn-bg);
+  --mat-select-placeholder-text-color: var(--warn);
+}
+.mp-trigger { display: inline-flex; align-items: center; gap: 8px; }

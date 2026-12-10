@@ -1,0 +1,210 @@
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatDialog } from '@angular/material/dialog';
+import { forkJoin } from 'rxjs';
+import { SchedulesService } from '../../../core/services/schedules.service';
+import { ClientSchedule, MonthlyPreview, RotationConfig, ScheduleGroup } from '../../../core/models/schedule.models';
+import { ToastService } from '../../../shared/components/toast/toast.service';
+import { matchesSearch } from '../../../shared/utils/search';
+import { RotationModalComponent } from './rotation-modal/rotation-modal.component';
+
+type GroupKey = 'NONE' | 'BIMONTHLY_EVEN' | 'BIMONTHLY_ODD';
+
+export interface PlanningGroup {
+  key: GroupKey;
+  title: string;
+  months: string;
+  rows: ClientSchedule[];
+}
+
+export interface PlanningMonth {
+  month: number;
+  name: string;
+  group: 'BIMONTHLY_ODD' | 'BIMONTHLY_EVEN';
+  preview: MonthlyPreview | null;
+  isCurrent: boolean;
+  isFuture: boolean;
+}
+
+interface TechOption { id: string; name: string; avatarUrl: string | null }
+
+const MONTH_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const GROUP_META: Record<GroupKey, { title: string; months: string }> = {
+  NONE:           { title: 'Sin grupo',             months: 'no generan tareas' },
+  BIMONTHLY_EVEN: { title: 'Grupo A · meses pares',   months: 'Feb Abr Jun Ago Oct Dic' },
+  BIMONTHLY_ODD:  { title: 'Grupo B · meses impares', months: 'Ene Mar May Jul Sep Nov' },
+};
+
+/**
+ * Admin → Mantenimientos → Planificación: grupo bimestral y técnico de cada cliente,
+ * historial del año (tira de 12 meses), ciclo del mes (app-cycle-generation) y rotación.
+ */
+@Component({
+  selector: 'app-maintenance-planning',
+  templateUrl: './maintenance-planning.component.html',
+  styleUrl: './maintenance-planning.component.scss',
+})
+export class MaintenancePlanningComponent implements OnInit {
+  rows: ClientSchedule[] = [];
+  technicians: TechOption[] = [];
+  rotation: RotationConfig | null = null;
+  months: PlanningMonth[] = [];
+  year = new Date().getFullYear();
+  loading = false;
+  loadError = false;
+  loadingMonths = false;
+  saved = false;
+  search = '';
+  technicianFilter: string | null = null;
+
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor(
+    private readonly schedulesService: SchedulesService,
+    private readonly dialog: MatDialog,
+    private readonly toast: ToastService,
+  ) {}
+
+  ngOnInit(): void {
+    this.load();
+    this.loadMonths();
+    this.schedulesService.getRotationConfig()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: cfg => { this.rotation = cfg; } });
+  }
+
+  // ── asignaciones ──────────────────────────────────────────────
+
+  load(): void {
+    this.loading = true;
+    this.loadError = false;
+    forkJoin({
+      schedules: this.schedulesService.findAll(),
+      clients: this.schedulesService.getClients(),
+      technicians: this.schedulesService.getTechnicians(),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ schedules, clients, technicians }) => {
+        const byClient = new Map(schedules.map(s => [s.clientId, s]));
+        this.rows = clients
+          .filter(c => c.isActive)
+          .map(c => byClient.get(c.id) ?? {
+            id: '', clientId: c.id, client: { id: c.id, name: c.name },
+            scheduleGroup: null, technicianId: null, technician: null, isActive: true,
+          })
+          .sort((a, b) => a.client.name.localeCompare(b.client.name));
+        this.technicians = technicians.map(t => ({ id: t.id, name: t.user?.name ?? t.id, avatarUrl: t.user?.avatarUrl ?? null }));
+        this.loading = false;
+      },
+      error: () => { this.loading = false; this.loadError = true; },
+    });
+  }
+
+  get groups(): PlanningGroup[] {
+    const visible = this.rows.filter(r =>
+      matchesSearch(this.search, r.client.name)
+      && (!this.technicianFilter || r.technicianId === this.technicianFilter));
+    return (['NONE', 'BIMONTHLY_EVEN', 'BIMONTHLY_ODD'] as GroupKey[])
+      .map(key => ({
+        key,
+        ...GROUP_META[key],
+        rows: visible.filter(r => (r.scheduleGroup ?? 'NONE') === key),
+      }))
+      .filter(g => g.key !== 'NONE' || g.rows.length > 0);
+  }
+
+  get summary(): { total: number; groupA: number; groupB: number; noGroup: number; noTechnician: number } {
+    return {
+      total: this.rows.length,
+      groupA: this.rows.filter(r => r.scheduleGroup === 'BIMONTHLY_EVEN').length,
+      groupB: this.rows.filter(r => r.scheduleGroup === 'BIMONTHLY_ODD').length,
+      noGroup: this.rows.filter(r => !r.scheduleGroup).length,
+      noTechnician: this.rows.filter(r => r.scheduleGroup && !r.technicianId).length,
+    };
+  }
+
+  monthMarks(group: ScheduleGroup): Array<{ letter: string; active: boolean }> {
+    return MONTH_SHORT.map((m, i) => ({
+      letter: m[0],
+      active: group === 'BIMONTHLY_EVEN' ? (i + 1) % 2 === 0 : group === 'BIMONTHLY_ODD' ? (i + 1) % 2 === 1 : false,
+    }));
+  }
+
+  techFor(id: string | null): TechOption | null {
+    return id ? this.technicians.find(t => t.id === id) ?? null : null;
+  }
+
+  onGroupChange(row: ClientSchedule, scheduleGroup: ScheduleGroup): void {
+    this.save(row, { scheduleGroup, technicianId: row.technicianId });
+  }
+
+  onTechnicianChange(row: ClientSchedule, technicianId: string | null): void {
+    this.save(row, { scheduleGroup: row.scheduleGroup, technicianId });
+  }
+
+  /** Guardado optimista: actualiza la fila ya, revierte si el backend falla. */
+  private save(row: ClientSchedule, body: { scheduleGroup: ScheduleGroup; technicianId: string | null }): void {
+    const previous = row;
+    this.replaceRow({ ...row, ...body });
+    this.saved = false;
+    this.schedulesService.upsert(row.clientId, body).subscribe({
+      next: updated => { this.replaceRow(updated); this.saved = true; },
+      error: (err: { error?: { message?: string } }) => {
+        this.replaceRow(previous);
+        this.toast.error(err?.error?.message ?? 'No se pudo guardar la planificación');
+      },
+    });
+  }
+
+  private replaceRow(row: ClientSchedule): void {
+    const idx = this.rows.findIndex(r => r.clientId === row.clientId);
+    if (idx !== -1) this.rows = this.rows.map((r, i) => (i === idx ? row : r));
+  }
+
+  trackRow = (_: number, r: ClientSchedule): string => r.clientId;
+
+  // ── tira de 12 meses ──────────────────────────────────────────
+
+  prevYear(): void { this.year--; this.loadMonths(); }
+  nextYear(): void { this.year++; this.loadMonths(); }
+
+  get isCurrentYear(): boolean { return this.year === new Date().getFullYear(); }
+
+  private loadMonths(): void {
+    const now = new Date();
+    const cy = now.getFullYear(), cm = now.getMonth() + 1;
+    this.loadingMonths = true;
+    forkJoin(Array.from({ length: 12 }, (_, i) => this.schedulesService.getMonthlyPreview(this.year, i + 1)))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: previews => {
+          this.months = previews.map((p, i) => ({
+            month: i + 1,
+            name: MONTH_SHORT[i],
+            group: p.group,
+            preview: p,
+            isCurrent: this.year === cy && i + 1 === cm,
+            isFuture: this.year > cy || (this.year === cy && i + 1 > cm),
+          }));
+          this.loadingMonths = false;
+        },
+        error: () => { this.loadingMonths = false; },
+      });
+  }
+
+  /** Tras generar el ciclo: refresca solo la card del mes en curso (los números los calcula el backend). */
+  onGenerated(): void {
+    const idx = this.months.findIndex(m => m.isCurrent);
+    if (idx === -1) return;
+    this.schedulesService.getMonthlyPreview(this.year, idx + 1)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: p => { this.months = this.months.map((m, i) => (i === idx ? { ...m, preview: p } : m)); } });
+  }
+
+  // ── rotación ──────────────────────────────────────────────────
+
+  openRotation(): void {
+    this.dialog.open(RotationModalComponent, { panelClass: 'dlg-md', maxWidth: '92vw', data: this.rotation })
+      .afterClosed()
+      .subscribe((cfg: RotationConfig | undefined) => { if (cfg) this.rotation = cfg; });
+  }
+}

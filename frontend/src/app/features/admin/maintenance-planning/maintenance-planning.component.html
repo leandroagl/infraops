@@ -1,0 +1,118 @@
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Planificación de mantenimientos</h2>
+      <p class="dr-subtitle">Cada cliente cae en un grupo bimestral (A = meses pares, B = impares) con un técnico fijo. El ciclo se genera una vez por mes y al generar se cierra el anterior.</p>
+    </div>
+    <div class="adm-hd-right">
+      <span *ngIf="saved" class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
+      <button mat-stroked-button (click)="openRotation()">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
+        Rotación ·
+        <span [class.mp-rot-on]="rotation?.isActive" [class.mp-rot-off]="!rotation?.isActive">{{ rotation?.isActive ? 'activa' : 'inactiva' }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Historial del año -->
+  <div class="mp-year">
+    <button mat-icon-button (click)="prevYear()" aria-label="Año anterior"><mat-icon>chevron_left</mat-icon></button>
+    <span class="mp-year-label">{{ year }}</span>
+    <button mat-icon-button (click)="nextYear()" [disabled]="isCurrentYear" aria-label="Año siguiente"><mat-icon>chevron_right</mat-icon></button>
+  </div>
+  <div class="mp-strip">
+    <div *ngFor="let m of months" class="mp-month"
+         [class.mp-month--a]="m.group === 'BIMONTHLY_EVEN'" [class.mp-month--b]="m.group === 'BIMONTHLY_ODD'"
+         [class.mp-month--now]="m.isCurrent" [class.mp-month--future]="m.isFuture">
+      <div class="mp-month-hd">{{ m.name }}<i>{{ m.group === 'BIMONTHLY_EVEN' ? 'A' : 'B' }}</i></div>
+      <div class="mp-month-stats" *ngIf="!m.isFuture">
+        <ng-container *ngIf="m.preview?.wasGenerated; else notGenerated">
+          {{ m.preview?.taskStats?.total ?? 0 }} tareas<br>
+          <span *ngIf="!m.isCurrent" [class.mp-bad]="(m.preview?.taskStats?.notDone ?? 0) > 0">{{ m.preview?.taskStats?.notDone ?? 0 }} faltaron</span>
+          <span *ngIf="m.isCurrent">{{ m.preview?.taskStats?.done ?? 0 }} hechas</span>
+        </ng-container>
+        <ng-template #notGenerated>sin generar</ng-template>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ciclo del mes -->
+  <app-cycle-generation variant="card" [canConfigure]="true" (generated)="onGenerated()"></app-cycle-generation>
+
+  <div class="cfg-error" *ngIf="loadError">
+    <span>No se pudo cargar la planificación.</span>
+    <button mat-button (click)="load()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!loadError && !loading">
+    <div class="dr-route adm-summary">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+      <span><b>{{ summary.total }}</b> clientes</span>
+      <span class="adm-sep">·</span><span class="mp-a"><b>{{ summary.groupA }}</b> grupo A</span>
+      <span class="adm-sep">·</span><span class="mp-b"><b>{{ summary.groupB }}</b> grupo B</span>
+      <ng-container *ngIf="summary.noGroup > 0">
+        <span class="adm-sep">·</span><span class="mp-warn"><b>{{ summary.noGroup }}</b> sin grupo</span>
+      </ng-container>
+      <ng-container *ngIf="summary.noTechnician > 0">
+        <span class="adm-sep">·</span><span class="mp-warn"><b>{{ summary.noTechnician }}</b> sin técnico</span>
+      </ng-container>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mp-tech-filter">
+        <mat-select [(ngModel)]="technicianFilter" placeholder="Técnico: todos" aria-label="Filtrar por técnico">
+          <mat-option [value]="null">Todos</mat-option>
+          <mat-option *ngFor="let t of technicians" [value]="t.id">{{ t.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search mp-search">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar cliente" [(ngModel)]="search" aria-label="Buscar cliente" />
+      </mat-form-field>
+    </div>
+
+    <section *ngFor="let g of groups" class="dr-group" [ngClass]="'mp-g--' + g.key">
+      <div class="dr-group-hd">
+        <span class="dr-dot mp-dot"></span>
+        <span class="dr-group-title">{{ g.title }}</span>
+        <span class="dr-group-count">{{ g.rows.length }} {{ g.rows.length === 1 ? 'cliente' : 'clientes' }}</span>
+        <span class="adm-note mp-mono">{{ g.months }}</span>
+      </div>
+
+      <div *ngFor="let r of g.rows; trackBy: trackRow" class="adm-row mp-row">
+        <span class="adm-name">{{ r.client.name }}</span>
+        <mat-button-toggle-group class="mp-grp" [value]="r.scheduleGroup" (change)="onGroupChange(r, $event.value)"
+                                 [attr.aria-label]="'Grupo de ' + r.client.name">
+          <mat-button-toggle value="BIMONTHLY_EVEN">A · Par</mat-button-toggle>
+          <mat-button-toggle value="BIMONTHLY_ODD">B · Impar</mat-button-toggle>
+          <mat-button-toggle [value]="null">—</mat-button-toggle>
+        </mat-button-toggle-group>
+        <span class="mp-months">
+          <ng-container *ngIf="r.scheduleGroup; else noMonths">
+            <b *ngFor="let m of monthMarks(r.scheduleGroup)" [class.on]="m.active">{{ m.letter }}</b>
+          </ng-container>
+          <ng-template #noMonths><i>sin meses activos</i></ng-template>
+        </span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mp-tech"
+                        [class.mp-tech--empty]="r.scheduleGroup && !r.technicianId">
+          <mat-select placeholder="Sin asignar" [value]="r.technicianId" (selectionChange)="onTechnicianChange(r, $event.value)"
+                      [attr.aria-label]="'Técnico de ' + r.client.name">
+            <mat-select-trigger>
+              <span *ngIf="techFor(r.technicianId) as t" class="mp-trigger">
+                <app-user-avatar [name]="t.name" [avatarUrl]="t.avatarUrl" size="sm"></app-user-avatar>{{ t.name }}
+              </span>
+            </mat-select-trigger>
+            <mat-option [value]="null">Sin asignar</mat-option>
+            <mat-option *ngFor="let t of technicians" [value]="t.id">
+              <span class="mp-trigger"><app-user-avatar [name]="t.name" [avatarUrl]="t.avatarUrl" size="sm"></app-user-avatar>{{ t.name }}</span>
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div *ngIf="g.rows.length === 0" class="adm-empty">Ningún cliente coincide con el filtro.</div>
+    </section>
+  </ng-container>
+
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+</div>
