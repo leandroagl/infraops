@@ -310,7 +310,8 @@ El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/ad
 
 Gestión de los usuarios del sistema (solo **ADMIN**).
 
-- **Ver lista:** todos los usuarios activos con su rol
+- **Ver lista:** una card con todos los usuarios (activos e inactivos, estos atenuados): rol, si tienen perfil técnico y estado. Arriba, el resumen (total · activos · inactivos) y un buscador por nombre, email o rol. Tu propio usuario aparece marcado "vos" y sin menú.
+- **Menú ⋮ de cada fila:** Editar · Activar/Desactivar · Resetear contraseña · Eliminar
 - **Nuevo usuario:** genera el usuario con contraseña temporal automática (se muestra una sola vez)
 - **Editar:** cambiar nombre, rol, estado activo
 
@@ -426,6 +427,8 @@ Una señal sin configuración está activa y sin ticket automático.
 
 Asocia uno o más sites de UniFi a cada cliente, para que sus alertas de red aparezcan en `/monitoreo`. Las credenciales del controlador UniFi se configuran en Integraciones.
 
+Se ve como una card con una fila por site (cliente, nombre e id del site). El toggle de cada fila lo habilita o deshabilita al instante; arriba hay un resumen (sites · clientes · deshabilitados) y un buscador por cliente o site.
+
 ### Configuración de Vencimientos (Admin → Monitoreo → **Vencimientos**, solo ADMIN)
 
 Controla la creación automática de tickets en Odoo para vencimientos próximos. Un cron corre todos los días a las 8am y revisa, **por tipo de vencimiento**, si hay algo dentro de la ventana configurada sin ticket creado todavía.
@@ -518,7 +521,7 @@ Define qué backups monitorea `/monitoreo` para cada cliente. Hay dos tipos de b
 | **Veeam** | Host y puerto del servidor Veeam del cliente | Globales, en Admin → Integraciones → Veeam |
 | **JetBackup** | Uno o más *jobs* del WHM de ONDRA | Globales, en Admin → Integraciones → JetBackup |
 
-La tabla lista todas las configuraciones. La columna **Tipo** indica si cada fila es Veeam o JetBackup. Una fila de Veeam representa el servidor del cliente; una de JetBackup representa un job (si un cliente tiene tres jobs, aparece en tres filas).
+Las configuraciones se ven en una card por proveedor (Veeam, JetBackup, Acronis), con cuántas están habilitadas. Una fila de Veeam representa el servidor del cliente (host:puerto); una de JetBackup representa un job (si un cliente tiene tres jobs, aparece en tres filas); una de Acronis, un plan con su tenant. Arriba hay un resumen por proveedor y un buscador por cliente, host, job o plan. El toggle de cada fila habilita o deshabilita la configuración al instante, sin abrir el popup.
 
 #### Agregar una configuración
 

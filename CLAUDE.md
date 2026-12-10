@@ -438,10 +438,13 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
     Monitoreo (`/admin/monitoreo`, tabs Backups y Red = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
     automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`)
-  - **Por cliente:** Backups (columna Tipo: Veeam = host + puerto + habilitado; JetBackup = uno o más jobs
-    elegidos del WHM, los ya asignados se muestran como "ya configurado"), Sites UniFi (`/admin/sites-unifi`)
+  - **Por cliente:** Backups (una card por proveedor: Veeam = host + puerto; JetBackup = uno o más jobs
+    elegidos del WHM, los ya asignados se muestran como "ya configurado"; Acronis = plan), Sites UniFi (`/admin/sites-unifi`)
   - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN)
-  Mapeos por cliente se centralizan en Admin, no en `/clients`. Sección nueva → ubicarla en el grupo que corresponda
+  Mapeos por cliente se centralizan en Admin, no en `/clients`. Sección nueva → ubicarla en el grupo que corresponda.
+  **Formato único de Admin:** header `dr-*` (`_rules-layout.scss`, ancho completo) + banda resumen + cards `.dr-group`;
+  las listas (Backups, Sites UniFi, Usuarios) suman `_admin-list.scss` (filas `.adm-row`, buscador con `matchesSearch`
+  de `shared/utils/search.ts`, toggles inline con guardado optimista). Sin `mat-table` en las pantallas de Admin (sí en popups)
 - `/clients` — Lista de clientes con horas de suscripción y detalle por cliente
 - `/docs` — Módulo de documentación integrada, contenido filtrado por rol
 - `/profile` — Perfil del usuario, cambio de contraseña, avatar upload

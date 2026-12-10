@@ -3,7 +3,11 @@ import { Observable, of, throwError, Subject } from 'rxjs';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatTableModule } from '@angular/material/table';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { UsersComponent } from './users.component';
@@ -61,7 +65,11 @@ describe('UsersComponent', () => {
         MatDialogModule,
         MatMenuModule,
         MatSnackBarModule,
-        MatTableModule,
+        FormsModule,
+        MatButtonModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatIconModule,
         MatProgressBarModule,
         NoopAnimationsModule,
         SharedModule,
@@ -96,6 +104,59 @@ describe('UsersComponent', () => {
     component.loadUsers();
     fixture.destroy();
     expect(teardownCalled).toBe(true);
+  });
+
+  describe('layout dr-* (una sola card)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const inactive: User = { ...techUser, id: 'user-3', name: 'Ex Técnico', email: 'ex@ondra.com.ar', isActive: false };
+    const me: User = { ...seedAdmin, id: 'current-id', name: 'Current Admin', email: 'current@ondra.com.ar' };
+
+    beforeEach(() => {
+      component.users = [seedAdmin, techUser, inactive, me];
+      fixture.detectChanges();
+    });
+
+    it('una sola card con una fila por usuario, sin tabla', () => {
+      expect(el().querySelector('table')).toBeNull();
+      expect(el().querySelectorAll('.dr-group').length).toBe(1);
+      expect(el().querySelectorAll('.usr-row').length).toBe(4);
+      expect(el().querySelector('.dr-group-count')?.textContent?.trim()).toBe('3 activos de 4');
+    });
+
+    it('resume total, activos e inactivos', () => {
+      expect(component.summary).toEqual({ total: 4, active: 3, inactive: 1 });
+    });
+
+    it('atenúa los inactivos y marca el usuario propio con "vos" y sin menú', () => {
+      const rows = el().querySelectorAll('.usr-row');
+      expect(rows[2].classList.contains('usr-row--off')).toBe(true);
+      expect(rows[3].querySelector('.usr-me')?.textContent?.trim()).toBe('vos');
+      expect(rows[3].querySelector('[aria-label="Acciones"]')).toBeNull();
+      expect(rows[1].querySelector('[aria-label="Acciones"]')).not.toBeNull();
+    });
+
+    it('muestra el chip de rol y si tiene perfil técnico', () => {
+      const row = el().querySelectorAll('.usr-row')[1];
+      expect(row.querySelector('.badge')?.textContent?.trim()).toBe('Técnico');
+      expect(row.textContent).toContain('perfil técnico');
+      expect(el().querySelectorAll('.usr-row')[0].textContent).not.toContain('perfil técnico');
+    });
+
+    it('el buscador filtra por nombre, email o rol', () => {
+      component.search = 'valen';
+      expect(component.filtered.map(u => u.id)).toEqual(['user-2']);
+      component.search = 'ex@ondra';
+      expect(component.filtered.map(u => u.id)).toEqual(['user-3']);
+      component.search = 'pantalla';
+      fixture.detectChanges();
+      expect(el().querySelector('.adm-empty')?.textContent).toContain('Ningún usuario coincide');
+    });
+
+    it('muestra el error de carga con reintento', () => {
+      component.error = 'No se pudieron cargar los usuarios.';
+      fixture.detectChanges();
+      expect(el().querySelector('.cfg-error')?.textContent).toContain('No se pudieron cargar los usuarios.');
+    });
   });
 
   describe('isSeedAdmin()', () => {
