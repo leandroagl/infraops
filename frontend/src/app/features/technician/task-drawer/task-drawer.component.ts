@@ -17,6 +17,7 @@ import { UserRole } from '../../../core/models/auth.models';
 import { ClientInfrastructure, SecurityLicense, UpsAsset } from '../../../core/models/infradoc.models';
 import { Technician } from '../../../core/models/technician.models';
 import { ExpirationDetail } from '../../../core/models/notification.models';
+import { CardState } from '../../../shared/components/card-shell/card-shell.component';
 import { NotificationsService } from '../../../core/services/notifications.service';
 import {
   AvControlPayload,
@@ -364,6 +365,13 @@ export class TaskDrawerComponent implements OnChanges {
 
   slaLabel(days: number): string { return `SLA ${daysUntilLabel(days)}`; }
   slaClass(days: number): string { return `urg-${daysUntilLevel(days)}`; }
+
+  /** Color de la card del vencimiento: vencido/hoy → crit, por vencer → warn, ítem no vigente → err. */
+  get expirationCardState(): CardState {
+    const d = this.expirationDetail;
+    if (!d?.itemName || d.daysUntil == null) return 'err';
+    return d.daysUntil <= 0 ? 'crit' : 'warn';
+  }
 
   // ── Icon style ──────────────────────────────────────────────────────────────
 

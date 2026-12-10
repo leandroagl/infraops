@@ -546,6 +546,27 @@ describe('TaskDrawerComponent — pure unit tests', () => {
     });
   });
 
+  describe('expirationCardState()', () => {
+    const withDays = (daysUntil: number | null, itemName: string | null = 'acme.com') => {
+      component.expirationDetail = { itemName, daysUntil } as any;
+      return component.expirationCardState;
+    };
+
+    it('vencido o vence hoy → crit', () => {
+      expect(withDays(-3)).toBe('crit');
+      expect(withDays(0)).toBe('crit');
+    });
+
+    it('por vencer → warn', () => {
+      expect(withDays(5)).toBe('warn');
+    });
+
+    it('ítem ya no vigente en InfraDoc o sin días → err', () => {
+      expect(withDays(5, null)).toBe('err');
+      expect(withDays(null)).toBe('err');
+    });
+  });
+
   describe('loadExpirationDetail()', () => {
     it('pide el detalle cuando el tipo es EXPIRATION_CONTROL', () => {
       const getDetailSpy = jasmine.createSpy('getExpirationByTaskId').and.returnValue(of({
