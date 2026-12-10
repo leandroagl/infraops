@@ -19,6 +19,7 @@ svg {
 
 // /tasks: franja acento, más baja
 .cg--banner {
+  margin: 12px 24px; // /tasks: alineado con la barra de mes (padding 24px)
   gap: 14px;
   padding: 10px 12px 10px 16px;
   background: var(--accent-bg);

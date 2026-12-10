@@ -17,6 +17,7 @@ import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';
 import { ToastService } from '../../shared/components/toast/toast.service';
+import { Router } from '@angular/router';
 
 function makeTask(id: string, clientId: string, clientName: string, status: Task['status'] = 'PENDING'): Task {
   return {
@@ -354,5 +355,54 @@ describe('TasksUnifiedComponent', () => {
       expect(maintenanceDeviationsServiceSpy.getByTaskIds).not.toHaveBeenCalled();
       expect(component.deviationBadges).toEqual({});
     });
+  });
+
+  describe('generación del ciclo (banner)', () => {
+    const asRole = (role: 'ADMIN' | 'TL' | 'TECHNICIAN' | 'COORDINATOR'): void => {
+      authServiceSpy.getCurrentUser.and.returnValue({
+        id: 'u9', name: 'X', email: 'x@ondra', role, technicianId: null, avatarUrl: null,
+      });
+      fixture.detectChanges();
+    };
+    const banner = (): HTMLElement | null => fixture.nativeElement.querySelector('app-cycle-generation');
+
+    it('ADMIN ve el banner en el mes en curso, con links a Admin', () => {
+      asRole('ADMIN');
+      expect(component.canGenerateCycle).toBe(true);
+      expect(banner()).not.toBeNull();
+      expect(banner()!.getAttribute('variant')).toBe('banner');
+    });
+
+    it('TL ve el banner (genera sin entrar a Admin)', () => {
+      asRole('TL');
+      expect(component.canGenerateCycle).toBe(true);
+      expect(banner()).not.toBeNull();
+    });
+
+    it('TECHNICIAN y COORDINATOR no lo ven', () => {
+      asRole('TECHNICIAN');
+      expect(banner()).toBeNull();
+      asRole('COORDINATOR');
+      expect(banner()).toBeNull();
+    });
+
+    it('en un mes anterior no se muestra', () => {
+      component.prevMonth();
+      fixture.detectChanges();
+      expect(banner()).toBeNull();
+    });
+
+    it('al generar recarga el ciclo (las tareas nuevas las crea el backend)', () => {
+      tasksServiceSpy.getAll.calls.reset();
+      component.onCycleGenerated();
+      expect(tasksServiceSpy.getAll).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('el engranaje lleva a Admin → Mantenimientos → Tipos de tarea', () => {
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate');
+    component.openTasksConfig();
+    expect(router.navigate).toHaveBeenCalledWith(['/admin/mantenimientos'], { queryParams: { tab: 'tipos' } });
   });
 });
