@@ -1,4 +1,4 @@
-import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge } from './task-labels';
+import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge, typeIntent } from './task-labels';
 import { TaskStatus, TaskType } from '../../core/models/task.models';
 
 describe('task-labels utils', () => {
@@ -125,4 +125,18 @@ describe('task-labels utils', () => {
     expect(typeLabelLong('UNKNOWN_TYPE' as any)).toBe('');
   });
 
+
+  describe('typeIntent()', () => {
+    const cases: [TaskType, string][] = [
+      ['SERVER_HOST_MAINTENANCE', 'vmware'],
+      ['UPS_CONTROL',             'ups'],
+      ['TERMINAL_MAINTENANCE',    'purple'],
+      ['EXPIRATION_CONTROL',      'warn'],
+    ];
+    cases.forEach(([type, expected]) => {
+      it(`${type} → "${expected}"`, () => {
+        expect(typeIntent(type)).toBe(expected);
+      });
+    });
+  });
 });
