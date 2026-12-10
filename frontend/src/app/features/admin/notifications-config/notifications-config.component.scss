@@ -1,87 +1,77 @@
-.nc-page {
-  padding: 24px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+// Mismo formato que las reglas de Backups/Red (ver admin/_rules-layout.scss).
+@use '../rules-layout';
+
+:host { display: block; padding: 24px 28px; }
+
+.vr-hd-right { display: flex; align-items: center; gap: 14px; }
+.vr-urgent-ico { color: var(--warn); margin-right: 6px; }
+
+.cfg-error {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 8px 14px; font-size: 12px;
+  background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); border-radius: var(--radius);
 }
 
-.nc-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.nc-card-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border-lo);
-  background: var(--elevated);
-}
-
-.nc-card-title    { font-size: 15px; font-weight: 600; color: var(--tx-hi); margin: 0 0 4px; }
-.nc-card-subtitle { font-size: 12px; color: var(--tx-md); margin: 0; }
-
-.nc-loading {
-  display: flex;
-  justify-content: center;
-  padding: 48px 0;
-}
-
-.nc-config-table {
-  width: 100%;
-
-  .mat-column-type              { flex: 1.5; }
-  .mat-column-enabled           { flex: 0 0 100px; }
-  .mat-column-daysAhead         { flex: 0 0 90px; }
-  .mat-column-defaultTimeMinutes { flex: 0 0 140px; }
-  .mat-column-tagIds            { flex: 0 0 100px; }
-}
-
-.type-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
+/* Fila por tipo: misma grilla que signal-rule-row, con columna de equipo. */
+.vr-row {
+  display: grid;
+  grid-template-columns: 48px 150px 1fr 200px auto 40px;
   align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  font-family: var(--font-mono);
-  flex-shrink: 0;
-  margin-right: 10px;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-lo);
 
-  &.badge--srv    { background: var(--srv-bg);    color: var(--srv);    border: 1px solid var(--srv-bd);    }
-  &.badge--bkp    { background: var(--bkp-bg);    color: var(--bkp);    border: 1px solid var(--bkp-bd);    }
-  &.badge--accent { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-bd); }
-  &.badge--win    { background: var(--win-bg);    color: var(--win);    border: 1px solid var(--win-bd);    }
+  &:last-child { border-bottom: none; }
+  &:hover { background: var(--hover); }
 }
 
-.type-label {
-  font-size: 13px;
-  font-weight: 500;
+.vr-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
   color: var(--tx-hi);
 }
 
-.time-chip {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-bd);
-  border-radius: 4px;
-  padding: 2px 8px;
-}
-.time-unset { font-size: 12px; color: var(--tx-lo); font-style: italic; }
-
-.tag-badge {
-  display: inline-flex;
+.vr-phrase {
+  display: flex;
   align-items: center;
+  gap: 8px;
+  color: var(--tx-hi);
+}
+
+.vr-unit { color: var(--tx-md); }
+
+.vr-days-field {
+  width: 72px;
+
+  input { font-family: var(--font-mono); text-align: right; }
+}
+
+.vr-team-field { width: 200px; }
+
+.vr-row--off {
+  .vr-name, .vr-phrase, .vr-unit { color: var(--tx-lo); }
+}
+
+.vr-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.vr-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--tx-md);
+}
+
+.vr-badge--custom { background: var(--accent-bg); color: var(--accent); }
+
+.vr-tag {
   font-size: 10px;
   font-weight: 600;
   padding: 2px 7px;

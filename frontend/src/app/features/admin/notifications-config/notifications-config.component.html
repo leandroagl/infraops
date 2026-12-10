@@ -1,75 +1,85 @@
-<div class="nc-page">
-  <div class="nc-card">
-    <div class="nc-card-header">
-      <div>
-        <h2 class="nc-card-title">Configuración de vencimientos</h2>
-        <p class="nc-card-subtitle">Ticketera, tiempo predefinido y descripciones por tipo de vencimiento</p>
-      </div>
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Reglas de vencimientos</h2>
+      <p class="dr-subtitle">Qué tipos de vencimiento abren ticket en Odoo automáticamente (cron 8:00) y en qué equipo</p>
+    </div>
+    <div class="vr-hd-right">
+      <span *ngIf="saved" class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
       <button mat-stroked-button (click)="openUrgentTickets()" matTooltip="Crear tickets para vencimientos entre 6 y 17 días sin ticket">
-        <mat-icon>warning</mat-icon>
+        <svg class="vr-urgent-ico" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
         Tickets urgentes
       </button>
     </div>
+  </div>
 
-    <div *ngIf="loading" class="nc-loading">
-      <mat-spinner [diameter]="32"></mat-spinner>
+  <div class="cfg-error" *ngIf="loadError">
+    <span>No se pudo cargar la configuración de vencimientos.</span>
+    <button mat-button (click)="ngOnInit()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!loadError && !loading">
+    <div class="dr-route">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
+      <span>Cada tipo abre su ticket en el equipo elegido en su fila. Al activar un tipo no se ticketea el backlog existente.</span>
     </div>
 
-    <mat-table *ngIf="!loading" [dataSource]="configs" class="nc-config-table">
+    <section class="dr-group">
+      <div class="dr-group-hd">
+        <span class="dr-dot" style="background: var(--warn)"></span>
+        <span class="dr-group-title">Vencimientos InfraDoc</span>
+        <span class="dr-group-count">{{ activeCount }} de {{ configs.length }} activos</span>
+      </div>
 
-      <ng-container matColumnDef="type">
-        <mat-header-cell *matHeaderCellDef>Tipo</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="type-badge" [ngClass]="typeClass(row.type)">{{ typeLabel(row.type).slice(0, 2) }}</span>
-          <span class="type-label">{{ typeLabel(row.type) }}</span>
-        </mat-cell>
-      </ng-container>
+      <div *ngFor="let r of configs; let i = index; trackBy: trackType"
+           class="vr-row" [class.vr-row--off]="!r.enabled">
+        <mat-slide-toggle
+          [checked]="r.enabled"
+          (change)="onToggle(r, $event.checked); $event.source.checked = configs[i].enabled"
+          [attr.aria-label]="'Ticket automático de ' + typeLabel(r.type)"
+        ></mat-slide-toggle>
 
-      <ng-container matColumnDef="enabled">
-        <mat-header-cell *matHeaderCellDef>Habilitado</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <mat-icon *ngIf="row.enabled">check</mat-icon>
-          <mat-icon *ngIf="!row.enabled">close</mat-icon>
-        </mat-cell>
-      </ng-container>
+        <span class="vr-name">
+          <span class="dr-dot" [style.background]="typeColor(r.type)"></span>
+          {{ typeLabel(r.type) }}
+        </span>
 
-      <ng-container matColumnDef="helpdeskTeamId">
-        <mat-header-cell *matHeaderCellDef>Equipo Odoo</mat-header-cell>
-        <mat-cell *matCellDef="let row">{{ teamName(row.helpdeskTeamId) }}</mat-cell>
-      </ng-container>
+        <span class="vr-phrase">
+          <span>Abrir ticket</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vr-days-field">
+            <input matInput type="number" min="1" #days
+                   [value]="r.daysAhead"
+                   (change)="onDaysChange(r, days.value); days.value = '' + configs[i].daysAhead"
+                   (keydown.enter)="days.blur()"
+                   [attr.aria-label]="'Días de anticipación de ' + typeLabel(r.type)" />
+          </mat-form-field>
+          <span class="vr-unit">días antes</span>
+        </span>
 
-      <ng-container matColumnDef="daysAhead">
-        <mat-header-cell *matHeaderCellDef>Días</mat-header-cell>
-        <mat-cell *matCellDef="let row">{{ row.daysAhead }}</mat-cell>
-      </ng-container>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vr-team-field">
+          <mat-select [value]="r.helpdeskTeamId"
+                      (selectionChange)="onTeamChange(r, $event.value); $event.source.value = configs[i].helpdeskTeamId"
+                      [attr.aria-label]="'Equipo de Odoo de ' + typeLabel(r.type)">
+            <mat-option [value]="null">— Sin equipo —</mat-option>
+            <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
+          </mat-select>
+        </mat-form-field>
 
-      <ng-container matColumnDef="defaultTimeMinutes">
-        <mat-header-cell *matHeaderCellDef>Tiempo predefinido</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span *ngIf="row.defaultTimeMinutes != null" class="time-chip">{{ formatMinutes(row.defaultTimeMinutes) }}</span>
-          <span *ngIf="row.defaultTimeMinutes == null" class="time-unset">— sin configurar</span>
-        </mat-cell>
-      </ng-container>
+        <span class="vr-meta">
+          <span *ngIf="hasCustomText(r)" class="vr-badge vr-badge--custom">texto propio</span>
+          <span *ngIf="r.tagIds.length" class="vr-tag">{{ r.tagIds.length }} {{ r.tagIds.length === 1 ? 'tag' : 'tags' }}</span>
+          <span *ngIf="r.defaultTimeMinutes != null" class="vr-badge">{{ formatMinutes(r.defaultTimeMinutes) }}</span>
+        </span>
 
-      <ng-container matColumnDef="tagIds">
-        <mat-header-cell *matHeaderCellDef>Tags Odoo</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span *ngIf="row.tagIds.length" class="tag-badge">{{ row.tagIds.length }}</span>
-          <span *ngIf="!row.tagIds.length" class="time-unset">—</span>
-        </mat-cell>
-      </ng-container>
+        <button mat-icon-button (click)="openEdit(r)" [attr.aria-label]="'Editar ' + typeLabel(r.type)">
+          <mat-icon>edit</mat-icon>
+        </button>
+      </div>
+    </section>
+  </ng-container>
 
-      <ng-container matColumnDef="actions">
-        <mat-header-cell *matHeaderCellDef></mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <button mat-icon-button (click)="openEdit(row)" aria-label="Editar configuración">
-            <mat-icon>edit</mat-icon>
-          </button>
-        </mat-cell>
-      </ng-container>
-
-      <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-      <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
-    </mat-table>
-  </div>
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
 </div>

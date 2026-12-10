@@ -430,14 +430,16 @@ Asocia uno o más sites de UniFi a cada cliente, para que sus alertas de red apa
 
 Controla la creación automática de tickets en Odoo para vencimientos próximos. Un cron corre todos los días a las 8am y revisa, **por tipo de vencimiento**, si hay algo dentro de la ventana configurada sin ticket creado todavía.
 
-Para cada tipo (Garantía, Certificado, Dominio, Licencia) se configura:
+Mismo formato que las tabs Backups y Red: una fila por tipo (Garantía, Certificado, Dominio, Licencia). El toggle, los días ("Abrir ticket N días antes") y el equipo se guardan al cambiarlos ("Cambios guardados" arriba a la derecha); el lápiz abre el popup con el resto (nombre de la tarea, tiempo, tags y textos). La fila muestra chips con la cantidad de tags, el tiempo y "texto propio" si hay nombre o textos personalizados.
 
 | Campo | Descripción |
 |---|---|
 | Habilitado | Si está apagado, ese tipo nunca genera ticket automático, sin importar el resto de la config |
-| Equipo Odoo | A qué equipo (`team_id`) va el ticket. Obligatorio si el tipo está habilitado |
+| Equipo Odoo | A qué equipo (`team_id`) va el ticket. Obligatorio si el tipo está habilitado: no se puede activar un tipo sin equipo ni quitarle el equipo a uno activo |
 | Días | Con cuántos días de anticipación al vencimiento se crea el ticket |
-| Tags Odoo | Tags que se aplican al ticket (opcional) |
+| Tags Odoo | Tags que se aplican al ticket (opcional, desde el lápiz) |
+
+**Tickets urgentes** (botón arriba a la derecha) crea tickets para los vencimientos que están entre 6 y 17 días sin ticket.
 
 > **Al activar un tipo por primera vez**, el sistema no crea tickets para todo lo que ya estaba vencido o próximo a vencer en ese momento — esos ítems quedan marcados internamente como "ya vistos" sin ticket real, y solo se crea ticket automático para lo que aparezca de ahí en adelante. Esto evita un alud de tickets el día que se activa un tipo.
 
