@@ -168,7 +168,7 @@ describe('BackupJobsTableComponent', () => {
   });
 
   describe('diseño de filas (mismo que el mantenimiento Veeam)', () => {
-    it('cada job es una fila con franja de estado según el resultado', () => {
+    it('cada job es una fila con clase de estado según el resultado, sin franja lateral', () => {
       render([
         mkJob('VEEAM', { jobId: 'a', lastResult: 'Success' }),
         mkJob('VEEAM', { jobId: 'b', lastResult: 'Warning' }),
@@ -178,7 +178,7 @@ describe('BackupJobsTableComponent', () => {
       ]);
       const states = Array.from(rows()).map(r => Array.from(r.classList).find(c => c.startsWith('st-')));
       expect(states).toEqual(['st-ok', 'st-warn', 'st-no', 'st-run', 'st-neutral']);
-      expect(q('.sr-row .sr-stripe').length).toBe(5);
+      expect(q('.sr-row .sr-stripe').length).toBe(0);
       expect(q('table').length).toBe(0);
     });
 
