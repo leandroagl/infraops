@@ -27,6 +27,8 @@ export interface PlanningMonth {
 }
 
 interface TechOption { id: string; name: string; avatarUrl: string | null }
+interface PlanningSummary { total: number; groupA: number; groupB: number; noGroup: number; noTechnician: number }
+interface MonthMark { letter: string; active: boolean }
 
 const MONTH_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const GROUP_META: Record<GroupKey, { title: string; months: string }> = {
@@ -34,6 +36,11 @@ const GROUP_META: Record<GroupKey, { title: string; months: string }> = {
   BIMONTHLY_EVEN: { title: 'Grupo A · meses pares',   months: 'Feb Abr Jun Ago Oct Dic' },
   BIMONTHLY_ODD:  { title: 'Grupo B · meses impares', months: 'Ene Mar May Jul Sep Nov' },
 };
+const marks = (active: (month: number) => boolean): readonly MonthMark[] =>
+  MONTH_SHORT.map((m, i) => ({ letter: m[0], active: active(i + 1) }));
+const MARKS_EVEN = marks(m => m % 2 === 0);
+const MARKS_ODD  = marks(m => m % 2 === 1);
+const MARKS_NONE = marks(() => false);
 
 /**
  * Admin → Mantenimientos → Planificación: grupo bimestral y técnico de cada cliente,
@@ -99,34 +106,45 @@ export class MaintenancePlanningComponent implements OnInit {
     });
   }
 
+  // groups/summary memoizados: una referencia nueva en cada change detection recrea todas las filas del
+  // *ngFor (mat-select, toggles, avatares) y dispara otro ciclo → loop que cuelga el navegador.
+  private groupsCache: { rows: ClientSchedule[]; search: string; tech: string | null; value: PlanningGroup[] } | null = null;
+  private summaryCache: { rows: ClientSchedule[]; value: PlanningSummary } | null = null;
+
   get groups(): PlanningGroup[] {
+    const c = this.groupsCache;
+    if (c && c.rows === this.rows && c.search === this.search && c.tech === this.technicianFilter) return c.value;
     const visible = this.rows.filter(r =>
       matchesSearch(this.search, r.client.name)
       && (!this.technicianFilter || r.technicianId === this.technicianFilter));
-    return (['NONE', 'BIMONTHLY_EVEN', 'BIMONTHLY_ODD'] as GroupKey[])
+    const value = (['NONE', 'BIMONTHLY_EVEN', 'BIMONTHLY_ODD'] as GroupKey[])
       .map(key => ({
         key,
         ...GROUP_META[key],
         rows: visible.filter(r => (r.scheduleGroup ?? 'NONE') === key),
       }))
       .filter(g => g.key !== 'NONE' || g.rows.length > 0);
+    this.groupsCache = { rows: this.rows, search: this.search, tech: this.technicianFilter, value };
+    return value;
   }
 
-  get summary(): { total: number; groupA: number; groupB: number; noGroup: number; noTechnician: number } {
-    return {
+  get summary(): PlanningSummary {
+    if (this.summaryCache?.rows === this.rows) return this.summaryCache.value;
+    const value = {
       total: this.rows.length,
       groupA: this.rows.filter(r => r.scheduleGroup === 'BIMONTHLY_EVEN').length,
       groupB: this.rows.filter(r => r.scheduleGroup === 'BIMONTHLY_ODD').length,
       noGroup: this.rows.filter(r => !r.scheduleGroup).length,
       noTechnician: this.rows.filter(r => r.scheduleGroup && !r.technicianId).length,
     };
+    this.summaryCache = { rows: this.rows, value };
+    return value;
   }
 
-  monthMarks(group: ScheduleGroup): Array<{ letter: string; active: boolean }> {
-    return MONTH_SHORT.map((m, i) => ({
-      letter: m[0],
-      active: group === 'BIMONTHLY_EVEN' ? (i + 1) % 2 === 0 : group === 'BIMONTHLY_ODD' ? (i + 1) % 2 === 1 : false,
-    }));
+  trackGroup = (_: number, g: PlanningGroup): GroupKey => g.key;
+
+  monthMarks(group: ScheduleGroup): readonly MonthMark[] {
+    return group === 'BIMONTHLY_EVEN' ? MARKS_EVEN : group === 'BIMONTHLY_ODD' ? MARKS_ODD : MARKS_NONE;
   }
 
   techFor(id: string | null): TechOption | null {

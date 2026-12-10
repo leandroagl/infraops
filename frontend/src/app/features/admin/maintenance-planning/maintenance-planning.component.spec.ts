@@ -125,6 +125,25 @@ describe('MaintenancePlanningComponent', () => {
       expect(comp.monthMarks(null).some(m => m.active)).toBe(false);
     });
 
+    // Referencias nuevas en cada change detection recrean todas las filas del *ngFor → loop que cuelga el navegador.
+    it('groups/summary/monthMarks devuelven la misma referencia si nada cambió', () => {
+      expect(comp.groups).toBe(comp.groups);
+      expect(comp.summary).toBe(comp.summary);
+      expect(comp.monthMarks('BIMONTHLY_EVEN')).toBe(comp.monthMarks('BIMONTHLY_EVEN'));
+    });
+
+    it('groups se recalcula al cambiar filas, búsqueda o filtro de técnico', () => {
+      const before = comp.groups;
+      comp.search = 'atalaya';
+      expect(comp.groups).not.toBe(before);
+      const afterSearch = comp.groups;
+      comp.technicianFilter = 't-1';
+      expect(comp.groups).not.toBe(afterSearch);
+      const afterTech = comp.groups;
+      comp.rows = [...comp.rows];
+      expect(comp.groups).not.toBe(afterTech);
+    });
+
     it('cambiar grupo: guarda, actualiza la fila en el lugar y la mueve de card', () => {
       const saved = sched('c3', 'Cliente Nuevo', { scheduleGroup: 'BIMONTHLY_ODD', technicianId: null });
       svc.upsert.and.returnValue(of(saved));
