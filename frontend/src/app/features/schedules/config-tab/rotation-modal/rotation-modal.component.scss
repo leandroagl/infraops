@@ -17,14 +17,6 @@
   margin-top: 2px;
 }
 
-.section-label {
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--tx-lo);
-  margin: 14px 0 8px;
-}
-
 .freq-toggle {
   width: 100%;
   margin-bottom: 16px;
@@ -81,12 +73,13 @@
 .hint-box {
   margin-top: 14px;
   padding: 10px 12px;
-  background: rgba(91, 141, 238, 0.07);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
   border-radius: 6px;
   font-size: 11px;
   color: var(--tx-lo);
 }
 
-.spacer {
-  flex: 1;
+.rm-deactivate {
+  color: var(--crit);
 }

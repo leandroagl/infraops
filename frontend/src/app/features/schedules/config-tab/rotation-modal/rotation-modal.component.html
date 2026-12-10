@@ -1,6 +1,8 @@
-<h2 mat-dialog-title>↺ Rotación automática</h2>
+<app-dialog-shell title="Rotación automática" subtitle="Reparto de clientes entre técnicos al generar el mes" intent="accent">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>
+  </svg>
 
-<mat-dialog-content>
   <div class="toggle-row">
     <div>
       <div class="toggle-label">Rotación automática</div>
@@ -10,7 +12,7 @@
   </div>
 
   <ng-container *ngIf="isActive">
-    <div class="section-label">Frecuencia de rotación</div>
+    <div class="sec-label">Frecuencia de rotación</div>
     <mat-button-toggle-group [(value)]="frequency" class="freq-toggle">
       <mat-button-toggle value="EVERY_GENERATION">
         Cada generación<br><small>Rota todos los meses</small>
@@ -20,7 +22,7 @@
       </mat-button-toggle>
     </mat-button-toggle-group>
 
-    <div class="section-label">Distribución propuesta</div>
+    <div class="sec-label">Distribución propuesta</div>
     <div *ngIf="loading" class="load-center"><mat-spinner diameter="28"></mat-spinner></div>
     <div *ngIf="!loading && preview">
       <div *ngFor="let t of preview.technicians" class="tech-row">
@@ -36,16 +38,16 @@
     </div>
 
     <div class="hint-box">
-      💡 La rotación se aplica a partir de la próxima generación. Podés ajustar manualmente cualquier cliente después.
+      La rotación se aplica a partir de la próxima generación. Podés ajustar manualmente cualquier cliente después.
     </div>
   </ng-container>
-</mat-dialog-content>
 
-<mat-dialog-actions>
-  <button mat-button color="warn" (click)="deactivateAndClose()">Desactivar y cerrar</button>
-  <span class="spacer"></span>
-  <button mat-stroked-button (click)="close()">Cancelar</button>
-  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving">
-    {{ saving ? 'Guardando...' : 'Guardar configuración' }}
-  </button>
-</mat-dialog-actions>
+  <button foot-note mat-button class="rm-deactivate" (click)="deactivateAndClose()">Desactivar y cerrar</button>
+
+  <ng-container actions>
+    <button mat-stroked-button (click)="close()">Cancelar</button>
+    <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="saving">
+      {{ saving ? 'Guardando...' : 'Guardar configuración' }}
+    </button>
+  </ng-container>
+</app-dialog-shell>
