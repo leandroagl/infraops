@@ -1,82 +1,78 @@
-<div class="bc-page">
-
-  <div class="bc-card">
-    <div class="bc-card-header">
-      <div>
-        <h2 class="bc-card-title">Configuración de Backups</h2>
-        <p class="bc-card-subtitle">Servidores Veeam por cliente (host y puerto), jobs de JetBackup y planes de Acronis. Las credenciales de cada proveedor se configuran en Integraciones.</p>
-      </div>
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Backups por cliente</h2>
+      <p class="dr-subtitle">Servidor Veeam, jobs de JetBackup y planes de Acronis de cada cliente. Las credenciales de cada proveedor se configuran en Integraciones.</p>
+    </div>
+    <div class="adm-hd-right">
+      <span *ngIf="saved" class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
       <button mat-flat-button color="primary" (click)="openDialog()">
         <mat-icon>add</mat-icon>
         Agregar cliente
       </button>
     </div>
-
-    <div *ngIf="loading" class="bc-loading">
-      <mat-spinner [diameter]="32"></mat-spinner>
-    </div>
-
-    <mat-table *ngIf="!loading" [dataSource]="configs" class="bc-config-table">
-
-      <ng-container matColumnDef="clientName">
-        <mat-header-cell *matHeaderCellDef>Cliente</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="client-name">{{ row.clientName }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="provider">
-        <mat-header-cell *matHeaderCellDef>Tipo</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="provider-badge" [ngClass]="'provider-badge--' + row.provider.toLowerCase()">{{ providerLabel(row) }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="host">
-        <mat-header-cell *matHeaderCellDef>Host / Job / Plan</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="host-mono">{{ detailLabel(row) }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="port">
-        <mat-header-cell *matHeaderCellDef>Puerto</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="port-mono">{{ row.provider === 'VEEAM' ? row.port : '—' }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="isEnabled">
-        <mat-header-cell *matHeaderCellDef>Habilitado</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <mat-icon *ngIf="row.isEnabled" class="icon-ok">check_circle</mat-icon>
-          <mat-icon *ngIf="!row.isEnabled" class="icon-off">cancel</mat-icon>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="actions">
-        <mat-header-cell *matHeaderCellDef></mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <button *ngIf="row.provider === 'VEEAM'" mat-icon-button (click)="testConnection(row)" matTooltip="Probar conexión" aria-label="Probar conexión">
-            <mat-icon>wifi</mat-icon>
-          </button>
-          <button mat-icon-button (click)="openDialog(row)" matTooltip="Editar" aria-label="Editar configuración">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" (click)="delete(row)" matTooltip="Eliminar" aria-label="Eliminar configuración">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </mat-cell>
-      </ng-container>
-
-      <mat-header-row *matHeaderRowDef="displayedColumns"></mat-header-row>
-      <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
-
-    </mat-table>
-
-    <div *ngIf="!loading && configs.length === 0" class="bc-empty">
-      <span>No hay configuraciones de backup. Agregá un cliente para comenzar.</span>
-    </div>
   </div>
 
+  <div class="cfg-error" *ngIf="loadError">
+    <span>No se pudo cargar la configuración de backups.</span>
+    <button mat-button (click)="load()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!loadError && !loading">
+    <div class="dr-route adm-summary">
+      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></svg>
+      <span><b>{{ summary.total }}</b> configuraciones</span>
+      <span class="adm-sep">·</span><span><b>{{ summary.veeam }}</b> Veeam</span>
+      <span class="adm-sep">·</span><span><b>{{ summary.jetbackup }}</b> JetBackup</span>
+      <span class="adm-sep">·</span><span><b>{{ summary.acronis }}</b> Acronis</span>
+      <ng-container *ngIf="summary.disabled > 0">
+        <span class="adm-sep">·</span><span class="adm-mute"><b>{{ summary.disabled }}</b> {{ summary.disabled === 1 ? 'deshabilitada' : 'deshabilitadas' }}</span>
+      </ng-container>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar cliente" [(ngModel)]="search" aria-label="Buscar cliente" />
+      </mat-form-field>
+    </div>
+
+    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group">
+      <div class="dr-group-hd">
+        <span class="dr-dot" [style.background]="g.color"></span>
+        <span class="dr-group-title">{{ g.label }}</span>
+        <span class="dr-group-count">{{ g.enabledCount }} de {{ g.total }} habilitados</span>
+        <span class="adm-note">{{ g.note }}</span>
+      </div>
+
+      <div *ngFor="let c of g.rows; trackBy: trackRow" class="adm-row bc-row" [class.bc-row--off]="!c.isEnabled">
+        <mat-slide-toggle
+          [checked]="c.isEnabled"
+          (change)="toggleEnabled(c, $event.checked)"
+          [attr.aria-label]="'Habilitar ' + c.clientName"
+        ></mat-slide-toggle>
+        <span class="adm-name">{{ c.clientName }}</span>
+        <span class="adm-mono">
+          {{ detailLabel(c) }}<span *ngIf="c.provider === 'VEEAM'" class="adm-port">:{{ c.port }}</span>
+        </span>
+        <span class="adm-actions">
+          <button *ngIf="c.provider === 'VEEAM'" mat-icon-button (click)="testConnection(c)" matTooltip="Probar conexión" aria-label="Probar conexión">
+            <mat-icon>wifi</mat-icon>
+          </button>
+          <button mat-icon-button (click)="openDialog(c)" matTooltip="Editar" aria-label="Editar configuración">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button class="adm-del" (click)="delete(c)" matTooltip="Eliminar" aria-label="Eliminar configuración">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </span>
+      </div>
+    </section>
+
+    <div *ngIf="groups.length === 0" class="dr-group adm-empty">
+      {{ configs.length === 0 ? 'No hay configuraciones de backup. Agregá un cliente para comenzar.' : 'Ningún cliente coincide con la búsqueda.' }}
+    </div>
+  </ng-container>
+
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
 </div>
