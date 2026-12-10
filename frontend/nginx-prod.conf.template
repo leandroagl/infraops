@@ -39,10 +39,18 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # Assets estáticos: cache agresivo (Angular genera hashes en los nombres)
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+    # Archivos con hash en el nombre (bundles de Angular, fuentes en media/): cache agresivo.
+    # Solo estos pueden ser immutable: si cambian, cambia el nombre.
+    location ~* "-[a-z0-9]{8,}\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$" {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # assets/ se copia sin hash (logo, favicon...): el navegador revalida siempre (304 si no cambió).
+    # ^~ gana sobre el regex de arriba.
+    location ^~ /assets/ {
+        add_header Cache-Control "no-cache";
         try_files $uri =404;
     }
 
