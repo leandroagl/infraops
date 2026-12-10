@@ -87,7 +87,7 @@ export class UsersComponent implements OnInit {
   openCreateDialog(): void {
     const ref = this.dialog.open(UserFormDialogComponent, {
       data: { mode: 'create' },
-      width: '480px',
+      panelClass: 'dlg-md', maxWidth: '92vw',
     });
     ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (!result) return;
@@ -104,7 +104,7 @@ export class UsersComponent implements OnInit {
 
   openEditDialog(user: User): void {
     this.dialog
-      .open(UserFormDialogComponent, { data: { mode: 'edit', user }, width: '480px' })
+      .open(UserFormDialogComponent, { data: { mode: 'edit', user }, panelClass: 'dlg-md', maxWidth: '92vw' })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(updated => {
