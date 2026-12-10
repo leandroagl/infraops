@@ -40,7 +40,7 @@ export class UnifiSitesComponent implements OnInit {
       site: site ?? null,
       configuredSiteIds: this.sites.map(s => s.siteId),
     };
-    this.dialog.open(UnifiSiteDialogComponent, { data: dialogData, width: '520px' })
+    this.dialog.open(UnifiSiteDialogComponent, { data: dialogData, panelClass: 'dlg-md', maxWidth: '92vw' })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result: UnifiSiteConfig[] | null) => {

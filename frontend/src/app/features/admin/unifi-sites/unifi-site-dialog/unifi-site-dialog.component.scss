@@ -35,12 +35,6 @@
   padding: 8px 0;
 }
 
-.ns-error {
-  color: var(--crit);
-  font-size: 12px;
-  padding: 4px 0;
-}
-
 .ns-empty {
   color: var(--tx-lo);
   font-size: 13px;
@@ -93,21 +87,4 @@
 
 .ns-enabled-check {
   padding-top: 4px;
-}
-
-.ns-edit-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 12px;
-
-  .ns-site-name {
-    font-size: 14px;
-    font-weight: 500;
-  }
-
-  .ns-client-name {
-    font-size: 12px;
-    color: var(--tx-lo);
-  }
 }

@@ -1,12 +1,13 @@
-<h2 mat-dialog-title>{{ isEdit ? 'Editar site' : 'Agregar sites UniFi' }}</h2>
+<app-dialog-shell
+  [title]="isEdit ? data.site!.siteName : 'Agregar sites UniFi'"
+  [subtitle]="isEdit ? data.site!.clientName : 'Admin · Sites UniFi'"
+  intent="net">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>
+  </svg>
 
-<mat-dialog-content>
   <!-- EDIT MODE: solo isEnabled -->
   <ng-container *ngIf="isEdit">
-    <div class="ns-edit-info">
-      <span class="ns-site-name">{{ data.site!.siteName }}</span>
-      <span class="ns-client-name">{{ data.site!.clientName }}</span>
-    </div>
     <mat-checkbox [formControl]="form.controls.isEnabled">Habilitado</mat-checkbox>
   </ng-container>
 
@@ -30,7 +31,7 @@
         <span>Cargando sites desde UniFi…</span>
       </div>
 
-      <div *ngIf="sitesError" class="ns-error">{{ sitesError }}</div>
+      <div *ngIf="sitesError" class="dlg-callout dlg-callout--crit">{{ sitesError }}</div>
 
       <div *ngIf="!loadingSites && !sitesError" class="ns-sites-list">
         <div *ngIf="availableSites.length === 0" class="ns-empty">No hay sites disponibles</div>
@@ -52,12 +53,12 @@
       <mat-checkbox [formControl]="form.controls.isEnabled" class="ns-enabled-check">Habilitado</mat-checkbox>
     </div>
   </ng-container>
-</mat-dialog-content>
 
-<mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cancel()">Cancelar</button>
-  <button mat-flat-button color="primary" (click)="save()" [disabled]="saving || !isValid">
-    <mat-spinner *ngIf="saving" diameter="14"></mat-spinner>
-    <span *ngIf="!saving">{{ isEdit ? 'Guardar' : 'Agregar' }}</span>
-  </button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()">Cancelar</button>
+    <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="saving || !isValid">
+      <mat-spinner *ngIf="saving" diameter="14"></mat-spinner>
+      <span *ngIf="!saving">{{ isEdit ? 'Guardar' : 'Agregar' }}</span>
+    </button>
+  </ng-container>
+</app-dialog-shell>
