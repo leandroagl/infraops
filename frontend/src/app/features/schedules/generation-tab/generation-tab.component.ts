@@ -1,11 +1,11 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import {
   ClientSchedule, GenerationResult, MonthlyPreview, MonthlyPreviewClient, SchedulesService,
 } from '../schedules.service';
 import { typeLabelLong } from '../../../shared/utils/task-labels';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const MONTH_NAMES = ['', 'Enero','Febrero','Marzo','Abril','Mayo','Junio',
                      'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -49,7 +49,7 @@ export class GenerationTabComponent implements OnInit, OnDestroy {
 
   constructor(
     private readonly schedulesService: SchedulesService,
-    private readonly snack: MatSnackBar,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnInit(): void {
@@ -120,15 +120,12 @@ export class GenerationTabComponent implements OnInit, OnDestroy {
       next: result => {
         this.lastResult = result;
         this.generating = false;
-        this.snack.open(
-          `✓ ${result.tasksCreated} tareas generadas · ${result.tasksSkipped} omitidas`,
-          undefined, { duration: 4000 },
-        );
+        this.toast.ok(`${result.tasksCreated} tareas generadas · ${result.tasksSkipped} omitidas`);
         this.loadPreview();
       },
       error: () => {
         this.generating = false;
-        this.snack.open('Error al generar tareas', 'OK', { duration: 4000 });
+        this.toast.error('Error al generar tareas');
       },
     });
   }

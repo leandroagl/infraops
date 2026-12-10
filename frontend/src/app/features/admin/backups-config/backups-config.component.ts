@@ -1,11 +1,11 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { BackupsService } from '../../../core/services/backups.service';
 import { BackupsConfigDialogComponent } from './backups-config-dialog/backups-config-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import type { BackupConfig, VeeamClientConfig } from '../../../core/models/backup.models';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
   selector: 'app-backups-config',
@@ -21,7 +21,7 @@ export class BackupsConfigComponent implements OnInit {
   constructor(
     private readonly svc: BackupsService,
     private readonly dialog: MatDialog,
-    private readonly snackBar: MatSnackBar,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnInit(): void {
@@ -46,8 +46,8 @@ export class BackupsConfigComponent implements OnInit {
 
   testConnection(config: VeeamClientConfig): void {
     this.svc.testConnection(config.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next:  result => this.snackBar.open(result.message, 'Cerrar', { duration: 5000 }),
-      error: ()     => this.snackBar.open('Error al conectar', 'Cerrar', { duration: 4000 }),
+      next:  result => (result.success ? this.toast.ok(result.message) : this.toast.error(result.message)),
+      error: ()     => this.toast.error('Error al conectar'),
     });
   }
 
@@ -87,7 +87,7 @@ export class BackupsConfigComponent implements OnInit {
           : this.svc.deleteConfig(config.id);
       call$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => this.load(),
-        error: () => this.snackBar.open('No se pudo eliminar la configuración.', 'Cerrar', { duration: 4000 }),
+        error: () => this.toast.error('No se pudo eliminar la configuración.'),
       });
     });
   }

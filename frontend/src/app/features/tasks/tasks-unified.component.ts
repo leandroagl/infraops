@@ -11,13 +11,13 @@ import { Client } from '../../core/models/client.models';
 import { Technician } from '../../core/models/technician.models';
 import { UserRole } from '../../core/models/auth.models';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';
 import { DeviationBadge, computeDeviationBadge } from '../../shared/utils/deviation-badge';
+import { ToastService } from '../../shared/components/toast/toast.service';
 
 @Component({
   selector: 'app-tasks-unified',
@@ -81,7 +81,7 @@ export class TasksUnifiedComponent implements OnInit {
     private techniciansService: TechniciansService,
     private authService: AuthService,
     private dialog: MatDialog,
-    private snackBar: MatSnackBar,
+    private toast: ToastService,
     private router: Router,
     private maintenanceDeviationsService: MaintenanceDeviationsService,
   ) {
@@ -318,7 +318,7 @@ export class TasksUnifiedComponent implements OnInit {
       }) : EMPTY),
     ).subscribe({
       next: tasks => { this.tasks = tasks; },
-      error: () => this.snackBar.open('No se pudo recargar las tareas', 'Cerrar', { duration: 3000 }),
+      error: () => this.toast.error('No se pudo recargar las tareas'),
     });
   }
 

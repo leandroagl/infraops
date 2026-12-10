@@ -1,11 +1,11 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   CreateDeviationOverridePayload,
   DeviationOverrideView,
 } from '../../../../core/models/deviation-rule.models';
 import { Client } from '../../../../core/models/client.models';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 /** Excepciones por cliente de una señal: otro umbral o "no aplicar". */
 @Component({
@@ -24,7 +24,7 @@ export class SignalOverridesPanelComponent {
   newSkip = false;
   adding = false;
 
-  constructor(private snackBar: MatSnackBar) {}
+  constructor(private toast: ToastService) {}
 
   get isNumber(): boolean {
     return this.signal.valueType === 'number';
@@ -100,6 +100,6 @@ export class SignalOverridesPanelComponent {
   }
 
   private showError(message: string): void {
-    this.snackBar.open(message, '', { duration: 3000, panelClass: 'snack-error' });
+    this.toast.error(message);
   }
 }

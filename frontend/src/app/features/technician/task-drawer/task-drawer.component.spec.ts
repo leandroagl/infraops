@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject, of, throwError } from 'rxjs';
 
 import { DrawerShellComponent } from '../../../shared/components/drawer-shell/drawer-shell.component';
@@ -21,6 +20,7 @@ import {
   WindowsDomainPayload,
 } from '../../../core/models/maintenance-log.models';
 import { UserRole } from '../../../core/models/auth.models';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 // ── Test helpers ────────────────────────────────────────────────────────────
 
@@ -470,7 +470,7 @@ describe('TaskDrawerComponent — pure unit tests', () => {
       let failComponent: TaskDrawerComponent;
 
       beforeEach(() => {
-        snackSpy = jasmine.createSpy('open');
+        snackSpy = jasmine.createSpy('error');
         failComponent = new TaskDrawerComponent(
           { getClientInfrastructure: () => of(null) } as any,
           { create: () => of({}), update: () => of({}) } as any,
@@ -484,15 +484,14 @@ describe('TaskDrawerComponent — pure unit tests', () => {
           undefined,
           undefined,
           undefined,
-          { open: snackSpy } as any,
+          { error: snackSpy } as any,
         );
         failComponent.task = makeTask({ technicianId: 'tech-1' });
       });
 
-      it('muestra un snackbar de error', () => {
+      it('muestra un toast de error', () => {
         failComponent.assignTechnician('tech-2');
-        expect(snackSpy).toHaveBeenCalled();
-        expect(snackSpy.calls.mostRecent().args[2].panelClass).toBe('snack-error');
+        expect(snackSpy).toHaveBeenCalledWith('Forbidden resource');
       });
 
       it('mantiene el técnico anterior y no emite technicianAssigned', () => {
@@ -943,7 +942,8 @@ describe('TaskDrawerComponent — pure unit tests', () => {
       deviationsError?: boolean;
       signals?: any[];
       updateStatusSpy?: jasmine.Spy;
-      snackBarSpy?: jasmine.Spy;
+      toastOkSpy?: jasmine.Spy;
+      toastErrorSpy?: jasmine.Spy;
     } = {}): TaskDrawerComponent {
       const getByTaskIdSpy = jasmine.createSpy('getByTaskId').and.returnValue(
         overrides.deviationsError
@@ -960,7 +960,7 @@ describe('TaskDrawerComponent — pure unit tests', () => {
         undefined,
         { getByTaskId: getByTaskIdSpy, updateStatus: overrides.updateStatusSpy ?? jasmine.createSpy('updateStatus') } as any,
         { getAvailableSignals: () => of(overrides.signals ?? []) } as any,
-        { open: overrides.snackBarSpy ?? jasmine.createSpy('open') } as any,
+        { ok: overrides.toastOkSpy ?? jasmine.createSpy('ok'), error: overrides.toastErrorSpy ?? jasmine.createSpy('error') } as any,
       );
       c.task = makeTask();
       c.ngOnChanges({ task: {} as any });
@@ -1051,21 +1051,18 @@ describe('TaskDrawerComponent — pure unit tests', () => {
 
     it('confirmDeviation muestra un toast con el número de ticket y la señal al confirmar', () => {
       const updateStatusSpy = jasmine.createSpy('updateStatus').and.returnValue(of({ odooTicketId: 123 }));
-      const snackBarSpy = jasmine.createSpy('open');
+      const toastOkSpy = jasmine.createSpy('ok');
       const c = makeDeviationComponent({
         deviations: [{ id: 'd1', status: 'PENDING', taskType: 'VEEAM_BACKUP', signalKey: 'anyVmWithoutBackup' }],
         signals: [{ taskType: 'VEEAM_BACKUP', key: 'anyVmWithoutBackup', label: 'Alguna VM sin backup', valueType: 'boolean' }],
         updateStatusSpy,
-        snackBarSpy,
+        toastOkSpy,
       });
 
       c.confirmDeviation(c.pendingDeviations[0]);
 
-      expect(snackBarSpy).toHaveBeenCalledWith(
-        jasmine.stringMatching(/#123/), '', jasmine.objectContaining({ duration: 4000 }),
-      );
-      expect(snackBarSpy).toHaveBeenCalledWith(
-        jasmine.stringMatching(/Alguna VM sin backup/), '', jasmine.anything(),
+      expect(toastOkSpy).toHaveBeenCalledWith(
+        jasmine.stringMatching(/Alguna VM sin backup/), jasmine.objectContaining({ label: '#00123' }),
       );
     });
 
@@ -1115,11 +1112,11 @@ describe('TaskDrawerComponent — pure unit tests', () => {
 
     it('si updateStatus falla, no sacar la fila, limpiar isProcessingDeviation y mostrar un toast de error', () => {
       const updateStatusSpy = jasmine.createSpy('updateStatus').and.returnValue(throwError(() => ({ status: 500 })));
-      const snackBarSpy = jasmine.createSpy('open');
+      const toastErrorSpy = jasmine.createSpy('error');
       const c = makeDeviationComponent({
         deviations: [{ id: 'd1', status: 'PENDING' }],
         updateStatusSpy,
-        snackBarSpy,
+        toastErrorSpy,
       });
       const deviation = c.pendingDeviations[0];
 
@@ -1127,9 +1124,7 @@ describe('TaskDrawerComponent — pure unit tests', () => {
 
       expect(c.pendingDeviations.length).toBe(1);
       expect(c.isProcessingDeviation(deviation)).toBe(false);
-      expect(snackBarSpy).toHaveBeenCalledWith(
-        jasmine.any(String), '', jasmine.objectContaining({ panelClass: 'snack-error' }),
-      );
+      expect(toastErrorSpy).toHaveBeenCalledWith(jasmine.any(String));
     });
   });
 });
@@ -1154,7 +1149,7 @@ describe('TaskDrawerComponent — template tests', () => {
         { provide: NotificationsService, useValue: { getExpirationByTaskId: () => of(null) } },
         { provide: MaintenanceDeviationsService, useValue: { getByTaskId: () => of([]), updateStatus: () => of({}) } },
         { provide: DeviationRulesService, useValue: { getAvailableSignals: () => of([]) } },
-        { provide: MatSnackBar, useValue: { open: () => ({}) } },
+        { provide: ToastService, useValue: { ok: () => undefined, error: () => undefined } },
       ],
     }).compileComponents();
 

@@ -1,6 +1,5 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject } from 'rxjs';
 import { debounceTime, switchMap, takeUntil } from 'rxjs/operators';
 import { forkJoin } from 'rxjs';
@@ -8,6 +7,7 @@ import {
   ClientSchedule, RotationConfig, ScheduleGroup, SchedulesService,
 } from '../schedules.service';
 import { RotationModalComponent } from './rotation-modal/rotation-modal.component';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
   selector: 'app-config-tab',
@@ -34,7 +34,7 @@ export class ConfigTabComponent implements OnInit, OnDestroy {
   constructor(
     private readonly schedulesService: SchedulesService,
     private readonly dialog: MatDialog,
-    private readonly snack: MatSnackBar,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnInit(): void {
@@ -51,9 +51,9 @@ export class ConfigTabComponent implements OnInit, OnDestroy {
       next: updated => {
         const idx = this.rules.findIndex(r => r.clientId === updated.clientId);
         if (idx !== -1) this.rules[idx] = updated;
-        this.snack.open('✓ Guardado', undefined, { duration: 1500, panelClass: ['snack--ok'] });
+        this.toast.ok('Guardado');
       },
-      error: () => this.snack.open('Error al guardar', 'OK', { duration: 3000 }),
+      error: () => this.toast.error('Error al guardar'),
     });
   }
 

@@ -3,7 +3,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -18,6 +18,7 @@ import { DeviationRulesService } from '../../../core/services/deviation-rules.se
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
 import { ClientsService } from '../../../core/services/clients.service';
 import { DeviationCatalogGroup, DeviationCatalogSignal } from '../../../core/models/deviation-rule.models';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 function signal(overrides: Partial<DeviationCatalogSignal> = {}): DeviationCatalogSignal {
   return {
@@ -60,7 +61,7 @@ describe('DeviationRulesComponent', () => {
   let fixture: ComponentFixture<DeviationRulesComponent>;
   let svc: jasmine.SpyObj<DeviationRulesService>;
   let integration: jasmine.SpyObj<IntegrationConfigService>;
-  let snackBar: MatSnackBar;
+  let toast: ToastService;
   let dialog: jasmine.SpyObj<MatDialog>;
 
   async function setup(supportTeamId: number | null = 2): Promise<void> {
@@ -91,8 +92,8 @@ describe('DeviationRulesComponent', () => {
 
     fixture = TestBed.createComponent(DeviationRulesComponent);
     component = fixture.componentInstance;
-    snackBar = TestBed.inject(MatSnackBar);
-    spyOn(snackBar, 'open');
+    toast = TestBed.inject(ToastService);
+    spyOn(toast, 'error');
     fixture.detectChanges();
   }
 
@@ -140,13 +141,13 @@ describe('DeviationRulesComponent', () => {
     expect(component.saved).toBe(true);
   });
 
-  it('error al guardar desde la fila no marca guardado y abre snackbar', async () => {
+  it('error al guardar desde la fila no marca guardado y abre toast de error', async () => {
     await setup();
     svc.upsertRule.and.returnValue(throwError(() => ({ error: { message: 'boom' } })));
     fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent))[2].componentInstance.toggleEnabled(true);
     expect(component.groups[1].signals[0].enabled).toBe(false);
     expect(component.saved).toBe(false);
-    expect(snackBar.open).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it('cambio de tags llama updateTypeTags y actualiza el grupo', async () => {
@@ -157,11 +158,11 @@ describe('DeviationRulesComponent', () => {
     expect(component.groups[0].tagIds).toEqual([16, 17]);
   });
 
-  it('error en tags revierte y abre snackbar', async () => {
+  it('error en tags revierte y abre toast de error', async () => {
     await setup();
     svc.updateTypeTags.and.returnValue(throwError(() => ({})));
     component.saveTags(component.groups[0], [99]);
     expect(component.groups[0].tagIds).toEqual([16]);
-    expect(snackBar.open).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 });

@@ -1,5 +1,4 @@
 import { Component, OnInit } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { catchError, forkJoin, of } from 'rxjs';
 import { DeviationRulesService } from '../../../core/services/deviation-rules.service';
 import { ClientsService } from '../../../core/services/clients.service';
@@ -13,6 +12,7 @@ import { TaskType } from '../../../core/models/task.models';
 import { typeLabel } from '../../../shared/utils/task-labels';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules/signal-rules.models';
 import { deviationRulesApi } from './deviation-rules-api';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const TYPE_COLORS: Partial<Record<TaskType, string>> = {
   QNAP_MAINTENANCE: 'var(--nas)',
@@ -42,7 +42,7 @@ export class DeviationRulesComponent implements OnInit {
     private rulesSvc: DeviationRulesService,
     private integrationSvc: IntegrationConfigService,
     private clientsSvc: ClientsService,
-    private snackBar: MatSnackBar,
+    private toast: ToastService,
   ) {}
 
   ngOnInit(): void {
@@ -114,6 +114,6 @@ export class DeviationRulesComponent implements OnInit {
   }
 
   private showError(message: string): void {
-    this.snackBar.open(message, '', { duration: 3000, panelClass: 'snack-error' });
+    this.toast.error(message);
   }
 }

@@ -6,7 +6,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { TasksUnifiedComponent } from './tasks-unified.component';
 import { TasksService } from '../../core/services/tasks.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -16,6 +16,7 @@ import { Task } from '../../core/models/task.models';
 import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';
+import { ToastService } from '../../shared/components/toast/toast.service';
 
 function makeTask(id: string, clientId: string, clientName: string, status: Task['status'] = 'PENDING'): Task {
   return {
@@ -78,7 +79,7 @@ describe('TasksUnifiedComponent', () => {
         { provide: TechniciansService, useValue: techniciansServiceSpy },
         { provide: MaintenanceDeviationsService, useValue: maintenanceDeviationsServiceSpy },
         { provide: MatDialog,      useValue: jasmine.createSpyObj('MatDialog', ['open']) },
-        { provide: MatSnackBar,    useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
+        { provide: ToastService,   useValue: jasmine.createSpyObj('ToastService', ['ok', 'error']) },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();

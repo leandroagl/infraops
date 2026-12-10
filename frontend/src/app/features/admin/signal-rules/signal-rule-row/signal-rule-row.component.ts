@@ -1,6 +1,5 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { DeviationOverrideView } from '../../../../core/models/deviation-rule.models';
 import { Client } from '../../../../core/models/client.models';
 import { SignalRulePatch, SignalRuleView, SignalRulesApi } from '../signal-rules.models';
@@ -8,6 +7,7 @@ import {
   SignalTextsDialogComponent,
   SignalTextsDialogData,
 } from '../signal-texts-dialog/signal-texts-dialog.component';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 /** Fila de una señal: toggle, umbral, excepciones por cliente y textos del ticket. Guarda vía `api`. */
 @Component({
@@ -27,7 +27,7 @@ export class SignalRuleRowComponent {
 
   overridesExpanded = false;
 
-  constructor(private dialog: MatDialog, private snackBar: MatSnackBar) {}
+  constructor(private dialog: MatDialog, private toast: ToastService) {}
 
   get hasCustomText(): boolean {
     return !!(this.signal.ticketTitle || this.signal.ticketDescription);
@@ -88,10 +88,7 @@ export class SignalRuleRowComponent {
       error: err => {
         this.signal = original;
         onError?.();
-        this.snackBar.open(err?.error?.message ?? 'No se pudo guardar la regla.', '', {
-          duration: 3000,
-          panelClass: 'snack-error',
-        });
+        this.toast.error(err?.error?.message ?? 'No se pudo guardar la regla.');
       },
     });
   }
