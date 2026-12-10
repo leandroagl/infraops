@@ -215,6 +215,58 @@ describe('MonitoringService', () => {
       alerts.getAlerts.mockRejectedValue(new Error('boom'));
       await expect(service.getItem('NETWORK:a1')).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
+
+    describe('búsqueda acotada (no relee toda la fuente)', () => {
+      it('BACKUP lee en vivo solo el cliente del id, no todos los Veeam', async () => {
+        Object.assign(backups, {
+          getMonitoredClientStatus: jest.fn().mockResolvedValue({ clientId: 'c1', clientName: 'c1', status: 'ok', jobs: [] }),
+        });
+        const built = [item('BACKUP:c1:veeam.failed', 'BACKUP')];
+        jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue(built);
+        await expect(service.getItem('BACKUP:c1:veeam.failed')).resolves.toEqual(built[0]);
+        expect((backups as never as { getMonitoredClientStatus: jest.Mock }).getMonitoredClientStatus)
+          .toHaveBeenCalledWith('c1');
+        expect(backups.getAllClientStatuses).not.toHaveBeenCalled();
+      });
+
+      it('BACKUP: si falla la lectura del cliente → ServiceUnavailable', async () => {
+        Object.assign(backups, { getMonitoredClientStatus: jest.fn().mockRejectedValue(new Error('veeam caído')) });
+        await expect(service.getItem('BACKUP:c1:veeam.failed')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      });
+
+      it('NETWORK reusa la última lectura si tiene menos de 2 min', async () => {
+        const built = [item('NETWORK:a1', 'NETWORK')];
+        jest.spyOn(networkBuilder, 'buildNetworkItems').mockReturnValue(built);
+        await service.getSource('NETWORK');
+        await expect(service.getItem('NETWORK:a1')).resolves.toEqual(built[0]);
+        expect(alerts.getAlerts).toHaveBeenCalledTimes(1);
+      });
+
+      it('NETWORK relee en vivo si la última lectura tiene 2 min o más', async () => {
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+        jest.spyOn(networkBuilder, 'buildNetworkItems').mockReturnValue([item('NETWORK:a1', 'NETWORK')]);
+        await service.getSource('NETWORK');
+        now.mockReturnValue(1_000_000 + 120_000);
+        await service.getItem('NETWORK:a1');
+        expect(alerts.getAlerts).toHaveBeenCalledTimes(2);
+      });
+
+      it('NETWORK: una lectura fallida no se reusa', async () => {
+        alerts.getAlerts.mockRejectedValueOnce(new Error('boom'));
+        await service.getSource('NETWORK');
+        jest.spyOn(networkBuilder, 'buildNetworkItems').mockReturnValue([item('NETWORK:a1', 'NETWORK')]);
+        await expect(service.getItem('NETWORK:a1')).resolves.toMatchObject({ id: 'NETWORK:a1' });
+        expect(alerts.getAlerts).toHaveBeenCalledTimes(2);
+      });
+
+      it('NETWORK: si el ítem no está en la lectura reciente, relee en vivo antes de dar 404', async () => {
+        const spy = jest.spyOn(networkBuilder, 'buildNetworkItems').mockReturnValue([]);
+        await service.getSource('NETWORK');
+        spy.mockReturnValue([item('NETWORK:a1', 'NETWORK')]);
+        await expect(service.getItem('NETWORK:a1')).resolves.toMatchObject({ id: 'NETWORK:a1' });
+        expect(alerts.getAlerts).toHaveBeenCalledTimes(2);
+      });
+    });
   });
   describe('readActiveItems', () => {
     it('devuelve solo ítems de clientes activos y las reglas usadas, leyendo en vivo', async () => {
@@ -260,7 +312,9 @@ describe('MonitoringService', () => {
       },
       ...over,
     });
-    const mockItem = (it: MonitoringItemDto) => jest.spyOn(service, 'getItem').mockResolvedValue(it);
+    type Lookup = { lookupItem: (id: string) => Promise<{ item: MonitoringItemDto }> };
+    const lookup = () => jest.spyOn(service as unknown as Lookup, 'lookupItem');
+    const mockItem = (it: MonitoringItemDto) => lookup().mockResolvedValue({ item: it });
 
     it('409 when item already has odooTicketId; Odoo not called', async () => {
       mockItem(backupItem({ odooTicketId: 9 }));
@@ -269,7 +323,7 @@ describe('MonitoringService', () => {
     });
 
     it('404 propagates from getItem', async () => {
-      jest.spyOn(service, 'getItem').mockRejectedValue(new NotFoundException('x'));
+      lookup().mockRejectedValue(new NotFoundException('x'));
       await expect(service.createTicket('NETWORK:zz')).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -420,6 +474,14 @@ describe('MonitoringService', () => {
       const raw = { sourceId: 'd1', type: 'domain', clientId: 1, clientName: 'C', itemName: 'a.com', expireDate: '2026-12-20', daysUntil: 5 };
       expirations.getExpirationsWithTickets.mockResolvedValue([{ ...raw, sourceId: 'other' }, raw]);
       await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20')).resolves.toEqual({ odooTicketId: 888 });
+      expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw);
+    });
+
+    it('EXPIRATION lee InfraDoc una sola vez (valida y arma el ticket con la misma lectura)', async () => {
+      const raw = { sourceId: 'd1', type: 'domain', clientId: 7, clientName: 'C', itemName: 'a.com', expireDate: '2026-12-20', daysUntil: -1 };
+      expirations.getExpirationsWithTickets.mockResolvedValue([raw]);
+      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20')).resolves.toEqual({ odooTicketId: 888 });
+      expect(expirations.getExpirationsWithTickets).toHaveBeenCalledTimes(1);
       expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw);
     });
   });
