@@ -9,9 +9,11 @@ import { UserFormDialogComponent } from './user-form-dialog/user-form-dialog.com
 import { PasswordDisplayDialogComponent } from './password-display-dialog/password-display-dialog.component';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '../../../shared/components/toast/toast.service';
+import { matchesSearch } from '../../../shared/utils/search';
 
 const SEED_ADMIN_EMAIL = 'admininfraops@ondra.com.ar';
 
+/** Admin → Usuarios: una card con una fila por usuario, formato dr-* (ver _admin-list). */
 @Component({
   selector: 'app-users',
   templateUrl: './users.component.html',
@@ -21,7 +23,7 @@ export class UsersComponent implements OnInit {
   users: User[] = [];
   loading = false;
   error = '';
-  readonly displayedColumns = ['avatar', 'user', 'role', 'status', 'actions'];
+  search = '';
 
   private readonly currentUserId: string;
   private readonly destroyRef = inject(DestroyRef);
@@ -34,6 +36,17 @@ export class UsersComponent implements OnInit {
   ) {
     this.currentUserId = this.authService.getCurrentUser()?.id ?? '';
   }
+
+  get filtered(): User[] {
+    return this.users.filter(u => matchesSearch(this.search, u.name, u.email, this.roleLabel(u.role)));
+  }
+
+  get summary() {
+    const active = this.users.filter(u => u.isActive).length;
+    return { total: this.users.length, active, inactive: this.users.length - active };
+  }
+
+  trackUser = (_: number, u: User): string => u.id;
 
   ngOnInit(): void {
     this.loadUsers();

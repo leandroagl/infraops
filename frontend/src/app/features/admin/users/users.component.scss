@@ -1,69 +1,24 @@
-.page {
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
+// Formato de listas de Admin (ver admin/_admin-list.scss).
+@use '../admin-list';
 
-.page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.usr-btn-ico { margin-right: 6px; }
 
-  &__left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
+.usr-row { grid-template-columns: 36px minmax(220px, 1.6fr) 130px 1fr 110px 48px; }
 
-  &__count {
-    font-size: 11px;
-    color: var(--tx-lo);
-    font-family: var(--font-mono);
-  }
-}
-
-.error-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--crit-bg);
-  border: 1px solid var(--crit-bd);
-  border-radius: var(--radius-sm);
-  color: var(--crit);
-  font-size: 12px;
-}
-
-.users-table {
-  overflow: hidden;
-}
-
-.user-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.user-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--tx-hi);
-}
-
-.user-email {
+.usr-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.usr-name { font-weight: 600; color: var(--tx-hi); }
+.usr-email {
   font-size: 11px;
-  color: var(--tx-md);
   font-family: var(--font-mono);
-  letter-spacing: -0.01em;
+  color: var(--tx-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.td-actions {
-  width: 40px;
-  text-align: right;
-}
+.usr-tech { font-size: 12px; color: var(--tx-md); }
 
-.dot {
+.usr-dot {
   display: inline-block;
   width: 5px;
   height: 5px;
@@ -71,4 +26,21 @@
   background: currentColor;
   margin-right: 5px;
   vertical-align: middle;
+}
+
+.usr-me {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.usr-menu-del { color: var(--crit); }
+.usr-menu-del mat-icon { color: var(--crit); }
+
+.usr-row--off {
+  .usr-name, .usr-email, .usr-tech { color: var(--tx-lo); }
+  app-user-avatar { opacity: .5; }
 }

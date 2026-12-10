@@ -1,0 +1,64 @@
+// Listas de Admin (Backups, Sites UniFi, Usuarios) con el formato dr-* de _rules-layout:
+// header con acción primaria, banda resumen con buscador y cards (.dr-group) con filas.
+@use 'rules-layout';
+
+:host { display: block; padding: 24px 28px; }
+
+.adm-hd-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+
+.adm-summary { padding: 6px 8px 6px 14px; min-height: 46px; }
+.adm-summary b { font-family: var(--font-mono); }
+.adm-sep  { color: var(--tx-lo); }
+.adm-mute, .adm-mute b { color: var(--tx-lo); }
+.adm-search {
+  margin-left: auto;
+  width: 260px;
+
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--tx-lo); margin: 0 4px 0 8px; }
+}
+
+.adm-note { margin-left: auto; font-size: 11px; color: var(--tx-lo); }
+
+.adm-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 4px 10px 4px 16px;
+  border-bottom: 1px solid var(--border-lo);
+
+  &:last-child { border-bottom: none; }
+  &:hover { background: var(--hover); }
+}
+
+.adm-name { font-weight: 600; color: var(--tx-hi); }
+
+.adm-mono { font-family: var(--font-mono); font-size: 12px; color: var(--tx-hi); }
+.adm-port { color: var(--tx-md); }
+
+.adm-code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  margin-left: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--tx-md);
+}
+
+.adm-actions { display: flex; justify-content: flex-end; gap: 2px; }
+.adm-actions button { color: var(--tx-md); }
+.adm-actions .adm-del:hover { color: var(--crit); }
+
+.adm-empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--tx-lo);
+  font-style: italic;
+}
+
+.cfg-error {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 8px 14px; font-size: 12px;
+  background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); border-radius: var(--radius);
+}

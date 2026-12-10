@@ -1,68 +1,73 @@
-<div class="us-page">
-
-  <div class="us-card">
-    <div class="us-card-header">
-      <div>
-        <h2 class="us-card-title">Sites por cliente</h2>
-        <p class="us-card-subtitle">Sites de UniFi asociados a cada cliente. Las credenciales se configuran en Integraciones.</p>
-      </div>
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Sites UniFi por cliente</h2>
+      <p class="dr-subtitle">Sites de UniFi asociados a cada cliente. Las credenciales se configuran en Integraciones.</p>
+    </div>
+    <div class="adm-hd-right">
+      <span *ngIf="saved" class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
       <button mat-flat-button color="primary" (click)="openSiteDialog()">
         <mat-icon>add</mat-icon>
         Agregar site
       </button>
     </div>
-
-    <div *ngIf="loadingSites" class="us-loading">
-      <mat-spinner [diameter]="32"></mat-spinner>
-    </div>
-
-    <mat-table *ngIf="!loadingSites" [dataSource]="sites" class="us-config-table">
-
-      <ng-container matColumnDef="clientName">
-        <mat-header-cell *matHeaderCellDef>Cliente</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="client-name">{{ row.clientName }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="siteName">
-        <mat-header-cell *matHeaderCellDef>Site</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span *ngIf="row.siteName; else onlyId">
-            {{ row.siteName }}
-            <code class="us-site-id">{{ row.siteId }}</code>
-          </span>
-          <ng-template #onlyId><code class="host-mono">{{ row.siteId }}</code></ng-template>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="isEnabled">
-        <mat-header-cell *matHeaderCellDef>Habilitado</mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <mat-checkbox [checked]="row.isEnabled" (change)="toggleEnabled(row)"></mat-checkbox>
-        </mat-cell>
-      </ng-container>
-
-      <ng-container matColumnDef="actions">
-        <mat-header-cell *matHeaderCellDef></mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <button mat-icon-button (click)="openSiteDialog(row)" matTooltip="Editar" aria-label="Editar site">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button color="warn" (click)="deleteSite(row)" matTooltip="Eliminar" aria-label="Eliminar site">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </mat-cell>
-      </ng-container>
-
-      <mat-header-row *matHeaderRowDef="siteCols"></mat-header-row>
-      <mat-row *matRowDef="let row; columns: siteCols;"></mat-row>
-
-    </mat-table>
-
-    <div *ngIf="!loadingSites && !sites.length" class="us-empty">
-      <span>No hay sites configurados. Agregá un site para comenzar.</span>
-    </div>
   </div>
 
+  <div class="cfg-error" *ngIf="loadError">
+    <span>No se pudieron cargar los sites de UniFi.</span>
+    <button mat-button (click)="loadSites()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!loadError && !loadingSites">
+    <div class="dr-route adm-summary">
+      <svg viewBox="0 0 24 24"><path d="M5 12.6a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0M12 19.5h.01M1.4 9a15 15 0 0 1 21.2 0" /></svg>
+      <span><b>{{ summary.sites }}</b> sites</span>
+      <span class="adm-sep">·</span><span><b>{{ summary.clients }}</b> clientes</span>
+      <ng-container *ngIf="summary.disabled > 0">
+        <span class="adm-sep">·</span><span class="adm-mute"><b>{{ summary.disabled }}</b> {{ summary.disabled === 1 ? 'deshabilitado' : 'deshabilitados' }}</span>
+      </ng-container>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar cliente o site" [(ngModel)]="search" aria-label="Buscar cliente o site" />
+      </mat-form-field>
+    </div>
+
+    <section class="dr-group">
+      <div class="dr-group-hd">
+        <span class="dr-dot" style="background: var(--accent)"></span>
+        <span class="dr-group-title">UniFi</span>
+        <span class="dr-group-count">{{ enabledCount }} de {{ sites.length }} habilitados</span>
+      </div>
+
+      <div *ngFor="let s of filtered; trackBy: trackSite" class="adm-row us-row" [class.us-row--off]="!s.isEnabled">
+        <mat-slide-toggle
+          [checked]="s.isEnabled"
+          (change)="toggleEnabled(s, $event.checked)"
+          [attr.aria-label]="'Habilitar site de ' + s.clientName"
+        ></mat-slide-toggle>
+        <span class="adm-name">{{ s.clientName }}</span>
+        <span class="us-site">
+          <ng-container *ngIf="s.siteName">{{ s.siteName }}<code class="adm-code">{{ s.siteId }}</code></ng-container>
+          <code *ngIf="!s.siteName" class="adm-code us-code-only">{{ s.siteId }}</code>
+        </span>
+        <span class="adm-actions">
+          <button mat-icon-button (click)="openSiteDialog(s)" matTooltip="Editar" aria-label="Editar site">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button class="adm-del" (click)="deleteSite(s)" matTooltip="Eliminar" aria-label="Eliminar site">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </span>
+      </div>
+
+      <div *ngIf="filtered.length === 0" class="adm-empty">
+        {{ sites.length === 0 ? 'No hay sites configurados. Agregá un site para comenzar.' : 'Ningún site coincide con la búsqueda.' }}
+      </div>
+    </section>
+  </ng-container>
+
+  <mat-progress-bar *ngIf="loadingSites" mode="indeterminate"></mat-progress-bar>
 </div>
