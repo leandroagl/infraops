@@ -48,6 +48,10 @@ La vista muestra las tareas de un **mes calendario** (ciclo). El mes activo por 
 
 Las flechas `[< Agosto 2026 >]` en la barra superior permiten navegar a meses anteriores o futuros. Los meses pasados se muestran en modo **solo lectura** con un banner indicador.
 
+### Generar el ciclo del mes (ADMIN / TL)
+
+Si el mes en curso todavía no se generó, ADMIN y TL ven debajo de la barra un banner **"&lt;Mes&gt; todavía no se generó"** con el grupo del mes, los chequeos que bloquean (clientes sin técnico, tipos sin tags de Odoo) y el botón **Generar &lt;mes&gt;**. Al generar, la tabla se recarga con las tareas nuevas y el banner desaparece. Al ADMIN el banner le suma **Ver planificación** (Admin → Mantenimientos → Planificación). Es la misma generación que la de Admin, incluido el cierre automático del mes anterior.
+
 ### KPIs y filtros
 
 Encima de la tabla hay una tira de indicadores con cuatro bloques:
@@ -109,6 +113,7 @@ En el header del drawer, el selector **"Técnico"** permite asignarse la tarea o
 | Ejecutar / completar tareas | Sí (propias) | Sí | No | Sí |
 | Asignarse / reasignar una tarea activa | Sí | Sí | Sí | Sí |
 | Botón "Nueva tarea" | No | No | No | Sí |
+| Generar el ciclo del mes (banner) | No | Sí | No | Sí |
 | Marcar como "No realizado" con motivo | No | Sí | No | Sí |
 | Ciclos cerrados | Solo lectura | Solo lectura | Solo lectura | Solo lectura |
 
@@ -300,7 +305,7 @@ El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/ad
 | Grupo | Secciones |
 |---|---|
 | **Plataforma** | Integraciones (credenciales globales) |
-| **Automatización** | Mantenimientos (Tipos de tarea, Reglas de desvío), Monitoreo (Backups, Red, Vencimientos) |
+| **Automatización** | Mantenimientos (Planificación, Tipos de tarea, Reglas de desvío), Monitoreo (Backups, Red, Vencimientos) |
 | **Por cliente** | Backups, Sites UniFi |
 | **Acceso** | Usuarios |
 
@@ -363,7 +368,7 @@ Para **ADMIN**, un ícono de engranaje en la barra superior abre Admin → Monit
 
 ### Configuración de Mantenimientos (Admin → Automatización → **Mantenimientos**, solo ADMIN)
 
-Tiene dos tabs: **Tipos de tarea** y **Reglas de desvío**. La URL recuerda el tab abierto (`?tab=tipos` / `?tab=desvio`).
+Tiene tres tabs: **Planificación** (ver más abajo), **Tipos de tarea** y **Reglas de desvío**. La URL recuerda el tab abierto (`?tab=planificacion` / `?tab=tipos` / `?tab=desvio`); sin `?tab=` abre Planificación. El engranaje de `/tasks` abre directo Tipos de tarea.
 
 **Tipos de tarea:** configura, por tipo de tarea de mantenimiento, el tiempo predefinido que se imputa en Odoo al cerrar la tarea, los tags de Odoo que se aplican al ticket, y las descripciones de ticket y timesheet (si se dejan vacías, se usa el texto estándar de ese tipo de tarea).
 
@@ -448,67 +453,28 @@ Mismo formato que las tabs Backups y Red: una fila por tipo (Garantía, Certific
 
 Los tickets se crean sin técnico asignado (quedan en la cola del equipo configurado, a triagear manualmente) y sin línea de venta asociada.
 
-### Programación de mantenimientos
+### Planificación de mantenimientos (Admin → Automatización → Mantenimientos → tab **Planificación**, solo ADMIN)
 
-Accesible para roles **ADMIN** y **TL**. Permite configurar y generar las tareas de mantenimiento mensual de toda la cartera de clientes de forma centralizada.
+Primera tab de Mantenimientos (`?tab=planificacion`; la ruta vieja `/schedules` redirige acá). Define a qué clientes se les genera mantenimiento cada mes y con qué técnico, y permite generar el ciclo. Todo en una sola pantalla, de arriba hacia abajo:
 
-El módulo se organiza en tres pestañas:
+**1. Historial del año.** Una tira con los 12 meses: grupo del mes (A/B), tareas creadas y cuántas quedaron sin hacer al cierre (en rojo si hubo). El mes en curso muestra las hechas hasta ahora; los futuros aparecen atenuados. Las flechas cambian de año.
 
----
+**2. Ciclo del mes.** Card con el mes en curso, su grupo y si ya se generó:
+- **Sin generar:** muestra los chequeos que bloquean la generación — clientes del grupo sin técnico, tipos de tarea sin tags de Odoo (con link a la tab Tipos de tarea) o ningún cliente en el grupo — y el botón **Generar &lt;mes&gt;**. Al terminar avisa cuántas tareas se crearon.
+- **Generado:** tareas, realizadas y clientes del ciclo, sin botón.
 
-#### Pestaña Configuración
+> **Cierre automático del mes anterior:** al generar un mes nuevo, todas las tareas `PENDIENTE` o `EN CURSO` del mes anterior pasan a `NO REALIZADO` con motivo "Cierre automático de fin de mes".
 
-Tabla con todos los clientes activos. Para cada cliente se define:
+**3. Asignaciones por cliente.** Una banda resumen (clientes · grupo A · grupo B · sin grupo · sin técnico) con filtro por técnico y buscador, y una card por grupo: **Sin grupo** (arriba, solo si hay; no generan tareas), **Grupo A · meses pares** (Feb · Abr · Jun · Ago · Oct · Dic) y **Grupo B · meses impares** (Ene · Mar · May · Jul · Sep · Nov). Cada fila tiene:
+- el selector de grupo (A · Par / B · Impar / —): al cambiarlo, el cliente pasa a la card de su nuevo grupo;
+- los meses activos marcados;
+- el técnico asignado (resaltado en amarillo si el cliente tiene grupo pero no técnico).
 
-- **Grupo bimestral:** determina en qué meses se le genera tarea de mantenimiento.
-  - **Grupo A (Par):** Feb · Abr · Jun · Ago · Oct · Dic
-  - **Grupo B (Impar):** Ene · Mar · May · Jul · Sep · Nov
-- **Técnico asignado:** técnico por defecto para ese cliente en las generaciones automáticas.
+Los cambios se guardan al instante ("Cambios guardados" arriba a la derecha) y se reflejan en la card del ciclo sin recargar. Si el guardado falla, la fila vuelve a su valor anterior.
 
-Los cambios se guardan automáticamente al seleccionar. Una confirmación verde (`✓ Guardado`) aparece brevemente al guardar cada línea.
+**Rotación** (botón del header, muestra si está activa): abre el popup para activar la rotación automática de técnicos. Cuando está activa, cada generación (o cada dos, según la frecuencia) redistribuye los clientes en round-robin equilibrado entre los técnicos; el popup muestra la distribución propuesta antes de guardar.
 
-**Filtros disponibles:**
-- Por grupo (A / B / Todos)
-- Por técnico
-- Búsqueda por nombre de cliente
-
-**Rotación automática** (botón "Configurar rotación"):
-
-Abre un modal para activar la rotación automática de técnicos entre clientes. Cuando está activa, cada generación redistribuye los clientes en round-robin equilibrado entre los técnicos disponibles.
-
-El modal muestra una barra de distribución actual (cuántos clientes tiene asignado cada técnico) para verificar el balance antes de guardar.
-
----
-
-#### Pestaña Generación
-
-Permite generar las tareas de mantenimiento para un mes concreto.
-
-**Flujo:**
-
-1. Seleccionar el mes y año con las flechas de navegación.
-2. El sistema carga el **preview**: qué clientes corresponden ese mes según su grupo, con el técnico asignado a cada uno.
-3. Revisar que no haya clientes sin técnico asignado (el botón de generar se deshabilita si los hay).
-4. Presionar **"Generar tareas"**.
-5. El sistema crea una tarea por cliente correspondiente y muestra cuántas fueron creadas y cuántas omitidas (porque ya existían).
-
-> Los clientes sin grupo asignado no aparecen en el preview y no reciben tarea.
-
-> **Cierre automático del mes anterior:** al generar un mes nuevo, el sistema cierra automáticamente todas las tareas `PENDIENTE` o `EN CURSO` del mes anterior con estado `NO REALIZADO` y motivo "Cierre automático de fin de mes". Esto garantiza que ningún ciclo quede con tareas abiertas indefinidamente.
-
----
-
-#### Pestaña Historial / Calendario
-
-Vista anual navegable con una card por cada mes del año.
-
-Cada card muestra:
-- El grupo que corresponde ese mes (A · Par o B · Impar)
-- Si el mes ya fue generado o es futuro
-
-Al hacer clic en una card se expande para ver el listado de clientes y técnicos que correspondían a ese mes. Los meses futuros aparecen diferenciados visualmente.
-
-Las flechas de año permiten navegar al historial de años anteriores.
+> El **TL** no entra a Admin: genera el ciclo desde el banner de `/tasks` (ver Vista de Tareas). Las asignaciones y la rotación son solo ADMIN.
 
 ---
 
