@@ -1,4 +1,4 @@
-import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge, typeIntent } from './task-labels';
+import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge, typeIntent, typeColor } from './task-labels';
 import { TaskStatus, TaskType } from '../../core/models/task.models';
 
 describe('task-labels utils', () => {
@@ -136,6 +136,20 @@ describe('task-labels utils', () => {
     cases.forEach(([type, expected]) => {
       it(`${type} → "${expected}"`, () => {
         expect(typeIntent(type)).toBe(expected);
+      });
+    });
+  });
+
+  describe('typeColor()', () => {
+    const cases: [TaskType, string][] = [
+      ['SERVER_HOST_MAINTENANCE',    'var(--vmware)'],
+      ['WINDOWS_DOMAIN_MAINTENANCE', 'var(--win)'],
+      ['QNAP_MAINTENANCE',           'var(--nas)'],
+      ['ENDPOINT_INVENTORY',         'var(--neutral)'],
+    ];
+    cases.forEach(([type, expected]) => {
+      it(`${type} → "${expected}"`, () => {
+        expect(typeColor(type)).toBe(expected);
       });
     });
   });

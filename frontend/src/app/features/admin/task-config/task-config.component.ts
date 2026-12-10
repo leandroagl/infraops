@@ -1,9 +1,17 @@
 import { Component, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TaskConfigService } from '../../../core/services/task-config.service';
-import { TaskTypeConfigDto } from '../../../core/models/task.models';
+import { TaskType, TaskTypeConfigDto } from '../../../core/models/task.models';
 import { TaskEditDialogComponent } from './task-edit-dialog/task-edit-dialog.component';
 import { formatMinutes } from '../../../shared/utils/time-format';
+import { typeColor } from '../../../shared/utils/task-labels';
+
+export interface TaskConfigSummary {
+  total: number;
+  withTime: number;
+  withTags: number;
+  unconfigured: number;
+}
 
 @Component({
   selector: 'app-task-config',
@@ -12,7 +20,6 @@ import { formatMinutes } from '../../../shared/utils/time-format';
 })
 export class TaskConfigComponent implements OnInit {
   configs: TaskTypeConfigDto[] = [];
-  displayedColumns = ['taskType', 'defaultTimeMinutes', 'odooTags', 'ondraHosts', 'actions'];
   loading = true;
 
   constructor(
@@ -40,6 +47,27 @@ export class TaskConfigComponent implements OnInit {
       c.taskType === updated.taskType ? { ...updated } : c
     );
   }
+
+  get summary(): TaskConfigSummary {
+    const withTime = this.configs.filter(c => c.defaultTimeMinutes != null).length;
+    return {
+      total: this.configs.length,
+      withTime,
+      withTags: this.configs.filter(c => c.odooTagNames.length > 0).length,
+      unconfigured: this.configs.length - withTime,
+    };
+  }
+
+  typeColor(type: TaskType): string {
+    return typeColor(type);
+  }
+
+  /** Texto propio = cargado y distinto del default del tipo. */
+  isCustomText(text: string | null, defaultText: string | undefined): boolean {
+    return !!text && text !== defaultText;
+  }
+
+  trackConfig = (_: number, c: TaskTypeConfigDto): string => c.taskType;
 
   formatMinutes(minutes: number | null): string {
     return formatMinutes(minutes);

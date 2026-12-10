@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatTableModule } from '@angular/material/table';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
@@ -38,7 +37,7 @@ describe('TaskConfigComponent', () => {
 
     await TestBed.configureTestingModule({
       declarations: [TaskConfigComponent],
-      imports: [NoopAnimationsModule, MatTableModule, MatIconModule, MatButtonModule, MatDialogModule],
+      imports: [NoopAnimationsModule, MatIconModule, MatButtonModule, MatDialogModule],
       providers: [
         { provide: TaskConfigService, useValue: svc },
         { provide: MatDialog, useValue: dialog },
@@ -125,8 +124,76 @@ describe('TaskConfigComponent', () => {
     expect(component.formatMinutes(0)).toBe('0:00 h');
   });
 
-  it('displayedColumns incluye todas las columnas de la tabla', () => {
-    expect(component.displayedColumns).toEqual(['taskType', 'defaultTimeMinutes', 'odooTags', 'ondraHosts', 'actions']);
+  describe('cards por tipo', () => {
+    function render(configs: TaskTypeConfigDto[]): HTMLElement {
+      component.configs = configs;
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('muestra una card por tipo de tarea, sin tabla', () => {
+      const el = render([
+        makeConfig({ taskType: 'SERVER_HOST_MAINTENANCE' }),
+        makeConfig({ taskType: 'QNAP_MAINTENANCE' }),
+      ]);
+      expect(el.querySelectorAll('.tc-card').length).toBe(2);
+      expect(el.querySelector('mat-table')).toBeNull();
+    });
+
+    it('el punto del header toma el color del tipo', () => {
+      const el = render([makeConfig({ taskType: 'QNAP_MAINTENANCE' })]);
+      const dot = el.querySelector('.tc-card .dr-dot') as HTMLElement;
+      expect(dot.style.background).toContain('--nas');
+    });
+
+    it('marca la card como incompleta cuando no tiene tiempo predefinido', () => {
+      const el = render([
+        makeConfig({ taskType: 'SERVER_HOST_MAINTENANCE', defaultTimeMinutes: 90 }),
+        makeConfig({ taskType: 'SITE_VISIT', defaultTimeMinutes: null }),
+      ]);
+      const cards = el.querySelectorAll('.tc-card');
+      expect(cards[0].classList.contains('tc-card--incomplete')).toBe(false);
+      expect(cards[1].classList.contains('tc-card--incomplete')).toBe(true);
+      expect(cards[1].querySelector('.tc-badge--warn')?.textContent).toContain('sin configurar');
+    });
+
+    it('muestra Hosts ONDRA solo en la card de VMware / BMC', () => {
+      const el = render([
+        makeConfig({ taskType: 'SERVER_HOST_MAINTENANCE', ondraOwnedHosts: ['esx1', 'esx2'] }),
+        makeConfig({ taskType: 'QNAP_MAINTENANCE' }),
+      ]);
+      const cards = el.querySelectorAll('.tc-card');
+      expect(cards[0].querySelector('.tc-hosts')?.textContent).toContain('2 hosts');
+      expect(cards[1].querySelector('.tc-hosts')).toBeNull();
+    });
+
+    it('marca "propio" solo cuando el texto difiere del default', () => {
+      const el = render([makeConfig({
+        ticketDescription: 'Texto a medida',
+        defaultTicketDescription: 'Texto default',
+        timesheetDescription: 'Igual al default',
+        defaultTimesheetDescription: 'Igual al default',
+      })]);
+      const custom = Array.from(el.querySelectorAll('.tc-txt--custom')).map(e => e.textContent?.trim());
+      expect(custom).toEqual(['ticket propio']);
+    });
+
+    it('el botón de editar abre el dialog de esa config', () => {
+      const config = makeConfig();
+      dialog.open.and.returnValue({ afterClosed: () => of(null) } as any);
+      const el = render([config]);
+      (el.querySelector('.tc-card button') as HTMLButtonElement).click();
+      expect(dialog.open).toHaveBeenCalledWith(TaskEditDialogComponent, jasmine.objectContaining({ data: { config } }));
+    });
+  });
+
+  it('summary cuenta tipos, con tiempo, con tags y sin configurar', () => {
+    component.configs = [
+      makeConfig({ taskType: 'SERVER_HOST_MAINTENANCE', defaultTimeMinutes: 90, odooTagNames: ['A'] }),
+      makeConfig({ taskType: 'QNAP_MAINTENANCE', defaultTimeMinutes: 45, odooTagNames: [] }),
+      makeConfig({ taskType: 'SITE_VISIT', defaultTimeMinutes: null, odooTagNames: [] }),
+    ];
+    expect(component.summary).toEqual({ total: 3, withTime: 2, withTags: 1, unconfigured: 1 });
   });
 
   it('taskTypeLabels mapea SERVER_HOST_MAINTENANCE a un label legible', () => {

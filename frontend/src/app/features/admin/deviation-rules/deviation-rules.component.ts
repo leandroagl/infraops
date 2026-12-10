@@ -9,18 +9,10 @@ import {
 } from '../../../core/models/deviation-rule.models';
 import { Client } from '../../../core/models/client.models';
 import { TaskType } from '../../../core/models/task.models';
-import { typeLabel } from '../../../shared/utils/task-labels';
+import { typeColor, typeLabel } from '../../../shared/utils/task-labels';
 import { SignalRuleView, SignalRulesApi } from '../signal-rules/signal-rules.models';
 import { deviationRulesApi } from './deviation-rules-api';
 import { ToastService } from '../../../shared/components/toast/toast.service';
-
-const TYPE_COLORS: Partial<Record<TaskType, string>> = {
-  QNAP_MAINTENANCE: 'var(--nas)',
-  WINDOWS_DOMAIN_MAINTENANCE: 'var(--win)',
-  VEEAM_BACKUP: 'var(--bkp)',
-  UPS_CONTROL: 'var(--ups)',
-  AV_CONTROL: 'var(--av)',
-};
 
 @Component({
   selector: 'app-deviation-rules',
@@ -77,7 +69,7 @@ export class DeviationRulesComponent implements OnInit {
   }
 
   typeColor(type: TaskType): string {
-    return TYPE_COLORS[type] ?? 'var(--accent)';
+    return typeColor(type);
   }
 
   activeCount(group: DeviationCatalogGroup): number {
