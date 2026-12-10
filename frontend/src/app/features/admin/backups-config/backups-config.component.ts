@@ -38,7 +38,7 @@ export class BackupsConfigComponent implements OnInit {
 
   openDialog(config?: BackupConfig): void {
     this.dialog
-      .open(BackupsConfigDialogComponent, { data: config ?? null, width: '520px' })
+      .open(BackupsConfigDialogComponent, { data: config ?? null, panelClass: 'dlg-md', maxWidth: '92vw' })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(saved => { if (saved) this.load(); });
