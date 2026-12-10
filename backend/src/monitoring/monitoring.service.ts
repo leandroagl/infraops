@@ -10,7 +10,7 @@ import { UnifiSitesService } from '../unifi/unifi-sites.service';
 import { ExpirationTicketsService } from '../notifications/expiration-tickets.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { Client } from '../clients/client.entity';
-import type { ExpirationType } from '../notifications/dto/expiration-item.dto';
+import type { ExpirationItemDto, ExpirationType } from '../notifications/dto/expiration-item.dto';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { EffectiveMonitoringRules, MonitoringSignalRulesService } from './monitoring-signal-rules.service';
@@ -33,6 +33,8 @@ import type {
 } from './dto/monitoring-item.dto';
 
 const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software'];
+/** Validar un ítem de Red contra una lectura de hace menos que esto evita releer toda la cloud de UniFi. */
+const NETWORK_LOOKUP_TTL_MS = 120_000;
 const SOURCE_LABELS: Record<MonitoringSource, string> = {
   BACKUP: 'Backups',
   NETWORK: 'Red',
@@ -42,6 +44,8 @@ const SOURCE_LABELS: Record<MonitoringSource, string> = {
 @Injectable()
 export class MonitoringService {
   private readonly logger = new Logger(MonitoringService.name);
+  /** Última lectura exitosa de Red, solo en memoria del proceso: la usa getItem para no releer la cloud. */
+  private lastNetworkRead: { at: number; items: MonitoringItemDto[] } | null = null;
 
   constructor(
     private readonly backups: BackupsService,
@@ -61,6 +65,7 @@ export class MonitoringService {
   async getSource(source: MonitoringSource): Promise<MonitoringSourceResultDto> {
     try {
       const { items } = await this.readActiveItems(source);
+      if (source === 'NETWORK') this.lastNetworkRead = { at: Date.now(), items };
       return { source, ok: true, error: null, readAt: new Date().toISOString(), items };
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
@@ -139,13 +144,41 @@ export class MonitoringService {
     return items.filter((i) => i.clientId !== null && ids.has(i.clientId));
   }
 
+  /**
+   * Busca un ítem activo para abrirle ticket sin releer toda la fuente: BACKUP lee en vivo solo el
+   * cliente del id, NETWORK reusa la última lectura si es reciente (< 2 min) y EXPIRATION lee InfraDoc
+   * una vez, devolviendo además el vencimiento crudo para armar el ticket con esa misma lectura.
+   */
   async getItem(itemId: string): Promise<MonitoringItemDto> {
+    return (await this.lookupItem(itemId)).item;
+  }
+
+  private async lookupItem(itemId: string): Promise<{ item: MonitoringItemDto; expiration?: ExpirationItemDto }> {
     const prefix = itemId.split(':')[0] as MonitoringSource;
     if (!MONITORING_SOURCES.includes(prefix)) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
 
-    const result = await this.getSource(prefix);
+    switch (prefix) {
+      case 'BACKUP':
+        return { item: this.findIn(await this.getBackupClient(itemId.split(':')[1]), itemId) };
+      case 'NETWORK': {
+        const recent = this.lastNetworkRead;
+        const cached = recent && Date.now() - recent.at < NETWORK_LOOKUP_TTL_MS
+          ? recent.items.find((i) => i.id === itemId)
+          : undefined;
+        return { item: cached ?? this.findIn(await this.getSource('NETWORK'), itemId) };
+      }
+      case 'EXPIRATION': {
+        const read = await this.readExpirations();
+        const item = (await this.onlyActiveClients(read.items)).find((i) => i.id === itemId);
+        if (!item) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
+        return { item, expiration: this.matchExpiration(read.raw, item) };
+      }
+    }
+  }
+
+  private findIn(result: MonitoringSourceResultDto, itemId: string): MonitoringItemDto {
     if (!result.ok) {
-      throw new ServiceUnavailableException(`Sin lectura de ${prefix}: ${result.error}`);
+      throw new ServiceUnavailableException(`Sin lectura de ${result.source}: ${result.error}`);
     }
     const found = result.items.find((i) => i.id === itemId);
     if (!found) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
@@ -154,17 +187,19 @@ export class MonitoringService {
 
   /** Abre el ticket de Odoo de un ítem activo (validaciones de la acción manual). Nunca crea un segundo ticket. */
   async createTicket(itemId: string): Promise<{ odooTicketId: number }> {
-    const item = await this.getItem(itemId);
+    const { item, expiration } = await this.lookupItem(itemId);
     if (item.odooTicketId != null) throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
     if (item.severity !== 'CRIT' && item.severity !== 'WARN') {
       throw new BadRequestException('Solo se abren tickets de ítems activos');
     }
     if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
-    return this.openTicketForItem(item, await this.signalRules.getEffective());
+    return this.openTicketForItem(item, await this.signalRules.getEffective(), expiration);
   }
 
   /** Abre el ticket de un ítem ya validado, con los textos de la regla de su señal (o los default de la fuente). */
-  async openTicketForItem(item: MonitoringItemDto, rules: EffectiveMonitoringRules): Promise<{ odooTicketId: number }> {
+  async openTicketForItem(
+    item: MonitoringItemDto, rules: EffectiveMonitoringRules, expiration?: ExpirationItemDto,
+  ): Promise<{ odooTicketId: number }> {
     if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
     switch (item.source) {
       case 'BACKUP':
@@ -172,7 +207,7 @@ export class MonitoringService {
       case 'NETWORK':
         return this.createNetworkTicket(item, item.clientId, rules);
       case 'EXPIRATION':
-        return this.createExpirationTicket(item);
+        return this.createExpirationTicket(item, expiration);
     }
   }
 
@@ -245,16 +280,35 @@ export class MonitoringService {
     );
   }
 
-  // Se vuelve a leer el vencimiento de InfraDoc (en vivo, sin cache) para pasar el ExpirationItemDto
+  // Sin el vencimiento crudo (cron), se lee InfraDoc en vivo (sin cache) para pasar el ExpirationItemDto
   // completo al método que también usa el cron; el ítem de monitoreo no trae el id numérico de cliente InfraDoc.
-  private async createExpirationTicket(item: MonitoringItemDto): Promise<{ odooTicketId: number }> {
-    const { type, expireDate } = item.detail as ExpirationItemDetail;
-    const sourceId = item.id.slice(`EXPIRATION:${type}:`.length, -(expireDate.length + 1));
-    const live = (await this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS)).find(
-      (e) => e.type === type && e.sourceId === sourceId && e.expireDate === expireDate,
-    );
+  private async createExpirationTicket(
+    item: MonitoringItemDto, expiration?: ExpirationItemDto,
+  ): Promise<{ odooTicketId: number }> {
+    const live = expiration
+      ?? this.matchExpiration(await this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS), item);
     if (!live) throw new NotFoundException(`Ítem ${item.id} no encontrado`);
     return { odooTicketId: await this.expirations.createTicketForItem(live) };
+  }
+
+  private matchExpiration(raw: ExpirationItemDto[], item: MonitoringItemDto): ExpirationItemDto | undefined {
+    const { type, expireDate } = item.detail as ExpirationItemDetail;
+    const sourceId = item.id.slice(`EXPIRATION:${type}:`.length, -(expireDate.length + 1));
+    return raw.find((e) => e.type === type && e.sourceId === sourceId && e.expireDate === expireDate);
+  }
+
+  private async readExpirations(): Promise<{ items: MonitoringItemDto[]; raw: ExpirationItemDto[] }> {
+    const [raw, odoo, clients] = await Promise.all([
+      this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS),
+      this.integrationConfig.getOdoo(),
+      this.clientRepo.find({ where: { infradocId: Not(IsNull()), isActive: true } }),
+    ]);
+    const thresholds = Object.fromEntries(
+      EXPIRATION_TYPES.map((t) => [t, odoo.expirationsTypeConfigs?.[t]?.daysAhead ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS]),
+    ) as Record<ExpirationType, number>;
+    const clientIdByInfradocId = new Map<number, string>();
+    for (const c of clients) if (c.infradocId != null) clientIdByInfradocId.set(c.infradocId, c.id);
+    return { items: buildExpirationItems(raw, thresholds, clientIdByInfradocId), raw };
   }
 
   private async readItems(
@@ -278,19 +332,8 @@ export class MonitoringService {
         ]);
         return { items: buildNetworkItems(alerts, sites, rules.resolve), unreadableClientIds: [] };
       }
-      case 'EXPIRATION': {
-        const [items, odoo, clients] = await Promise.all([
-          this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS),
-          this.integrationConfig.getOdoo(),
-          this.clientRepo.find({ where: { infradocId: Not(IsNull()), isActive: true } }),
-        ]);
-        const thresholds = Object.fromEntries(
-          EXPIRATION_TYPES.map((t) => [t, odoo.expirationsTypeConfigs?.[t]?.daysAhead ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS]),
-        ) as Record<ExpirationType, number>;
-        const clientIdByInfradocId = new Map<number, string>();
-        for (const c of clients) if (c.infradocId != null) clientIdByInfradocId.set(c.infradocId, c.id);
-        return { items: buildExpirationItems(items, thresholds, clientIdByInfradocId), unreadableClientIds: [] };
-      }
+      case 'EXPIRATION':
+        return { items: (await this.readExpirations()).items, unreadableClientIds: [] };
     }
   }
 }
