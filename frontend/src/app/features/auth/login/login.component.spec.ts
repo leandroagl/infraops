@@ -48,6 +48,13 @@ describe('LoginComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('muestra el logo de InfraOps (ícono + wordmark) en la marca', () => {
+    const img: HTMLImageElement | null = fixture.nativeElement.querySelector('.brand img.brand__logo');
+    expect(img).toBeTruthy();
+    expect(img!.getAttribute('src')).toBe('assets/img/infraops-wordmark.svg');
+    expect(img!.getAttribute('alt')).toBe('InfraOps');
+  });
+
   it('should start with an invalid form', () => {
     expect(component.form.valid).toBeFalse();
   });
