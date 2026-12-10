@@ -8,7 +8,8 @@ import { MatTableModule } from '@angular/material/table';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { of, Subject } from 'rxjs';
 import { GenerationTabComponent } from './generation-tab.component';
-import { ClientSchedule, MonthlyPreview, SchedulesService } from '../schedules.service';
+import { ClientSchedule, MonthlyPreview } from '../../../core/models/schedule.models';
+import { SchedulesService } from '../../../core/services/schedules.service';
 
 const basePreview: MonthlyPreview = {
   year: 2026,

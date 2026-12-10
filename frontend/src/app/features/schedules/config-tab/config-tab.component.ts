@@ -3,9 +3,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 import { debounceTime, switchMap, takeUntil } from 'rxjs/operators';
 import { forkJoin } from 'rxjs';
-import {
-  ClientSchedule, RotationConfig, ScheduleGroup, SchedulesService,
-} from '../schedules.service';
+import { ClientSchedule, RotationConfig, ScheduleGroup } from '../../../core/models/schedule.models';
+import { SchedulesService } from '../../../core/services/schedules.service';
 import { RotationModalComponent } from './rotation-modal/rotation-modal.component';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 

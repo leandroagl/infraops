@@ -1,9 +1,8 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import {
-  ClientSchedule, GenerationResult, MonthlyPreview, MonthlyPreviewClient, SchedulesService,
-} from '../schedules.service';
+import { ClientSchedule, GenerationResult, MonthlyPreview, MonthlyPreviewClient } from '../../../core/models/schedule.models';
+import { SchedulesService } from '../../../core/services/schedules.service';
 import { typeLabelLong } from '../../../shared/utils/task-labels';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 

@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { forkJoin } from 'rxjs';
-import { MonthlyPreview, SchedulesService } from '../schedules.service';
+import { MonthlyPreview } from '../../../core/models/schedule.models';
+import { SchedulesService } from '../../../core/services/schedules.service';
 
 const MONTH_NAMES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
                      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];

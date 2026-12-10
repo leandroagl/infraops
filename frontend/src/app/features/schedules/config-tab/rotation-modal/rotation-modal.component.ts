@@ -1,6 +1,7 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { RotationConfig, RotationFrequency, RotationPreview, SchedulesService } from '../../schedules.service';
+import { RotationConfig, RotationFrequency, RotationPreview } from '../../../../core/models/schedule.models';
+import { SchedulesService } from '../../../../core/services/schedules.service';
 
 @Component({
   selector: 'app-rotation-modal',
