@@ -1,20 +1,17 @@
 // ── Shell outer wrapper ────────────────────────────────────────
+// Sin toolbar: el sidenav ocupa todo el alto (mockup docs/mockups/sidebar-v2.html)
 .shell-outer {
-  display: flex;
-  flex-direction: column;
   height: 100vh;
 }
 
-// ── Shell container ────────────────────────────────────────────
 mat-sidenav-container.shell {
-  flex: 1;
-  min-height: 0;
+  height: 100%;
   background: var(--base);
 }
 
 // ── Sidenav ────────────────────────────────────────────────────
 mat-sidenav {
-  width: 180px;
+  width: 212px;
   background: var(--surface);
   border-right: 1px solid var(--border-lo);
 }
@@ -22,34 +19,174 @@ mat-sidenav {
 .sidebar__wrapper {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+// ── Header: logo + nombre + campana ────────────────────────────
+.sb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 2px 0 4px;
+  flex-shrink: 0;
+}
+
+.sb-logo {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.sb-brand {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  color: var(--tx-hi);
+}
+
+.sb-spacer {
+  flex: 1;
+}
+
+// ── Card de usuario ────────────────────────────────────────────
+.sb-user {
+  flex-shrink: 0;
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  justify-content: flex-start;
+  background: var(--elevated);
+  border: 1px solid var(--border-lo);
+  border-radius: 10px;
+  color: var(--tx-hi);
+  text-align: left;
+  overflow: hidden;
+  transition: border-color var(--transition);
+
+  &:hover {
+    border-color: var(--accent-bd);
+  }
+}
+
+.sb-user__content {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sb-user__info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.sb-user__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-user__role {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--tx-lo);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.sb-user__chev {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  stroke: var(--tx-lo);
+  fill: none;
+  stroke-width: 2;
+}
+
+// ── Área de nav (scrollea si la ventana es baja) ───────────────
+.sb-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar__nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 0;
+  gap: 8px;
   flex: 1;
 }
 
+// ── Cards de grupo ─────────────────────────────────────────────
+.sb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--elevated);
+  border: 1px solid var(--border-lo);
+  border-radius: 10px;
+  flex-shrink: 0;
 
+  // Docs + Admin: empujada al fondo del panel
+  &--tools {
+    margin-top: auto;
+  }
+}
+
+.sb-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--tx-hi);
+}
+
+.sb-card__sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--tx-lo);
+}
+
+.sb-card__sep {
+  height: 1px;
+  background: var(--border-lo);
+  margin: 2px 8px 4px;
+}
+
+// ── Ítems ──────────────────────────────────────────────────────
 .nav-item {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
-  width: auto;
+  gap: 9px;
+  width: auto; // pisa el .nav-item global de 34px (sidebar viejo)
   height: 34px;
   padding: 0 10px;
-  margin: 0 8px;
-  border-radius: 8px;
+  border-radius: 7px;
   border: 1px solid transparent;
-  background: transparent;
   cursor: pointer;
   text-decoration: none;
   color: var(--tx-md);
-  font-size: 12px;
+  font-size: 12.5px;
   font-family: var(--font-ui);
   transition: color var(--transition), background var(--transition);
 
@@ -70,70 +207,12 @@ mat-sidenav {
     color: var(--accent);
   }
 
-}
-
-// ── Toolbar ────────────────────────────────────────────────────
-mat-toolbar.shell-toolbar {
-  --mat-toolbar-standard-height: 50px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-lo);
-  padding: 0 20px;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.toolbar__spacer {
-  flex: 1;
-}
-
-.toolbar__title {
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-mono);
-  color: var(--tx-hi);
-  letter-spacing: 0.5px;
-}
-
-.toolbar__user-btn {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--elevated);
-  color: var(--tx-md);
-  transition: border-color var(--transition), background var(--transition);
-
-  &:hover {
-    border-color: var(--accent-bd);
-    background: var(--accent-bg);
+  // Ítem único de su card (Clientes): más alto y en negrita
+  &--solo {
+    height: 40px;
+    font-weight: 600;
+    color: var(--tx-hi);
   }
-}
-
-.toolbar__user-content {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toolbar__user-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.2;
-}
-
-.toolbar__user-role {
-  font-size: 9px;
-  color: var(--tx-lo);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  font-family: var(--font-mono);
-}
-
-.toolbar__user-name {
-  font-size: 11px;
-  color: var(--tx-md);
-  font-weight: 500;
 }
 
 // ── User menu panel ────────────────────────────────────────────
@@ -178,19 +257,10 @@ mat-toolbar.shell-toolbar {
 }
 
 // ── Client sidebar mode ────────────────────────────────────────
-.sidebar__divider {
-  height: 1px;
-  background: var(--border-lo);
-  margin: 4px 8px;
-  flex-shrink: 0;
-}
-
 .sidebar__nav--client {
-  display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
   gap: 2px;
-  padding: 6px 0;
-  flex: 1;
+  margin-top: 8px;
 }
 
 .client-nav-item {
@@ -199,7 +269,7 @@ mat-toolbar.shell-toolbar {
   gap: 8px;
   padding: 0 10px;
   height: 34px;
-  margin: 0 8px;
+  margin: 0;
   border-radius: 8px;
   border: 1px solid transparent;
   text-decoration: none;
@@ -231,7 +301,7 @@ mat-toolbar.shell-toolbar {
   }
 
   &--back {
-    margin-top: 8px;
+    margin-bottom: 0;
     color: var(--tx-lo);
     font-size: 11px;
     font-family: var(--font-mono);

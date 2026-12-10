@@ -1,5 +1,5 @@
 <button mat-icon-button
-        class="toolbar__bell-btn"
+        class="sb-bell-btn"
         [matMenuTriggerFor]="bellMenu"
         [matBadge]="(unreadCount$ | async) ?? 0"
         [matBadgeHidden]="(unreadCount$ | async) === 0"
@@ -14,7 +14,7 @@
   </svg>
 </button>
 
-<mat-menu #bellMenu="matMenu" class="bell-panel">
+<mat-menu #bellMenu="matMenu" class="bell-panel" xPosition="after">
   <div class="bell-panel__header" (click)="$event.stopPropagation()">Notificaciones</div>
 
   <ng-container *ngIf="notifications$ | async as notifications">

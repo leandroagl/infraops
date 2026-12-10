@@ -235,6 +235,9 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 
 ## UI — Patrones aprobados
 
+- **Shell sin toolbar:** el sidenav (`core/shell`, 212px) lleva logo + campana, card de usuario (menú perfil/logout) y la nav en
+  cards: Operación (Dashboard, Mis tareas, Monitoreo, Vencimientos) · Clientes · Documentación + Admin abajo
+  (`navGroups` en `ShellComponent`, mockup `docs/mockups/sidebar-v2.html`). DISPLAY: sin panel, solo el dashboard
 - **Patrón principal:** Master/Detail Drawer (lista a la izquierda, panel deslizable a la derecha)
 - **Tablas:** Ag-Grid **cuando se solicite explícitamente**; `mat-table` para tablas simples o secundarias
 - **Todos los componentes interactivos:** Angular Material — sin excepción (ver reglas abajo)
