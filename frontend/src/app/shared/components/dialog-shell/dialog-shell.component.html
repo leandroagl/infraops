@@ -1,14 +1,9 @@
-<header class="dlg-header">
+<header class="dlg-header" [class.dlg-header--closable]="closable">
   <div class="dlg-icon"><ng-content select="[icon]"></ng-content></div>
   <div class="dlg-heading">
-    <h2 class="dlg-title">{{ title }}</h2>
+    <h2 mat-dialog-title class="dlg-title">{{ title }}</h2>
     <div class="dlg-subtitle" *ngIf="subtitle">{{ subtitle }}</div>
   </div>
-  <button mat-icon-button type="button" class="dlg-close" *ngIf="closable" mat-dialog-close aria-label="Cerrar">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-      <path d="M6 6l12 12M18 6L6 18"/>
-    </svg>
-  </button>
 </header>
 
 <div class="dlg-body">
@@ -18,5 +13,12 @@
 <footer class="dlg-footer">
   <div class="dlg-foot-note"><ng-content select="[foot-note]"></ng-content></div>
   <span class="dlg-spacer"></span>
-  <ng-content select="[actions]"></ng-content>
+  <div class="dlg-actions"><ng-content select="[actions]"></ng-content></div>
 </footer>
+
+<!-- Va al final del DOM para que el foco inicial del diálogo caiga en el primer campo, no en la ✕. -->
+<button mat-icon-button type="button" class="dlg-close" *ngIf="closable" mat-dialog-close aria-label="Cerrar">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+    <path d="M6 6l12 12M18 6L6 18"/>
+  </svg>
+</button>

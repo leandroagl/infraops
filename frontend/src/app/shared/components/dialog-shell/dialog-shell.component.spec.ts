@@ -1,8 +1,8 @@
-import { Component } from '@angular/core';
+import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { DialogIntent, DialogShellComponent } from './dialog-shell.component';
 
 @Component({
@@ -92,5 +92,62 @@ describe('DialogShellComponent', () => {
   it('closable=false oculta la ✕', () => {
     render({ closable: false });
     expect(q('button.dlg-close')).toBeNull();
+  });
+});
+
+@Component({
+  template: `
+    <app-dialog-shell title="Nuevo usuario">
+      <input class="first-field" />
+      <ng-container actions>
+        <button mat-stroked-button>Cancelar</button>
+        <button mat-flat-button class="dlg-primary">Un botón con texto bastante largo</button>
+      </ng-container>
+    </app-dialog-shell>
+  `,
+})
+class RealDialogComponent {}
+
+describe('DialogShellComponent dentro de un MatDialog real', () => {
+  let dialog: MatDialog;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [DialogShellComponent, RealDialogComponent],
+      imports: [NoopAnimationsModule, MatButtonModule, MatDialogModule],
+    }).compileComponents();
+    dialog = TestBed.inject(MatDialog);
+  });
+
+  afterEach(() => dialog.closeAll());
+
+  const open = async () => {
+    const ref = dialog.open(RealDialogComponent, { panelClass: 'dlg-sm' });
+    const appRef = TestBed.inject(ApplicationRef);
+    appRef.tick();
+    await new Promise(r => setTimeout(r, 50));
+    appRef.tick();
+    await new Promise(r => setTimeout(r, 50));
+    return ref;
+  };
+
+  it('el contenedor queda nombrado por el título (aria-labelledby)', async () => {
+    await open();
+    const container = document.querySelector('mat-dialog-container')!;
+    const id = container.getAttribute('aria-labelledby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id!)?.textContent?.trim()).toBe('Nuevo usuario');
+  });
+
+  it('el foco inicial va al primer campo del cuerpo, no a la ✕', async () => {
+    await open();
+    const x = document.querySelector('button.dlg-close') as HTMLButtonElement | null;
+    expect(document.activeElement?.classList.contains('first-field')).toBe(true);
+  });
+
+  it('el pie hace wrap para que los botones no se salgan en pantallas angostas', async () => {
+    await open();
+    const footer = document.querySelector('.dlg-footer') as HTMLElement;
+    expect(getComputedStyle(footer).flexWrap).toBe('wrap');
   });
 });

@@ -1,6 +1,7 @@
 // Colores por intención (--c, --c-bg, --c-bd, --dlg-btn) viven en styles/components.scss (.dlg-intent--*),
 // porque los botones proyectados en [actions] también los usan.
 :host {
+  position: relative;
   display: flex;
   flex-direction: column;
   max-height: 90vh;
@@ -13,7 +14,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 12px 16px 20px;
+  padding: 16px 20px;
+
+  &--closable { padding-right: 56px; }
   background: linear-gradient(180deg, var(--c-bg), transparent);
   border-bottom: 1px solid var(--c-bd);
 
@@ -43,6 +46,10 @@
 .dlg-heading { flex: 1; min-width: 0; }
 
 .dlg-title {
+  // Anula el padding y el ::before de .mdc-dialog__title (lo trae mat-dialog-title, que se usa por el aria-labelledby).
+  &.mdc-dialog__title { padding: 0; }
+  &::before { display: none; }
+
   margin: 0;
   font-size: 15px;
   font-weight: 600;
@@ -60,8 +67,9 @@
 }
 
 .dlg-close {
-  flex: none;
-  align-self: flex-start;
+  position: absolute;
+  top: 8px;
+  right: 8px;
   color: var(--tx-lo);
 
   svg { width: 16px; height: 16px; }
@@ -80,6 +88,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
   padding: 12px 20px;
   background: rgba(0, 0, 0, 0.18);
   border-top: 1px solid var(--border);
@@ -93,3 +102,11 @@
 }
 
 .dlg-spacer { flex: 1; }
+
+.dlg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
