@@ -28,7 +28,7 @@ export class TaskConfigComponent implements OnInit {
   }
 
   openEdit(config: TaskTypeConfigDto): void {
-    this.dialog.open(TaskEditDialogComponent, { data: { config }, width: '720px', maxWidth: '90vw' })
+    this.dialog.open(TaskEditDialogComponent, { data: { config }, panelClass: 'dlg-lg', maxWidth: '92vw' })
       .afterClosed()
       .subscribe((updated: TaskTypeConfigDto | null) => {
         if (updated) this.onConfigUpdated(updated);

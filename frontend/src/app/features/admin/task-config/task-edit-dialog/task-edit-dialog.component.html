@@ -1,36 +1,46 @@
-<h2 mat-dialog-title>{{ data.config.taskType }}</h2>
+<app-dialog-shell [title]="typeLabel" subtitle="Config. por tipo de tarea" [intent]="intent">
+  <svg icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
+  </svg>
 
-<mat-dialog-content [formGroup]="form">
+  <ng-container [formGroup]="form">
+    <div class="sec-label">Ticket en Odoo</div>
+    <div class="dlg-grid">
+      <mat-form-field class="c4" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Tiempo (HH:MM)</mat-label>
+        <input matInput formControlName="time" placeholder="01:30">
+        <mat-hint>Se imputa al cerrar la tarea</mat-hint>
+        <mat-error *ngIf="form.controls.time.invalid">Formato HH:MM (ej. 01:30)</mat-error>
+      </mat-form-field>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Tiempo predefinido (HH:MM)</mat-label>
-    <input matInput formControlName="time" placeholder="01:30">
-    <mat-hint>Horas y minutos que se imputarán en Odoo al cerrar la tarea</mat-hint>
-    <mat-error *ngIf="form.controls.time.invalid">Formato requerido: HH:MM (ej. 01:30)</mat-error>
-  </mat-form-field>
+      <mat-form-field class="c8" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Tags de Odoo</mat-label>
+        <mat-select formControlName="tagIds" multiple>
+          <mat-option *ngFor="let tag of availableTags" [value]="tag.id">{{ tag.name }}</mat-option>
+        </mat-select>
+        <mat-hint *ngIf="loadingTags">Cargando tags desde Odoo…</mat-hint>
+        <mat-hint *ngIf="!loadingTags">{{ availableTags.length }} tags disponibles</mat-hint>
+      </mat-form-field>
+    </div>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
-    <mat-label>Tags de Odoo</mat-label>
-    <mat-select formControlName="tagIds" multiple>
-      <mat-option *ngFor="let tag of availableTags" [value]="tag.id">{{ tag.name }}</mat-option>
-    </mat-select>
-    <mat-hint *ngIf="loadingTags">Cargando tags desde Odoo…</mat-hint>
-    <mat-hint *ngIf="!loadingTags">{{ availableTags.length }} tags disponibles</mat-hint>
-  </mat-form-field>
+    <div class="sec-label">Textos</div>
+    <div class="dlg-grid">
+      <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Descripción del ticket</mat-label>
+        <textarea matInput formControlName="ticketDescription" rows="10" placeholder="Vacío = descripción predeterminada"></textarea>
+        <mat-hint>Texto plano: línea en blanco separa párrafos y "- " arma listas. Vacío = descripción estándar del tipo.</mat-hint>
+      </mat-form-field>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
-    <mat-label>Descripción del ticket en Odoo</mat-label>
-    <textarea matInput formControlName="ticketDescription" rows="10" placeholder="Dejar vacío para usar la descripción predeterminada"></textarea>
-    <mat-hint>Texto plano: usar línea en blanco para separar párrafos y "- " para listas. Se convierte a HTML automáticamente al crear el ticket. Si se deja vacío se usa la descripción estándar del tipo de tarea.</mat-hint>
-  </mat-form-field>
-
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-top: 16px;">
-    <mat-label>Descripción del timesheet en Odoo</mat-label>
-    <textarea matInput formControlName="timesheetDescription" rows="2" placeholder="Dejar vacío para usar la descripción predeterminada"></textarea>
-    <mat-hint>Texto que se imputa como descripción del parte de horas al cerrar la tarea. Si se deja vacío se usa "Mantenimiento realizado".</mat-hint>
-  </mat-form-field>
+      <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Descripción del timesheet</mat-label>
+        <textarea matInput formControlName="timesheetDescription" rows="2" placeholder="Mantenimiento realizado"></textarea>
+        <mat-hint>Se imputa al cerrar la tarea. Vacío = "Mantenimiento realizado".</mat-hint>
+      </mat-form-field>
+    </div>
+  </ng-container>
 
   <div *ngIf="data.config.taskType === 'SERVER_HOST_MAINTENANCE'" class="hosts-section">
+    <div class="sec-label">Hosts ONDRA</div>
 
     <div class="hosts-add-row">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hosts-input">
@@ -60,11 +70,10 @@
     <p class="hosts-hint">Servidores VMware propios de ONDRA. Se excluyen del mantenimiento de clientes y se asignan al cliente interno ONDRA.</p>
   </div>
 
-</mat-dialog-content>
-
-<mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
-  <button mat-flat-button color="primary" (click)="save()" [disabled]="form.invalid || loadingTags || saving">
-    {{ saving ? 'Guardando…' : 'Guardar' }}
-  </button>
-</mat-dialog-actions>
+  <ng-container actions>
+    <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>
+    <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="form.invalid || loadingTags || saving">
+      {{ saving ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </ng-container>
+</app-dialog-shell>
