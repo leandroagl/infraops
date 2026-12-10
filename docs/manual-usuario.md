@@ -36,6 +36,18 @@ En el primer ingreso el sistema pide cambiar la contraseña. La nueva contraseñ
 
 ---
 
+## Panel lateral
+
+No hay barra superior: todo vive en el panel de la izquierda.
+
+- **Arriba:** logo e InfraOps, y la campana de notificaciones.
+- **Card de usuario:** tu nombre y rol; al hacer click se abre **Mi perfil** / **Cerrar sesión**.
+- **Operación** (con el mes en curso): Dashboard, Mis tareas, Monitoreo y Vencimientos.
+- **Clientes.**
+- **Abajo:** Documentación y Admin.
+
+Dentro de un cliente, la navegación cambia a Volver a Clientes · Overview · Mantenimientos. La tele de la oficina (rol DISPLAY) ve solo el dashboard a pantalla completa, sin panel.
+
 ## Vista de Tareas (ciclo mensual)
 
 Accesible para todos los roles. La vista es única para técnicos, coordinadores y administradores; el comportamiento varía según el rol.
@@ -639,7 +651,7 @@ Muestra el avatar actual del usuario (o las iniciales si no hay foto). Para camb
 
 1. Presionar **"Cambiar foto"**
 2. Seleccionar un archivo JPG, PNG o WEBP de hasta 2 MB
-3. La foto se sube automáticamente y aparece de inmediato en la toolbar y en las tablas donde aparece el técnico
+3. La foto se sube automáticamente y aparece de inmediato en la card de usuario del panel lateral y en las tablas donde aparece el técnico
 
 ### Cuenta InfraOps
 

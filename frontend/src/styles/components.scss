@@ -253,6 +253,14 @@
   }
 }
 
+// Card de usuario del sidenav (mat-button): el label interno de MDC debe poder achicarse
+// para que el nombre haga ellipsis y el chevron no se salga. Global porque el label
+// no es alcanzable desde el componente sin ::ng-deep.
+.sb-user .mdc-button__label {
+  flex: 1;
+  min-width: 0;
+}
+
 // ── Topbar ────────────────────────────────────────────────────
 .topbar {
   height: 50px;

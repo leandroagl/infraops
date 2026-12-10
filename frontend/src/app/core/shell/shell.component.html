@@ -1,34 +1,38 @@
 <div class="shell-outer">
 
-  <!-- ── Toolbar (full width) ────────────────────────────────── -->
-  <mat-toolbar class="shell-toolbar">
-    <svg viewBox="0 0 24 24"
-         style="width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0">
-      <rect x="2" y="3" width="20" height="14" rx="2"/>
-      <path d="M8 21h8M12 17v4"/>
-    </svg>
-    <span class="toolbar__title">InfraOps</span>
-    <span class="toolbar__spacer"></span>
-    <app-notification-bell *ngIf="!isDisplay"></app-notification-bell>
-    <button mat-button class="toolbar__user-btn" [matMenuTriggerFor]="userMenu">
-      <span class="toolbar__user-content">
-        <span class="toolbar__user-info">
-          <span class="toolbar__user-role">{{ currentUser?.role }}</span>
-          <span class="toolbar__user-name">{{ currentUser?.name }}</span>
-        </span>
-        <app-user-avatar
-          [name]="currentUser?.name ?? ''"
-          [avatarUrl]="currentUser?.avatarUrl ?? null"
-          size="md">
-        </app-user-avatar>
-        <svg viewBox="0 0 24 24"
-             style="width:10px;height:10px;stroke:var(--tx-lo);fill:none;stroke-width:2;flex-shrink:0">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      </span>
-    </button>
+  <mat-sidenav-container class="shell">
 
-    <mat-menu #userMenu="matMenu" xPosition="before">
+    <!-- ── Sidenav (sin toolbar: marca, campana y usuario viven acá) ── -->
+    <mat-sidenav *ngIf="!isDisplay" mode="side" opened [class.sidenav--wide]="clientContext">
+      <div class="sidebar__wrapper">
+
+        <!-- Header: logo + nombre + campana -->
+        <div class="sb-head">
+          <img class="sb-logo" src="assets/img/infraops-logo.svg" alt="" />
+          <span class="sb-brand">InfraOps</span>
+          <span class="sb-spacer"></span>
+          <app-notification-bell></app-notification-bell>
+        </div>
+
+        <!-- Card de usuario: abre Mi perfil / Cerrar sesión -->
+        <button mat-button class="sb-user" [matMenuTriggerFor]="userMenu">
+          <span class="sb-user__content">
+            <app-user-avatar
+              [name]="currentUser?.name ?? ''"
+              [avatarUrl]="currentUser?.avatarUrl ?? null"
+              size="md">
+            </app-user-avatar>
+            <span class="sb-user__info">
+              <span class="sb-user__name">{{ currentUser?.name }}</span>
+              <span class="sb-user__role">{{ currentUser?.role }}</span>
+            </span>
+            <svg class="sb-user__chev" viewBox="0 0 24 24">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </span>
+        </button>
+
+    <mat-menu #userMenu="matMenu" xPosition="after">
       <div class="user-menu__header" (click)="$event.stopPropagation()">
         <span class="user-menu__name">{{ currentUser?.name }}</span>
         <span class="user-menu__email">{{ currentUser?.email }}</span>
@@ -54,29 +58,21 @@
         Cerrar sesión
       </button>
     </mat-menu>
-  </mat-toolbar>
 
-  <mat-sidenav-container class="shell">
-
-    <!-- ── Sidenav ───────────────────────────────────────────── -->
-    <mat-sidenav *ngIf="!isDisplay" mode="side" opened [class.sidenav--wide]="clientContext">
-      <div class="sidebar__wrapper">
-
+        <div class="sb-scroll">
         <!-- MODO CLIENTE -->
         <ng-container *ngIf="clientContext; else globalNav">
-          <a class="client-nav-item client-nav-item--back"
-             routerLink="/clients"
-             title="Volver a Clientes">
-            <svg viewBox="0 0 24 24"
-                 style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
-              <polyline points="15 18 9 12 15 6"/>
-            </svg>
-            <span class="client-nav-item__label">Clientes</span>
-          </a>
+          <nav class="sb-card sidebar__nav sidebar__nav--client">
+            <a class="client-nav-item client-nav-item--back"
+               routerLink="/clients"
+               title="Volver a Clientes">
+              <svg viewBox="0 0 24 24"
+                   style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+              <span class="client-nav-item__label">Clientes</span>
+            </a>
 
-          <div class="sidebar__divider"></div>
-
-          <nav class="sidebar__nav sidebar__nav--client">
             <a class="client-nav-item"
                [routerLink]="['/clients', clientContext.id, 'overview']"
                routerLinkActive="active"
@@ -107,11 +103,23 @@
         <!-- MODO GLOBAL -->
         <ng-template #globalNav>
           <nav class="sidebar__nav sidebar__nav--global">
-            <a *ngFor="let item of navItems"
-               [routerLink]="item.route"
-               class="nav-item"
-               [class.active]="isActive(item.route)"
-               [title]="item.label">
+            <div *ngFor="let group of navGroups"
+                 class="sb-card"
+                 [ngClass]="'sb-card--' + group.id">
+              <ng-container *ngIf="group.title">
+                <div class="sb-card__head">
+                  <span>{{ group.title }}</span>
+                  <span class="sb-card__sub">{{ monthLabel }}</span>
+                </div>
+                <div class="sb-card__sep"></div>
+              </ng-container>
+
+              <a *ngFor="let item of group.items"
+                 [routerLink]="item.route"
+                 class="nav-item"
+                 [class.nav-item--solo]="!group.title && group.items.length === 1"
+                 [class.active]="isActive(item.route)"
+                 [title]="item.label">
 
               <svg *ngIf="item.icon === 'dashboard'" viewBox="0 0 24 24"
                    style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0">
@@ -160,10 +168,11 @@
               </svg>
 
               <span class="nav-item__label">{{ item.label }}</span>
-
-            </a>
+              </a>
+            </div>
           </nav>
         </ng-template>
+        </div><!-- /sb-scroll -->
 
       </div><!-- /sidebar__wrapper -->
     </mat-sidenav>

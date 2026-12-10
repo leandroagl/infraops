@@ -1,7 +1,9 @@
-.toolbar__bell-btn {
+.sb-bell-btn {
   color: var(--tx-md);
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  --mat-icon-button-state-layer-size: 30px;
 
   &:hover {
     color: var(--tx-hi);
