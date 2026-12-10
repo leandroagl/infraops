@@ -15,19 +15,16 @@
   <!-- ── Body ── -->
   <div data-testid="state-section">
     <div class="sec-label">Estado</div>
-    <div class="st-card" [ngClass]="stateCardClass">
-      <div class="st-card__head">
-        <div class="st-card__title">{{ item.title }}</div>
-        <div class="st-card__sub">{{ item.subtitle }}</div>
-      </div>
-      <dl class="kv">
+    <app-card-shell [title]="item.title" [subtitle]="item.subtitle" [state]="cardState"
+                    [collapsible]="false" [expanded]="true">
+      <dl class="kv-grid">
         <dt>Desde</dt><dd class="num">{{ sinceLabel }}</dd>
         <ng-container *ngIf="item.detail.kind === 'BACKUP'">
           <dt>Última lectura</dt><dd class="num">{{ item.detail.lastReadAt | date:'HH:mm' }}</dd>
         </ng-container>
       </dl>
-      <div class="st-card__foot" *ngIf="isActive">Se resuelve solo cuando {{ resolvesWhen }}.</div>
-    </div>
+      <div foot *ngIf="isActive">Se resuelve solo cuando {{ resolvesWhen }}.</div>
+    </app-card-shell>
   </div>
 
   <div *ngIf="isActive" data-testid="ticket-section">
@@ -58,7 +55,7 @@
     <div *ngSwitchCase="'NETWORK'">
       <ng-container *ngIf="item.detail.kind === 'NETWORK' && item.detail as d">
         <div class="sec-label">Detalle</div>
-        <dl class="kv kv--card">
+        <dl class="kv-grid kv-grid--card">
           <dt>Site</dt><dd>{{ d.siteName }}</dd>
           <dt>Equipo</dt><dd>{{ d.deviceName }}</dd>
           <dt>Modelo</dt><dd>{{ d.deviceModel }}</dd>
@@ -72,7 +69,7 @@
     <div *ngSwitchCase="'EXPIRATION'">
       <ng-container *ngIf="item.detail.kind === 'EXPIRATION' && item.detail as d">
         <div class="sec-label">Detalle</div>
-        <dl class="kv kv--card">
+        <dl class="kv-grid kv-grid--card">
           <dt>Ítem</dt><dd>{{ d.itemName }}</dd>
           <dt>Vence</dt><dd class="num">{{ d.expireDate | date:'dd/MM/yyyy' }}</dd>
           <dt>Días</dt><dd class="num">{{ d.daysUntil }}</dd>

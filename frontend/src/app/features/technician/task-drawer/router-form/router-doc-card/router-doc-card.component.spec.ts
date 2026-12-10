@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
 import { HaPairDoc, RouterDocEntry, RouterProbe } from '../../../../../core/models/router-doc.models';
-import { DocCardShellComponent } from '../../../../../shared/components/doc-card-shell/doc-card-shell.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { RouterDocCardComponent } from './router-doc-card.component';
 
 const router = (o: Partial<RouterDocEntry> = {}): RouterDocEntry => ({
@@ -36,7 +36,7 @@ describe('RouterDocCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [RouterDocCardComponent, DocCardShellComponent],
+      declarations: [RouterDocCardComponent, CardShellComponent],
       imports: [NoopAnimationsModule, MatButtonModule],
     }).compileComponents();
     fixture = TestBed.createComponent(RouterDocCardComponent);

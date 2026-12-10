@@ -1,6 +1,6 @@
 <form [formGroup]="form" class="qf">
 
-  <div class="qf-section-lbl">Dispositivos NAS</div>
+  <div class="sec-label">Dispositivos NAS</div>
 
   <div class="qnap-devices-stack">
     <div class="qnap-device" *ngFor="let _ of qnapDeviceControls.controls; let i = index">
@@ -30,7 +30,7 @@
 
   <div class="qf-wait" *ngIf="submitAttempted && docLoading && !readOnly">Esperá a que cargue la ficha de InfraDoc para completar.</div>
 
-  <div class="qf-section-lbl">Observaciones</div>
+  <div class="sec-label">Observaciones</div>
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qnap-notes-ff">
     <mat-label>Notas</mat-label>

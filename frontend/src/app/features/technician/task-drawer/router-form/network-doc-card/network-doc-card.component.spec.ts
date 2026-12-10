@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatTableModule } from '@angular/material/table';
 import { NetworkRow, RouterDoc } from '../../../../../core/models/router-doc.models';
 import { RouterDocCheck } from '../../../../../core/models/maintenance-log.models';
-import { DocCardShellComponent } from '../../../../../shared/components/doc-card-shell/doc-card-shell.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { NetworkDocCardComponent } from './network-doc-card.component';
 
 const row = (o: Partial<NetworkRow> = {}): NetworkRow => ({
@@ -37,7 +37,7 @@ describe('NetworkDocCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [NetworkDocCardComponent, DocCardShellComponent],
+      declarations: [NetworkDocCardComponent, CardShellComponent],
       imports: [NoopAnimationsModule, MatButtonModule, MatTableModule],
     }).compileComponents();
     fixture = TestBed.createComponent(NetworkDocCardComponent);

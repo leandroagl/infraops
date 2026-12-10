@@ -6,6 +6,7 @@ import { MonitoringService } from '../../../../core/services/monitoring.service'
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
 import { formatOdooTicketId } from '../../../../shared/utils/odoo';
 import { formatAge, sourceClass } from '../../monitoring-view.utils';
+import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 
 const SEVERITY_LABEL: Record<MonitoringSeverity, string> = {
   CRIT: 'Crítico', WARN: 'Adv.', UPCOMING: 'Próximo', OK: 'OK',
@@ -13,8 +14,8 @@ const SEVERITY_LABEL: Record<MonitoringSeverity, string> = {
 const SEVERITY_CLASS: Record<MonitoringSeverity, string> = {
   CRIT: 'badge--crit', WARN: 'badge--warn', UPCOMING: 'badge--info', OK: 'badge--ok',
 };
-const STATE_CARD_CLASS: Record<MonitoringSeverity, string> = {
-  CRIT: 'st-card--crit', WARN: 'st-card--warn', UPCOMING: 'st-card--info', OK: 'st-card--ok',
+const CARD_STATE: Record<MonitoringSeverity, CardState> = {
+  CRIT: 'crit', WARN: 'warn', UPCOMING: 'info', OK: 'ok',
 };
 const RESOLVES_WHEN: Record<MonitoringSource, string> = {
   BACKUP: 'la próxima ejecución termine OK',
@@ -67,7 +68,7 @@ export class MonitoringDrawerComponent implements OnChanges {
     const t = ICON_TOKEN[this.item.source];
     return { background: `var(--${t}-bg)`, borderColor: `var(--${t}-bd)`, color: `var(--${t})` };
   }
-  get stateCardClass(): string { return STATE_CARD_CLASS[this.item.severity]; }
+  get cardState(): CardState { return CARD_STATE[this.item.severity]; }
   get resolvesWhen(): string { return RESOLVES_WHEN[this.item.source]; }
   get sinceLabel(): string { return this.item.since ? `hace ${formatAge(this.item.since)}` : '—'; }
   get ticketLabel(): string | null {

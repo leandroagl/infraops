@@ -12,47 +12,7 @@
 .d-odoo-link { font-family: var(--font-mono); font-size: fs(11px); color: var(--accent); text-decoration: none; &:hover { text-decoration: underline; } }
 .d-footer__id { margin-left: auto; font-size: fs(10px); color: var(--tx-lo); font-family: var(--font-mono); word-break: break-all; }
 
-.sec-label {
-  font-size: fs(9px); font-weight: 600; color: var(--tx-lo); letter-spacing: .8px; text-transform: uppercase;
-  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
-  &::after { content: ''; flex: 1; height: 1px; background: var(--border-lo); }
-  &--gap { margin-top: 14px; }
-}
-
-// ── Ficha de estado: franja y título con el color de la severidad ──
-.st-card {
-  --st: var(--border-md); --st-bd: var(--border); --st-bg: var(--card);
-  position: relative; overflow: hidden;
-  background: var(--card); border: 1px solid var(--st-bd); border-radius: var(--radius-sm);
-  padding: 12px 14px 12px 17px;
-  display: flex; flex-direction: column; gap: 10px;
-  &::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--st); }
-
-  &--crit { --st: var(--crit);   --st-bd: var(--crit-bd); --st-bg: var(--crit-bg); }
-  &--warn { --st: var(--warn);   --st-bd: var(--warn-bd); --st-bg: var(--warn-bg); }
-  &--ok   { --st: var(--ok);     --st-bd: var(--ok-bd);   --st-bg: var(--ok-bg); }
-  &--info { --st: var(--tx-md);  --st-bd: var(--neutral-bd); --st-bg: var(--neutral-bg); }
-}
-.st-card__head { display: flex; flex-direction: column; gap: 3px; }
-.st-card__title { font-size: fs(13px); font-weight: 600; color: var(--st); }
-.st-card__sub { font-size: fs(11px); color: var(--tx-md); word-break: break-word; }
-.st-card__foot {
-  margin: 0 -14px -12px -17px; padding: 8px 14px 8px 17px;
-  background: var(--st-bg); border-top: 1px solid var(--st-bd);
-  font-size: fs(11px); color: var(--tx-md);
-}
-
-// ── Pares etiqueta/valor: etiqueta apagada, valor claro ──
-.kv {
-  display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0;
-  dt { color: var(--tx-lo); font-size: fs(11px); }
-  dd { color: var(--tx-hi); font-size: fs(11px); margin: 0; word-break: break-word; }
-  dd.num { font-family: var(--font-mono); }
-}
-// Detalle de red / vencimientos: misma superficie que la ficha, sin color de severidad.
-.kv--card {
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px;
-}
+// Ficha de estado: shared/card-shell · .sec-label y .kv-grid: estilos globales (shared/styles/_drawer-cards).
 
 .msg {
   font-family: var(--font-mono); font-size: fs(10px); color: var(--tx-md); background: var(--card);

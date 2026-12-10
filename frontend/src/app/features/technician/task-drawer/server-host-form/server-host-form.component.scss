@@ -4,26 +4,6 @@
   gap: 10px;
 }
 
-.shf-section-lbl {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tx-lo);
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  font-family: var(--font-mono);
-  margin-top: 4px;
-  white-space: nowrap;
-
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border-lo);
-  }
-}
 
 mat-form-field.shf-form-field {
   width: 100%;

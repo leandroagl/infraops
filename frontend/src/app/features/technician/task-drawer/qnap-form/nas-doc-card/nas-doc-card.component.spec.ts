@@ -3,7 +3,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
 import { NasDoc } from '../../../../../core/models/nas-doc.models';
 import { NasDocCheckEntry } from '../../../../../core/models/maintenance-log.models';
-import { DocCardShellComponent } from '../../../../../shared/components/doc-card-shell/doc-card-shell.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { buildNasDocCheckEntry, NasDocCardComponent } from './nas-doc-card.component';
 
 const makeDoc = (o: Partial<NasDoc> = {}): NasDoc => ({
@@ -44,7 +44,7 @@ describe('NasDocCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [NasDocCardComponent, DocCardShellComponent],
+      declarations: [NasDocCardComponent, CardShellComponent],
       imports: [NoopAnimationsModule, MatButtonModule],
     }).compileComponents();
     fixture = TestBed.createComponent(NasDocCardComponent);
