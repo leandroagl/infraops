@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Popups A — config grande y aviso</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --srv:#60a5fa;--srv-bg:rgba(96,165,250,.12);--srv-bd:rgba(96,165,250,.25);
+  --dlg:#222a35;
+  --font-ui:'DM Sans',sans-serif;--font-mono:'Space Mono',monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--tx-hi);font:13px var(--font-ui);padding:28px 32px 60px}
+h1{font-size:18px;margin:0 0 4px}
+.sub{color:var(--tx-md);margin:0 0 20px;max-width:980px;line-height:1.5}
+.wrap{display:grid;grid-template-columns:760px 1fr;gap:26px;align-items:start}
+.stage{position:relative;border-radius:10px;padding:26px 20px;background:repeating-linear-gradient(0deg,#141920 0 34px,#11151b 34px 68px);overflow:hidden}
+.stage::before{content:"";position:absolute;inset:0;background:rgba(5,7,10,.62);backdrop-filter:blur(2px)}
+.stage>*{position:relative}
+.cap{font:600 9px var(--font-mono);letter-spacing:.8px;text-transform:uppercase;color:var(--tx-lo);margin:0 0 8px}
+
+.dlg{background:var(--dlg);border:1px solid var(--border-md);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.75),0 0 0 1px rgba(0,0,0,.4);overflow:hidden}
+.hd{display:flex;align-items:center;gap:12px;padding:16px 20px;background:linear-gradient(180deg,var(--c-bg),transparent);border-bottom:1px solid var(--c-bd);position:relative}
+.hd::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--c)}
+.ico{flex:none;width:34px;height:34px;border-radius:9px;background:var(--c-bg);color:var(--c);border:1px solid var(--c-bd);display:flex;align-items:center;justify-content:center}
+.ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.title{font-size:15px;font-weight:600}
+.subt{font-size:11.5px;color:var(--tx-md);margin-top:2px;display:flex;gap:6px;align-items:center}
+.x{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--tx-lo);margin-left:auto}
+.bd{padding:18px 20px;max-height:520px;overflow:auto}
+.foot{display:flex;align-items:center;gap:8px;padding:12px 20px;background:rgba(0,0,0,.18);border-top:1px solid var(--border)}
+.sp{flex:1}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px 12px}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c8{grid-column:span 8}.c9{grid-column:span 9}.c12{grid-column:span 12}
+.ff{position:relative;min-height:32px;border:1px solid var(--border-md);border-radius:6px;display:flex;align-items:center;padding:0 10px;font-size:12px;background:rgba(0,0,0,.18)}
+.ff i{position:absolute;top:-7px;left:8px;font-style:normal;font-size:10px;color:var(--tx-md);background:var(--dlg);padding:0 4px}
+.ff.sel::after{content:"▾";margin-left:auto;color:var(--tx-lo)}
+.ff.ta{align-items:flex-start;padding:9px 10px;line-height:1.45;color:var(--tx-md)}
+.ff .ph{color:var(--tx-lo)}
+.ff .mono{font-family:var(--font-mono);font-size:11.5px}
+.tagc{font:10.5px var(--font-ui);background:var(--hover);border:1px solid var(--border);border-radius:4px;padding:2px 7px;margin-right:5px}
+.hint{font-size:11px;color:var(--tx-lo);margin-top:5px}
+.hint em{color:var(--tx-md);font-style:normal;font-family:var(--font-mono);font-size:10.5px}
+.sec{display:flex;align-items:center;gap:8px;font:600 9px var(--font-mono);letter-spacing:.8px;text-transform:uppercase;color:var(--tx-lo);margin:2px 0 12px}
+.sec::after{content:"";flex:1;height:1px;background:var(--border)}
+.sec+.grid{margin-bottom:20px}
+.toggle-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--ok-bg);background:rgba(67,217,138,.06);border-radius:8px;margin-bottom:20px}
+.tg{width:34px;height:18px;border-radius:9px;background:var(--ok);position:relative;flex:none}
+.tg::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#0a2a19}
+.toggle-row b{font-size:12.5px}.toggle-row span{display:block;color:var(--tx-md);font-size:11px}
+.sla{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:11px;color:var(--tx-lo)}
+.badge{font:10px var(--font-mono);padding:2px 7px;border-radius:4px;background:var(--hover);border:1px solid var(--border);color:var(--tx-md)}
+.btn{height:32px;padding:0 14px;border-radius:6px;font:600 12px var(--font-ui);display:inline-flex;align-items:center;border:1px solid transparent}
+.btn.ghost{color:var(--tx-md);border-color:var(--border-md)}
+.btn.pri{background:var(--accent);color:#06222a}
+.btn.warnb{background:var(--warn);color:#2a1d00}
+.btn.txt{color:var(--tx-md);padding:0 8px}
+.ctx-accent{--c:var(--accent);--c-bg:var(--accent-bg);--c-bd:var(--accent-bd)}
+.ctx-warn{--c:var(--warn);--c-bg:var(--warn-bg);--c-bd:var(--warn-bd)}
+.ctx-srv{--c:var(--srv);--c-bg:var(--srv-bg);--c-bd:var(--srv-bd)}
+.msg{color:var(--tx-md);line-height:1.5;font-size:12.5px}
+.msg b{color:var(--tx-hi)}
+.callout{margin-top:12px;padding:9px 11px;border-radius:7px;background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);font-size:11.5px;display:flex;gap:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12px;margin-top:12px}
+.kv dt{color:var(--tx-lo)}.kv dd{margin:0;font-family:var(--font-mono);font-size:11.5px}
+.map{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:22px}
+.map table{width:100%;border-collapse:collapse;font-size:12px}
+.map td{padding:6px 4px;border-top:1px solid var(--border-lo);color:var(--tx-md)}
+.map td:first-child{white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px;vertical-align:middle}
+</style>
+</head>
+<body>
+<h1>Dirección A aplicada: popup grande + aviso</h1>
+<p class="sub">Izquierda: el caso que hoy peor se ve, <b>config de Vencimientos</b> (9 campos apilados a 640px). Con tamaño <b>lg</b>, 3 secciones y grilla: los campos cortos (días, HH:MM) dejan de estirarse. Derecha: <b>aviso</b> (warn, acción con efecto en Odoo) y <b>popup de un tipo de tarea</b> (color del tipo).</p>
+
+<div class="wrap">
+<div>
+  <div class="cap">lg · 760px · config</div>
+  <div class="stage">
+    <div class="dlg ctx-accent">
+      <div class="hd">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></div>
+        <div><div class="title">Licencias</div><div class="subt">Vencimientos · creación automática de tickets</div></div>
+        <div class="x">✕</div>
+      </div>
+      <div class="bd">
+        <div class="toggle-row"><div class="tg"></div><div><b>Habilitado</b><span>El cron de las 8:00 abre ticket para lo que entre en la ventana</span></div></div>
+
+        <div class="sec">Ticket en Odoo</div>
+        <div class="grid">
+          <div class="c6"><div class="ff sel"><i>Equipo Odoo</i>Soporte técnico</div>
+            <div class="sla">SLA <span class="badge">Normal · 24h</span><span class="badge">Urgente · 4h</span></div></div>
+          <div class="c3"><div class="ff"><i>Días de anticipación</i><span class="mono">30</span></div></div>
+          <div class="c3"><div class="ff"><i>Tiempo (HH:MM)</i><span class="mono">00:30</span></div></div>
+          <div class="c12"><div class="ff"><i>Nombre de la tarea</i><span class="ph">Predeterminado</span></div>
+            <div class="hint">Título en Odoo: <em>Vencimiento licencia · Cliente · Producto</em></div></div>
+          <div class="c12"><div class="ff sel"><i>Tags de Odoo</i><span class="tagc">Vencimiento</span><span class="tagc">Licencias</span></div></div>
+        </div>
+
+        <div class="sec">Textos</div>
+        <div class="grid">
+          <div class="c12"><div class="ff ta" style="height:84px"><i>Descripción del ticket</i>Renovar la licencia antes del vencimiento y avisar al cliente…</div>
+            <div class="hint">Se agregan solos la fecha de vencimiento y los días restantes.</div></div>
+          <div class="c12"><div class="ff ta" style="height:48px"><i>Descripción del timesheet</i><span class="ph">Mantenimiento realizado</span></div></div>
+        </div>
+      </div>
+      <div class="foot"><span class="hint" style="margin:0">Cambios sin guardar</span><span class="sp"></span><span class="btn ghost">Cancelar</span><span class="btn pri">Guardar</span></div>
+    </div>
+  </div>
+</div>
+
+<div>
+  <div class="cap">sm · 420px · aviso con efecto en Odoo</div>
+  <div class="stage">
+    <div class="dlg ctx-warn" style="max-width:420px">
+      <div class="hd">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg></div>
+        <div><div class="title">Cerrar como no realizada</div><div class="subt">Visita terminales · Estudio Sarkany</div></div>
+        <div class="x">✕</div>
+      </div>
+      <div class="bd msg">
+        Se cierra el ticket <b>#4821</b> en Odoo <b>sin remito</b> y la tarea queda en <b>NOT_DONE</b>.
+        <div class="callout">⚠ No se imputa tiempo al timesheet.</div>
+      </div>
+      <div class="foot"><span class="sp"></span><span class="btn ghost">Volver</span><span class="btn warnb">Cerrar sin remito</span></div>
+    </div>
+  </div>
+
+  <div class="cap" style="margin-top:18px">md · 560px · popup de un tipo de tarea (color del tipo)</div>
+  <div class="stage">
+    <div class="dlg ctx-srv" style="max-width:560px">
+      <div class="hd">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></svg></div>
+        <div><div class="title">Mantenimiento servidor</div><div class="subt">Config. por tipo de tarea</div></div>
+        <div class="x">✕</div>
+      </div>
+      <div class="bd">
+        <div class="grid">
+          <div class="c4"><div class="ff"><i>Tiempo (HH:MM)</i><span class="mono">01:30</span></div></div>
+          <div class="c8"><div class="ff sel"><i>Tags de Odoo</i><span class="tagc">Mantenimiento</span><span class="tagc">Servidores</span></div></div>
+        </div>
+      </div>
+      <div class="foot"><span class="sp"></span><span class="btn ghost">Cancelar</span><span class="btn pri">Guardar</span></div>
+    </div>
+  </div>
+
+  <div class="map">
+    <div class="sec" style="margin-bottom:6px">Color según intención</div>
+    <table>
+      <tr><td><span class="dot" style="background:var(--accent)"></span>accent</td><td>crear / editar / configurar (default)</td></tr>
+      <tr><td><span class="dot" style="background:var(--warn)"></span>warn</td><td>acción con efecto externo (Odoo) o irreversible parcial</td></tr>
+      <tr><td><span class="dot" style="background:var(--crit)"></span>crit</td><td>borrar / desactivar</td></tr>
+      <tr><td><span class="dot" style="background:var(--srv)"></span>tipo</td><td>popup ligado a un TaskType (srv, ups, av, nas…)</td></tr>
+    </table>
+  </div>
+</div>
+</div>
+
+<div class="wrap" style="grid-template-columns:560px 420px;margin-top:28px">
+<div>
+  <div class="cap">md · 560px · form corto</div>
+  <div class="stage">
+    <div class="dlg ctx-accent">
+      <div class="hd">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+        <div><div class="title">Nueva tarea</div><div class="subt">Ciclo diciembre 2026</div></div>
+        <div class="x">✕</div>
+      </div>
+      <div class="bd">
+        <div class="sec">Qué y dónde</div>
+        <div class="grid">
+          <div class="c8"><div class="ff sel"><i>Cliente</i>Estudio Sarkany</div></div>
+          <div class="c4"><div class="ff"><i>Fecha</i><span class="mono">15/12/2026</span></div></div>
+          <div class="c12"><div class="ff sel"><i>Tipo de tarea</i>Mantenimiento servidor</div><div class="hint">Solo tipos con tags de Odoo configurados.</div></div>
+        </div>
+        <div class="sec">Asignación</div>
+        <div class="grid"><div class="c6"><div class="ff sel"><i>Técnico</i>Valen</div></div></div>
+      </div>
+      <div class="foot"><span class="sp"></span><span class="btn ghost">Cancelar</span><span class="btn pri">Crear tarea</span></div>
+    </div>
+  </div>
+</div>
+<div>
+  <div class="cap">sm · 420px · borrar (crit)</div>
+  <div class="stage">
+    <div class="dlg" style="--c:var(--crit);--c-bg:var(--crit-bg);--c-bd:var(--crit-bd)">
+      <div class="hd">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div>
+        <div><div class="title">Eliminar usuario</div><div class="subt">No se puede deshacer</div></div>
+        <div class="x">✕</div>
+      </div>
+      <div class="bd msg">Se va a eliminar a <b>Gian</b>. Sus tareas activas quedan sin técnico.</div>
+      <div class="foot"><span class="sp"></span><span class="btn ghost">Cancelar</span><span class="btn" style="background:var(--crit);color:#fff">Eliminar</span></div>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>
