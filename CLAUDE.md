@@ -67,7 +67,7 @@ backend/src/
 ├── technicians/       # Entidad Technician (relación con User)
 ├── tasks/             # MaintenanceTask + TaskStatus, transiciones validadas
 ├── maintenance-logs/  # MaintenanceLog + payload jsonb por tipo
-├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior
+├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
 ├── task-config/       # Configuración por TaskType: tags Odoo, tiempos, descripciones
 ├── notifications/     # Alertas de vencimiento (licencias, dominios, baterías)
 ├── integration-config/# Credenciales Odoo/InfraDoc/VMware cifradas en DB (AES-256-GCM)
@@ -420,6 +420,8 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
 ### Vistas definidas
 - `/tasks` — Vista unificada de tareas por ciclo (todos los roles, comportamiento varía por rol)
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
+  — ADMIN/TL ven un banner para generar el ciclo del mes si falta (`<app-cycle-generation variant="banner">`, mismo
+  componente compartido que la card del ciclo en Planificación): el TL genera sin entrar a Admin
 - `/notifications` — Vencimientos: licencias, garantías, dominios y certificados próximos a
   vencer, con indicador de ticket automático ya creado en Odoo
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
@@ -435,7 +437,7 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
-  - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
+  - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=planificacion` (default) = grupo bimestral + técnico por cliente, tira del año, ciclo del mes y rotación (ex `/schedules`, que redirige), `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
     Monitoreo (`/admin/monitoreo`, tabs Backups y Red = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
     automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`)
   - **Por cliente:** Backups (una card por proveedor: Veeam = host + puerto; JetBackup = uno o más jobs

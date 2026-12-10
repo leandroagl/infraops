@@ -99,8 +99,18 @@ export class TasksUnifiedComponent implements OnInit {
     return environment.allowManualTaskCreation && this.userRole === 'ADMIN';
   }
 
+  /** ADMIN/TL generan el ciclo del mes desde acá (Admin es solo ADMIN). */
+  get canGenerateCycle(): boolean {
+    return this.userRole === 'ADMIN' || this.userRole === 'TL';
+  }
+
+  /** El backend creó las tareas del mes: hay que traerlas (no son un cambio conocido localmente). */
+  onCycleGenerated(): void {
+    this.load();
+  }
+
   openTasksConfig(): void {
-    this.router.navigate(['/admin/mantenimientos']);
+    this.router.navigate(['/admin/mantenimientos'], { queryParams: { tab: 'tipos' } });
   }
 
   get hasActiveFilters(): boolean {

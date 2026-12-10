@@ -1,11 +1,14 @@
 <div class="mc-shell">
   <div class="page-header">
     <h1 class="page-title">Mantenimientos</h1>
-    <p class="page-sub">Tipos de tarea y reglas de desvío del drawer de mantenimiento</p>
+    <p class="page-sub">Planificación bimestral, tipos de tarea y reglas de desvío</p>
   </div>
 
   <mat-tab-group animationDuration="0" mat-stretch-tabs="false"
                  [selectedIndex]="selectedIndex" (selectedIndexChange)="onTabChange($event)">
+    <mat-tab label="Planificación">
+      <ng-template matTabContent><app-maintenance-planning></app-maintenance-planning></ng-template>
+    </mat-tab>
     <mat-tab label="Tipos de tarea">
       <ng-template matTabContent><app-task-config></app-task-config></ng-template>
     </mat-tab>

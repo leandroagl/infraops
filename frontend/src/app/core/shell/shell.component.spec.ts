@@ -119,6 +119,11 @@ describe('ShellComponent', () => {
     expect(routes).not.toContain('/alertas');
   });
 
+  it('el sidenav ya no lista Schedules (pasó a Admin → Mantenimientos → Planificación)', () => {
+    const routes = fixture.componentInstance.navItems.map(i => i.route);
+    expect(routes).not.toContain('/schedules');
+  });
+
   it('goToProfile() navega a /profile', () => {
     const router = TestBed.inject(Router);
     fixture.componentInstance.goToProfile();

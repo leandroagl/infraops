@@ -9,7 +9,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { of } from 'rxjs';
 import { RotationModalComponent } from './rotation-modal.component';
-import { SchedulesService } from '../../schedules.service';
+import { SchedulesService } from '../../../../core/services/schedules.service';
 import { SharedModule } from '../../../../shared/shared.module';
 
 describe('RotationModalComponent', () => {

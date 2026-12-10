@@ -2,7 +2,6 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AuthGuard } from './core/guards/auth.guard';
 import { AdminGuard } from './core/guards/admin.guard';
-import { AdminOrTlGuard } from './core/guards/admin-or-tl.guard';
 import { ShellComponent } from './core/shell/shell.component';
 
 const routes: Routes = [
@@ -48,12 +47,8 @@ const routes: Routes = [
         loadChildren: () =>
           import('./features/admin/admin.module').then(m => m.AdminModule),
       },
-      {
-        path: 'schedules',
-        canActivate: [AdminOrTlGuard],
-        loadChildren: () =>
-          import('./features/schedules/schedules.module').then(m => m.SchedulesModule),
-      },
+      // Schedules pasó a Admin → Mantenimientos → Planificación (la generación del mes también está en /tasks).
+      { path: 'schedules', redirectTo: '/admin/mantenimientos?tab=planificacion', pathMatch: 'full' },
       {
         path: 'profile',
         loadChildren: () =>

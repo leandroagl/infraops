@@ -1,0 +1,48 @@
+<div *ngIf="visible && preview as p" class="cg" [class.cg--banner]="variant === 'banner'"
+     [class.cg--a]="isEvenGroup" [class.cg--b]="!isEvenGroup">
+  <svg *ngIf="variant === 'banner'" class="cg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+
+  <div class="cg-main">
+    <div class="cg-title">
+      <ng-container *ngIf="variant === 'card'">{{ monthName }} {{ year }}</ng-container>
+      <ng-container *ngIf="variant === 'banner'">{{ monthName }} todavía no se generó</ng-container>
+      <span class="cg-badge" [class.cg-badge--a]="isEvenGroup" [class.cg-badge--b]="!isEvenGroup">{{ groupLabel }}</span>
+      <span *ngIf="variant === 'card'" class="cg-badge" [class.cg-badge--ok]="p.wasGenerated" [class.cg-badge--warn]="!p.wasGenerated">
+        {{ p.wasGenerated ? 'generado' : 'sin generar' }}
+      </span>
+    </div>
+
+    <div class="cg-sub" *ngIf="p.wasGenerated">
+      {{ p.taskStats?.total ?? 0 }} tareas · {{ p.taskStats?.done ?? 0 }} realizadas ·
+      {{ p.taskStats?.clientsWithTasks ?? 0 }} clientes
+    </div>
+    <div class="cg-sub" *ngIf="!p.wasGenerated">
+      {{ p.clients.length }} clientes del {{ isEvenGroup ? 'grupo A' : 'grupo B' }}.
+      Al generar se cierra {{ prevMonthName }}: lo pendiente pasa a No realizado.
+    </div>
+
+    <div class="cg-checks" *ngIf="!p.wasGenerated">
+      <span *ngIf="p.clients.length === 0" class="cg-check cg-check--warn">Ningún cliente en el grupo del mes</span>
+      <span *ngIf="p.clients.length > 0 && p.clientsWithoutTechnician === 0" class="cg-check cg-check--ok">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>{{ p.clients.length }}/{{ p.clients.length }} con técnico
+      </span>
+      <span *ngIf="p.clientsWithoutTechnician > 0" class="cg-check cg-check--warn">
+        <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>{{ p.clientsWithoutTechnician }} sin técnico
+      </span>
+      <span *ngIf="taskTypesWithoutTagsLabels.length > 0" class="cg-check cg-check--warn">
+        <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        {{ taskTypesWithoutTagsLabels.length }} {{ taskTypesWithoutTagsLabels.length === 1 ? 'tipo' : 'tipos' }} sin tag Odoo: {{ taskTypesWithoutTagsLabels.join(', ') }}
+        <a *ngIf="canConfigure" class="cg-config-link" routerLink="/admin/mantenimientos" [queryParams]="{ tab: 'tipos' }">Tipos de tarea →</a>
+      </span>
+    </div>
+  </div>
+
+  <div class="cg-actions" *ngIf="!p.wasGenerated">
+    <a *ngIf="variant === 'banner' && canConfigure" mat-stroked-button
+       routerLink="/admin/mantenimientos" [queryParams]="{ tab: 'planificacion' }">Ver planificación</a>
+    <button mat-flat-button color="primary" class="cg-generate" [disabled]="!canGenerate" (click)="generate()">
+      <mat-spinner *ngIf="generating" diameter="16"></mat-spinner>
+      {{ generating ? 'Generando…' : 'Generar ' + monthName.toLowerCase() }}
+    </button>
+  </div>
+</div>
