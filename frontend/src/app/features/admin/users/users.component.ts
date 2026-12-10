@@ -96,7 +96,7 @@ export class UsersComponent implements OnInit {
       if (plainPassword != null) {
         this.dialog.open(PasswordDisplayDialogComponent, {
           data: { name: result.name, plainPassword },
-          width: '420px',
+          panelClass: 'dlg-sm', maxWidth: '92vw',
         });
       }
     });
@@ -156,7 +156,7 @@ export class UsersComponent implements OnInit {
       next: res =>
         this.dialog.open(PasswordDisplayDialogComponent, {
           data: { name: user.name, plainPassword: res.plainPassword },
-          width: '420px',
+          panelClass: 'dlg-sm', maxWidth: '92vw',
         }),
       error: () =>
         this.snackBar.open('No se pudo resetear la contraseña.', '', {

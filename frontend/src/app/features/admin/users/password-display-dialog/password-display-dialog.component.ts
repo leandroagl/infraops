@@ -4,6 +4,7 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 @Component({
   selector: 'app-password-display-dialog',
   templateUrl: './password-display-dialog.component.html',
+  styleUrl: './password-display-dialog.component.scss',
 })
 export class PasswordDisplayDialogComponent {
   copied = false;
