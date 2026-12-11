@@ -78,7 +78,7 @@ export interface VeeamVmEntry {
   inVmware?: boolean | null;
 }
 
-export interface VeeamJobEntry {
+export interface VeeamLogJob {
   name: string;
   kind: 'backup' | 'replica';
   disabled: boolean;
@@ -258,7 +258,7 @@ export interface QnapPayload {
 export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
-  jobs?: VeeamJobEntry[];
+  jobs?: VeeamLogJob[];
   server?: { host: string; version: string | null; reachable: boolean; infradocAssetId: number | null };
   docCheck?: VeeamDocCheck;
   notes: string | null;

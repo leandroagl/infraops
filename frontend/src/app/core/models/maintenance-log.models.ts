@@ -260,11 +260,29 @@ export interface VeeamVmEntry {
   vmName: string;
   coverage: 'job' | 'agent' | 'excluded' | 'no_backup';
   fullsInMonth: number | null;
+  // Opcionales: los logs anteriores al control automático (2026-12) no los tienen.
+  jobName?: string | null;
+  lastPointAt?: string | null;
+  source?: 'veeam' | 'manual';
+  excludedReason?: string | null;
+  inInfradoc?: boolean;
+  inVmware?: boolean | null;
+}
+
+export interface VeeamLogJob {
+  name: string;
+  kind: 'backup' | 'replica';
+  disabled: boolean;
+  retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
+  vmNames: string[];
 }
 
 export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
+  jobs?: VeeamLogJob[];
+  server?: { host: string; version: string | null; reachable: boolean; infradocAssetId: number | null };
+  docCheck?: { missing: string[] };
   notes: string | null;
 }
 
