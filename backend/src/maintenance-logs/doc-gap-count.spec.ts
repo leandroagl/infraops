@@ -83,4 +83,17 @@ describe('docGapCountOf', () => {
       expect(docGapCountOf({ type: 'QNAP_MAINTENANCE', qnap: [], docCheck: [] })).toBe(0);
     });
   });
+
+  describe('VEEAM_BACKUP', () => {
+    it('cuenta los faltantes de docCheck.missing', () => {
+      expect(docGapCountOf({
+        type: 'VEEAM_BACKUP', vms: [], notes: null,
+        docCheck: { missing: ['vm-not-in-infradoc:APP-NEW', 'vm-not-in-vmware:FS-2019', 'veeam-server-not-in-infradoc'] },
+      })).toBe(3);
+    });
+
+    it('null sin docCheck (log viejo o modo manual)', () => {
+      expect(docGapCountOf({ type: 'VEEAM_BACKUP', vms: [], notes: null })).toBeNull();
+    });
+  });
 });

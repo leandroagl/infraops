@@ -69,6 +69,26 @@ export interface VeeamVmEntry {
   vmName: string;
   coverage: 'job' | 'agent' | 'excluded' | 'no_backup';
   fullsInMonth: number | null;
+  // Opcionales: los logs anteriores al control automático (2026-12) no los tienen.
+  jobName?: string | null;
+  lastPointAt?: string | null;
+  source?: 'veeam' | 'manual';
+  excludedReason?: string | null;
+  inInfradoc?: boolean;
+  inVmware?: boolean | null;
+}
+
+export interface VeeamJobEntry {
+  name: string;
+  kind: 'backup' | 'replica';
+  disabled: boolean;
+  retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
+  vmNames: string[];
+}
+
+/** Faltantes de doc del control Veeam: claves y nombres de VM (de Veeam/VMware), nunca IPs. */
+export interface VeeamDocCheck {
+  missing: string[];
 }
 
 export interface RouterChecks {
@@ -238,6 +258,9 @@ export interface QnapPayload {
 export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
+  jobs?: VeeamJobEntry[];
+  server?: { host: string; version: string | null; reachable: boolean; infradocAssetId: number | null };
+  docCheck?: VeeamDocCheck;
   notes: string | null;
 }
 
