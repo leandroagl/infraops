@@ -32,6 +32,9 @@ VM → job: `restorePoint.backupId` → `backup.jobId` → `job`.
 - **`includes[].name` puede venir `null`** en VBR viejos (Sarkany): la lista de VMs de un job se toma de los puntos.
 - **Backups huérfanos** (job borrado, VM movida): `backup.jobId = 00000000-0000-0000-0000-000000000000`. Se ignoran;
   la misma VM puede aparecer además en su backup actual (47Street: `47FS`).
+- **El VBR no expone su propia IP:** en `backupInfrastructure/managedServers` figura como `WindowsHost` "Backup server"
+  con el hostname de Windows (`WIN-…`), sin IP; `serverInfo` puede dar 403. Como nos conectamos por FQDN, el servidor
+  Veeam no se puede cruzar con InfraDoc (ni por IP ni por nombre): el control no lo intenta.
 - **Jobs encadenados:** casi todos usan `schedule.afterThisJob`; solo el primero de la cadena tiene `daily`.
 - **Forma distinta por versión:** fulls sintéticos en `storage.advancedSettings.synthenticFulls.weekly.days` (1.2) vs
   `synthenticFulls.days` (versiones anteriores). InfraOps **no** interpreta el schedule por esto.

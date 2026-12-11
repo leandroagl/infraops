@@ -39,7 +39,6 @@ export interface VeeamControlDto {
     version: string | null;
     reachable: boolean;
     error: string | null;
-    infradocAssetId: number | null;
   } | null;
   vmwareAvailable: boolean;
   jobs: ControlJob[];

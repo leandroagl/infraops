@@ -195,8 +195,8 @@ registeredAt, notes?
    **Veeam (`VEEAM_BACKUP`):** `GET /tasks/:taskId/veeam-control` (`backend/src/veeam-control`) lee de Veeam jobs,
    retención y puntos de restauración (fulls del mes y último punto por VM; VM → job por `backupId → backup.jobId`,
    backups huérfanos ignorados) y **no interpreta el schedule**. Cruza **V** (nombres de VMware del último log de
-   servidores), **B** (Veeam) e **I** (VMs de InfraDoc); servidor Veeam ↔ InfraDoc **por IP** (el hostname de Windows no
-   coincide nunca). Fulls ≥2/1/0, último punto crítico >36 h; réplicas aparte; arrastre Agent/Excluida/Sin backup del
+   servidores), **B** (Veeam) e **I** (VMs de InfraDoc); el servidor Veeam **no se cruza** con InfraDoc (se conecta por FQDN y Veeam
+   no expone su IP privada, solo el hostname de Windows, que no coincide). Fulls ≥2/1/0, último punto crítico >36 h; réplicas aparte; arrastre Agent/Excluida/Sin backup del
    último log. Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
    acotada) → `doc_gap_count`. API documentada en `docs/veeam/api.md` (`npm run veeam:explore`).
 

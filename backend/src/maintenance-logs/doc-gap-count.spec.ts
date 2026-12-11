@@ -88,8 +88,8 @@ describe('docGapCountOf', () => {
     it('cuenta los faltantes de docCheck.missing', () => {
       expect(docGapCountOf({
         type: 'VEEAM_BACKUP', vms: [], notes: null,
-        docCheck: { missing: ['vm-not-in-infradoc:APP-NEW', 'vm-not-in-vmware:FS-2019', 'veeam-server-not-in-infradoc'] },
-      })).toBe(3);
+        docCheck: { missing: ['vm-not-in-infradoc:APP-NEW', 'vm-not-in-vmware:FS-2019'] },
+      })).toBe(2);
     });
 
     it('null sin docCheck (log viejo o modo manual)', () => {

@@ -24,7 +24,7 @@ const job = (name: string, vms: VeeamControlVm[], over: Partial<VeeamControlJob>
 
 function control(over: Partial<VeeamControl> = {}): VeeamControl {
   return {
-    server: { host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, infradocAssetId: 77 },
+    server: { host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null },
     vmwareAvailable: true,
     jobs: [
       job('01 DC', [vm('DC')]),
@@ -75,6 +75,13 @@ describe('VeeamFormComponent', () => {
   });
 
   describe('con Veeam conectado', () => {
+    it('card del servidor: conectado en ok y sin mención a ficha InfraDoc', () => {
+      init({ control: control() });
+      expect(el.textContent).toContain('conectado');
+      expect(el.textContent).not.toContain('ficha InfraDoc');
+      expect(el.textContent).not.toContain('Servidor Veeam sin ficha');
+    });
+
     it("renderiza una fila por job de backup con fulls, último punto y retención '14 días'", () => {
       init({ control: control() });
       const dc = rowByName('01 DC')!;
@@ -161,7 +168,7 @@ describe('VeeamFormComponent', () => {
       expect(p.vms.filter((v) => v.vmName === 'DC').length).toBe(1); // la réplica no duplica la VM
       expect(p.jobs?.map((j) => j.name)).toEqual(['01 DC', '03 SQL', '04 NEO RETAIL', '06 QA', 'Replicas']);
       expect(p.jobs?.[2].vmNames).toEqual(['NEO_DB', 'NEO_APP', 'Neoretail']);
-      expect(p.server).toEqual({ host: '192.168.1.15', version: '12.3', reachable: true, infradocAssetId: 77 });
+      expect(p.server).toEqual({ host: '192.168.1.15', version: '12.3', reachable: true });
       expect(p.docCheck).toEqual({ missing: control().docMissing });
     });
   });
@@ -177,7 +184,7 @@ describe('VeeamFormComponent', () => {
 
   describe('modo manual', () => {
     const down = () => control({
-      server: { host: '192.168.1.15', port: 9419, version: null, reachable: false, error: 'timeout', infradocAssetId: 77 },
+      server: { host: '192.168.1.15', port: 9419, version: null, reachable: false, error: 'timeout' },
       jobs: [],
       outsideVms: [
         { vmName: 'DC', inInfradoc: true, inVmware: true, previousCoverage: null, previousExcludedReason: null },

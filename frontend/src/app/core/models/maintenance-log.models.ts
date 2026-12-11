@@ -281,7 +281,7 @@ export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
   jobs?: VeeamLogJob[];
-  server?: { host: string; version: string | null; reachable: boolean; infradocAssetId: number | null };
+  server?: { host: string; version: string | null; reachable: boolean };
   docCheck?: { missing: string[] };
   notes: string | null;
 }

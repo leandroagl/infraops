@@ -5,12 +5,11 @@
     <div class="sec-label">Servidor Veeam</div>
     <app-card-shell
       title="Backups"
-      [state]="server.reachable ? (server.infradocAssetId !== null ? 'ok' : 'warn') : 'crit'"
+      [state]="server.reachable ? 'ok' : 'crit'"
       [collapsible]="false">
       <ng-container ngProjectAs="[sub]">
         <span class="mono">{{ server.host }}</span>
         <span *ngIf="server.version"> · VBR {{ server.version }}</span>
-        <span> · {{ server.infradocAssetId !== null ? 'ficha InfraDoc ✓' : 'sin ficha en InfraDoc' }}</span>
       </ng-container>
       <ng-container ngProjectAs="[badges]">
         <span class="vc-probe" [class.vc-probe--fail]="!server.reachable">

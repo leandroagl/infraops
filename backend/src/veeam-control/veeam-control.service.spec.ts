@@ -1,11 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { promises as dns } from 'dns';
 import { VeeamControlService } from './veeam-control.service';
 import { TaskType } from '../tasks/task-type.enum';
-
-jest.mock('dns', () => ({ promises: { lookup: jest.fn() } }));
-
-const lookup = dns.lookup as unknown as jest.Mock;
 
 describe('VeeamControlService', () => {
   const task = { id: 't1', clientId: 'c1', type: TaskType.VEEAM_BACKUP, scheduledDate: '2026-12-01' };
@@ -15,8 +10,6 @@ describe('VeeamControlService', () => {
   let veeam: { getCoverage: jest.Mock; getJobStatuses: jest.Mock };
   let integrationConfig: { getVeeamConfigDecrypted: jest.Mock };
   let infrastructure: { getClientInfrastructure: jest.Mock };
-  let assets: { getAssets: jest.Mock };
-  let clients: { findClientMeta: jest.Mock };
   let svc: VeeamControlService;
 
   const coverage = {
@@ -52,18 +45,15 @@ describe('VeeamControlService', () => {
     infrastructure = { getClientInfrastructure: jest.fn().mockResolvedValue({
       windowsVMs: [{ name: 'TS01' }], domainControllers: [{ name: 'DC' }], linuxVMs: [],
     }) };
-    assets = { getAssets: jest.fn().mockResolvedValue([{ asset_id: '77', interface_ip: '192.168.1.15' }]) };
-    clients = { findClientMeta: jest.fn().mockResolvedValue({ isInternal: false, infradocId: 5 }) };
-    lookup.mockReset();
     svc = new VeeamControlService(
       taskRepo as never, logRepo as never, configRepo as never, veeam as never,
-      integrationConfig as never, infrastructure as never, assets as never, clients as never,
+      integrationConfig as never, infrastructure as never,
     );
   });
 
   it('arma el control con Veeam OK', async () => {
     const dto = await svc.getForTask('t1');
-    expect(dto.server).toEqual({ host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, infradocAssetId: 77 });
+    expect(dto.server).toEqual({ host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null });
     expect(dto.jobs.map((j) => j.name)).toEqual(['01 DC']);
     expect(dto.outsideVms.map((v) => v.vmName)).toEqual(['TS01']);
     expect(dto.docMissing).toEqual([]);
@@ -98,31 +88,11 @@ describe('VeeamControlService', () => {
     expect(veeam.getCoverage).not.toHaveBeenCalled();
   });
 
-  it('host FQDN se resuelve a IP para buscarlo en InfraDoc', async () => {
+  it('host FQDN: no cruza el servidor Veeam con InfraDoc ni suma faltante', async () => {
     configRepo.findOne.mockResolvedValue({ host: 'acme.ondravirtual.com.ar', port: 9419, isEnabled: true });
-    lookup.mockResolvedValue({ address: '192.168.1.15', family: 4 });
     const dto = await svc.getForTask('t1');
-    expect(lookup).toHaveBeenCalledWith('acme.ondravirtual.com.ar');
-    expect(dto.server?.infradocAssetId).toBe(77);
-  });
-
-  it('host IP literal no llama a lookup', async () => {
-    await svc.getForTask('t1');
-    expect(lookup).not.toHaveBeenCalled();
-  });
-
-  it('servidor sin asset con esa IP → faltante veeam-server-not-in-infradoc', async () => {
-    assets.getAssets.mockResolvedValue([{ asset_id: '9', interface_ip: '10.0.0.1' }]);
-    const dto = await svc.getForTask('t1');
-    expect(dto.server?.infradocAssetId).toBeNull();
-    expect(dto.docMissing).toContain('veeam-server-not-in-infradoc');
-  });
-
-  it('lookup que falla cuenta como servidor no documentado', async () => {
-    configRepo.findOne.mockResolvedValue({ host: 'nada.local', port: 9419, isEnabled: true });
-    lookup.mockRejectedValue(new Error('ENOTFOUND'));
-    const dto = await svc.getForTask('t1');
-    expect(dto.docMissing).toContain('veeam-server-not-in-infradoc');
+    expect(dto.server).toEqual({ host: 'acme.ondravirtual.com.ar', port: 9419, version: '12.3', reachable: true, error: null });
+    expect(dto.docMissing).toEqual([]);
   });
 
   it('sin log de servidores con nombres → vmwareAvailable false', async () => {

@@ -152,16 +152,13 @@ export class VeeamFormComponent implements OnChanges {
   get docGroups(): DocGroup[] {
     const inI: string[] = [];
     const inV: string[] = [];
-    let server = false;
     for (const key of this.docMissing) {
       if (key.startsWith('vm-not-in-infradoc:')) inI.push(key.slice('vm-not-in-infradoc:'.length));
       else if (key.startsWith('vm-not-in-vmware:')) inV.push(key.slice('vm-not-in-vmware:'.length));
-      else if (key === 'veeam-server-not-in-infradoc') server = true;
     }
     const groups: DocGroup[] = [];
     if (inI.length) groups.push({ label: 'No está en InfraDoc', names: inI });
     if (inV.length) groups.push({ label: 'No está en VMware (¿baja o renombre?)', names: inV });
-    if (server) groups.push({ label: 'Servidor Veeam sin ficha en InfraDoc (por IP)', names: [] });
     return groups;
   }
 
@@ -241,7 +238,7 @@ export class VeeamFormComponent implements OnChanges {
     };
     const server = this.control?.server;
     if (server) {
-      payload.server = { host: server.host, version: server.version, reachable: server.reachable, infradocAssetId: server.infradocAssetId };
+      payload.server = { host: server.host, version: server.version, reachable: server.reachable };
     }
     if (auto) {
       payload.jobs = this.jobs.map((j) => ({
