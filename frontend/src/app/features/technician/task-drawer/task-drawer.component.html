@@ -123,6 +123,8 @@
   <app-veeam-form
     *ngIf="infrastructure && task.type === 'VEEAM_BACKUP'"
     [vms]="veeamVms"
+    [control]="veeamControl"
+    [controlLoading]="loadingVeeamControl"
     [existingPayload]="veeamPayload"
     [readOnly]="formReadOnly"
     (saved)="onRequestComplete($event)"

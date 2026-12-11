@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { SimpleChange, NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject, of, throwError } from 'rxjs';
 
 import { DrawerShellComponent } from '../../../shared/components/drawer-shell/drawer-shell.component';
+import { VeeamControlService } from '../../../core/services/veeam-control.service';
 import { TaskDrawerComponent } from './task-drawer.component';
 import { InfradocService } from '../../../core/services/infradoc.service';
 import { MaintenanceLogsService } from '../../../core/services/maintenance-logs.service';
@@ -1134,6 +1135,9 @@ describe('TaskDrawerComponent — pure unit tests', () => {
 describe('TaskDrawerComponent — template tests', () => {
   let component: TaskDrawerComponent;
   let fixture: ComponentFixture<TaskDrawerComponent>;
+  const veeamControlMock = jasmine.createSpyObj<VeeamControlService>('VeeamControlService', { get: of({
+    server: null, vmwareAvailable: false, jobs: [], outsideVms: [], docMissing: [],
+  }) });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -1150,11 +1154,39 @@ describe('TaskDrawerComponent — template tests', () => {
         { provide: MaintenanceDeviationsService, useValue: { getByTaskId: () => of([]), updateStatus: () => of({}) } },
         { provide: DeviationRulesService, useValue: { getAvailableSignals: () => of([]) } },
         { provide: ToastService, useValue: { ok: () => undefined, error: () => undefined } },
+        { provide: VeeamControlService, useValue: veeamControlMock },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TaskDrawerComponent);
     component = fixture.componentInstance;
+  });
+
+  describe('control Veeam', () => {
+    function openTask(type: TaskType, status: TaskStatus = 'PENDING'): void {
+      const infradoc = TestBed.inject(InfradocService) as unknown as { getClientInfrastructure: () => unknown };
+      infradoc.getClientInfrastructure = () => of({ esxiHosts: [], windowsVMs: [], domainControllers: [], linuxVMs: [], nas: [] });
+      component.task = makeTask({ type, status, scheduledDate: futureDate(10) });
+      component.ngOnChanges({ task: new SimpleChange(undefined, component.task, true) });
+    }
+
+    it('tarea VEEAM_BACKUP activa pide el control al backend', () => {
+      veeamControlMock.get.calls.reset();
+      openTask('VEEAM_BACKUP');
+      expect(veeamControlMock.get).toHaveBeenCalledWith('task-1');
+    });
+
+    it('otro tipo de tarea no lo pide', () => {
+      veeamControlMock.get.calls.reset();
+      openTask('QNAP_MAINTENANCE');
+      expect(veeamControlMock.get).not.toHaveBeenCalled();
+    });
+
+    it('tarea cerrada (solo lectura) no lo pide', () => {
+      veeamControlMock.get.calls.reset();
+      openTask('VEEAM_BACKUP', 'DONE');
+      expect(veeamControlMock.get).not.toHaveBeenCalled();
+    });
   });
 
   function setupWithType(type: TaskType, status: TaskStatus = 'PENDING'): void {

@@ -39,6 +39,8 @@ import { MaintenanceDeviationDto, MaintenanceDeviationStatus } from '../../../co
 import { MaintenanceFormComponent } from './maintenance-form/maintenance-form.component';
 import { QnapFormComponent } from './qnap-form/qnap-form.component';
 import { VeeamFormComponent } from './veeam-form/veeam-form.component';
+import { VeeamControlService } from '../../../core/services/veeam-control.service';
+import { VeeamControl } from '../../../core/models/veeam-control.models';
 import { AvControlFormComponent } from './av-control-form/av-control-form.component';
 import { UpsControlFormComponent } from './ups-control-form/ups-control-form.component';
 import { ServerHostFormComponent } from './server-host-form/server-host-form.component';
@@ -85,6 +87,8 @@ export class TaskDrawerComponent implements OnChanges {
   infrastructure: ClientInfrastructure | null = null;
   savedPayload: MaintenancePayload | null = null;
   veeamVms: { name: string; os: string }[] = [];
+  veeamControl: VeeamControl | null = null;
+  loadingVeeamControl = false;
   securityLicenses: SecurityLicense[] = [];
   loadingLicenses = false;
   upsAssets: UpsAsset[] = [];
@@ -119,6 +123,7 @@ export class TaskDrawerComponent implements OnChanges {
     private maintenanceDeviationsService?: MaintenanceDeviationsService,
     private deviationRulesService?: DeviationRulesService,
     private toast?: ToastService,
+    private veeamControlService?: VeeamControlService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -203,10 +208,28 @@ export class TaskDrawerComponent implements OnChanges {
     });
   }
 
+  private loadVeeamControl(): void {
+    if (!this.veeamControlService) return;
+    const taskId = this.task.id;
+    this.loadingVeeamControl = true;
+    this.veeamControlService.get(taskId).subscribe({
+      next: (control) => {
+        if (this.task?.id !== taskId) return;
+        this.veeamControl = control;
+        this.loadingVeeamControl = false;
+      },
+      error: () => {
+        // Sin control el form queda en modo manual con las VMs de InfraDoc.
+        this.loadingVeeamControl = false;
+      },
+    });
+  }
+
   loadInfrastructure(): void {
     this.infrastructure = null;
     this.savedPayload = null;
     this.veeamVms = [];
+    this.veeamControl = null;
     this.securityLicenses = [];
     this.upsAssets = [];
     this.infraError = '';
@@ -218,6 +241,11 @@ export class TaskDrawerComponent implements OnChanges {
 
     if (this.task.type === 'UPS_CONTROL') {
       this.loadUpsAssets();
+    }
+
+    // Tarea cerrada: se muestra lo guardado en el log, sin leer Veeam.
+    if (this.task.type === 'VEEAM_BACKUP' && this.isActiveTask) {
+      this.loadVeeamControl();
     }
 
     this.infradocService.getClientInfrastructure(this.task.clientId).pipe(
