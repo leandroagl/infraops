@@ -7,6 +7,12 @@ export interface VeeamJob {
   isDisabled: boolean;
 }
 
+/** Job con los campos que usa el control mensual (VMs incluidas y retención). Ver docs/veeam/api.md. */
+export interface VeeamJobDetail extends VeeamJob {
+  virtualMachines?: { includes?: { name: string | null }[] };
+  storage?: { retentionPolicy?: { type: string; quantity: number } };
+}
+
 export interface VeeamSessionResult {
   result: 'Success' | 'Warning' | 'Failed';
   message: string;
