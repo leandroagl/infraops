@@ -1,0 +1,54 @@
+import type { VeeamRetention } from '../integrations/veeam/veeam-coverage';
+
+export type ControlState = 'ok' | 'warn' | 'crit' | 'off';
+export type Coverage = 'job' | 'agent' | 'excluded' | 'no_backup';
+
+export interface ControlVm {
+  vmName: string;
+  fullsInMonth: number | null;
+  lastPointAt: string | null;
+  inInfradoc: boolean;
+  inVmware: boolean | null;
+  state: ControlState;
+  hint: string | null;
+}
+
+export interface ControlJob {
+  name: string;
+  kind: 'backup' | 'replica';
+  disabled: boolean;
+  retention: VeeamRetention | null;
+  /** Backup: el último punto más viejo de sus VMs (peor caso). Réplica: última corrida. */
+  lastPointAt: string | null;
+  vms: ControlVm[];
+  state: ControlState;
+}
+
+export interface OutsideVm {
+  vmName: string;
+  inInfradoc: boolean;
+  inVmware: boolean | null;
+  previousCoverage: Exclude<Coverage, 'job'> | null;
+  previousExcludedReason: string | null;
+}
+
+export interface VeeamControlDto {
+  server: {
+    host: string;
+    port: number;
+    version: string | null;
+    reachable: boolean;
+    error: string | null;
+    infradocAssetId: number | null;
+  } | null;
+  vmwareAvailable: boolean;
+  jobs: ControlJob[];
+  outsideVms: OutsideVm[];
+  docMissing: string[];
+}
+
+export interface PreviousVmChoice {
+  vmName: string;
+  coverage: Coverage;
+  excludedReason: string | null;
+}
