@@ -91,10 +91,11 @@ export function buildControl(input: {
     previous.filter((p) => p.coverage !== 'job').map((p) => [normalizeVmName(p.vmName), p]),
   );
 
-  // Lista base fuera de jobs: InfraDoc primero (nombre documentado), luego lo que solo está en VMware.
+  // Lista base (spec) = B ∪ I: fuera de jobs solo entran VMs de InfraDoc. Lo que solo está en VMware
+  // (réplicas destino, vCLS, templates) no se lista ni cuenta como doc faltante.
   const outsideVms: OutsideVm[] = [];
   const seen = new Set<string>();
-  for (const name of [...infradocVms, ...(vmwareVms ?? [])]) {
+  for (const name of infradocVms) {
     const key = normalizeVmName(name);
     if (inBackupJob.has(key) || seen.has(key)) continue;
     seen.add(key);
@@ -117,9 +118,11 @@ export function buildControl(input: {
     missing.push(`vm-not-in-infradoc:${name}`);
   };
   jobs.filter((j) => j.kind === 'backup').forEach((j) => j.vms.forEach((v) => addNotInInfradoc(v.vmName)));
-  (vmwareVms ?? []).forEach(addNotInInfradoc);
   if (inV) {
-    infradocVms.filter((n) => !inV.has(normalizeVmName(n))).forEach((n) => missing.push(`vm-not-in-vmware:${n}`));
+    const inB = new Set(jobs.flatMap((j) => j.vms.map((v) => normalizeVmName(v.vmName))));
+    infradocVms
+      .filter((n) => !inV.has(normalizeVmName(n)) && !inB.has(normalizeVmName(n)))
+      .forEach((n) => missing.push(`vm-not-in-vmware:${n}`));
   }
 
   return { jobs, outsideVms, docMissing: missing, vmwareAvailable: inV !== null };

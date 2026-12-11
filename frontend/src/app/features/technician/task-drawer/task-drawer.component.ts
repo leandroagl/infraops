@@ -8,7 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
 import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
@@ -89,6 +89,7 @@ export class TaskDrawerComponent implements OnChanges {
   veeamVms: { name: string; os: string }[] = [];
   veeamControl: VeeamControl | null = null;
   loadingVeeamControl = false;
+  private veeamControlSub: Subscription | null = null;
   securityLicenses: SecurityLicense[] = [];
   loadingLicenses = false;
   upsAssets: UpsAsset[] = [];
@@ -210,11 +211,9 @@ export class TaskDrawerComponent implements OnChanges {
 
   private loadVeeamControl(): void {
     if (!this.veeamControlService) return;
-    const taskId = this.task.id;
     this.loadingVeeamControl = true;
-    this.veeamControlService.get(taskId).subscribe({
+    this.veeamControlSub = this.veeamControlService.get(this.task.id).subscribe({
       next: (control) => {
-        if (this.task?.id !== taskId) return;
         this.veeamControl = control;
         this.loadingVeeamControl = false;
       },
@@ -229,7 +228,11 @@ export class TaskDrawerComponent implements OnChanges {
     this.infrastructure = null;
     this.savedPayload = null;
     this.veeamVms = [];
+    // Una lectura de Veeam de la tarea anterior no debe tocar esta.
+    this.veeamControlSub?.unsubscribe();
+    this.veeamControlSub = null;
     this.veeamControl = null;
+    this.loadingVeeamControl = false;
     this.securityLicenses = [];
     this.upsAssets = [];
     this.infraError = '';
@@ -478,7 +481,8 @@ export class TaskDrawerComponent implements OnChanges {
     return this.isActiveTask
       && this.canExecute
       && !this.isConfigMissing
-      && !this.isUnassigned;
+      && !this.isUnassigned
+      && !(this.task.type === 'VEEAM_BACKUP' && this.loadingVeeamControl);
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────────

@@ -93,18 +93,27 @@ describe('buildControl', () => {
     expect(res.docMissing).toEqual([]);
   });
 
-  it('faltantes de doc: VM de job sin InfraDoc, InfraDoc sin VMware y VMware sin InfraDoc ni job', () => {
+  it('faltantes de doc (spec): en Veeam sin InfraDoc · en InfraDoc sin Veeam ni VMware', () => {
     const res = buildControl({
       ...base,
-      coverage: [backupJob('NEO', [['Neoretail', 2, hoursAgo(7)], ['NEO_DB', 2, hoursAgo(7)]])],
-      infradocVms: ['NEO_DB', 'FS-2019'],
+      coverage: [backupJob('NEO', [['Neoretail', 2, hoursAgo(7)], ['NEO_DB', 2, hoursAgo(7)], ['HV-FS', 2, hoursAgo(7)]])],
+      infradocVms: ['NEO_DB', 'FS-2019', 'HV-FS'],
       vmwareVms: ['NEO_DB', 'Neoretail', 'APP-NEW'],
     });
     expect(res.vmwareAvailable).toBe(true);
-    expect(res.docMissing).toEqual(['vm-not-in-infradoc:Neoretail', 'vm-not-in-infradoc:APP-NEW', 'vm-not-in-vmware:FS-2019']);
+    // HV-FS (Hyper-V/físico en Veeam) no es "¿baja o renombre?"; APP-NEW (solo VMware) no cuenta como doc.
+    expect(res.docMissing).toEqual(['vm-not-in-infradoc:Neoretail', 'vm-not-in-vmware:FS-2019']);
+  });
+
+  it('lista base fuera de jobs = InfraDoc: una VM solo de VMware (réplica, vCLS) no aparece', () => {
+    const res = buildControl({
+      ...base,
+      coverage: [backupJob('NEO', [['NEO_DB', 2, hoursAgo(7)]])],
+      infradocVms: ['NEO_DB', 'FS-2019'],
+      vmwareVms: ['NEO_DB', 'FS01_replica', 'vCLS-1'],
+    });
     expect(res.outsideVms).toEqual([
       { vmName: 'FS-2019', inInfradoc: true, inVmware: false, previousCoverage: null, previousExcludedReason: null },
-      { vmName: 'APP-NEW', inInfradoc: false, inVmware: true, previousCoverage: null, previousExcludedReason: null },
     ]);
   });
 });

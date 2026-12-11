@@ -211,10 +211,11 @@ La cadena se sigue revisando en el repositorio como siempre: el drawer ahorra la
   - Un job con **varias VMs** muestra el chip "N VMs"; se abre solo si alguna VM tiene problema.
   - Los jobs **deshabilitados** en Veeam se ven en gris y no cuentan.
 - **Réplicas:** sección aparte, sin fulls; solo el último punto y la retención.
-- **VMs fuera de jobs:** VMs de InfraDoc o VMware que no están en ningún job. Elegí **Agent** (y los fulls con la
+- **VMs fuera de jobs:** VMs documentadas en InfraDoc que no están en ningún job (lo que solo existe en VMware, como réplicas o vCLS, no se lista). Elegí **Agent** (y los fulls con la
   botonera 0 · 1 · 2+), **Excluida** (con motivo, obligatorio) o **Sin backup**. La elección se arrastra al mes siguiente.
-- **Documentación:** VMs que faltan en InfraDoc, VMs de InfraDoc que ya no están en VMware (¿baja o renombre?) y
+- **Documentación:** VMs que faltan en InfraDoc, VMs de InfraDoc que no están ni en Veeam ni en VMware (¿baja o renombre?) y
   servidor Veeam sin ficha. Suma al chip **doc incompleta · N** de Mis tareas; no bloquea el cierre.
+- **Mientras lee Veeam** (puede tardar): el form muestra "Leyendo Veeam…" y Completar / Guardar progreso quedan deshabilitados.
 - **Si Veeam no responde:** la card del servidor sale en rojo y el form vuelve al modo manual de siempre (cobertura y
   fulls a mano para cada VM).
 - **Observaciones**

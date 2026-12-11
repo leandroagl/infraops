@@ -50,8 +50,9 @@ describe('VeeamFormComponent', () => {
   let fixture: ComponentFixture<VeeamFormComponent>;
   let el: HTMLElement;
 
-  function init(opts: { control?: VeeamControl | null; vms?: { name: string; os: string }[]; payload?: VeeamBackupPayload; readOnly?: boolean }) {
+  function init(opts: { control?: VeeamControl | null; vms?: { name: string; os: string }[]; payload?: VeeamBackupPayload; readOnly?: boolean; loading?: boolean }) {
     component.control = opts.control ?? null;
+    component.controlLoading = opts.loading ?? false;
     component.vms = opts.vms ?? INFRA_VMS;
     component.existingPayload = opts.payload;
     component.readOnly = opts.readOnly ?? false;
@@ -162,6 +163,15 @@ describe('VeeamFormComponent', () => {
       expect(p.jobs?.[2].vmNames).toEqual(['NEO_DB', 'NEO_APP', 'Neoretail']);
       expect(p.server).toEqual({ host: '192.168.1.15', version: '12.3', reachable: true, infradocAssetId: 77 });
       expect(p.docCheck).toEqual({ missing: control().docMissing });
+    });
+  });
+
+  describe('leyendo Veeam', () => {
+    it('no muestra filas editables ni notas hasta que llega el control', () => {
+      init({ control: null, loading: true });
+      expect(el.textContent).toContain('Leyendo Veeam');
+      expect(el.querySelectorAll('.vc-out').length).toBe(0);
+      expect(el.querySelector('textarea')).toBeNull();
     });
   });
 

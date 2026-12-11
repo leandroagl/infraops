@@ -27,6 +27,9 @@
     <mat-spinner diameter="18"></mat-spinner> Leyendo Veeam…
   </div>
 
+  <!-- Mientras lee Veeam no hay nada editable: el control que llega reconstruye el form. -->
+  <ng-container *ngIf="!controlLoading">
+
   <!-- ── Jobs (automático) ──────────────────────────── -->
   <ng-container *ngIf="!manual">
     <div class="sec-label">Jobs</div>
@@ -156,4 +159,5 @@
               placeholder="Notas del control, problemas detectados, acciones pendientes..."></textarea>
   </mat-form-field>
 
+  </ng-container>
 </form>

@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Subject, of, throwError } from 'rxjs';
 
 import { DrawerShellComponent } from '../../../shared/components/drawer-shell/drawer-shell.component';
+import { VeeamControl } from '../../../core/models/veeam-control.models';
 import { VeeamControlService } from '../../../core/services/veeam-control.service';
 import { TaskDrawerComponent } from './task-drawer.component';
 import { InfradocService } from '../../../core/services/infradoc.service';
@@ -1180,6 +1181,31 @@ describe('TaskDrawerComponent — template tests', () => {
       veeamControlMock.get.calls.reset();
       openTask('QNAP_MAINTENANCE');
       expect(veeamControlMock.get).not.toHaveBeenCalled();
+    });
+
+    it('mientras lee Veeam no se puede completar', () => {
+      const pending = new Subject<VeeamControl>();
+      veeamControlMock.get.and.returnValue(pending.asObservable());
+      component.userRole = 'TECHNICIAN';
+      openTask('VEEAM_BACKUP');
+      component.taskConfig = { ...mockTaskConfig, taskType: 'VEEAM_BACKUP', defaultTimeMinutes: 60, odooTagIds: [1] };
+      expect(component.loadingVeeamControl).toBeTrue();
+      expect(component.canComplete).toBeFalse();
+      pending.next({ server: null, vmwareAvailable: false, jobs: [], outsideVms: [], docMissing: [] });
+      expect(component.canComplete).toBeTrue();
+      veeamControlMock.get.and.returnValue(of({ server: null, vmwareAvailable: false, jobs: [], outsideVms: [], docMissing: [] }));
+    });
+
+    it('al cambiar de tarea, la respuesta o el error de la anterior no tocan la nueva', () => {
+      const first = new Subject<VeeamControl>();
+      veeamControlMock.get.and.returnValue(first.asObservable());
+      openTask('VEEAM_BACKUP');
+      veeamControlMock.get.and.returnValue(of({ server: null, vmwareAvailable: false, jobs: [], outsideVms: [], docMissing: [] }));
+      openTask('VEEAM_BACKUP', 'DONE'); // tarea cerrada: no pide nada
+      expect(component.loadingVeeamControl).toBeFalse();
+      first.error(new Error('timeout'));
+      expect(component.loadingVeeamControl).toBeFalse();
+      expect(first.observed).toBeFalse();
     });
 
     it('tarea cerrada (solo lectura) no lo pide', () => {

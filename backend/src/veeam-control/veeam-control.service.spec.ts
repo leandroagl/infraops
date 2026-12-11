@@ -65,8 +65,8 @@ describe('VeeamControlService', () => {
     const dto = await svc.getForTask('t1');
     expect(dto.server).toEqual({ host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, infradocAssetId: 77 });
     expect(dto.jobs.map((j) => j.name)).toEqual(['01 DC']);
-    expect(dto.outsideVms.map((v) => v.vmName)).toEqual(['TS01', 'APP-NEW']);
-    expect(dto.docMissing).toEqual(['vm-not-in-infradoc:APP-NEW']);
+    expect(dto.outsideVms.map((v) => v.vmName)).toEqual(['TS01']);
+    expect(dto.docMissing).toEqual([]);
   });
 
   it('mes evaluado = día 1 del mes de scheduledDate', async () => {
