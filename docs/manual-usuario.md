@@ -200,10 +200,24 @@ Los datos del NAS en InfraDoc, leídos en el momento. Igual que en servidores y 
 
 ### Veeam Backup
 
-Formulario de control de backups Veeam. Se registra:
-- Estado de los jobs de backup (OK / con errores / en warning)
-- VMs respaldadas y última fecha exitosa
-- Observaciones
+Al abrir la tarea, InfraOps lee el servidor Veeam del cliente (el host de Admin → Backups) y arma el control solo.
+La cadena se sigue revisando en el repositorio como siempre: el drawer ahorra la carga de los números.
+
+- **Servidor Veeam:** host, versión y si responde. "ficha InfraDoc ✓" si algún equipo del cliente en InfraDoc tiene esa IP.
+- **Jobs (una fila por job):** fuentes **V B I** (VMware · Veeam · InfraDoc), **Fulls del mes** leídos de Veeam,
+  **Último punto** y **Retención** (ej. "14 días" o "5 puntos", solo informativa).
+  - Fulls: **2 o más** verde · **1** naranja "verificar cadena" · **0** rojo "sin full en el mes".
+  - Último punto: rojo si tiene **más de 36 h** (el job dejó de correr).
+  - Un job con **varias VMs** muestra el chip "N VMs"; se abre solo si alguna VM tiene problema.
+  - Los jobs **deshabilitados** en Veeam se ven en gris y no cuentan.
+- **Réplicas:** sección aparte, sin fulls; solo el último punto y la retención.
+- **VMs fuera de jobs:** VMs de InfraDoc o VMware que no están en ningún job. Elegí **Agent** (y los fulls con la
+  botonera 0 · 1 · 2+), **Excluida** (con motivo, obligatorio) o **Sin backup**. La elección se arrastra al mes siguiente.
+- **Documentación:** VMs que faltan en InfraDoc, VMs de InfraDoc que ya no están en VMware (¿baja o renombre?) y
+  servidor Veeam sin ficha. Suma al chip **doc incompleta · N** de Mis tareas; no bloquea el cierre.
+- **Si Veeam no responde:** la card del servidor sale en rojo y el form vuelve al modo manual de siempre (cobertura y
+  fulls a mano para cada VM).
+- **Observaciones**
 
 ### Router
 

@@ -192,6 +192,13 @@ registeredAt, notes?
    (`NAS_PORTS`), probe por `assetId`. Bahías/discos/útil/RAID alimentan el control mensual (respaldo manual si
    faltan); el log guarda `diskCount`/`totalSpaceGB` + `storageSource` (los usan las señales de desvío) y un
    `docCheck` por NAS (claves y probe, misma excepción acotada). `doc_gap_count` = faltantes + errores.
+   **Veeam (`VEEAM_BACKUP`):** `GET /tasks/:taskId/veeam-control` (`backend/src/veeam-control`) lee de Veeam jobs,
+   retención y puntos de restauración (fulls del mes y último punto por VM; VM → job por `backupId → backup.jobId`,
+   backups huérfanos ignorados) y **no interpreta el schedule**. Cruza **V** (nombres de VMware del último log de
+   servidores), **B** (Veeam) e **I** (VMs de InfraDoc); servidor Veeam ↔ InfraDoc **por IP** (el hostname de Windows no
+   coincide nunca). Fulls ≥2/1/0, último punto crítico >36 h; réplicas aparte; arrastre Agent/Excluida/Sin backup del
+   último log. Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
+   acotada) → `doc_gap_count`. API documentada en `docs/veeam/api.md` (`npm run veeam:explore`).
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
    en PostgreSQL. No crear tablas separadas por tipo de control.
@@ -228,7 +235,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 |---|---|---|
 | InfraDoc | Lectura (API) | Inventario de infraestructura por cliente |
 | Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes |
-| Veeam | Lectura (API) | Estado de jobs de backup; un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones) |
+| Veeam | Lectura (API) | Estado de jobs de backup (Monitoreo) y fulls/último punto por VM (control mensual); un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones). Ver `docs/veeam/api.md` |
 | JetBackup | Lectura (API) | Estado de jobs de backup de hosting; un único WHM global (URL/usuario/token en Integraciones), los jobs se asignan a cada cliente en Admin → Backups. Ver `docs/jetbackup/api.md` |
 
 ---
