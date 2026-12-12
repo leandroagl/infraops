@@ -29,6 +29,13 @@ VM → job: `restorePoint.backupId` → `backup.jobId` → `job`.
 
 ## Trampas verificadas
 
+- **`restorePoint.type` (Full/Increment) solo viene con `x-api-version: 1.2-rev0`.** Con 1.1 el campo no
+  existe y los fulls daban 0 (Atalaya y 47Street, dic-2026). `VERSION_CANDIDATES` arranca por 1.2-rev0; si un VBR
+  viejo no la soporta, los fulls quedan `null` ("–", no disponible) en vez de 0.
+- **Réplicas:** no tienen `backupObjects` ni restore points; sus VMs salen de `includes` y el último punto de la
+  última corrida del job.
+- **Agents:** no aparecen en `/jobs` ni en `/jobs/states` (1.2). Sí en `/backups` (`platformName = WindowsPhysical`,
+  nombre "Job - IP") y en `/backupObjects` (`type = Directory`, nombre = IP); el restore point trae el FQDN del host.
 - **`includes[].name` puede venir `null`** en VBR viejos (Sarkany): la lista de VMs de un job se toma de los puntos.
 - **Backups huérfanos** (job borrado, VM movida): `backup.jobId = 00000000-0000-0000-0000-000000000000`. Se ignoran;
   la misma VM puede aparecer además en su backup actual (47Street: `47FS`).

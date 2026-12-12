@@ -27,6 +27,18 @@ describe('buildCoverage', () => {
     expect(j.vms).toEqual([{ name: 'DC', fullsInMonth: 1, lastPointAt: '2026-12-09T00:01:00-03:00' }]);
   });
 
+  it('puntos sin type (API anterior a 1.2) → fullsInMonth null, no 0', () => {
+    const objects: RawObjectPoints[] = [{
+      objectName: 'DC',
+      points: [
+        { creationTime: '2026-12-09T00:01:00-03:00', backupId: 'b1' },
+        { creationTime: '2026-12-05T00:01:00-03:00', backupId: 'b1' },
+      ],
+    }];
+    const [j] = buildCoverage([job({ id: 'j1', name: '01 DC' })], [{ id: 'b1', jobId: 'j1' }], objects, monthStart);
+    expect(j.vms).toEqual([{ name: 'DC', fullsInMonth: null, lastPointAt: '2026-12-09T00:01:00-03:00' }]);
+  });
+
   it('vincula VM con job por backupId → jobId', () => {
     const objects: RawObjectPoints[] = [
       { objectName: 'DC', points: [pt('Full', '2026-12-05T00:00:00-03:00', 'b1')] },

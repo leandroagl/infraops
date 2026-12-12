@@ -24,6 +24,10 @@ describe('vmState', () => {
   it('último punto de más de 36 h → crit', () => expect(vmState(4, hoursAgo(37), now)).toEqual({ state: 'crit', hint: 'último punto hace 1 día' }));
   it('último punto de 3 días → plural', () => expect(vmState(4, hoursAgo(75), now).hint).toBe('último punto hace 3 días'));
   it('sin puntos → crit', () => expect(vmState(4, null, now)).toEqual({ state: 'crit', hint: 'sin puntos' }));
+  it('fulls no disponibles (null) y punto reciente → ok, sin juzgar fulls', () =>
+    expect(vmState(null, hoursAgo(9), now)).toEqual({ state: 'ok', hint: null }));
+  it('fulls no disponibles y punto viejo → crit por el punto', () =>
+    expect(vmState(null, hoursAgo(37), now).state).toBe('crit'));
 });
 
 describe('jobState', () => {

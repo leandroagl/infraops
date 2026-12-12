@@ -1,7 +1,8 @@
 import type { VeeamJobDetail } from './dto/veeam-api.dto';
 
 export interface VeeamRetention { type: 'Days' | 'RestorePoints'; quantity: number }
-export interface VeeamVmCoverage { name: string; fullsInMonth: number; lastPointAt: string | null }
+/** fullsInMonth null = la API no informa el tipo de punto (anterior a 1.2): no se sabe, no es 0. */
+export interface VeeamVmCoverage { name: string; fullsInMonth: number | null; lastPointAt: string | null }
 export interface VeeamJobCoverage {
   id: string;
   name: string;
@@ -13,7 +14,7 @@ export interface VeeamJobCoverage {
 export interface VeeamCoverage { version: string | null; jobs: VeeamJobCoverage[] }
 export interface RawObjectPoints {
   objectName: string;
-  points: { type: string; creationTime: string; backupId: string }[];
+  points: { type?: string; creationTime: string; backupId: string }[];
 }
 
 // Backups de jobs borrados o VMs movidas: Veeam los devuelve con jobId en ceros.
@@ -56,7 +57,8 @@ export function buildCoverage(
       const vm = vms.get(obj.objectName) ?? { name: obj.objectName, fullsInMonth: 0, lastPointAt: null };
       vms.set(obj.objectName, vm);
       const t = new Date(p.creationTime).getTime();
-      if (p.type === 'Full' && t >= monthMs) vm.fullsInMonth++;
+      if (p.type === undefined) vm.fullsInMonth = null;
+      else if (p.type === 'Full' && t >= monthMs && vm.fullsInMonth !== null) vm.fullsInMonth++;
       if (vm.lastPointAt === null || t > new Date(vm.lastPointAt).getTime()) vm.lastPointAt = p.creationTime;
     }
   }

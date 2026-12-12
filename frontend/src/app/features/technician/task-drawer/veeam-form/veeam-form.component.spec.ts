@@ -114,6 +114,27 @@ describe('VeeamFormComponent', () => {
       expect(rep.querySelector('.vc-ago')?.textContent?.trim()).toBe('hace 1 h');
     });
 
+    it('réplica con varias VMs se despliega al tocar el chevron', () => {
+      const vms = ['DC', 'FS', 'TS'].map((n) => vm(n, { fullsInMonth: null, lastPointAt: hoursAgo(1) }));
+      init({ control: control({ jobs: [job('Replicas', vms, { kind: 'replica', retention: null, lastPointAt: hoursAgo(1) })] }) });
+      const rep = el.querySelector<HTMLElement>('.vc-replicas [data-job="Replicas"]')!;
+      expect(rep.querySelectorAll('.vc-sub').length).toBe(0);
+      rep.querySelector<HTMLElement>('.vc-chev')!.click();
+      fixture.detectChanges();
+      const subs = rep.querySelectorAll('.vc-sub');
+      expect(subs.length).toBe(3);
+      expect(subs[0].querySelector('.vc-fulls')?.textContent?.trim()).toBe('–');
+    });
+
+    it('pills de jobs en inglés: OK · Warning · Error', () => {
+      init({ control: control() });
+      const pills = Array.from(el.querySelectorAll('.sr-pill')).map((p) => p.textContent?.trim());
+      expect(pills).toContain('1 Warning');
+      expect(pills).toContain('1 Error');
+      expect(el.textContent).not.toContain('Adv.');
+      expect(el.textContent).not.toContain('Críticos');
+    });
+
     it('job deshabilitado con clase de estado off', () => {
       init({ control: control() });
       expect(el.querySelector('[data-job="06 QA"] .vc-row')?.classList).toContain('st-off');

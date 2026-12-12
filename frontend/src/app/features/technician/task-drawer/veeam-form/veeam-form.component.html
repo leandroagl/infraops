@@ -34,8 +34,8 @@
     <div class="sec-label">Jobs</div>
     <div class="sr-summary">
       <span class="sr-pill" [class.p-ok]="countJobs('ok') > 0">{{ countJobs('ok') }} OK</span>
-      <span class="sr-pill" [class.p-warn]="countJobs('warn') > 0">{{ countJobs('warn') }} Adv.</span>
-      <span class="sr-pill" [class.p-crit]="countJobs('crit') > 0">{{ countJobs('crit') }} Críticos</span>
+      <span class="sr-pill" [class.p-warn]="countJobs('warn') > 0">{{ countJobs('warn') }} Warning</span>
+      <span class="sr-pill" [class.p-crit]="countJobs('crit') > 0">{{ countJobs('crit') }} Error</span>
       <span class="sr-pill" *ngIf="countJobs('off') > 0">{{ countJobs('off') }} deshabilitado{{ countJobs('off') > 1 ? 's' : '' }}</span>
     </div>
 
@@ -76,14 +76,14 @@
         <span class="vc-ret">{{ retentionLabel(job.retention) }}</span>
       </div>
 
-      <ng-container *ngIf="isMulti(job) && isExpanded(job) && job.kind === 'backup'">
+      <ng-container *ngIf="isMulti(job) && isExpanded(job)">
         <div class="vc-sub vc-cols" *ngFor="let vm of job.vms" [ngClass]="'st-' + vm.state">
           <div class="vc-name-cell">
             <span class="vc-name">{{ vm.vmName }}</span>
             <span class="vc-hint" [ngClass]="'h-' + vm.state" *ngIf="vm.hint">{{ vm.hint }}</span>
           </div>
           <ng-container *ngTemplateOutlet="dots; context: { i: vm.inInfradoc, v: vm.inVmware, b: true }"></ng-container>
-          <span class="vc-fulls" [ngClass]="fullsClass(vm.state)">{{ vm.fullsInMonth ?? '–' }}<span *ngIf="vm.state === 'ok'"> ✓</span></span>
+          <span class="vc-fulls" [ngClass]="fullsClass(vm.state)">{{ vm.fullsInMonth ?? '–' }}<span *ngIf="vm.state === 'ok' && vm.fullsInMonth !== null"> ✓</span></span>
           <span class="vc-ago" [class.vc-ago--crit]="isStale(vm.lastPointAt)">{{ ago(vm.lastPointAt) }}</span>
           <span></span>
         </div>

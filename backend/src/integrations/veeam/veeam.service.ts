@@ -10,7 +10,9 @@ import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 @Injectable()
 export class VeeamService {
   private readonly logger = new Logger(VeeamService.name);
-  private readonly VERSION_CANDIDATES = ['1.1-rev2', '1.1-rev1', '1.1-rev0', '1.0-rev1', '1.0-rev0'];
+  // De la más nueva a la más vieja: el servidor rechaza con 400 las que no soporta.
+  // 1.2-rev0 primero: es la única que trae `type` (Full/Increment) en los restore points.
+  private readonly VERSION_CANDIDATES = ['1.2-rev0', '1.1-rev2', '1.1-rev1', '1.1-rev0', '1.0-rev1', '1.0-rev0'];
   // VBR 12.1+ genera sesiones MalwareDetection/ConfigurationBackup que llenan la primera página:
   // se pagina hasta encontrar la última sesión de cada job, con tope para no recorrer todo el historial.
   private readonly SESSIONS_PAGE = 500;

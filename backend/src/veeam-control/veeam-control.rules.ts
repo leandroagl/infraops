@@ -20,9 +20,10 @@ function staleHint(lastPointAt: string | null, now: Date): string | null {
   return `último punto hace ${days} ${days === 1 ? 'día' : 'días'}`;
 }
 
-export function vmState(fulls: number, lastPointAt: string | null, now: Date): { state: ControlState; hint: string | null } {
+export function vmState(fulls: number | null, lastPointAt: string | null, now: Date): { state: ControlState; hint: string | null } {
   const stale = staleHint(lastPointAt, now);
   if (stale) return { state: 'crit', hint: stale };
+  if (fulls === null) return { state: 'ok', hint: null };
   if (fulls >= FULLS_OK) return { state: 'ok', hint: null };
   if (fulls === 1) return { state: 'warn', hint: 'verificar cadena' };
   return { state: 'crit', hint: 'sin full en el mes' };

@@ -33,7 +33,7 @@ describe('VeeamService', () => {
       mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok123' })));
       const result = await (svc as any).authenticate('host', 9419, 'user', 'pass');
       expect(result.token).toBe('tok123');
-      expect(result.version).toBe('1.1-rev2');
+      expect(result.version).toBe('1.2-rev0');
       expect(mockHttpService.post).toHaveBeenCalledTimes(1);
     });
 
@@ -43,7 +43,7 @@ describe('VeeamService', () => {
         .mockReturnValueOnce(of(mockAxios({ access_token: 'tok456' })));
       const result = await (svc as any).authenticate('host', 9419, 'user', 'pass');
       expect(result.token).toBe('tok456');
-      expect(result.version).toBe('1.1-rev1');
+      expect(result.version).toBe('1.1-rev2');
       expect(mockHttpService.post).toHaveBeenCalledTimes(2);
     });
 
