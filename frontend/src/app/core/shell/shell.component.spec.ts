@@ -8,6 +8,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { ShellComponent } from './shell.component';
 import { AuthService } from '../services/auth.service';
+import { AuthUser } from '../models/auth.models';
 import { SidenavContextService, ClientSidenavContext } from '../services/sidenav-context.service';
 import { AppNotificationsService } from '../services/app-notifications.service';
 
@@ -152,6 +153,13 @@ describe('ShellComponent', () => {
     const card: HTMLElement = fixture.nativeElement.querySelector('mat-sidenav .sb-user');
     expect(card).toBeTruthy();
     expect(card.querySelector('app-user-avatar')).toBeTruthy();
+  });
+
+  it('la card de usuario muestra solo el nombre, sin apellido', () => {
+    fixture.componentInstance.currentUser = { name: 'Leandro Aguilera', role: 'ADMIN' } as AuthUser;
+    fixture.detectChanges();
+    const name: HTMLElement = fixture.nativeElement.querySelector('mat-sidenav .sb-user__name');
+    expect(name.textContent?.trim()).toBe('Leandro');
   });
 
   it('no muestra el botón de logout en el sidebar', () => {
