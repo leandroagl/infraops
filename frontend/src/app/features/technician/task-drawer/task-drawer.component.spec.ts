@@ -1010,6 +1010,13 @@ describe('TaskDrawerComponent — pure unit tests', () => {
       expect(c.deviationStatusLabel({ status: 'CONFIRMED', odooTicketId: 123 } as any)).toBe('Ticket #123 creado');
     });
 
+    it('deviationTicketUrl: link al ticket de Odoo si está CONFIRMED con ticket', () => {
+      const c = makeDeviationComponent();
+      expect(c.deviationTicketUrl({ status: 'CONFIRMED', odooTicketId: 123 } as any))
+        .toBe('https://ondra.odoo.com/odoo/helpdesk/7/tickets/123');
+      expect(c.deviationTicketUrl({ status: 'DISMISSED', odooTicketId: null } as any)).toBeNull();
+    });
+
     it('deviationStatusLabel muestra "Descartado" si está DISMISSED', () => {
       const c = makeDeviationComponent();
       expect(c.deviationStatusLabel({ status: 'DISMISSED', odooTicketId: null } as any)).toBe('Descartado');

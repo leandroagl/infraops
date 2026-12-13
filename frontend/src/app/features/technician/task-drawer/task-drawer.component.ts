@@ -327,6 +327,12 @@ export class TaskDrawerComponent implements OnChanges {
       : 'Descartado';
   }
 
+  /** Link al ticket de Odoo del desvío confirmado; null si no hay ticket o falta la URL base. */
+  deviationTicketUrl(deviation: MaintenanceDeviationDto): string | null {
+    if (deviation.status !== 'CONFIRMED' || deviation.odooTicketId == null) return null;
+    return this.odooUrl.ticketUrl(deviation.odooTicketId) || null;
+  }
+
   deviationSignalLabel(deviation: MaintenanceDeviationDto): string {
     const signal = this.deviationSignals.find(
       s => s.taskType === deviation.taskType && s.key === deviation.signalKey,

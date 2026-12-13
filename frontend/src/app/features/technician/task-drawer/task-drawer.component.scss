@@ -161,3 +161,9 @@ button[color="primary"] mat-progress-spinner {
 .urg-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
 .urg-ok   { background: var(--ok-bg);   color: var(--ok);   border-color: var(--ok-bd);   }
 
+
+.d-deviation-link {
+  text-decoration: none;
+  cursor: pointer;
+  &:hover { text-decoration: underline; }
+}
