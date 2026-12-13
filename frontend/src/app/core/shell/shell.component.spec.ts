@@ -1,12 +1,13 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { BehaviorSubject, of } from 'rxjs';
 import { By } from '@angular/platform-browser';
-import { ShellComponent } from './shell.component';
+import { ShellComponent, SIDEBAR_ANIMATION_MS, SIDEBAR_COLLAPSED_KEY } from './shell.component';
 import { AuthService } from '../services/auth.service';
 import { AuthUser } from '../models/auth.models';
 import { SidenavContextService, ClientSidenavContext } from '../services/sidenav-context.service';
@@ -22,10 +23,11 @@ describe('ShellComponent', () => {
     clientSubject = new BehaviorSubject<ClientSidenavContext | null>(null);
     displayMode = false;
     startPolling = jasmine.createSpy('startPolling');
+    localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
 
     await TestBed.configureTestingModule({
       declarations: [ShellComponent],
-      imports: [NoopAnimationsModule, MatMenuModule, MatDividerModule],
+      imports: [NoopAnimationsModule, MatMenuModule, MatDividerModule, MatTooltipModule],
       providers: [
         {
           provide: Router,
@@ -55,6 +57,8 @@ describe('ShellComponent', () => {
     fixture = TestBed.createComponent(ShellComponent);
     fixture.detectChanges();
   });
+
+  afterEach(() => localStorage.removeItem(SIDEBAR_COLLAPSED_KEY));
 
   it('muestra el nav global cuando no hay cliente activo', () => {
     const globalNav = fixture.nativeElement.querySelector('.sidebar__nav--global');
@@ -198,6 +202,111 @@ describe('ShellComponent', () => {
 
   it('inicia el polling de notificaciones para roles que no son DISPLAY', () => {
     expect(startPolling).toHaveBeenCalled();
+  });
+
+  describe('sidebar colapsable', () => {
+    const toggleBtn = (): HTMLElement =>
+      fixture.nativeElement.querySelector('mat-sidenav .sb-head .sb-collapse');
+    const sidenav = (): HTMLElement => fixture.nativeElement.querySelector('mat-sidenav');
+    const tooltipsOf = (sel: string): MatTooltip[] =>
+      fixture.debugElement.queryAll(By.css(sel)).map(d => d.injector.get(MatTooltip));
+    const pressKey = (key: string, target: EventTarget = document.body, init: KeyboardEventInit = {}) => {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, ...init });
+      target.dispatchEvent(ev);
+      fixture.detectChanges();
+    };
+
+    it('arranca expandido por defecto', () => {
+      expect(fixture.componentInstance.collapsed).toBeFalse();
+      expect(sidenav().classList.contains('sidenav--collapsed')).toBeFalse();
+    });
+
+    it('muestra el botón de contraer en el header, junto a la campana', () => {
+      expect(toggleBtn()).toBeTruthy();
+    });
+
+    it('click en el botón colapsa y vuelve a expandir', () => {
+      toggleBtn().click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.collapsed).toBeTrue();
+      expect(sidenav().classList.contains('sidenav--collapsed')).toBeTrue();
+
+      toggleBtn().click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.collapsed).toBeFalse();
+      expect(sidenav().classList.contains('sidenav--collapsed')).toBeFalse();
+    });
+
+    it('anima solo durante el toggle (no en la carga inicial)', fakeAsync(() => {
+      const container = (): HTMLElement => fixture.nativeElement.querySelector('mat-sidenav-container');
+      expect(container().classList.contains('shell--animating')).toBeFalse();
+
+      toggleBtn().click();
+      fixture.detectChanges();
+      expect(container().classList.contains('shell--animating')).toBeTrue();
+
+      tick(SIDEBAR_ANIMATION_MS);
+      fixture.detectChanges();
+      expect(container().classList.contains('shell--animating')).toBeFalse();
+    }));
+
+    it('persiste el estado en localStorage', () => {
+      toggleBtn().click();
+      expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('true');
+      toggleBtn().click();
+      expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('false');
+    });
+
+    it('arranca colapsado si quedó guardado así', () => {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, 'true');
+      const f = TestBed.createComponent(ShellComponent);
+      f.detectChanges();
+      expect(f.componentInstance.collapsed).toBeTrue();
+      expect(f.nativeElement.querySelector('mat-sidenav').classList.contains('sidenav--collapsed')).toBeTrue();
+    });
+
+    it('tooltips de los ítems solo activos con el sidebar colapsado', () => {
+      expect(tooltipsOf('.nav-item').every(t => t.disabled)).toBeTrue();
+      toggleBtn().click();
+      fixture.detectChanges();
+      const tips = tooltipsOf('.nav-item');
+      expect(tips.every(t => !t.disabled)).toBeTrue();
+      expect(tips.map(t => t.message)).toContain('Monitoreo');
+      expect(tips.every(t => t.position === 'right')).toBeTrue();
+    });
+
+    it('en modo cliente los ítems también tienen tooltip al colapsar', () => {
+      clientSubject.next({ id: '1', name: 'ACME Corp' });
+      fixture.detectChanges();
+      toggleBtn().click();
+      fixture.detectChanges();
+      const tips = tooltipsOf('.client-nav-item');
+      expect(tips.length).toBe(3);
+      expect(tips.every(t => !t.disabled)).toBeTrue();
+    });
+
+    it('la tecla [ alterna el sidebar', () => {
+      pressKey('[');
+      expect(fixture.componentInstance.collapsed).toBeTrue();
+      pressKey('[');
+      expect(fixture.componentInstance.collapsed).toBeFalse();
+    });
+
+    it('la tecla [ no hace nada si se está escribiendo en un input', () => {
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      try {
+        pressKey('[', input);
+        expect(fixture.componentInstance.collapsed).toBeFalse();
+      } finally {
+        input.remove();
+      }
+    });
+
+    it('la tecla [ con modificadores no alterna', () => {
+      pressKey('[', document.body, { ctrlKey: true });
+      expect(fixture.componentInstance.collapsed).toBeFalse();
+    });
   });
 
   describe('modo pantalla (rol DISPLAY)', () => {

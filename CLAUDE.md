@@ -257,7 +257,12 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 
 - **Shell sin toolbar:** el sidenav (`core/shell`, 212px) lleva logo + campana, card de usuario (menú perfil/logout) y la nav en
   cards: Operación (Dashboard, Mis tareas, Monitoreo, Vencimientos) · Clientes · Documentación + Admin abajo
-  (`navGroups` en `ShellComponent`, mockup `docs/mockups/sidebar-v2.html`). DISPLAY: sin panel, solo el dashboard
+  (`navGroups` en `ShellComponent`, mockup `docs/mockups/sidebar-v2.html`). DISPLAY: sin panel, solo el dashboard.
+  **Contraíble a íconos (60px)** con el botón `.sb-collapse` del header o la tecla `[` (fuera de inputs); estado en
+  `localStorage` (`SIDEBAR_COLLAPSED_KEY`); contraído, cada ítem muestra `matTooltip` a la derecha (`[matTooltipDisabled]="!collapsed"`).
+  El margen del contenido lo fija CSS (`.shell--nav/--collapsed`, pisa el inline de Material) para que anime en sync con
+  el ancho; transición solo durante el toggle (`shell--animating`). Mockup `docs/mockups/sidebar-v3-collapse.html` (variante D).
+  Ítem nuevo de nav → tooltip con el mismo patrón
 - **Patrón principal:** Master/Detail Drawer (lista a la izquierda, panel deslizable a la derecha)
 - **Tablas:** Ag-Grid **cuando se solicite explícitamente**; `mat-table` para tablas simples o secundarias
 - **Todos los componentes interactivos:** Angular Material — sin excepción (ver reglas abajo)
