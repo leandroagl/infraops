@@ -356,8 +356,8 @@
 .cdk-overlay-pane.dlg-lg { width: 760px; }
 
 .cdk-overlay-dark-backdrop {
-  background: rgba(5, 7, 10, 0.62);
-  backdrop-filter: blur(2px);
+  // Sin backdrop-filter: el blur de pantalla completa se recalcula en cada frame y ralentiza la UI.
+  background: rgba(5, 7, 10, 0.72);
 }
 
 // Intención → color del header (--c*) y del botón primario (--dlg-btn).
