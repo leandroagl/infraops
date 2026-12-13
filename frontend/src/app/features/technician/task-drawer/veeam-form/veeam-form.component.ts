@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { VeeamBackupPayload, VeeamRestoreTest, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
+import { VeeamTroubleshoot, veeamTroubleshoot } from './veeam-troubleshoot';
 import {
   VeeamControl,
   VeeamControlHost,
@@ -100,6 +101,19 @@ export class VeeamFormComponent implements OnChanges {
 
   get replicaJobs(): VeeamControlJob[] {
     return this.jobs.filter((j) => j.kind === 'replica');
+  }
+
+  /** Aviso "Revisar configuración" cuando no se pudo leer el servidor; null si respondió. */
+  get troubleshoot(): VeeamTroubleshoot | null {
+    const server = this.control?.server;
+    if (!server || server.reachable) return null;
+    return veeamTroubleshoot(server.errorKind ?? 'other', server.host, server.port);
+  }
+
+  get serverBadge(): string {
+    const server = this.control?.server;
+    if (server?.reachable) return 'conectado';
+    return server?.errorKind === 'disabled' ? 'deshabilitado' : 'no responde';
   }
 
   get serverReachable(): boolean {

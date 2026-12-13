@@ -21,17 +21,26 @@
     <div class="sec-label">Servidor Veeam</div>
     <app-card-shell
       title="Backups"
-      [state]="server.reachable ? 'ok' : 'crit'"
-      [collapsible]="false">
+      [state]="server.reachable ? 'ok' : server.errorKind === 'disabled' ? 'warn' : 'crit'"
+      [collapsible]="false"
+      [expanded]="!!troubleshoot">
       <ng-container ngProjectAs="[sub]">
-        <span class="mono">{{ server.host }}</span>
+        <span class="mono">{{ server.host }}:{{ server.port }}</span>
         <span *ngIf="server.version"> · VBR {{ server.version }}</span>
       </ng-container>
       <ng-container ngProjectAs="[badges]">
         <span class="vc-probe" [class.vc-probe--fail]="!server.reachable">
-          <span class="vc-probe__dot"></span>{{ server.reachable ? 'conectado' : 'no responde' }}
+          <span class="vc-probe__dot"></span>{{ serverBadge }}
         </span>
       </ng-container>
+
+      <div class="vc-trouble" *ngIf="troubleshoot as t">
+        <div class="sec-label">Revisar configuración · {{ t.title }}</div>
+        <ul class="vc-trouble__list">
+          <li *ngFor="let c of t.checks">{{ c }}</li>
+        </ul>
+        <div class="vc-trouble__err mono" *ngIf="server.error">{{ server.error }}</div>
+      </div>
       <ng-container ngProjectAs="[foot]" *ngIf="!server.reachable">
         Sin datos de Veeam: se carga a mano como hoy.
       </ng-container>

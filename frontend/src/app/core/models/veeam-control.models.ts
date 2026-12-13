@@ -50,6 +50,9 @@ export interface VeeamRestoreCycle {
   last: { vmName: string; at: string; result: 'ok' | 'warning' | 'error'; type: 'files' | 'instant_recovery' } | null;
 }
 
+/** Por qué no se pudo leer el servidor (guía el aviso "Revisar configuración"). disabled = apagado en Admin. */
+export type VeeamErrorKind = 'dns' | 'timeout' | 'refused' | 'auth' | 'version' | 'disabled' | 'other';
+
 export interface VeeamControl {
   server: {
     host: string;
@@ -57,6 +60,7 @@ export interface VeeamControl {
     version: string | null;
     reachable: boolean;
     error: string | null;
+    errorKind: VeeamErrorKind | null;
   } | null;
   vmwareAvailable: boolean;
   hosts: VeeamControlHost[];

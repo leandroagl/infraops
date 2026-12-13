@@ -26,7 +26,7 @@ const job = (name: string, vms: VeeamControlVm[], over: Partial<VeeamControlJob>
 
 function control(over: Partial<VeeamControl> = {}): VeeamControl {
   return {
-    server: { host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null },
+    server: { host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null },
     vmwareAvailable: true,
     hosts: [],
     infradocVms: [],
@@ -416,7 +416,7 @@ describe('VeeamFormComponent', () => {
 
   describe('modo manual', () => {
     const down = () => control({
-      server: { host: '192.168.1.15', port: 9419, version: null, reachable: false, error: 'timeout' },
+      server: { host: '192.168.1.15', port: 9419, version: null, reachable: false, error: 'timeout', errorKind: 'timeout' },
       jobs: [],
       outsideVms: [
         { vmName: 'DC', inInfradoc: true, inVmware: true, previousCoverage: null, previousExcludedReason: null },
@@ -431,6 +431,53 @@ describe('VeeamFormComponent', () => {
       expect(component.outsideRows.at(0).value.coverage).toBe('job');
       expect(component.showFulls(0)).toBeTrue();
       expect(el.textContent).toContain('Sin datos de Veeam');
+    });
+
+    describe('aviso "Revisar configuración"', () => {
+      const withKind = (errorKind: any, error: string | null = 'x') =>
+        control({ ...down(), server: { host: 'acme.ondravirtual.com.ar', port: 9420, version: null, reachable: false, error, errorKind } });
+
+      it('timeout: NAT, firewall, IP de ONDRA y equipo encendido, con el puerto del servidor', () => {
+        init({ control: withKind('timeout', 'timeout of 30000ms exceeded') });
+        const t = component.troubleshoot!;
+        expect(t.title).toBe('El servidor no responde');
+        expect(t.checks.join(' ')).toContain('NAT del puerto 9420');
+        expect(t.checks.join(' ')).toContain('Firewall de Windows');
+        expect(el.querySelector('.vc-trouble')?.textContent).toContain('Revisar configuración');
+        expect(el.querySelector('.vc-trouble')?.textContent).toContain('timeout of 30000ms exceeded');
+      });
+
+      it('cada tipo de error tiene su título y sus causas', () => {
+        const titles: Record<string, string> = {
+          dns: 'El nombre no resuelve',
+          refused: 'La conexión fue rechazada',
+          auth: 'Credenciales rechazadas',
+          version: 'Versión de Veeam sin API REST compatible',
+          other: 'No se pudo conectar',
+        };
+        for (const [kind, title] of Object.entries(titles)) {
+          init({ control: withKind(kind) });
+          expect(component.troubleshoot?.title).withContext(kind).toBe(title);
+          expect(component.troubleshoot?.checks.length).withContext(kind).toBeGreaterThan(0);
+        }
+        init({ control: withKind('dns') });
+        expect(component.troubleshoot?.checks.join(' ')).toContain('acme.ondravirtual.com.ar');
+        init({ control: withKind('refused') });
+        expect(component.troubleshoot?.checks.join(' ')).toContain('Veeam Backup RESTful API');
+      });
+
+      it('deshabilitado en Admin: badge "deshabilitado" y cómo reactivarlo, sin mensaje de error', () => {
+        init({ control: withKind('disabled', null) });
+        expect(component.troubleshoot?.title).toBe('Deshabilitado en Admin');
+        expect(component.troubleshoot?.checks.join(' ')).toContain('Admin → Backups');
+        expect(component.serverBadge).toBe('deshabilitado');
+      });
+
+      it('servidor OK: sin aviso', () => {
+        init({ control: control() });
+        expect(component.troubleshoot).toBeNull();
+        expect(el.querySelector('.vc-trouble')).toBeNull();
+      });
     });
 
     it('sin control (endpoint falló) usa las VMs de InfraDoc', () => {

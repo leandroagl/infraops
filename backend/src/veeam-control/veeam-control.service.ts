@@ -13,7 +13,7 @@ import { InfrastructureService } from '../integrations/infradoc/infrastructure.s
 import { VmwareService } from '../integrations/vmware/vmware.service';
 import { classifyUrls } from '../integrations/infradoc/server-doc/server-doc.rules';
 import type { InfraAssetDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
-import { buildControl, restoreCycle } from './veeam-control.rules';
+import { buildControl, classifyVeeamError, restoreCycle } from './veeam-control.rules';
 import type { VeeamRestoreTest } from '../maintenance-logs/log-item.interface';
 import { ControlHost, PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
 
@@ -40,7 +40,8 @@ export class VeeamControlService {
     if (task.type !== TaskType.VEEAM_BACKUP) throw new BadRequestException('La tarea no es de control Veeam');
 
     const [config, infra, serverLog, previous, restore] = await Promise.all([
-      this.configRepo.findOne({ where: { clientId: task.clientId, isEnabled: true } }),
+      // El habilitado primero; si solo hay uno apagado, se muestra el aviso sin conectarse.
+      this.configRepo.findOne({ where: { clientId: task.clientId }, order: { isEnabled: 'DESC' } }),
       this.infrastructure.getClientInfrastructure(task.clientId),
       this.lastServerLog(task),
       this.previousChoices(task),
@@ -56,8 +57,10 @@ export class VeeamControlService {
     let coverage: VeeamCoverage = { version: null, jobs: [] };
     const replicaLastRun = new Map<string, string | null>();
 
-    if (config) {
-      server = { host: config.host, port: config.port, version: null, reachable: false, error: null };
+    if (config && !config.isEnabled) {
+      server = { host: config.host, port: config.port, version: null, reachable: false, error: null, errorKind: 'disabled' };
+    } else if (config) {
+      server = { host: config.host, port: config.port, version: null, reachable: false, error: null, errorKind: null };
       try {
         const { username, password } = await this.integrationConfig.getVeeamConfigDecrypted();
         const [cov, statuses] = await Promise.all([
@@ -68,7 +71,7 @@ export class VeeamControlService {
         statuses.forEach((s) => replicaLastRun.set(s.jobName, s.lastRunAt));
         server = { ...server, version: cov.version, reachable: true };
       } catch (err) {
-        server = { ...server, error: (err as { message?: string })?.message ?? String(err) };
+        server = { ...server, error: (err as { message?: string })?.message ?? String(err), errorKind: classifyVeeamError(err) };
       }
     }
 

@@ -51,6 +51,12 @@ export interface RestoreCycle {
   last: { vmName: string; at: string; result: 'ok' | 'warning' | 'error'; type: 'files' | 'instant_recovery' } | null;
 }
 
+/**
+ * Por qué no se pudo leer el servidor: guía el aviso "Revisar configuración" del control.
+ * disabled = apagado en Admin → Backups (no se intenta conectar).
+ */
+export type VeeamErrorKind = 'dns' | 'timeout' | 'refused' | 'auth' | 'version' | 'disabled' | 'other';
+
 export interface VeeamControlDto {
   server: {
     host: string;
@@ -58,6 +64,7 @@ export interface VeeamControlDto {
     version: string | null;
     reachable: boolean;
     error: string | null;
+    errorKind: VeeamErrorKind | null;
   } | null;
   vmwareAvailable: boolean;
   /** Hosts ESXi del cliente en InfraDoc con sus VMs (cobertura por host). */

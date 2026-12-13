@@ -1,4 +1,4 @@
-import { buildControl, jobState, normalizeVmName, restoreCycle, vmState } from './veeam-control.rules';
+import { buildControl, classifyVeeamError, jobState, normalizeVmName, restoreCycle, vmState } from './veeam-control.rules';
 import { ControlVm } from './veeam-control.types';
 import { VeeamJobCoverage } from '../integrations/veeam/veeam-coverage';
 
@@ -181,5 +181,36 @@ describe('restoreCycle', () => {
     expect(res.cycle).toBe(2);
     expect(res.tested).toEqual([]);
     expect(res.last?.vmName).toBe('FS');
+  });
+});
+
+describe('classifyVeeamError', () => {
+  const axiosErr = (code: string, message = code) => Object.assign(new Error(message), { code });
+
+  it('nombre que no resuelve → dns', () => {
+    expect(classifyVeeamError(axiosErr('ENOTFOUND', 'getaddrinfo ENOTFOUND acme.ondravirtual.com.ar'))).toBe('dns');
+    expect(classifyVeeamError(axiosErr('EAI_AGAIN'))).toBe('dns');
+  });
+  it('sin respuesta → timeout', () => {
+    expect(classifyVeeamError(axiosErr('ETIMEDOUT'))).toBe('timeout');
+    expect(classifyVeeamError(axiosErr('ECONNABORTED', 'timeout of 15000ms exceeded'))).toBe('timeout');
+    expect(classifyVeeamError(new Error('timeout of 30000ms exceeded'))).toBe('timeout');
+    expect(classifyVeeamError(axiosErr('EHOSTUNREACH'))).toBe('timeout');
+  });
+  it('llega pero nadie escucha o corta → refused', () => {
+    expect(classifyVeeamError(axiosErr('ECONNREFUSED'))).toBe('refused');
+    expect(classifyVeeamError(axiosErr('ECONNRESET'))).toBe('refused');
+  });
+  it('401/403 o token rechazado → auth', () => {
+    expect(classifyVeeamError({ message: 'Request failed with status code 401', response: { status: 401 } })).toBe('auth');
+    expect(classifyVeeamError({ message: 'x', response: { status: 403 } })).toBe('auth');
+    expect(classifyVeeamError(new Error('Authentication failed'))).toBe('auth');
+  });
+  it('ninguna versión de API aceptada → version', () => {
+    expect(classifyVeeamError(new Error('No se encontró versión de API compatible con este servidor Veeam'))).toBe('version');
+  });
+  it('cualquier otra cosa → other', () => {
+    expect(classifyVeeamError(new Error('boom'))).toBe('other');
+    expect(classifyVeeamError('raro')).toBe('other');
   });
 });
