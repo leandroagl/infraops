@@ -1,4 +1,4 @@
-import type { VeeamErrorKind } from '../../../../core/models/veeam-control.models';
+import type { VeeamErrorKind } from '../../core/models/veeam-control.models';
 
 export interface VeeamTroubleshoot {
   title: string;

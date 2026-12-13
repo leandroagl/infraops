@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CommonModule } from '@angular/common';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { BackupJobsTableComponent } from './backup-jobs-table.component';
-import type { BackupJobStatus, BackupJobResult } from '../../../core/models/backup.models';
+import type { BackupJobStatus, BackupJobResult, BackupSource } from '../../../core/models/backup.models';
 
 describe('BackupJobsTableComponent', () => {
   let fixture: ComponentFixture<BackupJobsTableComponent>;
@@ -12,6 +13,7 @@ describe('BackupJobsTableComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [BackupJobsTableComponent],
       imports: [NoopAnimationsModule, CommonModule],
+      schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
     fixture = TestBed.createComponent(BackupJobsTableComponent);
     comp = fixture.componentInstance;
@@ -33,24 +35,62 @@ describe('BackupJobsTableComponent', () => {
   const rows = () => fixture.nativeElement.querySelectorAll('.sr-row') as NodeListOf<HTMLElement>;
   const q = (sel: string) => fixture.nativeElement.querySelectorAll(sel) as NodeListOf<HTMLElement>;
 
-  describe('columna Tipo (proveedor)', () => {
-    it('muestra el proveedor de cada job en la columna Tipo', () => {
-      render([mkJob('VEEAM'), mkJob('ACRONIS'), mkJob('JETBACKUP')]);
-      const chips = Array.from(q('.provider-chip')).map(e => e.textContent?.trim());
-      expect(chips).toEqual(['Veeam', 'Acronis', 'JetBackup']);
+  describe('agrupado por servidor / origen', () => {
+    const src = (key: string, over: Partial<BackupSource> = {}): BackupSource => ({
+      key, provider: key.startsWith('VEEAM') ? 'VEEAM' : (key as BackupSource['provider']),
+      host: key.startsWith('VEEAM') ? '47street.ondravirtual.com.ar' : null,
+      port: key === 'VEEAM:v2' ? 9420 : key.startsWith('VEEAM') ? 9419 : null,
+      reachable: true, error: null, errorKind: null, ...over,
+    });
+    const groups = () => Array.from(q('app-backup-source-group'));
+
+    it('un grupo por fuente, en el orden de las fuentes, con sus jobs', () => {
+      comp.sources = [src('VEEAM:v1'), src('JETBACKUP')];
+      render([
+        mkJob('JETBACKUP', { jobId: 'j', sourceKey: 'JETBACKUP' }),
+        mkJob('VEEAM', { jobId: 'a', sourceKey: 'VEEAM:v1' }),
+        mkJob('VEEAM', { jobId: 'b', sourceKey: 'VEEAM:v1' }),
+      ]);
+      expect(comp.groups.map(g => [g.title, g.subtitle, g.jobs.map(j => j.jobId)])).toEqual([
+        ['Veeam', '47street.ondravirtual.com.ar:9419', ['a', 'b']],
+        ['JetBackup', 'WHM de ONDRA', ['j']],
+      ]);
+      expect(groups().length).toBe(2);
+      expect(q('.provider-chip').length).toBe(0);
     });
 
-    it('cada proveedor lleva su modificador de color', () => {
-      render([mkJob('VEEAM'), mkJob('ACRONIS'), mkJob('JETBACKUP')]);
-      const classes = Array.from(q('.provider-chip'))
-        .map(e => Array.from(e.classList).find(c => c.startsWith('provider-chip--')));
-      expect(classes).toEqual(['provider-chip--veeam', 'provider-chip--acronis', 'provider-chip--jetbackup']);
+    it('servidor que no respondió: grupo en crit, "no responde" y el aviso de revisar configuración', () => {
+      comp.sources = [src('VEEAM:v1'), src('VEEAM:v2', { reachable: false, error: 'timeout of 15000ms exceeded', errorKind: 'timeout' })];
+      render([mkJob('VEEAM', { jobId: 'a', sourceKey: 'VEEAM:v1' })], undefined, true);
+      const down = comp.groups[1];
+      expect(down.state).toBe('crit');
+      expect(down.badge).toBe('no responde');
+      expect(down.troubleshoot?.title).toBe('El servidor no responde');
+      expect(down.troubleshoot?.checks.join(' ')).toContain('9420');
+      expect(down.jobs).toEqual([]);
+      expect(Array.from(q('.sr-pill')).map(p => p.textContent?.trim())).toContain('1 servidor sin respuesta');
     });
 
-    it('no repite el jobType debajo del nombre del job', () => {
-      render([mkJob('VEEAM')]);
-      expect(q('.job-type').length).toBe(0);
+    it('JetBackup caído: aviso genérico sin checklist de Veeam', () => {
+      comp.sources = [src('JETBACKUP', { reachable: false, error: 'ECONNREFUSED' })];
+      render([]);
+      expect(comp.groups[0].troubleshoot).toBeNull();
+      expect(comp.groups[0].error).toBe('ECONNREFUSED');
     });
+
+    it('sin fuentes (snapshot viejo): agrupa por proveedor', () => {
+      render([mkJob('VEEAM', { jobId: 'a' }), mkJob('ACRONIS', { jobId: 'b' }), mkJob('VEEAM', { jobId: 'c' })]);
+      expect(comp.groups.map(g => [g.title, g.jobs.map(j => j.jobId)])).toEqual([['Veeam', ['a', 'c']], ['Acronis', ['b']]]);
+    });
+  });
+
+  it('estado de cada job en OK / Warning / Error', () => {
+    render([
+      mkJob('VEEAM', { jobId: 'a', lastResult: 'Success' }),
+      mkJob('VEEAM', { jobId: 'b', lastResult: 'Warning' }),
+      mkJob('VEEAM', { jobId: 'c', lastResult: 'Failed' }),
+    ]);
+    expect(Array.from(q('.result-chip')).map(c => c.textContent?.trim())).toEqual(['OK', 'Warning', 'Error']);
   });
 
   describe('expandir error de job', () => {
@@ -182,9 +222,9 @@ describe('BackupJobsTableComponent', () => {
       expect(q('table').length).toBe(0);
     });
 
-    it('muestra encabezado de columnas', () => {
-      render([mkJob('VEEAM')]);
-      expect(q('.sr-col-hdr').length).toBe(1);
+    it('muestra encabezado de columnas (uno por grupo)', () => {
+      render([mkJob('VEEAM'), mkJob('ACRONIS')]);
+      expect(q('.sr-col-hdr').length).toBe(2);
     });
 
     it('sin showSummary no muestra pills de resumen', () => {
@@ -199,7 +239,7 @@ describe('BackupJobsTableComponent', () => {
         mkJob('VEEAM', { jobId: 'c', lastResult: 'Failed' }),
       ], undefined, true);
       const pills = Array.from(q('.sr-pill'));
-      expect(pills.map(p => p.textContent?.trim())).toEqual(['2 OK', '0 Advertencia', '1 Fallido']);
+      expect(pills.map(p => p.textContent?.trim())).toEqual(['2 OK', '0 Warning', '1 Error']);
       expect(pills.map(p => p.classList.contains('p-ok') || p.classList.contains('p-warn') || p.classList.contains('p-crit')))
         .toEqual([true, false, true]);
     });

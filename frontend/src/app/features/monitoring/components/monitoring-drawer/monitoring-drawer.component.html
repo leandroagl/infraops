@@ -46,7 +46,8 @@
     <div *ngSwitchCase="'BACKUP'">
       <ng-container *ngIf="item.detail.kind === 'BACKUP' && item.detail as d">
         <div class="sec-label">Jobs · {{ d.jobs.length }}</div>
-        <app-backup-jobs-table *ngIf="d.jobs.length; else noJobs" [jobs]="d.jobs" [highlightJobIds]="d.affectedJobIds"
+        <app-backup-jobs-table *ngIf="d.jobs.length || d.sources?.length; else noJobs" [jobs]="d.jobs"
+                               [sources]="d.sources ?? []" [highlightJobIds]="d.affectedJobIds"
                                [showSummary]="true"></app-backup-jobs-table>
         <ng-template #noJobs><div class="msg">{{ item.subtitle }}</div></ng-template>
       </ng-container>

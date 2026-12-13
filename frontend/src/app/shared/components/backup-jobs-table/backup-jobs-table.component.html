@@ -1,18 +1,25 @@
 <div class="sr-summary" *ngIf="showSummary">
   <span class="sr-pill" [class.p-ok]="summaryOk > 0">{{ summaryOk }} OK</span>
-  <span class="sr-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Advertencia</span>
-  <span class="sr-pill" [class.p-crit]="summaryCrit > 0">{{ summaryCrit }} Fallido</span>
+  <span class="sr-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Warning</span>
+  <span class="sr-pill" [class.p-crit]="summaryCrit > 0">{{ summaryCrit }} Error</span>
+  <span class="sr-pill p-crit" *ngIf="unreachableCount > 0">
+    {{ unreachableCount }} {{ unreachableCount === 1 ? 'servidor sin respuesta' : 'servidores sin respuesta' }}
+  </span>
 </div>
 
-<div class="sr-col-hdr">
+<app-backup-source-group *ngFor="let g of groups; trackBy: trackGroup"
+  [title]="g.title" [subtitle]="g.subtitle" [state]="g.state" [badge]="g.badge"
+  [troubleshoot]="g.troubleshoot" [error]="g.error">
+
+<div class="sr-col-hdr" *ngIf="g.jobs.length">
   <span class="col-name">Job</span>
-  <span class="col-type">Tipo</span>
   <span class="col-result">Estado</span>
   <span class="col-hours">Hace</span>
+  <span class="col-chev"></span>
 </div>
 
-<div class="sr-list">
-  <div *ngFor="let job of jobs" class="sr-row" [ngClass]="stateClass(job)"
+<div class="sr-list" *ngIf="g.jobs.length">
+  <div *ngFor="let job of g.jobs" class="sr-row" [ngClass]="stateClass(job)"
        [class.j-highlight]="isHighlighted(job)" [class.j-expandable]="canExpand(job)" [class.j-expanded]="isExpanded(job)"
        (click)="toggleJob(job)">
 
@@ -23,13 +30,13 @@
           <span class="sr-name">{{ job.jobName }}</span>
           <span class="sr-hint job-msg" *ngIf="canExpand(job) && job.lastMessage && !isExpanded(job)">{{ job.lastMessage }}</span>
         </div>
-        <span class="col-type">
-          <span class="provider-chip" [ngClass]="'provider-chip--' + job.provider.toLowerCase()">{{ providerLabel(job) }}</span>
-        </span>
         <span class="col-result">
-          <span class="result-chip" [ngClass]="resultClass(job.lastResult)">{{ job.lastResult ?? '—' }}</span>
+          <span class="result-chip" [ngClass]="resultClass(job.lastResult)">{{ resultLabel(job.lastResult) }}</span>
         </span>
         <span class="col-hours job-hours" [ngClass]="hoursClass(job)">{{ hoursLabel(job) }}</span>
+        <span class="col-chev">
+          <svg *ngIf="canExpand(job)" class="chev" [class.chev--open]="isExpanded(job)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
       </div>
 
       <div class="sr-expand" *ngIf="isExpanded(job)" (click)="$event.stopPropagation()">
@@ -44,7 +51,7 @@
           </div>
           <div class="job-item" *ngFor="let item of job.items">
             <span class="job-item-name">{{ item.name }}</span>
-            <span class="result-chip" [ngClass]="resultClass(item.result)">{{ item.result }}</span>
+            <span class="result-chip" [ngClass]="resultClass(item.result)">{{ resultLabel(item.result) }}</span>
             <span class="job-item-meta">{{ itemMeta(item) }}</span>
           </div>
         </div>
@@ -53,3 +60,5 @@
 
   </div>
 </div>
+
+</app-backup-source-group>

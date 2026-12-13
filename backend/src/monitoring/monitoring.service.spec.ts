@@ -309,6 +309,7 @@ describe('MonitoringService', () => {
         ] as never,
         affectedJobIds: ['j1'],
         lastReadAt: 'x',
+        sources: [],
       },
       ...over,
     });
@@ -363,7 +364,7 @@ describe('MonitoringService', () => {
     it('BACKUP no_data item gets a meaningful description', async () => {
       mockItem(backupItem({
         signalKey: 'backup.no_data',
-        detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: 'x' },
+        detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: 'x', sources: [] },
       }));
       await service.createTicket('BACKUP:c1:backup.no_data');
       expect(odoo.createDeviationTicket).toHaveBeenCalledWith(

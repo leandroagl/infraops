@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { VeeamBackupPayload, VeeamRestoreTest, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
-import { VeeamTroubleshoot, veeamTroubleshoot } from './veeam-troubleshoot';
+import { VeeamTroubleshoot, veeamTroubleshoot } from '../../../../shared/utils/veeam-troubleshoot';
 import {
   VeeamControl,
   VeeamControlHost,

@@ -1,0 +1,69 @@
+@use '../../styles/fs' as *;
+
+// Grupo por servidor (mockup docs/mockups/backup-jobs-unified-v1.html).
+:host { display: block; }
+
+.bsg {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.bsg-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--card);
+  border-left: 3px solid var(--ok);
+
+  .bsg--warn & { border-left-color: var(--warn); }
+  .bsg--crit & { border-left-color: var(--crit); }
+}
+
+.bsg-t { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.bsg-title {
+  font-size: fs(12px);
+  font-weight: 600;
+  color: var(--tx-hi);
+  .bsg--warn & { color: var(--warn); }
+  .bsg--crit & { color: var(--crit); }
+}
+.bsg-sub { font-size: fs(10px); font-family: var(--font-mono); color: var(--tx-lo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bsg-probe {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: fs(11px);
+  color: var(--ok);
+  .bsg--warn & { color: var(--warn); }
+  .bsg--crit & { color: var(--crit); }
+}
+.bsg-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.bsg-body { padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+.bsg-body:empty { display: none; }
+
+.bsg-trouble {
+  font-size: fs(11px);
+  color: var(--tx-md);
+  padding: 8px 10px;
+  background: var(--crit-bg);
+  border: 1px solid var(--crit-bd);
+  border-radius: var(--radius-sm);
+  .bsg--warn & { background: var(--warn-bg); border-color: var(--warn-bd); }
+
+  &__t {
+    font-size: fs(10px);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--crit);
+    .bsg--warn & { color: var(--warn); }
+  }
+  ul { margin: 5px 0 0 16px; padding: 0; }
+  li + li { margin-top: 2px; }
+  &__err { margin-top: 6px; font-family: var(--font-mono); font-size: fs(9px); color: var(--tx-lo); word-break: break-word; }
+}

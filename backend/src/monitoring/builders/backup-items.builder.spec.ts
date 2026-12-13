@@ -77,7 +77,7 @@ describe('buildBackupItems', () => {
       severity: 'CRIT',
       count: 2,
       title: 'Backup fallido',
-      subtitle: 'FS · SQL01 — Failed',
+      subtitle: 'FS · SQL01 — Error',
       clientId: 'c1',
       clientName: 'Cliente Uno',
     });
@@ -155,6 +155,34 @@ describe('buildBackupItems', () => {
       title: 'Sin lectura de backups',
     });
     expect((items[0].detail as BackupItemDetail).jobs).toEqual([]);
+    expect((items[0].detail as BackupItemDetail).sources).toEqual([]);
+  });
+
+  describe('varios servidores: uno caído', () => {
+    const sources = [
+      { key: 'VEEAM:v1', provider: 'VEEAM' as const, host: 'h', port: 9419, reachable: true, error: null, errorKind: null },
+      { key: 'VEEAM:v2', provider: 'VEEAM' as const, host: 'h', port: 9420, reachable: false, error: 'timeout', errorKind: 'timeout' as const },
+    ];
+
+    it('no_data lleva los jobs del que respondió y las fuentes (el drawer agrupa por servidor)', () => {
+      const c = { ...client([job({ jobId: 'a', sourceKey: 'VEEAM:v1' })], 'disconnected'), sources };
+      const items = build([c]);
+      expect(items.map((i) => i.signalKey)).toEqual(['backup.no_data']);
+      const d = items[0].detail as BackupItemDetail;
+      expect(d.jobs.map((j) => j.jobId)).toEqual(['a']);
+      expect(d.sources).toEqual(sources);
+    });
+
+    it('los jobs con problema del servidor que respondió siguen generando su ítem', () => {
+      const c = { ...client([job({ jobId: 'a', lastResult: 'Failed', sourceKey: 'VEEAM:v1' })], 'disconnected'), sources };
+      expect(build([c]).map((i) => i.signalKey)).toEqual(['backup.no_data', 'backup.failed']);
+    });
+  });
+
+  it('el detalle de los ítems de jobs también lleva las fuentes', () => {
+    const sources = [{ key: 'JETBACKUP', provider: 'JETBACKUP' as const, host: null, port: null, reachable: true, error: null, errorKind: null }];
+    const items = build([{ ...client([job({ lastResult: 'Failed' })]), sources }]);
+    expect((items[0].detail as BackupItemDetail).sources).toEqual(sources);
   });
 
   it('client with monitored=false (no enabled source) yields no item', () => {
