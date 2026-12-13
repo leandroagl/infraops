@@ -4,7 +4,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import * as https from 'https';
 import type { VeeamJob, VeeamJobDetail, VeeamSession, VeeamApiResponse, BackupJobStatus } from './dto/veeam-api.dto';
-import { buildCoverage, RawObjectPoints, VeeamCoverage } from './veeam-coverage';
+import { buildCoverage, RawObjectPoints, VeeamCoverage, VeeamBackupRef } from './veeam-coverage';
 import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 
 @Injectable()
@@ -227,7 +227,7 @@ export class VeeamService {
     const [serverVersion, jobs, backups, objects] = await Promise.all([
       this.getServerVersion(base, token, version),
       this.getList<VeeamJobDetail>(base, token, version, '/api/v1/jobs'),
-      this.getList<{ id: string; jobId: string }>(base, token, version, '/api/v1/backups'),
+      this.getList<VeeamBackupRef>(base, token, version, '/api/v1/backups'),
       this.getList<{ id: string; name: string }>(base, token, version, '/api/v1/backupObjects'),
     ]);
     const withPoints: RawObjectPoints[] = [];

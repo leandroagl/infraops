@@ -36,6 +36,8 @@ VM → job: `restorePoint.backupId` → `backup.jobId` → `job`.
   última corrida del job.
 - **Agents:** no aparecen en `/jobs` ni en `/jobs/states` (1.2). Sí en `/backups` (`platformName = WindowsPhysical`,
   nombre "Job - IP") y en `/backupObjects` (`type = Directory`, nombre = IP); el restore point trae el FQDN del host.
+  Solo cuentan los que traen un `jobId` real: con `jobId` en ceros son "Disk (Imported)" en la consola (47Street:
+  6 backups de 192.168.2.59 sin job) y se ignoran, igual que los huérfanos de VMware.
 - **`includes[].name` puede venir `null`** en VBR viejos (Sarkany): la lista de VMs de un job se toma de los puntos.
 - **Backups huérfanos** (job borrado, VM movida): `backup.jobId = 00000000-0000-0000-0000-000000000000`. Se ignoran;
   la misma VM puede aparecer además en su backup actual (47Street: `47FS`).

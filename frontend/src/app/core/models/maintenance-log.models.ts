@@ -271,7 +271,7 @@ export interface VeeamVmEntry {
 
 export interface VeeamLogJob {
   name: string;
-  kind: 'backup' | 'replica';
+  kind: 'backup' | 'replica' | 'agent';
   disabled: boolean;
   retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
   vmNames: string[];

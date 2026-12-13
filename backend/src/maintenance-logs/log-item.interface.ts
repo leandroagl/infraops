@@ -80,7 +80,8 @@ export interface VeeamVmEntry {
 
 export interface VeeamLogJob {
   name: string;
-  kind: 'backup' | 'replica';
+  /** agent = backup de Veeam Agent (no figura en /jobs de Veeam). */
+  kind: 'backup' | 'replica' | 'agent';
   disabled: boolean;
   retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
   vmNames: string[];

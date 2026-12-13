@@ -11,7 +11,12 @@ const backupJob = (name: string, vms: [string, number, string | null][], over: P
   ...over,
 });
 
-const base = { infradocVms: [] as string[], vmwareVms: null as string[] | null, previous: [], replicaLastRun: new Map<string, string | null>(), now };
+const agentJob = (name: string, ip: string, fqdn: string | null, fulls: number, last: string | null): VeeamJobCoverage => ({
+  id: name, name, kind: 'agent', disabled: false, retention: null, agentHost: { fqdn, ip },
+  vms: [{ name: ip, fullsInMonth: fulls, lastPointAt: last }],
+});
+
+const base = { infradocAssets: [] as { name: string; ip: string | null }[], infradocVms: [] as string[], vmwareVms: null as string[] | null, previous: [], replicaLastRun: new Map<string, string | null>(), now };
 
 describe('normalizeVmName', () => {
   it('recorta espacios y pasa a mayúsculas', () => expect(normalizeVmName('  neo_db ')).toBe('NEO_DB'));
@@ -119,5 +124,33 @@ describe('buildControl', () => {
     expect(res.outsideVms).toEqual([
       { vmName: 'FS-2019', inInfradoc: true, inVmware: false, previousCoverage: null, previousExcludedReason: null },
     ]);
+  });
+});
+
+describe('buildControl · agents', () => {
+  it('se cruza con InfraDoc por IP: vmName de InfraDoc, host visible y sale de fuera de jobs', () => {
+    const res = buildControl({
+      ...base, coverage: [agentJob('FS_Disco_E', '192.168.16.238', 'FS.atalaya.local', 2, hoursAgo(11))],
+      infradocVms: ['FS'], infradocAssets: [{ name: 'FS', ip: '192.168.16.238' }], vmwareVms: ['FS'],
+    });
+    expect(res.jobs[0]).toMatchObject({
+      name: 'FS_Disco_E', kind: 'agent', host: 'FS.atalaya.local · 192.168.16.238', state: 'ok',
+      vms: [{ vmName: 'FS', fullsInMonth: 2, inInfradoc: true, inVmware: null, state: 'ok' }],
+    });
+    expect(res.outsideVms).toEqual([]);
+  });
+
+  it('si la IP no coincide, cruza por el nombre corto del host', () => {
+    const res = buildControl({
+      ...base, coverage: [agentJob('Datos', '10.0.0.9', 'fs.acme.local', 2, hoursAgo(5))],
+      infradocVms: ['FS'], infradocAssets: [{ name: 'FS', ip: '10.0.0.50' }],
+    });
+    expect(res.jobs[0].vms[0]).toMatchObject({ vmName: 'FS', inInfradoc: true });
+  });
+
+  it('sin coincidencia: vmName = host corto, inInfradoc false, no suma a doc; punto viejo → crit', () => {
+    const res = buildControl({ ...base, coverage: [agentJob('SAS_E', '192.168.2.59', null, 0, hoursAgo(24 * 85))] });
+    expect(res.jobs[0]).toMatchObject({ host: '192.168.2.59', state: 'crit', vms: [{ vmName: '192.168.2.59', inInfradoc: false }] });
+    expect(res.docMissing).toEqual([]);
   });
 });

@@ -16,7 +16,10 @@ export interface VeeamControlVm {
 
 export interface VeeamControlJob {
   name: string;
-  kind: 'backup' | 'replica';
+  /** agent = backup de Veeam Agent (no figura en /jobs de Veeam). */
+  kind: 'backup' | 'replica' | 'agent';
+  /** Solo agents: "FQDN · IP" del equipo. */
+  host?: string;
   disabled: boolean;
   retention: VeeamRetention | null;
   lastPointAt: string | null;

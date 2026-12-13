@@ -47,17 +47,21 @@ function oldest(dates: (string | null)[]): string | null {
 export function buildControl(input: {
   coverage: VeeamJobCoverage[];
   infradocVms: string[];
+  /** Assets de InfraDoc con IP: para reconocer la VM o equipo de cada agent. */
+  infradocAssets?: { name: string; ip: string | null }[];
   vmwareVms: string[] | null;
   previous: PreviousVmChoice[];
   replicaLastRun: Map<string, string | null>;
   now: Date;
 }): Pick<VeeamControlDto, 'jobs' | 'outsideVms' | 'docMissing' | 'vmwareAvailable'> {
   const { coverage, infradocVms, vmwareVms, previous, replicaLastRun, now } = input;
+  const infradocAssets = input.infradocAssets ?? [];
   const inI = new Set(infradocVms.map(normalizeVmName));
   const inV = vmwareVms ? new Set(vmwareVms.map(normalizeVmName)) : null;
   const vmwareOf = (name: string): boolean | null => (inV ? inV.has(normalizeVmName(name)) : null);
 
   const jobs: ControlJob[] = coverage.map((job) => {
+    if (job.kind === 'agent') return agentControl(job, infradocAssets, infradocVms, now);
     const replicaRun = job.kind === 'replica' ? replicaLastRun.get(job.name) ?? null : null;
     const vms: ControlVm[] = job.vms.map((v) => {
       const lastPointAt = job.kind === 'replica' ? replicaRun : v.lastPointAt;
@@ -86,7 +90,7 @@ export function buildControl(input: {
   });
 
   const inBackupJob = new Set(
-    jobs.filter((j) => j.kind === 'backup').flatMap((j) => j.vms.map((v) => normalizeVmName(v.vmName))),
+    jobs.filter((j) => j.kind !== 'replica').flatMap((j) => j.vms.map((v) => normalizeVmName(v.vmName))),
   );
   const prevByName = new Map(
     previous.filter((p) => p.coverage !== 'job').map((p) => [normalizeVmName(p.vmName), p]),
@@ -127,4 +131,46 @@ export function buildControl(input: {
   }
 
   return { jobs, outsideVms, docMissing: missing, vmwareAvailable: inV !== null };
+}
+
+/** Nombre corto de un FQDN ("FS.atalaya.local" → "FS"); null si no hay FQDN. */
+function shortHost(fqdn: string | null): string | null {
+  return fqdn ? fqdn.split('.')[0] : null;
+}
+
+/**
+ * Un backup de agent como fila de job. El equipo se reconoce en InfraDoc por IP o por el nombre corto
+ * del host; si no está, se muestra con su host y no suma a doc (puede ser un físico fuera de las listas de VMs).
+ */
+function agentControl(
+  job: VeeamJobCoverage, assets: { name: string; ip: string | null }[], infradocVms: string[], now: Date,
+): ControlJob {
+  const ip = job.agentHost?.ip ?? job.vms[0]?.name ?? '';
+  const fqdn = job.agentHost?.fqdn ?? null;
+  const short = shortHost(fqdn);
+  const byIp = assets.find((a) => a.ip === ip)?.name;
+  const byName = short ? infradocVms.find((n) => normalizeVmName(n) === normalizeVmName(short)) : undefined;
+  const match = byIp ?? byName ?? null;
+  const vms: ControlVm[] = job.vms.map((v) => {
+    const st = vmState(v.fullsInMonth, v.lastPointAt, now);
+    return {
+      vmName: match ?? short ?? ip,
+      fullsInMonth: v.fullsInMonth,
+      lastPointAt: v.lastPointAt,
+      inInfradoc: match !== null,
+      inVmware: null,
+      state: st.state,
+      hint: st.hint,
+    };
+  });
+  return {
+    name: job.name,
+    kind: 'agent',
+    host: fqdn ? `${fqdn} · ${ip}` : ip,
+    disabled: false,
+    retention: null,
+    lastPointAt: oldest(vms.map((v) => v.lastPointAt)),
+    vms,
+    state: jobState({ disabled: false, vms }),
+  };
 }

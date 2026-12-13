@@ -15,7 +15,9 @@ export interface ControlVm {
 
 export interface ControlJob {
   name: string;
-  kind: 'backup' | 'replica';
+  kind: 'backup' | 'replica' | 'agent';
+  /** Solo agents: "FQDN · IP" del equipo (o la IP si no hay FQDN). */
+  host?: string;
   disabled: boolean;
   retention: VeeamRetention | null;
   /** Backup: el último punto más viejo de sus VMs (peor caso). Réplica: última corrida. */

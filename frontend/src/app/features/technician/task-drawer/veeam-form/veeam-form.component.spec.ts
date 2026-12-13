@@ -194,6 +194,57 @@ describe('VeeamFormComponent', () => {
     });
   });
 
+  describe('agents', () => {
+    const agent = (name: string, vmName: string, over: Partial<VeeamControlJob> = {}): VeeamControlJob =>
+      job(name, [vm(vmName, { fullsInMonth: 2, inVmware: null })], { kind: 'agent', retention: null, host: 'FS.atalaya.local · 192.168.16.238', ...over });
+
+    it('sección Agents con nombre del backup, host y fulls', () => {
+      init({ control: control({ jobs: [job('01 DC', [vm('DC')]), agent('FS_Disco_E', 'FS')] }) });
+      const row = el.querySelector<HTMLElement>('.vc-agents [data-job="FS_Disco_E"]')!;
+      expect(row).toBeTruthy();
+      expect(row.textContent).toContain('FS.atalaya.local · 192.168.16.238');
+      expect(row.querySelector('.vc-fulls')?.textContent).toContain('2');
+      expect(el.querySelector('.vc-agents [data-job="01 DC"]')).toBeNull();
+    });
+
+    it('un agent en Error suma a la pill de Error', () => {
+      const bad = agent('SAS_E', '192.168.2.59', { state: 'crit' });
+      init({ control: control({ jobs: [job('01 DC', [vm('DC')]), bad] }) });
+      const pills = Array.from(el.querySelectorAll('.sr-pill')).map((p) => p.textContent?.trim());
+      expect(pills).toContain('1 Error');
+    });
+
+    it("payload: la VM del agent va con coverage 'agent', jobName y source 'veeam'; el job con kind 'agent'", () => {
+      init({ control: control({ jobs: [agent('FS_Disco_E', 'FS')], outsideVms: [] }) });
+      let emitted: VeeamBackupPayload | undefined;
+      component.saved.subscribe((p) => (emitted = p));
+      component.submit();
+      expect(emitted!.vms).toEqual([jasmine.objectContaining({ vmName: 'FS', coverage: 'agent', jobName: 'FS_Disco_E', source: 'veeam', fullsInMonth: 2 })]);
+      expect(emitted!.jobs).toEqual([jasmine.objectContaining({ name: 'FS_Disco_E', kind: 'agent', vmNames: ['FS'] })]);
+    });
+
+    it('solo lectura: reconstruye el agent guardado en su sección', () => {
+      init({
+        readOnly: true,
+        payload: {
+          type: 'VEEAM_BACKUP', notes: null,
+          jobs: [{ name: 'FS_Disco_E', kind: 'agent', disabled: false, retention: null, vmNames: ['FS'] }],
+          vms: [{ vmName: 'FS', coverage: 'agent', fullsInMonth: 2, jobName: 'FS_Disco_E', lastPointAt: hoursAgo(9), source: 'veeam' }],
+        },
+      });
+      expect(el.querySelector('.vc-agents [data-job="FS_Disco_E"]')).toBeTruthy();
+      expect(component.outsideRows.length).toBe(0);
+    });
+  });
+
+  describe('orden', () => {
+    it('la card de Documentación va arriba de todo', () => {
+      init({ control: control() });
+      const labels = Array.from(el.querySelectorAll('.sec-label')).map((l) => l.textContent?.trim());
+      expect(labels[0]).toBe('Documentación');
+    });
+  });
+
   describe('leyendo Veeam', () => {
     it('no muestra filas editables ni notas hasta que llega el control', () => {
       init({ control: null, loading: true });

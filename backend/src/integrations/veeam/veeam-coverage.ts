@@ -6,15 +6,19 @@ export interface VeeamVmCoverage { name: string; fullsInMonth: number | null; la
 export interface VeeamJobCoverage {
   id: string;
   name: string;
-  kind: 'backup' | 'replica';
+  /** agent = un backup de Veeam Agent (equipo físico o VM con agente): no figura en /jobs. */
+  kind: 'backup' | 'replica' | 'agent';
   disabled: boolean;
   retention: VeeamRetention | null;
   vms: VeeamVmCoverage[];
+  /** Solo agents: FQDN del equipo (del restore point) e IP (nombre del backupObject). */
+  agentHost?: { fqdn: string | null; ip: string };
 }
+export interface VeeamBackupRef { id: string; jobId: string; name?: string; platformName?: string }
 export interface VeeamCoverage { version: string | null; jobs: VeeamJobCoverage[] }
 export interface RawObjectPoints {
   objectName: string;
-  points: { type?: string; creationTime: string; backupId: string }[];
+  points: { type?: string; creationTime: string; backupId: string; name?: string }[];
 }
 
 // Backups de jobs borrados o VMs movidas: Veeam los devuelve con jobId en ceros.
@@ -38,7 +42,7 @@ function retentionOf(job: VeeamJobDetail): VeeamRetention | null {
  */
 export function buildCoverage(
   jobs: VeeamJobDetail[],
-  backups: { id: string; jobId: string }[],
+  backups: VeeamBackupRef[],
   objects: RawObjectPoints[],
   monthStart: Date,
 ): VeeamJobCoverage[] {
@@ -80,5 +84,42 @@ export function buildCoverage(
       vms: [...vms.values()],
     });
   }
-  return result;
+  return [...result, ...buildAgents(backups, objects, monthStart)];
+}
+
+// jobId en ceros = sin job ("Disk (Imported)" en la consola): igual que los huérfanos de VMware, no cuenta.
+const isAgentBackup = (b: VeeamBackupRef) =>
+  /physical/i.test(b.platformName ?? '') && !!b.jobId && b.jobId !== ORPHAN_JOB_ID;
+
+/**
+ * Agents: Veeam no los expone en /jobs (verificado en API 1.2), pero sus backups sí están en /backups con
+ * plataforma física y un jobId real (aunque ese job no se liste), y sus puntos en /backupObjects (objeto = IP).
+ * Un job por backup.
+ */
+function buildAgents(backups: VeeamBackupRef[], objects: RawObjectPoints[], monthStart: Date): VeeamJobCoverage[] {
+  const monthMs = monthStart.getTime();
+  return backups.filter(isAgentBackup).flatMap((b) => {
+    const obj = objects.find((o) => o.points.some((p) => p.backupId === b.id));
+    if (!obj) return [];
+    const points = obj.points.filter((p) => p.backupId === b.id);
+    const typed = points.every((p) => p.type !== undefined);
+    const latest = points.reduce((a, p) => (new Date(p.creationTime) > new Date(a.creationTime) ? p : a));
+    const suffix = ` - ${obj.objectName}`;
+    const name = b.name && b.name.endsWith(suffix) ? b.name.slice(0, -suffix.length) : (b.name ?? obj.objectName);
+    return [{
+      id: b.id,
+      name,
+      kind: 'agent' as const,
+      disabled: false,
+      retention: null,
+      agentHost: { fqdn: latest.name ?? null, ip: obj.objectName },
+      vms: [{
+        name: obj.objectName,
+        fullsInMonth: typed
+          ? points.filter((p) => p.type === 'Full' && new Date(p.creationTime).getTime() >= monthMs).length
+          : null,
+        lastPointAt: latest.creationTime,
+      }],
+    }];
+  });
 }

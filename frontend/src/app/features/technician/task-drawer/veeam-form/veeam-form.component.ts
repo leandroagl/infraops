@@ -76,6 +76,10 @@ export class VeeamFormComponent implements OnChanges {
     return this.jobs.filter((j) => j.kind === 'backup');
   }
 
+  get agentJobs(): VeeamControlJob[] {
+    return this.jobs.filter((j) => j.kind === 'agent');
+  }
+
   get replicaJobs(): VeeamControlJob[] {
     return this.jobs.filter((j) => j.kind === 'replica');
   }
@@ -84,8 +88,9 @@ export class VeeamFormComponent implements OnChanges {
     return !!this.control?.server?.reachable;
   }
 
+  /** Pills: jobs de backup y agents (las réplicas no suman). */
   countJobs(state: VeeamControlState): number {
-    return this.backupJobs.filter((j) => j.state === state).length;
+    return this.jobs.filter((j) => j.kind !== 'replica' && j.state === state).length;
   }
 
   isMulti(job: VeeamControlJob): boolean {
@@ -111,6 +116,7 @@ export class VeeamFormComponent implements OnChanges {
     if (job.disabled) return 'deshabilitado en Veeam · no cuenta';
     const withHint = job.vms.find((v) => v.hint);
     if (withHint) return this.isMulti(job) ? `${withHint.vmName}: ${withHint.hint}` : withHint.hint;
+    if (job.host) return job.host;
     if (!this.isMulti(job) && job.vms[0] && norm(job.vms[0].vmName) !== norm(job.name)) return job.vms[0].vmName;
     return null;
   }
@@ -206,9 +212,9 @@ export class VeeamFormComponent implements OnChanges {
     };
     const auto = !this.manual;
     const jobVms: VeeamVmEntry[] = auto
-      ? this.backupJobs.flatMap((j) => j.vms.map((v) => ({
+      ? this.jobs.filter((j) => j.kind !== 'replica').flatMap((j) => j.vms.map((v) => ({
           vmName: v.vmName,
-          coverage: 'job' as const,
+          coverage: j.kind === 'agent' ? 'agent' as const : 'job' as const,
           fullsInMonth: v.fullsInMonth,
           jobName: j.name,
           lastPointAt: v.lastPointAt,

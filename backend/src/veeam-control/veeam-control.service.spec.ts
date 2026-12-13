@@ -111,6 +111,20 @@ describe('VeeamControlService', () => {
     expect(dto.jobs[0]).toMatchObject({ kind: 'replica', lastPointAt: last, state: 'ok' });
   });
 
+  it('agent: reconoce la VM de InfraDoc por IP', async () => {
+    infrastructure.getClientInfrastructure.mockResolvedValue({
+      windowsVMs: [{ name: 'TS01', ip: '10.0.0.5' }], domainControllers: [{ name: 'DC', ip: null }], linuxVMs: [],
+    });
+    veeam.getCoverage.mockResolvedValue({ version: '12', jobs: [
+      { id: 'a1', name: 'Disco_E', kind: 'agent', disabled: false, retention: null,
+        agentHost: { fqdn: 'srv.acme.local', ip: '10.0.0.5' },
+        vms: [{ name: '10.0.0.5', fullsInMonth: 2, lastPointAt: new Date().toISOString() }] },
+    ] });
+    const dto = await svc.getForTask('t1');
+    expect(dto.jobs[0].vms[0]).toMatchObject({ vmName: 'TS01', inInfradoc: true });
+    expect(dto.outsideVms.map((v) => v.vmName)).toEqual(['DC']);
+  });
+
   it('busca el arrastre en el último log VEEAM_BACKUP anterior a la tarea', async () => {
     await svc.getForTask('t1');
     const veeamCall = logRepo.findOne.mock.calls.map((c) => c[0]).find((o) => o.where.task.type === TaskType.VEEAM_BACKUP);

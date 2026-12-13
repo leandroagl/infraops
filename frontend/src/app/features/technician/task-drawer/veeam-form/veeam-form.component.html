@@ -1,5 +1,21 @@
 <form [formGroup]="form" class="vc">
 
+  <!-- ── Documentación (arriba de todo, como en los demás mantenimientos) ── -->
+  <ng-container *ngIf="!manual && !controlLoading">
+    <div class="sec-label">Documentación</div>
+    <app-card-shell
+      class="vc-doc"
+      [title]="docMissing.length ? 'doc incompleta · ' + docMissing.length : 'doc completa'"
+      [state]="docMissing.length ? 'warn' : 'ok'"
+      [collapsible]="false"
+      [expanded]="docGroups.length > 0">
+      <div class="vc-diff" *ngFor="let g of docGroups">
+        <span class="vc-diff__what">{{ g.label }}</span>
+        <span class="vc-diff__names mono">{{ g.names.join(' · ') }}</span>
+      </div>
+    </app-card-shell>
+  </ng-container>
+
   <!-- ── Servidor Veeam ─────────────────────────────── -->
   <ng-container *ngIf="control?.server as server">
     <div class="sec-label">Servidor Veeam</div>
@@ -44,6 +60,13 @@
     </div>
 
     <ng-container *ngTemplateOutlet="jobList; context: { $implicit: backupJobs }"></ng-container>
+
+    <ng-container *ngIf="agentJobs.length">
+      <div class="sec-label">Agents</div>
+      <div class="vc-agents">
+        <ng-container *ngTemplateOutlet="jobList; context: { $implicit: agentJobs }"></ng-container>
+      </div>
+    </ng-container>
 
     <ng-container *ngIf="replicaJobs.length">
       <div class="sec-label">Réplicas</div>
@@ -132,22 +155,6 @@
         </mat-form-field>
       </div>
     </div>
-  </ng-container>
-
-  <!-- ── Documentación ─────────────────────────────── -->
-  <ng-container *ngIf="!manual">
-    <div class="sec-label">Documentación</div>
-    <app-card-shell
-      class="vc-doc"
-      [title]="docMissing.length ? 'doc incompleta · ' + docMissing.length : 'doc completa'"
-      [state]="docMissing.length ? 'warn' : 'ok'"
-      [collapsible]="false"
-      [expanded]="docGroups.length > 0">
-      <div class="vc-diff" *ngFor="let g of docGroups">
-        <span class="vc-diff__what">{{ g.label }}</span>
-        <span class="vc-diff__names mono">{{ g.names.join(' · ') }}</span>
-      </div>
-    </app-card-shell>
   </ng-container>
 
   <!-- ── Observaciones ─────────────────────────────── -->

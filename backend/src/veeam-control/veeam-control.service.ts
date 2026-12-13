@@ -40,7 +40,9 @@ export class VeeamControlService {
       this.lastVmwareNames(task),
       this.previousChoices(task),
     ]);
-    const infradocVms = [...infra.windowsVMs, ...infra.domainControllers, ...infra.linuxVMs].map((v) => v.name);
+    const infradocAssets = [...infra.windowsVMs, ...infra.domainControllers, ...infra.linuxVMs]
+      .map((v) => ({ name: v.name, ip: v.ip ?? null }));
+    const infradocVms = infradocAssets.map((v) => v.name);
 
     let server: VeeamControlDto['server'] = null;
     let coverage: VeeamCoverage = { version: null, jobs: [] };
@@ -62,7 +64,7 @@ export class VeeamControlService {
       }
     }
 
-    const control = buildControl({ coverage: coverage.jobs, infradocVms, vmwareVms, previous, replicaLastRun, now: new Date() });
+    const control = buildControl({ coverage: coverage.jobs, infradocVms, infradocAssets, vmwareVms, previous, replicaLastRun, now: new Date() });
     return { server, ...control };
   }
 
