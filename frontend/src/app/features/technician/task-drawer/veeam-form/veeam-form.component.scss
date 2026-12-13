@@ -166,17 +166,6 @@
   white-space: nowrap;
 }
 
-.vc-probe {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--ok);
-
-  &__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  &--fail { color: var(--crit); }
-}
-
 // VMs fuera de jobs / modo manual
 .vc-list { display: flex; flex-direction: column; gap: 6px; }
 
@@ -271,19 +260,8 @@
 .vc-restore__grid { margin-top: 4px; }
 .vc-restore__result { justify-self: start; }
 
-// ── Aviso "Revisar configuración" ─────────────────────
-.vc-trouble {
-  &__list {
-    margin: 0;
-    padding-left: 16px;
-    font-size: 12px;
-    color: var(--tx-md);
-    li + li { margin-top: 3px; }
-  }
-  &__err {
-    margin-top: 8px;
-    font-size: 10px;
-    color: var(--tx-lo);
-    word-break: break-word;
-  }
-}
+// ── Grupos por servidor Veeam (app-backup-source-group) ──
+.vc-srv { margin-bottom: 8px; }
+.vc-srv .sec-label { margin-top: 6px; }
+
+.vc-manual-note { font-size: 11px; color: var(--tx-md); margin-bottom: 8px; }

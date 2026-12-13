@@ -10,6 +10,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { VeeamFormComponent } from './veeam-form.component';
+import { BackupSourceGroupComponent } from '../../../../shared/components/backup-source-group/backup-source-group.component';
 import { VeeamBackupPayload } from '../../../../core/models/maintenance-log.models';
 import { VeeamControl, VeeamControlJob, VeeamControlVm } from '../../../../core/models/veeam-control.models';
 
@@ -26,7 +27,7 @@ const job = (name: string, vms: VeeamControlVm[], over: Partial<VeeamControlJob>
 
 function control(over: Partial<VeeamControl> = {}): VeeamControl {
   return {
-    server: { host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null },
+    servers: [{ key: 'VEEAM:v1', host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null }],
     vmwareAvailable: true,
     hosts: [],
     infradocVms: [],
@@ -71,7 +72,7 @@ describe('VeeamFormComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [VeeamFormComponent],
+      declarations: [VeeamFormComponent, BackupSourceGroupComponent],
       imports: [ReactiveFormsModule, NoopAnimationsModule, MatFormFieldModule, MatSelectModule, MatInputModule, MatButtonModule, MatButtonToggleModule, MatDatepickerModule, MatNativeDateModule],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -194,7 +195,7 @@ describe('VeeamFormComponent', () => {
       expect(p.vms.filter((v) => v.vmName === 'DC').length).toBe(1); // la réplica no duplica la VM
       expect(p.jobs?.map((j) => j.name)).toEqual(['01 DC', '03 SQL', '04 NEO RETAIL', '06 QA', 'Replicas']);
       expect(p.jobs?.[2].vmNames).toEqual(['NEO_DB', 'NEO_APP', 'Neoretail']);
-      expect(p.server).toEqual({ host: '192.168.1.15', version: '12.3', reachable: true });
+      expect(p.servers).toEqual([{ key: 'VEEAM:v1', host: '192.168.1.15', port: 9419, version: '12.3', reachable: true }]);
       expect(p.docCheck).toEqual({ missing: control().docMissing });
     });
   });
@@ -405,6 +406,89 @@ describe('VeeamFormComponent', () => {
     });
   });
 
+  describe('varios servidores', () => {
+    const s1 = { key: 'VEEAM:v1', host: 'h', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null };
+    const s2 = { key: 'VEEAM:v2', host: 'h', port: 9420, version: '12.1', reachable: true, error: null, errorKind: null };
+    const two = () => control({
+      servers: [s1, s2],
+      jobs: [
+        job('01 DC', [vm('DC')], { serverKey: 'VEEAM:v1' }),
+        job('05 SQL', [vm('SQL', { state: 'crit', fullsInMonth: 0, hint: 'sin full en el mes' })], { serverKey: 'VEEAM:v2', state: 'crit' }),
+        job('FS agent', [vm('FS')], { kind: 'agent', serverKey: 'VEEAM:v2', host: 'FS.acme.local · 10.0.0.5' }),
+        job('Replicas', [vm('DC', { fullsInMonth: null })], { kind: 'replica', retention: null, serverKey: 'VEEAM:v1' }),
+      ],
+      outsideVms: [],
+    });
+
+    it('un grupo por servidor con sus backups, agents y réplicas', () => {
+      init({ control: two() });
+      const g = component.serverGroups;
+      expect(g.map((x) => [x.subtitle, x.backup.map((j) => j.name), x.agents.map((j) => j.name), x.replicas.map((j) => j.name)])).toEqual([
+        ['h:9419 · VBR 12.3', ['01 DC'], [], ['Replicas']],
+        ['h:9420 · VBR 12.1', ['05 SQL'], ['FS agent'], []],
+      ]);
+      expect(el.querySelectorAll('app-backup-source-group').length).toBe(2);
+      expect(el.querySelectorAll('app-backup-source-group')[1].textContent).toContain('Agents');
+    });
+
+    it('el payload guarda los servidores y el servidor de cada job', () => {
+      init({ control: two() });
+      let emitted: VeeamBackupPayload | undefined;
+      component.saved.subscribe((p) => (emitted = p));
+      component.submit();
+      expect(emitted!.servers?.map((x) => x.key)).toEqual(['VEEAM:v1', 'VEEAM:v2']);
+      expect(emitted!.jobs?.map((j) => j.serverKey)).toEqual(['VEEAM:v1', 'VEEAM:v2', 'VEEAM:v2', 'VEEAM:v1']);
+    });
+
+    it('solo lectura: reagrupa por servidor desde lo guardado', () => {
+      init({ control: two() });
+      let emitted: VeeamBackupPayload | undefined;
+      component.saved.subscribe((p) => (emitted = p));
+      component.submit();
+      init({ readOnly: true, payload: emitted });
+      expect(component.serverGroups.map((x) => x.backup.map((j) => j.name))).toEqual([['01 DC'], ['05 SQL']]);
+    });
+
+    describe('uno no responde', () => {
+      const partial = () => control({
+        servers: [s1, { ...s2, version: null, reachable: false, error: 'getaddrinfo ENOTFOUND h', errorKind: 'dns' }],
+        jobs: [job('01 DC', [vm('DC')], { serverKey: 'VEEAM:v1' })],
+        outsideVms: [
+          { vmName: 'SQL', inInfradoc: true, inVmware: true, previousCoverage: 'job', previousExcludedReason: null },
+          { vmName: 'TS01', inInfradoc: true, inVmware: true, previousCoverage: null, previousExcludedReason: null },
+        ],
+      });
+
+      it('sigue automático; el caído muestra su aviso y la pill de servidor sin respuesta', () => {
+        init({ control: partial() });
+        expect(component.manual).toBeFalse();
+        expect(component.serverGroups[1]).toEqual(jasmine.objectContaining({ state: 'crit', badge: 'no responde' }));
+        expect(component.serverGroups[1].troubleshoot?.title).toBe('El nombre no resuelve');
+        const pills = Array.from(el.querySelectorAll('.sr-pill')).map((p) => p.textContent?.trim());
+        expect(pills).toContain('1 servidor sin respuesta');
+      });
+
+      it('fuera de jobs: opción Job habilitada, arrastra "job" y pide fulls', () => {
+        init({ control: partial() });
+        expect(component.jobAllowed).toBeTrue();
+        expect(component.outsideRows.at(0).value.coverage).toBe('job');
+        expect(component.showFulls(0)).toBeTrue();
+        expect(component.outsideRows.at(1).value.coverage).toBe('no_backup');
+        component.outsideRows.at(0).patchValue({ fulls: 2 });
+        let emitted: VeeamBackupPayload | undefined;
+        component.saved.subscribe((p) => (emitted = p));
+        component.submit();
+        expect(emitted!.vms.find((v) => v.vmName === 'SQL')).toEqual(jasmine.objectContaining({ coverage: 'job', fullsInMonth: 2, source: 'manual' }));
+        expect(component.restoreEligible).toContain('SQL');
+      });
+
+      it('todos los servidores con respuesta: Job no se ofrece fuera de jobs', () => {
+        init({ control: control() });
+        expect(component.jobAllowed).toBeFalse();
+      });
+    });
+  });
+
   describe('leyendo Veeam', () => {
     it('no muestra filas editables ni notas hasta que llega el control', () => {
       init({ control: null, loading: true });
@@ -416,7 +500,7 @@ describe('VeeamFormComponent', () => {
 
   describe('modo manual', () => {
     const down = () => control({
-      server: { host: '192.168.1.15', port: 9419, version: null, reachable: false, error: 'timeout', errorKind: 'timeout' },
+      servers: [{ key: 'VEEAM:v1', host: '192.168.1.15', port: 9419, version: null, reachable: false, error: 'timeout', errorKind: 'timeout' }],
       jobs: [],
       outsideVms: [
         { vmName: 'DC', inInfradoc: true, inVmware: true, previousCoverage: null, previousExcludedReason: null },
@@ -435,16 +519,16 @@ describe('VeeamFormComponent', () => {
 
     describe('aviso "Revisar configuración"', () => {
       const withKind = (errorKind: any, error: string | null = 'x') =>
-        control({ ...down(), server: { host: 'acme.ondravirtual.com.ar', port: 9420, version: null, reachable: false, error, errorKind } });
+        control({ ...down(), servers: [{ key: 'VEEAM:v1', host: 'acme.ondravirtual.com.ar', port: 9420, version: null, reachable: false, error, errorKind }] });
 
       it('timeout: NAT, firewall, IP de ONDRA y equipo encendido, con el puerto del servidor', () => {
         init({ control: withKind('timeout', 'timeout of 30000ms exceeded') });
-        const t = component.troubleshoot!;
+        const t = component.serverGroups[0].troubleshoot!;
         expect(t.title).toBe('El servidor no responde');
         expect(t.checks.join(' ')).toContain('NAT del puerto 9420');
         expect(t.checks.join(' ')).toContain('Firewall de Windows');
-        expect(el.querySelector('.vc-trouble')?.textContent).toContain('Revisar configuración');
-        expect(el.querySelector('.vc-trouble')?.textContent).toContain('timeout of 30000ms exceeded');
+        expect(el.querySelector('.bsg-trouble')?.textContent).toContain('Revisar configuración');
+        expect(el.querySelector('.bsg-trouble')?.textContent).toContain('timeout of 30000ms exceeded');
       });
 
       it('cada tipo de error tiene su título y sus causas', () => {
@@ -457,26 +541,28 @@ describe('VeeamFormComponent', () => {
         };
         for (const [kind, title] of Object.entries(titles)) {
           init({ control: withKind(kind) });
-          expect(component.troubleshoot?.title).withContext(kind).toBe(title);
-          expect(component.troubleshoot?.checks.length).withContext(kind).toBeGreaterThan(0);
+          expect(component.serverGroups[0].troubleshoot?.title).withContext(kind).toBe(title);
+          expect(component.serverGroups[0].troubleshoot?.checks.length).withContext(kind).toBeGreaterThan(0);
         }
         init({ control: withKind('dns') });
-        expect(component.troubleshoot?.checks.join(' ')).toContain('acme.ondravirtual.com.ar');
+        expect(component.serverGroups[0].troubleshoot?.checks.join(' ')).toContain('acme.ondravirtual.com.ar');
         init({ control: withKind('refused') });
-        expect(component.troubleshoot?.checks.join(' ')).toContain('Veeam Backup RESTful API');
+        expect(component.serverGroups[0].troubleshoot?.checks.join(' ')).toContain('Veeam Backup RESTful API');
       });
 
       it('deshabilitado en Admin: badge "deshabilitado" y cómo reactivarlo, sin mensaje de error', () => {
         init({ control: withKind('disabled', null) });
-        expect(component.troubleshoot?.title).toBe('Deshabilitado en Admin');
-        expect(component.troubleshoot?.checks.join(' ')).toContain('Admin → Backups');
-        expect(component.serverBadge).toBe('deshabilitado');
+        expect(component.serverGroups[0].troubleshoot?.title).toBe('Deshabilitado en Admin');
+        expect(component.serverGroups[0].troubleshoot?.checks.join(' ')).toContain('Admin → Backups');
+        expect(component.serverGroups[0].badge).toBe('deshabilitado');
+        expect(component.serverGroups[0].state).toBe('warn');
       });
 
       it('servidor OK: sin aviso', () => {
         init({ control: control() });
-        expect(component.troubleshoot).toBeNull();
-        expect(el.querySelector('.vc-trouble')).toBeNull();
+        expect(component.serverGroups[0].troubleshoot).toBeNull();
+        expect(component.serverGroups[0].badge).toBe('conectado');
+        expect(el.querySelector('.bsg-trouble')).toBeNull();
       });
     });
 
@@ -494,7 +580,7 @@ describe('VeeamFormComponent', () => {
       component.submit();
       expect(emitted!.vms[0]).toEqual(jasmine.objectContaining({ vmName: 'DC', coverage: 'job', fullsInMonth: 1, source: 'manual' }));
       expect(emitted!.docCheck).toBeUndefined();
-      expect(emitted!.server?.reachable).toBeFalse();
+      expect(emitted!.servers?.[0].reachable).toBeFalse();
     });
 
     it('existingPayload repone cobertura, fulls y notas', () => {

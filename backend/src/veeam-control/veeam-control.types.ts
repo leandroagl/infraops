@@ -15,6 +15,8 @@ export interface ControlVm {
 
 export interface ControlJob {
   name: string;
+  /** Servidor Veeam del que salió el job (ControlServer.key). */
+  serverKey?: string;
   kind: 'backup' | 'replica' | 'agent';
   /** Solo agents: "FQDN · IP" del equipo (o la IP si no hay FQDN). */
   host?: string;
@@ -30,7 +32,8 @@ export interface OutsideVm {
   vmName: string;
   inInfradoc: boolean;
   inVmware: boolean | null;
-  previousCoverage: Exclude<Coverage, 'job'> | null;
+  /** 'job' solo si algún servidor no respondió (el técnico confirma a mano). */
+  previousCoverage: Coverage | null;
   previousExcludedReason: string | null;
 }
 
@@ -54,15 +57,20 @@ export interface RestoreCycle {
 import type { VeeamErrorKind } from '../integrations/veeam/veeam-errors';
 export type { VeeamErrorKind };
 
+/** Un servidor Veeam del cliente (Admin → Backups). key = VEEAM:<configId>. */
+export interface ControlServer {
+  key: string;
+  host: string;
+  port: number;
+  version: string | null;
+  reachable: boolean;
+  error: string | null;
+  errorKind: VeeamErrorKind | null;
+}
+
 export interface VeeamControlDto {
-  server: {
-    host: string;
-    port: number;
-    version: string | null;
-    reachable: boolean;
-    error: string | null;
-    errorKind: VeeamErrorKind | null;
-  } | null;
+  /** Todos los servidores del cliente, habilitados o no; vacío si no tiene ninguno configurado. */
+  servers: ControlServer[];
   vmwareAvailable: boolean;
   /** Hosts ESXi del cliente en InfraDoc con sus VMs (cobertura por host). */
   hosts: ControlHost[];

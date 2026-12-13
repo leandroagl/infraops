@@ -81,6 +81,13 @@ describe('buildControl', () => {
     ]);
   });
 
+  it('con un servidor caído, la VM que el mes pasado estaba en un job arrastra "job"; si no, no', () => {
+    const prev = [{ vmName: 'SQL01', coverage: 'job' as const, excludedReason: null }];
+    const input = { ...base, coverage: [backupJob('01 DC', [['DC', 4, hoursAgo(9)]])], infradocVms: ['DC', 'SQL01'], previous: prev };
+    expect(buildControl({ ...input, serverDown: true }).outsideVms[0].previousCoverage).toBe('job');
+    expect(buildControl(input).outsideVms[0].previousCoverage).toBeNull();
+  });
+
   it('VM de un job deshabilitado queda en su job con estado off, no fuera de jobs', () => {
     const res = buildControl({ ...base, coverage: [backupJob('QA', [['QA', 0, hoursAgo(900)]], { disabled: true })], infradocVms: ['QA'] });
     expect(res.outsideVms).toEqual([]);

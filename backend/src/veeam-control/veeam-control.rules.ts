@@ -54,6 +54,8 @@ export function buildControl(input: {
   previous: PreviousVmChoice[];
   replicaLastRun: Map<string, string | null>;
   now: Date;
+  /** Algún servidor del cliente no se pudo leer: sus VMs caen fuera de jobs y arrastran "job" del mes pasado. */
+  serverDown?: boolean;
 }): Pick<VeeamControlDto, 'jobs' | 'outsideVms' | 'docMissing' | 'vmwareAvailable'> {
   const { coverage, infradocVms, vmwareVms, previous, replicaLastRun, now } = input;
   const infradocAssets = input.infradocAssets ?? [];
@@ -61,9 +63,12 @@ export function buildControl(input: {
   const inV = vmwareVms ? new Set(vmwareVms.map(normalizeVmName)) : null;
   const vmwareOf = (name: string): boolean | null => (inV ? inV.has(normalizeVmName(name)) : null);
 
-  const jobs: ControlJob[] = coverage.map((job) => {
+  const jobs: ControlJob[] = coverage.map((job) => withServer(job.serverKey, (() => {
     if (job.kind === 'agent') return agentControl(job, infradocAssets, infradocVms, now);
-    const replicaRun = job.kind === 'replica' ? replicaLastRun.get(job.name) ?? null : null;
+    // Con varios servidores, la última corrida de réplicas viene por servidor: clave "serverKey|job".
+    const replicaRun = job.kind === 'replica'
+      ? replicaLastRun.get(job.serverKey ? `${job.serverKey}|${job.name}` : job.name) ?? null
+      : null;
     const vms: ControlVm[] = job.vms.map((v) => {
       const lastPointAt = job.kind === 'replica' ? replicaRun : v.lastPointAt;
       const st = job.kind === 'replica'
@@ -88,13 +93,13 @@ export function buildControl(input: {
       vms,
       state: jobState({ disabled: job.disabled, vms }),
     };
-  });
+  })()));
 
   const inBackupJob = new Set(
     jobs.filter((j) => j.kind !== 'replica').flatMap((j) => j.vms.map((v) => normalizeVmName(v.vmName))),
   );
   const prevByName = new Map(
-    previous.filter((p) => p.coverage !== 'job').map((p) => [normalizeVmName(p.vmName), p]),
+    previous.filter((p) => input.serverDown || p.coverage !== 'job').map((p) => [normalizeVmName(p.vmName), p]),
   );
 
   // Lista base (spec) = B ∪ I: fuera de jobs solo entran VMs de InfraDoc. Lo que solo está en VMware
@@ -143,6 +148,10 @@ function shortHost(fqdn: string | null): string | null {
  * Un backup de agent como fila de job. El equipo se reconoce en InfraDoc por IP o por el nombre corto
  * del host; si no está, se muestra con su host y no suma a doc (puede ser un físico fuera de las listas de VMs).
  */
+function withServer(serverKey: string | undefined, job: ControlJob): ControlJob {
+  return serverKey ? { ...job, serverKey } : job;
+}
+
 function agentControl(
   job: VeeamJobCoverage, assets: { name: string; ip: string | null }[], infradocVms: string[], now: Date,
 ): ControlJob {

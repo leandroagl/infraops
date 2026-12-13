@@ -6,7 +6,7 @@ import { TaskType } from '../tasks/task-type.enum';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 import { VeeamService } from '../integrations/veeam/veeam.service';
-import { VeeamCoverage } from '../integrations/veeam/veeam-coverage';
+import { VeeamJobCoverage } from '../integrations/veeam/veeam-coverage';
 import type { BackupJobStatus } from '../integrations/veeam/dto/veeam-api.dto';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
@@ -15,7 +15,7 @@ import { classifyUrls } from '../integrations/infradoc/server-doc/server-doc.rul
 import type { InfraAssetDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
 import { buildControl, classifyVeeamError, restoreCycle } from './veeam-control.rules';
 import type { VeeamRestoreTest } from '../maintenance-logs/log-item.interface';
-import { ControlHost, PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
+import { ControlHost, ControlServer, PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
 
 /**
  * Control mensual VEEAM_BACKUP: cruza la cobertura leída de Veeam con InfraDoc (en vivo), los nombres
@@ -39,9 +39,8 @@ export class VeeamControlService {
     if (!task) throw new NotFoundException('Tarea no encontrada');
     if (task.type !== TaskType.VEEAM_BACKUP) throw new BadRequestException('La tarea no es de control Veeam');
 
-    const [config, infra, serverLog, previous, restore] = await Promise.all([
-      // El habilitado primero; si solo hay uno apagado, se muestra el aviso sin conectarse.
-      this.configRepo.findOne({ where: { clientId: task.clientId }, order: { isEnabled: 'DESC' } }),
+    const [configs, infra, serverLog, previous, restore] = await Promise.all([
+      this.configRepo.find({ where: { clientId: task.clientId }, order: { port: 'ASC' } }),
       this.infrastructure.getClientInfrastructure(task.clientId),
       this.lastServerLog(task),
       this.previousChoices(task),
@@ -53,34 +52,48 @@ export class VeeamControlService {
       .map((v) => ({ name: v.name, ip: v.ip ?? null }));
     const infradocVms = infradocAssets.map((v) => v.name);
 
-    let server: VeeamControlDto['server'] = null;
-    let coverage: VeeamCoverage = { version: null, jobs: [] };
-    const replicaLastRun = new Map<string, string | null>();
-
-    if (config && !config.isEnabled) {
-      server = { host: config.host, port: config.port, version: null, reachable: false, error: null, errorKind: 'disabled' };
-    } else if (config) {
-      server = { host: config.host, port: config.port, version: null, reachable: false, error: null, errorKind: null };
-      try {
-        const { username, password } = await this.integrationConfig.getVeeamConfigDecrypted();
-        const [cov, statuses] = await Promise.all([
-          this.veeamService.getCoverage(config.host, config.port, username, password, monthStartOf(task.scheduledDate)),
-          this.veeamService.getJobStatuses(config.host, config.port, username, password).catch((): BackupJobStatus[] => []),
-        ]);
-        coverage = cov;
-        statuses.forEach((s) => replicaLastRun.set(s.jobName, s.lastRunAt));
-        server = { ...server, version: cov.version, reachable: true };
-      } catch (err) {
-        server = { ...server, error: (err as { message?: string })?.message ?? String(err), errorKind: classifyVeeamError(err) };
-      }
-    }
+    // Cada servidor por separado: el que no responde (o está apagado en Admin) no frena a los demás.
+    const monthStart = monthStartOf(task.scheduledDate);
+    const reads = await Promise.all(configs.map((c) => this.readServer(c, monthStart)));
+    const servers = reads.map((r) => r.server);
+    const coverageJobs = reads.flatMap((r) => r.jobs);
+    const replicaLastRun = new Map(reads.flatMap((r) => [...r.replicaLastRun]));
 
     const hosts = await hostsRead;
     const known = hosts.filter((h) => h.source !== 'none');
     const vmwareVms = known.length ? known.flatMap((h) => h.vms) : null;
 
-    const control = buildControl({ coverage: coverage.jobs, infradocVms, infradocAssets, vmwareVms, previous, replicaLastRun, now: new Date() });
-    return { server, hosts, infradocVms, restore, ...control };
+    const control = buildControl({
+      coverage: coverageJobs, infradocVms, infradocAssets, vmwareVms, previous, replicaLastRun, now: new Date(),
+      serverDown: servers.some((s) => !s.reachable),
+    });
+    return { servers, hosts, infradocVms, restore, ...control };
+  }
+
+  private async readServer(config: VeeamClientConfig, monthStart: Date): Promise<{
+    server: ControlServer; jobs: VeeamJobCoverage[]; replicaLastRun: Map<string, string | null>;
+  }> {
+    const key = `VEEAM:${config.id}`;
+    const base: ControlServer = { key, host: config.host, port: config.port, version: null, reachable: false, error: null, errorKind: null };
+    if (!config.isEnabled) return { server: { ...base, errorKind: 'disabled' }, jobs: [], replicaLastRun: new Map() };
+    try {
+      const { username, password } = await this.integrationConfig.getVeeamConfigDecrypted();
+      const [cov, statuses] = await Promise.all([
+        this.veeamService.getCoverage(config.host, config.port, username, password, monthStart),
+        this.veeamService.getJobStatuses(config.host, config.port, username, password).catch((): BackupJobStatus[] => []),
+      ]);
+      return {
+        server: { ...base, version: cov.version, reachable: true },
+        jobs: cov.jobs.map((j) => ({ ...j, serverKey: key })),
+        replicaLastRun: new Map(statuses.map((s) => [`${key}|${s.jobName}`, s.lastRunAt])),
+      };
+    } catch (err) {
+      return {
+        server: { ...base, error: (err as { message?: string })?.message ?? String(err), errorKind: classifyVeeamError(err) },
+        jobs: [],
+        replicaLastRun: new Map(),
+      };
+    }
   }
 
   /**

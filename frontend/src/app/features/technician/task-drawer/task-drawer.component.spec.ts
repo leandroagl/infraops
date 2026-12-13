@@ -1144,7 +1144,7 @@ describe('TaskDrawerComponent — template tests', () => {
   let component: TaskDrawerComponent;
   let fixture: ComponentFixture<TaskDrawerComponent>;
   const veeamControlMock = jasmine.createSpyObj<VeeamControlService>('VeeamControlService', { get: of({
-    server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [],
+    servers: [], vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [],
   }) });
 
   beforeEach(async () => {
@@ -1198,16 +1198,16 @@ describe('TaskDrawerComponent — template tests', () => {
       component.taskConfig = { ...mockTaskConfig, taskType: 'VEEAM_BACKUP', defaultTimeMinutes: 60, odooTagIds: [1] };
       expect(component.loadingVeeamControl).toBeTrue();
       expect(component.canComplete).toBeFalse();
-      pending.next({ server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] });
+      pending.next({ servers: [], vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] });
       expect(component.canComplete).toBeTrue();
-      veeamControlMock.get.and.returnValue(of({ server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] }));
+      veeamControlMock.get.and.returnValue(of({ servers: [], vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] }));
     });
 
     it('al cambiar de tarea, la respuesta o el error de la anterior no tocan la nueva', () => {
       const first = new Subject<VeeamControl>();
       veeamControlMock.get.and.returnValue(first.asObservable());
       openTask('VEEAM_BACKUP');
-      veeamControlMock.get.and.returnValue(of({ server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] }));
+      veeamControlMock.get.and.returnValue(of({ servers: [], vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] }));
       openTask('VEEAM_BACKUP', 'DONE'); // tarea cerrada: no pide nada
       expect(component.loadingVeeamControl).toBeFalse();
       first.error(new Error('timeout'));

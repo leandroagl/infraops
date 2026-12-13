@@ -16,6 +16,8 @@ export interface VeeamControlVm {
 
 export interface VeeamControlJob {
   name: string;
+  /** Servidor del que salió (VeeamControlServer.key). */
+  serverKey?: string;
   /** agent = backup de Veeam Agent (no figura en /jobs de Veeam). */
   kind: 'backup' | 'replica' | 'agent';
   /** Solo agents: "FQDN · IP" del equipo. */
@@ -31,7 +33,7 @@ export interface VeeamOutsideVm {
   vmName: string;
   inInfradoc: boolean;
   inVmware: boolean | null;
-  previousCoverage: Exclude<VeeamCoverage, 'job'> | null;
+  previousCoverage: VeeamCoverage | null;
   previousExcludedReason: string | null;
 }
 
@@ -53,15 +55,20 @@ export interface VeeamRestoreCycle {
 /** Por qué no se pudo leer el servidor (guía el aviso "Revisar configuración"). disabled = apagado en Admin. */
 export type VeeamErrorKind = 'dns' | 'timeout' | 'refused' | 'auth' | 'version' | 'disabled' | 'other';
 
+/** Un servidor Veeam del cliente (Admin → Backups). key = VEEAM:<configId>. */
+export interface VeeamControlServer {
+  key: string;
+  host: string;
+  port: number;
+  version: string | null;
+  reachable: boolean;
+  error: string | null;
+  errorKind: VeeamErrorKind | null;
+}
+
 export interface VeeamControl {
-  server: {
-    host: string;
-    port: number;
-    version: string | null;
-    reachable: boolean;
-    error: string | null;
-    errorKind: VeeamErrorKind | null;
-  } | null;
+  /** Todos los servidores del cliente; vacío si no tiene ninguno configurado. */
+  servers: VeeamControlServer[];
   vmwareAvailable: boolean;
   hosts: VeeamControlHost[];
   infradocVms: string[];
