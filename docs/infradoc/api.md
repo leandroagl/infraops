@@ -172,6 +172,14 @@ generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir c
 - Interfaz primaria: `interface_ip`, `interface_mac`, `interface_network_id` (id de `networks/read`; `0` o vacío = sin red).
 - `asset_uri`: acceso web NATeado del NAS, convención de puertos **808–809** (constante `NAS_PORTS`, va a cambiar).
 
+#### Campos que usa la ficha de UPS
+
+- UPS = `asset_type` UPS. Identificación: `asset_make`, `asset_model`, `asset_serial` + `interface_ip`.
+- Mínimo documentable: `asset_make`, `asset_model`, `asset_serial`, `asset_purchase_date`, `asset_specs.va` (capacidad),
+  `.watts` (output), `.outlets`, `.battery_installed`, `.battery_replace`, `interface_ip`, `interface_mac`.
+- `va`/`watts`/`outlets`: número > 0 (acepta string y coma decimal); `0` o vacío = falta. `runtime_min` no se usa.
+- `battery_replace` (YYYY-MM-DD) ≤ hoy → aviso "reemplazo de batería vencido" (no cuenta como faltante).
+
 #### `asset_rmm` (nuevo en 26.12) — fuera de scope
 
 La lista y el filtro `asset_mac` traen `asset_rmm`: array con el estado del device en cada proveedor
