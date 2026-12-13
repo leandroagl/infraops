@@ -5,7 +5,7 @@ import { TaskType } from '../tasks/task-type.enum';
 describe('VeeamControlService', () => {
   const task = { id: 't1', clientId: 'c1', type: TaskType.VEEAM_BACKUP, scheduledDate: '2026-12-01' };
   let taskRepo: { findOne: jest.Mock };
-  let logRepo: { findOne: jest.Mock };
+  let logRepo: { findOne: jest.Mock; find: jest.Mock };
   let configRepo: { findOne: jest.Mock };
   let veeam: { getCoverage: jest.Mock; getJobStatuses: jest.Mock };
   let integrationConfig: { getVeeamConfigDecrypted: jest.Mock };
@@ -40,7 +40,8 @@ describe('VeeamControlService', () => {
   beforeEach(() => {
     taskRepo = { findOne: jest.fn().mockResolvedValue(task) };
     logRepo = { findOne: jest.fn().mockImplementation((opts: { where: { task: { type: TaskType } } }) =>
-      Promise.resolve(opts.where.task.type === TaskType.SERVER_HOST_MAINTENANCE ? serverLog : veeamLog)) };
+      Promise.resolve(opts.where.task.type === TaskType.SERVER_HOST_MAINTENANCE ? serverLog : veeamLog)),
+      find: jest.fn().mockResolvedValue([]) };
     configRepo = { findOne: jest.fn().mockResolvedValue({ host: '192.168.1.15', port: 9419, isEnabled: true }) };
     veeam = {
       getCoverage: jest.fn().mockResolvedValue(coverage),
@@ -177,6 +178,16 @@ describe('VeeamControlService', () => {
       const dto = await svc.getForTask('t1');
       expect(dto.infradocVms).toEqual(['TS01', 'DC']);
     });
+  });
+
+  it('prueba de restore: ciclo desde los logs Veeam anteriores del cliente', async () => {
+    logRepo.find.mockResolvedValue([
+      { task: { scheduledDate: '2026-11-01' }, payload: { type: 'VEEAM_BACKUP', vms: [], notes: null,
+        restoreTest: { done: true, cycle: 1, vmName: 'DC', type: 'files', what: null, pointDate: null, durationMin: 5, result: 'ok', note: null, completesCycle: false } } },
+    ]);
+    const dto = await svc.getForTask('t1');
+    expect(dto.restore).toEqual({ cycle: 1, tested: [{ vmName: 'DC', at: '2026-11-01' }], last: { vmName: 'DC', at: '2026-11-01', result: 'ok', type: 'files' } });
+    expect(logRepo.find.mock.calls[0][0].where.task).toEqual(expect.objectContaining({ clientId: 'c1', type: TaskType.VEEAM_BACKUP }));
   });
 
   it('tarea de otro tipo → BadRequestException', async () => {

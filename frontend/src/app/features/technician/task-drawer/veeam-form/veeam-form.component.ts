@@ -6,7 +6,7 @@ import {
   Output,
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
-import { VeeamBackupPayload, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
+import { VeeamBackupPayload, VeeamRestoreTest, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
 import {
   VeeamControl,
   VeeamControlHost,
@@ -14,6 +14,7 @@ import {
   VeeamControlState,
   VeeamControlVm,
   VeeamCoverage,
+  VeeamRestoreCycle,
   VeeamRetention,
 } from '../../../../core/models/veeam-control.models';
 
@@ -34,6 +35,10 @@ interface CoverageHost { name: string; note: string | null; lines: CoverageLine[
 const COVERAGE_LABEL: Record<VeeamCoverage, string> = { job: 'Job', agent: 'Agent', excluded: 'Excluida', no_backup: 'Sin backup' };
 const COVERAGE_ORDER: VeeamCoverage[] = ['job', 'agent', 'excluded', 'no_backup'];
 const NO_HOST = 'Sin host VMware';
+
+type RestoreResult = 'ok' | 'warning' | 'error';
+const RESULT_LABEL: Record<RestoreResult, string> = { ok: 'OK', warning: 'Warning', error: 'Error' };
+const EMPTY_CYCLE: VeeamRestoreCycle = { cycle: 1, tested: [], last: null };
 
 const RANK: Record<VeeamControlState, number> = { off: 0, ok: 1, warn: 2, crit: 3 };
 
@@ -67,6 +72,9 @@ export class VeeamFormComponent implements OnChanges {
   docMissing: string[] = [];
   hosts: VeeamControlHost[] = [];
   infradocVms: string[] = [];
+  restore: VeeamRestoreCycle = EMPTY_CYCLE;
+  /** true = se está registrando (o se registró) la prueba de restore del mes. */
+  restoring = false;
   manual = true;
   private expandedJobs = new Set<string>();
 
@@ -234,6 +242,112 @@ export class VeeamFormComponent implements OnChanges {
     return c === 'no_backup' ? 'st-crit' : c === 'excluded' ? 'st-off' : 'st-ok';
   }
 
+  // ── Prueba de restore ────────────────────────────────
+
+  get restoreForm(): FormGroup {
+    return this.form.get('restore') as FormGroup;
+  }
+
+  /** Entran al ciclo las VMs respaldadas: por job habilitado, por agent, o Agent elegido fuera de jobs. */
+  get restoreEligible(): string[] {
+    const names = [
+      ...this.jobs.filter((j) => j.kind !== 'replica' && !j.disabled).flatMap((j) => j.vms.map((v) => v.vmName)),
+      ...this.outsideMeta.filter((_, i) => {
+        const cov = this.coverageOf(i);
+        return cov === 'agent' || (this.manual && cov === 'job');
+      }).map((m) => m.vmName),
+    ];
+    const seen = new Set<string>();
+    return names.filter((n) => !seen.has(norm(n)) && !!seen.add(norm(n)));
+  }
+
+  get restorePending(): string[] {
+    const tested = new Set(this.restore.tested.map((t) => norm(t.vmName)));
+    return this.restoreEligible.filter((n) => !tested.has(norm(n)));
+  }
+
+  get restoreSuggested(): string | null {
+    return this.restorePending[0] ?? this.restoreEligible[0] ?? null;
+  }
+
+  get restoreProgress(): string {
+    const total = this.restoreEligible.length;
+    return `Ciclo ${this.restore.cycle} · ${total - this.restorePending.length} de ${total} VMs probadas`;
+  }
+
+  get restoreTitle(): string {
+    if (!this.restoring) return 'Sin prueba este mes';
+    const result = this.restoreForm.get('result')?.value as RestoreResult | null;
+    if (this.readOnly && result) return `Prueba registrada · ${RESULT_LABEL[result]}`;
+    return 'Registrando prueba';
+  }
+
+  get restoreState(): 'info' | 'ok' | 'warn' | 'crit' {
+    const result = this.restoreForm.get('result')?.value as RestoreResult | null;
+    if (!this.readOnly || !this.restoring || !result) return 'info';
+    return result === 'ok' ? 'ok' : result === 'warning' ? 'warn' : 'crit';
+  }
+
+  /** Solo lectura: la prueba guardada en una línea. */
+  get restoreSummary(): string {
+    const v = this.restoreForm.getRawValue() as { vmName: string; type: string; durationMin: number | null; pointDate: Date | null; what: string };
+    const parts = [v.vmName, v.type === 'instant_recovery' ? 'Instant Recovery' : 'Archivos'];
+    if (v.durationMin !== null) parts.push(`${v.durationMin} min`);
+    if (v.pointDate) parts.push(`punto del ${isoDate(v.pointDate).slice(8, 10)}/${isoDate(v.pointDate).slice(5, 7)}`);
+    if (v.what) parts.push(v.what);
+    return parts.join(' · ');
+  }
+
+  isTested(name: string): boolean {
+    return this.restore.tested.some((t) => norm(t.vmName) === norm(name));
+  }
+
+  testedAt(name: string): string {
+    const t = this.restore.tested.find((x) => norm(x.vmName) === norm(name));
+    return t ? `${t.at.slice(5, 7)}/${t.at.slice(2, 4)}` : '';
+  }
+
+  get needsRestoreNote(): boolean {
+    const r = this.restoreForm.get('result')?.value as RestoreResult | null;
+    return r === 'warning' || r === 'error';
+  }
+
+  private get restoreValid(): boolean {
+    if (!this.restoring) return true;
+    const v = this.restoreForm.getRawValue() as { vmName: string | null; result: RestoreResult | null; note: string };
+    return !!v.vmName && !!v.result && (!this.needsRestoreNote || !!(v.note ?? '').trim());
+  }
+
+  startRestore(): void {
+    this.restoring = true;
+    this.restoreForm.reset({ vmName: this.restoreSuggested, type: 'files', what: '', pointDate: null, durationMin: null, result: null, note: '' });
+  }
+
+  cancelRestore(): void {
+    this.restoring = false;
+  }
+
+  private restorePayload(): VeeamRestoreTest {
+    if (!this.restoring) return { done: false, cycle: this.restore.cycle };
+    const v = this.restoreForm.getRawValue() as {
+      vmName: string; type: 'files' | 'instant_recovery'; what: string; pointDate: Date | null;
+      durationMin: number | null; result: RestoreResult; note: string;
+    };
+    const othersPending = this.restorePending.filter((n) => norm(n) !== norm(v.vmName));
+    return {
+      done: true,
+      cycle: this.restore.cycle,
+      vmName: v.vmName,
+      type: v.type,
+      what: (v.what ?? '').trim() || null,
+      pointDate: v.pointDate ? isoDate(v.pointDate) : null,
+      durationMin: v.durationMin ?? null,
+      result: v.result,
+      note: (v.note ?? '').trim() || null,
+      completesCycle: v.result === 'ok' && othersPending.length === 0,
+    };
+  }
+
   // ── VMs fuera de jobs (form) ─────────────────────────
 
   coverageOf(i: number): VeeamCoverage {
@@ -260,7 +374,7 @@ export class VeeamFormComponent implements OnChanges {
   }
 
   get canSubmit(): boolean {
-    return this.outsideRows.controls.every((c) =>
+    return this.restoreValid && this.outsideRows.controls.every((c) =>
       c.get('coverage')?.value !== 'excluded' || !!(c.get('excludedReason')?.value ?? '').trim());
   }
 
@@ -306,6 +420,7 @@ export class VeeamFormComponent implements OnChanges {
     const payload: VeeamBackupPayload = {
       type: 'VEEAM_BACKUP',
       vms: [...jobVms, ...outside],
+      restoreTest: this.restorePayload(),
       notes: raw.notes?.trim() || null,
     };
     const server = this.control?.server;
@@ -331,6 +446,12 @@ export class VeeamFormComponent implements OnChanges {
   }
 
   private markMissingReasons(): void {
+    if (this.restoring) {
+      ['result', 'note'].forEach((k) => this.restoreForm.get(k)?.markAsTouched());
+      if (this.needsRestoreNote && !(this.restoreForm.get('note')?.value ?? '').trim()) {
+        this.restoreForm.get('note')?.setErrors({ required: true });
+      }
+    }
     this.outsideRows.controls.forEach((c) => {
       const reason = c.get('excludedReason');
       if (c.get('coverage')?.value === 'excluded' && !(reason?.value ?? '').trim()) {
@@ -356,6 +477,7 @@ export class VeeamFormComponent implements OnChanges {
       this.docMissing = this.control.docMissing;
       this.hosts = this.control.hosts ?? [];
       this.infradocVms = this.control.infradocVms ?? [];
+      this.restore = this.control.restore ?? EMPTY_CYCLE;
       this.setRows(this.control.outsideVms.map((o) => ({
         meta: { vmName: o.vmName, inInfradoc: o.inInfradoc, inVmware: o.inVmware },
         coverage: o.previousCoverage ?? 'no_backup',
@@ -367,6 +489,7 @@ export class VeeamFormComponent implements OnChanges {
       this.docMissing = [];
       this.hosts = [];
       this.infradocVms = [];
+      this.restore = this.control?.restore ?? EMPTY_CYCLE;
       const base = this.control
         ? this.control.outsideVms.map((o) => ({
             meta: { vmName: o.vmName, inInfradoc: o.inInfradoc, inVmware: o.inVmware },
@@ -381,6 +504,16 @@ export class VeeamFormComponent implements OnChanges {
       this.setRows(base);
     }
 
+    this.restoring = false;
+    const savedTest = (saved ?? this.existingPayload)?.restoreTest;
+    if (savedTest?.done) {
+      this.restoring = true;
+      this.restoreForm.reset({
+        vmName: savedTest.vmName, type: savedTest.type, what: savedTest.what ?? '',
+        pointDate: savedTest.pointDate ? new Date(`${savedTest.pointDate}T00:00:00`) : null,
+        durationMin: savedTest.durationMin, result: savedTest.result, note: savedTest.note ?? '',
+      });
+    }
     if (this.existingPayload && !saved) this.patchFromPayload(this.existingPayload);
     this.expandedJobs = new Set(this.jobs.filter((j) => this.isMulti(j) && j.state !== 'ok' && j.state !== 'off').map((j) => j.name));
     if (this.readOnly) this.form.disable({ emitEvent: false });
@@ -394,6 +527,15 @@ export class VeeamFormComponent implements OnChanges {
         fulls: [r.fulls ?? null as FullsChoice],
         excludedReason: [r.reason ?? ''],
       }))),
+      restore: this.fb.group({
+        vmName: [null as string | null],
+        type: ['files' as 'files' | 'instant_recovery'],
+        what: [''],
+        pointDate: [null as Date | null],
+        durationMin: [null as number | null],
+        result: [null as RestoreResult | null],
+        note: [''],
+      }),
       notes: [this.existingPayload?.notes ?? ''],
     });
   }
@@ -420,6 +562,7 @@ export class VeeamFormComponent implements OnChanges {
     this.docMissing = p.docCheck?.missing ?? [];
     this.hosts = p.hosts ?? [];
     this.infradocVms = p.vms.filter((v) => v.inInfradoc === true).map((v) => v.vmName);
+    this.restore = { cycle: p.restoreTest?.cycle ?? 1, tested: [], last: null };
     this.jobs = (p.jobs ?? []).map((j) => {
       const vms: VeeamControlVm[] = j.kind === 'replica'
         ? j.vmNames.map((n) => ({ vmName: n, fullsInMonth: null, lastPointAt: null, inInfradoc: true, inVmware: null, state: j.disabled ? 'off' : 'ok', hint: null }))
@@ -443,6 +586,11 @@ export class VeeamFormComponent implements OnChanges {
       fulls: toChoice(v.fullsInMonth),
     })));
   }
+}
+
+function isoDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function hostNote(h: VeeamControlHost): string | null {

@@ -43,6 +43,14 @@ export interface ControlHost {
   vms: string[];
 }
 
+/** Ciclo de pruebas de restore del cliente, calculado desde los logs Veeam anteriores. */
+export interface RestoreCycle {
+  cycle: number;
+  /** VMs con prueba OK en el ciclo actual, la más reciente primero. */
+  tested: { vmName: string; at: string }[];
+  last: { vmName: string; at: string; result: 'ok' | 'warning' | 'error'; type: 'files' | 'instant_recovery' } | null;
+}
+
 export interface VeeamControlDto {
   server: {
     host: string;
@@ -56,6 +64,7 @@ export interface VeeamControlDto {
   hosts: ControlHost[];
   /** VMs documentadas en InfraDoc (Windows, DC, Linux): base de la cobertura. */
   infradocVms: string[];
+  restore: RestoreCycle;
   jobs: ControlJob[];
   outsideVms: OutsideVm[];
   docMissing: string[];

@@ -9,9 +9,9 @@ describe('deviation signals registry', () => {
     expect(keys).toEqual(['anyDiskWithError', 'maxUsedSpacePct']);
   });
 
-  it('devuelve la señal de Veeam esperada', () => {
+  it('devuelve las señales de Veeam esperadas', () => {
     const keys = getDeviationSignals(TaskType.VEEAM_BACKUP).map((s) => s.key);
-    expect(keys).toEqual(['anyVmWithoutBackup']);
+    expect(keys).toEqual(['anyVmWithoutBackup', 'restoreTestDone', 'restoreTestWithProblems']);
   });
 
   it('devuelve las señales de Windows Domain con sus keys esperadas', () => {

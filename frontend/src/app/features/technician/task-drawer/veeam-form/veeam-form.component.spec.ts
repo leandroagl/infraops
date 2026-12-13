@@ -7,6 +7,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatNativeDateModule } from '@angular/material/core';
 import { VeeamFormComponent } from './veeam-form.component';
 import { VeeamBackupPayload } from '../../../../core/models/maintenance-log.models';
 import { VeeamControl, VeeamControlJob, VeeamControlVm } from '../../../../core/models/veeam-control.models';
@@ -28,6 +30,7 @@ function control(over: Partial<VeeamControl> = {}): VeeamControl {
     vmwareAvailable: true,
     hosts: [],
     infradocVms: [],
+    restore: { cycle: 1, tested: [], last: null },
     jobs: [
       job('01 DC', [vm('DC')]),
       job('03 SQL', [vm('SQL', { fullsInMonth: 1, state: 'warn', hint: 'verificar cadena' })], { state: 'warn', retention: { type: 'RestorePoints', quantity: 30 } }),
@@ -69,7 +72,7 @@ describe('VeeamFormComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [VeeamFormComponent],
-      imports: [ReactiveFormsModule, NoopAnimationsModule, MatFormFieldModule, MatSelectModule, MatInputModule, MatButtonModule, MatButtonToggleModule],
+      imports: [ReactiveFormsModule, NoopAnimationsModule, MatFormFieldModule, MatSelectModule, MatInputModule, MatButtonModule, MatButtonToggleModule, MatDatepickerModule, MatNativeDateModule],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
     fixture = TestBed.createComponent(VeeamFormComponent);
@@ -299,6 +302,98 @@ describe('VeeamFormComponent', () => {
         { name: 'esxi01', source: 'live', at: jasmine.any(String), vms: ['DC', 'TEST-W11'] },
         { name: 'esxi02', source: 'log', at: '2026-12-03T10:00:00.000Z', vms: ['APP'] },
       ]);
+    });
+  });
+
+  describe('prueba de restore', () => {
+    // VMs respaldadas: DC, SQL (jobs), NEO_* (multi), TS01 (agent fuera de jobs). 06 QA deshabilitado no entra.
+    const withCycle = (tested: { vmName: string; at: string }[]) =>
+      control({ restore: { cycle: 2, tested, last: tested[0] ? { vmName: tested[0].vmName, at: tested[0].at, result: 'ok', type: 'files' } : null } });
+    const rt = () => el.querySelector<HTMLElement>('.vc-restore')!;
+    const emit = () => {
+      let p: VeeamBackupPayload | undefined;
+      component.saved.subscribe((x) => (p = x));
+      component.submit();
+      return p;
+    };
+
+    it('muestra el ciclo, las VMs probadas y sugiere la primera pendiente', () => {
+      init({ control: withCycle([{ vmName: 'DC', at: '2026-10-01' }]) });
+      expect(component.restoreEligible).toEqual(['DC', 'SQL', 'NEO_DB', 'NEO_APP', 'Neoretail', 'TS01']);
+      expect(component.restoreSuggested).toBe('SQL');
+      expect(rt().textContent).toContain('Ciclo 2 · 1 de 6 VMs probadas');
+      expect(component.restoreTitle).toBe('Sin prueba este mes');
+    });
+
+    it('sin registrar → payload marca que no se hizo, con el ciclo', () => {
+      init({ control: withCycle([]) });
+      expect(emit()!.restoreTest).toEqual({ done: false, cycle: 2 });
+    });
+
+    it('registrar precarga la VM sugerida y emite la prueba hecha', () => {
+      init({ control: withCycle([{ vmName: 'DC', at: '2026-10-01' }]) });
+      component.startRestore();
+      fixture.detectChanges();
+      expect(component.restoreForm.get('vmName')?.value).toBe('SQL');
+      component.restoreForm.patchValue({ what: ' D:\Datos ', pointDate: new Date(2026, 11, 11), durationMin: 8, result: 'ok' });
+      expect(emit()!.restoreTest).toEqual({
+        done: true, cycle: 2, vmName: 'SQL', type: 'files', what: 'D:\Datos', pointDate: '2026-12-11',
+        durationMin: 8, result: 'ok', note: null, completesCycle: false,
+      });
+    });
+
+    it('la última VM pendiente probada OK completa el ciclo', () => {
+      const tested = ['DC', 'SQL', 'NEO_DB', 'NEO_APP', 'Neoretail'].map((vmName) => ({ vmName, at: '2026-10-01' }));
+      init({ control: withCycle(tested) });
+      component.startRestore();
+      component.restoreForm.patchValue({ result: 'ok' });
+      expect(emit()!.restoreTest).toEqual(jasmine.objectContaining({ vmName: 'TS01', completesCycle: true }));
+    });
+
+    it('Warning o Error sin nota no deja completar; con nota sí', () => {
+      init({ control: withCycle([]) });
+      component.startRestore();
+      component.restoreForm.patchValue({ result: 'error' });
+      expect(component.canSubmit).toBeFalse();
+      expect(emit()).toBeUndefined();
+      component.restoreForm.patchValue({ note: 'no bootea' });
+      expect(component.canSubmit).toBeTrue();
+      expect(emit()!.restoreTest).toEqual(jasmine.objectContaining({ result: 'error', note: 'no bootea', completesCycle: false }));
+    });
+
+    it('sin resultado elegido no deja completar', () => {
+      init({ control: withCycle([]) });
+      component.startRestore();
+      expect(component.canSubmit).toBeFalse();
+    });
+
+    it('cancelar vuelve a "sin prueba"', () => {
+      init({ control: withCycle([]) });
+      component.startRestore();
+      component.cancelRestore();
+      expect(emit()!.restoreTest).toEqual({ done: false, cycle: 2 });
+    });
+
+    it('progreso guardado con prueba: la repone en edición', () => {
+      init({
+        control: withCycle([]),
+        payload: { type: 'VEEAM_BACKUP', notes: null, vms: [], restoreTest: {
+          done: true, cycle: 2, vmName: 'SQL', type: 'instant_recovery', what: null, pointDate: '2026-12-10',
+          durationMin: 20, result: 'ok', note: null, completesCycle: false } },
+      });
+      expect(component.restoring).toBeTrue();
+      expect(component.restoreForm.get('type')?.value).toBe('instant_recovery');
+    });
+
+    it('solo lectura muestra la prueba registrada', () => {
+      init({
+        readOnly: true,
+        payload: { type: 'VEEAM_BACKUP', notes: null, vms: [], restoreTest: {
+          done: true, cycle: 1, vmName: 'SQL', type: 'files', what: null, pointDate: '2026-12-10',
+          durationMin: 8, result: 'warning', note: 'lento', completesCycle: false } },
+      });
+      expect(rt().textContent).toContain('SQL');
+      expect(component.restoreTitle).toBe('Prueba registrada · Warning');
     });
   });
 

@@ -1,4 +1,4 @@
-import { buildControl, jobState, normalizeVmName, vmState } from './veeam-control.rules';
+import { buildControl, jobState, normalizeVmName, restoreCycle, vmState } from './veeam-control.rules';
 import { ControlVm } from './veeam-control.types';
 import { VeeamJobCoverage } from '../integrations/veeam/veeam-coverage';
 
@@ -152,5 +152,34 @@ describe('buildControl · agents', () => {
     const res = buildControl({ ...base, coverage: [agentJob('SAS_E', '192.168.2.59', null, 0, hoursAgo(24 * 85))] });
     expect(res.jobs[0]).toMatchObject({ host: '192.168.2.59', state: 'crit', vms: [{ vmName: '192.168.2.59', inInfradoc: false }] });
     expect(res.docMissing).toEqual([]);
+  });
+});
+
+describe('restoreCycle', () => {
+  const t = (cycle: number, vmName: string, result: 'ok' | 'warning' | 'error', completesCycle = false) =>
+    ({ done: true as const, cycle, vmName, type: 'files' as const, what: null, pointDate: null, durationMin: null, result, note: null, completesCycle });
+
+  it('sin historial → ciclo 1, nada probado', () => {
+    expect(restoreCycle([])).toEqual({ cycle: 1, tested: [], last: null });
+  });
+
+  it('suma las VMs probadas OK del ciclo actual (más reciente primero)', () => {
+    const res = restoreCycle([
+      { at: '2026-11-05', test: t(1, 'FS', 'ok') },
+      { at: '2026-10-05', test: { done: false, cycle: 1 } },
+      { at: '2026-09-05', test: t(1, 'TS', 'error') },
+      { at: '2026-08-05', test: t(1, 'DC', 'ok') },
+      { at: '2026-07-05', test: undefined },
+    ]);
+    expect(res.cycle).toBe(1);
+    expect(res.tested).toEqual([{ vmName: 'FS', at: '2026-11-05' }, { vmName: 'DC', at: '2026-08-05' }]);
+    expect(res.last).toEqual({ vmName: 'FS', at: '2026-11-05', result: 'ok', type: 'files' });
+  });
+
+  it('si la última prueba completó el ciclo, arranca el siguiente vacío', () => {
+    const res = restoreCycle([{ at: '2026-11-05', test: t(1, 'FS', 'ok', true) }, { at: '2026-10-05', test: t(1, 'DC', 'ok') }]);
+    expect(res.cycle).toBe(2);
+    expect(res.tested).toEqual([]);
+    expect(res.last?.vmName).toBe('FS');
   });
 });

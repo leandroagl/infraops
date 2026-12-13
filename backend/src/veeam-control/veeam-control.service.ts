@@ -13,7 +13,8 @@ import { InfrastructureService } from '../integrations/infradoc/infrastructure.s
 import { VmwareService } from '../integrations/vmware/vmware.service';
 import { classifyUrls } from '../integrations/infradoc/server-doc/server-doc.rules';
 import type { InfraAssetDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
-import { buildControl } from './veeam-control.rules';
+import { buildControl, restoreCycle } from './veeam-control.rules';
+import type { VeeamRestoreTest } from '../maintenance-logs/log-item.interface';
 import { ControlHost, PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
 
 /**
@@ -38,11 +39,12 @@ export class VeeamControlService {
     if (!task) throw new NotFoundException('Tarea no encontrada');
     if (task.type !== TaskType.VEEAM_BACKUP) throw new BadRequestException('La tarea no es de control Veeam');
 
-    const [config, infra, serverLog, previous] = await Promise.all([
+    const [config, infra, serverLog, previous, restore] = await Promise.all([
       this.configRepo.findOne({ where: { clientId: task.clientId, isEnabled: true } }),
       this.infrastructure.getClientInfrastructure(task.clientId),
       this.lastServerLog(task),
       this.previousChoices(task),
+      this.restoreHistory(task),
     ]);
     // ESXi en vivo, en paralelo con Veeam (no rechaza: cae al último mantenimiento de servidores).
     const hostsRead = this.readHosts(infra.esxiHosts ?? [], serverLog);
@@ -75,7 +77,7 @@ export class VeeamControlService {
     const vmwareVms = known.length ? known.flatMap((h) => h.vms) : null;
 
     const control = buildControl({ coverage: coverage.jobs, infradocVms, infradocAssets, vmwareVms, previous, replicaLastRun, now: new Date() });
-    return { server, hosts, infradocVms, ...control };
+    return { server, hosts, infradocVms, restore, ...control };
   }
 
   /**
@@ -110,6 +112,20 @@ export class VeeamControlService {
       relations: ['task'],
       order: { task: { scheduledDate: 'DESC' } },
     });
+  }
+
+  /** Historial de pruebas de restore del cliente (logs Veeam anteriores, hasta 3 años). */
+  private async restoreHistory(task: Task) {
+    const logs = await this.logRepo.find({
+      where: { task: { clientId: task.clientId, type: TaskType.VEEAM_BACKUP, id: Not(task.id), scheduledDate: LessThanOrEqual(task.scheduledDate) } },
+      relations: ['task'],
+      order: { task: { scheduledDate: 'DESC' } },
+      take: 36,
+    });
+    return restoreCycle(logs.map((l) => ({
+      at: l.task.scheduledDate,
+      test: (l.payload as { restoreTest?: VeeamRestoreTest } | undefined)?.restoreTest,
+    })));
   }
 
   private async previousChoices(task: Task): Promise<PreviousVmChoice[]> {

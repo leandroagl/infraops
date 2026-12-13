@@ -43,6 +43,13 @@ export interface VeeamControlHost {
   vms: string[];
 }
 
+/** Ciclo de pruebas de restore del cliente (desde los logs Veeam anteriores). */
+export interface VeeamRestoreCycle {
+  cycle: number;
+  tested: { vmName: string; at: string }[];
+  last: { vmName: string; at: string; result: 'ok' | 'warning' | 'error'; type: 'files' | 'instant_recovery' } | null;
+}
+
 export interface VeeamControl {
   server: {
     host: string;
@@ -54,6 +61,7 @@ export interface VeeamControl {
   vmwareAvailable: boolean;
   hosts: VeeamControlHost[];
   infradocVms: string[];
+  restore: VeeamRestoreCycle;
   jobs: VeeamControlJob[];
   outsideVms: VeeamOutsideVm[];
   docMissing: string[];

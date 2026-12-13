@@ -20,7 +20,7 @@ describe('VeeamControlService', () => {
   afterEach(() => http.verify());
 
   it('get hace GET a /tasks/:id/veeam-control y devuelve el control', () => {
-    const dto: VeeamControl = { server: null, vmwareAvailable: false, hosts: [], infradocVms: [], jobs: [], outsideVms: [], docMissing: [] };
+    const dto: VeeamControl = { server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] };
     let result: VeeamControl | undefined;
     service.get('t-1').subscribe((r) => (result = r));
 

@@ -247,3 +247,26 @@
   &.st-crit { background: var(--crit-bg); color: var(--crit);  border-color: var(--crit-bd); }
   &.st-off  { background: var(--neutral-bg, var(--elevated)); color: var(--tx-md); }
 }
+
+// ── Prueba de restore ─────────────────────────────────
+.vc-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.vc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  color: var(--tx-md);
+
+  &__d { font-family: var(--font-mono); font-size: 9px; opacity: .8; }
+
+  &--done { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
+  &--next { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+}
+
+.vc-restore__last { margin-top: 6px; font-size: 11px; color: var(--tx-md); }
+.vc-restore__grid { margin-top: 4px; }
+.vc-restore__result { justify-self: start; }

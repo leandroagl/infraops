@@ -1,5 +1,6 @@
 import type { VeeamJobCoverage } from '../integrations/veeam/veeam-coverage';
-import type { ControlJob, ControlState, ControlVm, OutsideVm, PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
+import type { ControlJob, ControlState, ControlVm, OutsideVm, PreviousVmChoice, RestoreCycle, VeeamControlDto } from './veeam-control.types';
+import type { VeeamRestoreTest } from '../maintenance-logs/log-item.interface';
 
 /** Último punto más viejo que esto = el job dejó de correr. */
 export const VEEAM_STALE_HOURS = 36;
@@ -173,4 +174,20 @@ function agentControl(
     vms,
     state: jobState({ disabled: false, vms }),
   };
+}
+
+/**
+ * Ciclo de pruebas de restore. historial: logs Veeam anteriores, el más reciente primero. El ciclo vigente es
+ * el de la última prueba registrada (+1 si esa prueba lo completó); probadas = las OK de ese ciclo.
+ */
+export function restoreCycle(history: { at: string; test: VeeamRestoreTest | undefined }[]): RestoreCycle {
+  const latest = history.find((h) => h.test)?.test;
+  if (!latest) return { cycle: 1, tested: [], last: null };
+  const cycle = latest.cycle + (latest.done && latest.completesCycle ? 1 : 0);
+  const tested = history
+    .filter((h) => h.test?.done && h.test.cycle === cycle && h.test.result === 'ok')
+    .map((h) => ({ vmName: (h.test as Extract<VeeamRestoreTest, { done: true }>).vmName, at: h.at }));
+  const lastDone = history.find((h) => h.test?.done);
+  const t = lastDone?.test as Extract<VeeamRestoreTest, { done: true }> | undefined;
+  return { cycle, tested, last: lastDone && t ? { vmName: t.vmName, at: lastDone.at, result: t.result, type: t.type } : null };
 }

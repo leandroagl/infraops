@@ -175,6 +175,76 @@
     </app-card-shell>
   </ng-container>
 
+  <!-- ── Prueba de restore (opcional, ciclo por cliente) ── -->
+  <div class="sec-label">Prueba de restore · opcional</div>
+  <app-card-shell class="vc-restore" [title]="restoreTitle" [state]="restoreState" [collapsible]="false" [expanded]="true">
+    <ng-container ngProjectAs="[sub]">{{ restoreProgress }}</ng-container>
+    <ng-container ngProjectAs="[badges]" *ngIf="!readOnly">
+      <button mat-stroked-button type="button" class="vc-restore__btn" *ngIf="!restoring" (click)="startRestore()"
+              [disabled]="!restoreEligible.length">Registrar prueba</button>
+      <button mat-button type="button" class="vc-restore__btn" *ngIf="restoring" (click)="cancelRestore()">Cancelar</button>
+    </ng-container>
+
+    <div class="vc-chips" *ngIf="!restoring">
+      <span class="vc-chip" *ngFor="let n of restoreEligible"
+            [class.vc-chip--done]="isTested(n)" [class.vc-chip--next]="n === restoreSuggested && !isTested(n)">
+        {{ n }}<span class="vc-chip__d" *ngIf="isTested(n)">{{ testedAt(n) }}</span>
+        <span *ngIf="n === restoreSuggested && !isTested(n)"> · sugerida</span>
+      </span>
+    </div>
+    <div class="vc-restore__last" *ngIf="!restoring && restore.last">
+      Última: {{ restore.last.at | date:'dd/MM/yyyy' }} · {{ restore.last.vmName }} · {{ restore.last.result === 'ok' ? 'OK' : restore.last.result === 'warning' ? 'Warning' : 'Error' }}
+    </div>
+
+    <ng-container *ngIf="restoring && readOnly">
+      <div class="vc-restore__last">{{ restoreSummary }}</div>
+      <div class="vc-restore__last" *ngIf="restoreForm.get('note')?.value">{{ restoreForm.get('note')?.value }}</div>
+    </ng-container>
+
+    <div class="dlg-grid vc-restore__grid" *ngIf="restoring && !readOnly" [formGroup]="restoreForm">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c6">
+        <mat-label>VM</mat-label>
+        <mat-select formControlName="vmName">
+          <mat-option *ngFor="let n of restoreEligible" [value]="n">{{ n }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c6">
+        <mat-label>Tipo</mat-label>
+        <mat-select formControlName="type">
+          <mat-option value="files">Archivos</mat-option>
+          <mat-option value="instant_recovery">Instant Recovery</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c12">
+        <mat-label>Qué se restauró</mat-label>
+        <input matInput formControlName="what" maxlength="200" placeholder="Ej.: carpeta Contabilidad del disco D:" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c6">
+        <mat-label>Restore point usado</mat-label>
+        <input matInput [matDatepicker]="rpPicker" formControlName="pointDate" />
+        <mat-datepicker-toggle matIconSuffix [for]="rpPicker"></mat-datepicker-toggle>
+        <mat-datepicker #rpPicker></mat-datepicker>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c6">
+        <mat-label>Duración (min)</mat-label>
+        <input matInput type="number" min="0" formControlName="durationMin" />
+      </mat-form-field>
+      <mat-button-toggle-group formControlName="result" class="c12 vc-restore__result" aria-label="Resultado de la prueba">
+        <mat-button-toggle value="ok">OK</mat-button-toggle>
+        <mat-button-toggle value="warning">Warning</mat-button-toggle>
+        <mat-button-toggle value="error">Error</mat-button-toggle>
+      </mat-button-toggle-group>
+      <mat-form-field *ngIf="needsRestoreNote" appearance="outline" subscriptSizing="dynamic" class="c12">
+        <mat-label>Qué falló *</mat-label>
+        <input matInput formControlName="note" maxlength="300" />
+      </mat-form-field>
+    </div>
+
+    <ng-container ngProjectAs="[foot]" *ngIf="restoring && !readOnly">
+      Al guardar genera desvío para cargar el ticket con el tiempo de la prueba.
+    </ng-container>
+  </app-card-shell>
+
   <!-- ── Observaciones ─────────────────────────────── -->
   <div class="sec-label">Observaciones</div>
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-notes-ff">

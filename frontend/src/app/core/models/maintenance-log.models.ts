@@ -256,6 +256,22 @@ export interface QnapPayload {
   notes?: string;
 }
 
+/** Prueba de restore del mes (opcional); done=false deja marcado que no se hizo. Espejo del backend. */
+export type VeeamRestoreTest =
+  | { done: false; cycle: number }
+  | {
+      done: true;
+      cycle: number;
+      vmName: string;
+      type: 'files' | 'instant_recovery';
+      what: string | null;
+      pointDate: string | null;
+      durationMin: number | null;
+      result: 'ok' | 'warning' | 'error';
+      note: string | null;
+      completesCycle: boolean;
+    };
+
 export interface VeeamVmEntry {
   vmName: string;
   coverage: 'job' | 'agent' | 'excluded' | 'no_backup';
@@ -285,6 +301,7 @@ export interface VeeamBackupPayload {
   /** Hosts ESXi con los nombres de sus VMs (de VMware, no de InfraDoc) para la cobertura por host. */
   hosts?: { name: string; source: 'live' | 'log' | 'none'; at: string | null; vms: string[] }[];
   docCheck?: { missing: string[] };
+  restoreTest?: VeeamRestoreTest;
   notes: string | null;
 }
 
