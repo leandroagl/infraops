@@ -17,7 +17,7 @@
   padding: 16px 20px;
 
   &--closable { padding-right: 56px; }
-  background: linear-gradient(180deg, var(--c-bg), transparent);
+  background: var(--c-bg);
   border-bottom: 1px solid var(--c-bd);
 
   &::before {
