@@ -1,9 +1,14 @@
 <div class="shell-outer">
 
-  <mat-sidenav-container class="shell">
+  <mat-sidenav-container class="shell"
+                         [class.shell--nav]="!isDisplay"
+                         [class.shell--collapsed]="collapsed"
+                         [class.shell--animating]="animating">
 
     <!-- ── Sidenav (sin toolbar: marca, campana y usuario viven acá) ── -->
-    <mat-sidenav *ngIf="!isDisplay" mode="side" opened [class.sidenav--wide]="clientContext">
+    <mat-sidenav *ngIf="!isDisplay" mode="side" opened
+                 [class.sidenav--wide]="clientContext"
+                 [class.sidenav--collapsed]="collapsed">
       <div class="sidebar__wrapper">
 
         <!-- Header: logo + nombre + campana -->
@@ -12,10 +17,26 @@
           <span class="sb-brand">InfraOps</span>
           <span class="sb-spacer"></span>
           <app-notification-bell></app-notification-bell>
+          <!-- Contraer/expandir a íconos (mockup sidebar-v3-collapse.html, variante D) -->
+          <button mat-icon-button class="sb-collapse"
+                  (click)="toggleCollapsed()"
+                  [attr.aria-label]="collapsed ? 'Expandir menú' : 'Contraer menú'"
+                  [attr.aria-expanded]="!collapsed"
+                  [matTooltip]="(collapsed ? 'Expandir menú' : 'Contraer menú') + ' · ['"
+                  matTooltipPosition="right">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+              <polyline points="16 9 13 12 16 15"/>
+            </svg>
+          </button>
         </div>
 
         <!-- Card de usuario: abre Mi perfil / Cerrar sesión -->
-        <button mat-button class="sb-user" [matMenuTriggerFor]="userMenu">
+        <button mat-button class="sb-user" [matMenuTriggerFor]="userMenu"
+                [matTooltip]="firstName"
+                matTooltipPosition="right"
+                [matTooltipDisabled]="!collapsed">
           <span class="sb-user__content">
             <app-user-avatar
               [name]="currentUser?.name ?? ''"
@@ -65,7 +86,9 @@
           <nav class="sb-card sidebar__nav sidebar__nav--client">
             <a class="client-nav-item client-nav-item--back"
                routerLink="/clients"
-               title="Volver a Clientes">
+               matTooltip="Volver a Clientes"
+               matTooltipPosition="right"
+               [matTooltipDisabled]="!collapsed">
               <svg viewBox="0 0 24 24"
                    style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
                 <polyline points="15 18 9 12 15 6"/>
@@ -76,7 +99,9 @@
             <a class="client-nav-item"
                [routerLink]="['/clients', clientContext.id, 'overview']"
                routerLinkActive="active"
-               title="Overview">
+               matTooltip="Overview"
+               matTooltipPosition="right"
+               [matTooltipDisabled]="!collapsed">
               <svg viewBox="0 0 24 24"
                    style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
                 <rect x="3" y="3" width="7" height="7" rx="1"/>
@@ -90,7 +115,9 @@
             <a class="client-nav-item"
                [routerLink]="['/clients', clientContext.id, 'mantenimientos']"
                routerLinkActive="active"
-               title="Mantenimientos">
+               matTooltip="Mantenimientos"
+               matTooltipPosition="right"
+               [matTooltipDisabled]="!collapsed">
               <svg viewBox="0 0 24 24"
                    style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
                 <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
@@ -119,7 +146,9 @@
                  class="nav-item"
                  [class.nav-item--solo]="!group.title && group.items.length === 1"
                  [class.active]="isActive(item.route)"
-                 [title]="item.label">
+                 [matTooltip]="item.label"
+                 matTooltipPosition="right"
+                 [matTooltipDisabled]="!collapsed">
 
               <svg *ngIf="item.icon === 'dashboard'" viewBox="0 0 24 24"
                    style="width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0">

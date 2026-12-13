@@ -23,6 +23,7 @@ mat-sidenav {
   height: 100%;
   padding: 10px;
   box-sizing: border-box;
+  overflow: hidden; // mientras el panel se angosta, sin scrollbar horizontal transitoria
 }
 
 // ── Header: logo + nombre + campana ────────────────────────────
@@ -47,10 +48,35 @@ mat-sidenav {
   font-size: 13px;
   letter-spacing: 0.3px;
   color: var(--tx-hi);
+  white-space: nowrap;
 }
 
 .sb-spacer {
   flex: 1;
+}
+
+// Botón contraer/expandir: mismo tamaño que la campana (30px)
+.sb-collapse {
+  color: var(--tx-md);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  --mat-icon-button-state-layer-size: 30px;
+
+  &:hover {
+    color: var(--tx-hi);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--transition);
+  }
 }
 
 // ── Card de usuario ────────────────────────────────────────────
@@ -157,6 +183,8 @@ mat-sidenav {
   font-weight: 700;
   letter-spacing: 0.2px;
   color: var(--tx-hi);
+  white-space: nowrap; // no wrappear mientras el panel se expande
+  overflow: hidden;
 }
 
 .sb-card__sub {
@@ -246,6 +274,147 @@ mat-sidenav {
 
 .user-menu__logout {
   color: var(--crit) !important;
+}
+
+// ── Sidebar contraído a íconos (mockup sidebar-v3-collapse.html, variante D) ──
+// Solo íconos; el nombre de cada ítem aparece como matTooltip a la derecha.
+mat-sidenav.sidenav--collapsed {
+  width: 60px;
+
+  .sidebar__wrapper {
+    padding: 10px 8px;
+  }
+
+  // Header en columna: logo → campana → expandir
+  .sb-head {
+    flex-direction: column;
+    height: auto;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .sb-brand,
+  .sb-spacer {
+    display: none;
+  }
+
+  .sb-collapse svg {
+    transform: rotate(180deg);
+  }
+
+  // Usuario: solo avatar, sin card.
+  // min-width: 0 pisa los 64px de mat-button: si no, desborda los 60px del panel
+  // (avatar corrido + scrollbar horizontal abajo de todo).
+  .sb-user {
+    min-width: 0;
+    padding: 4px;
+    background: var(--surface);
+    border-color: transparent;
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+
+  .sb-user__content {
+    justify-content: center;
+  }
+
+  .sb-user__info,
+  .sb-user__chev {
+    display: none;
+  }
+
+  .sb-card {
+    padding: 3px;
+  }
+
+  .sb-card__head {
+    display: none;
+  }
+
+  .sb-card__sep {
+    margin: 2px 4px 3px;
+  }
+
+  .nav-item,
+  .client-nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-item__label,
+  .client-nav-item__label {
+    display: none;
+  }
+
+  .nav-item--solo {
+    height: 34px;
+  }
+}
+
+// ── Animación contraer/expandir ────────────────────────────────
+// El margen del contenido lo fija CSS (pisa el inline de Material) con la misma clase que el
+// ancho: así ambos animan sincronizados. Material, a mitad de transición, leería un ancho intermedio.
+.shell--nav > mat-sidenav-content {
+  margin-left: 212px !important;
+}
+
+.shell--nav.shell--collapsed > mat-sidenav-content {
+  margin-left: 60px !important;
+}
+
+$sb-ease: cubic-bezier(0.2, 0, 0, 1); // desacelera al final: arranca rápido, frena suave
+
+// Transiciones solo durante el toggle: la carga inicial no anima.
+.shell--animating {
+  > mat-sidenav {
+    transition: width 220ms $sb-ease;
+  }
+
+  > mat-sidenav-content {
+    transition: margin-left 220ms $sb-ease;
+  }
+
+  // Al expandir, textos aparecen con un fade corto mientras el panel termina de abrirse
+  mat-sidenav:not(.sidenav--collapsed) {
+    .sb-brand,
+    .sb-user__info,
+    .sb-card__head,
+    .nav-item__label,
+    .client-nav-item__label {
+      animation: sb-fade-in 180ms 60ms ease-out both;
+    }
+  }
+
+  // El header cambia de fila a columna: suavizar el salto
+  .sb-head,
+  .sb-user {
+    animation: sb-fade-soft 220ms ease-out;
+  }
+}
+
+@keyframes sb-fade-in {
+  from { opacity: 0; transform: translateX(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes sb-fade-soft {
+  from { opacity: 0.35; }
+  to   { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell--animating {
+    > mat-sidenav,
+    > mat-sidenav-content {
+      transition: none;
+    }
+
+    * {
+      animation: none !important;
+    }
+  }
 }
 
 // ── Content area ───────────────────────────────────────────────

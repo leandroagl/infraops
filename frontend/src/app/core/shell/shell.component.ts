@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MatSidenavContainer } from '@angular/material/sidenav';
@@ -18,6 +18,11 @@ interface NavGroup {
   title?: string;
   items: NavItem[];
 }
+
+/** Preferencia por navegador: sidebar contraído a íconos (mockup docs/mockups/sidebar-v3-collapse.html, variante D). */
+export const SIDEBAR_COLLAPSED_KEY = 'infraops.sidebar.collapsed';
+/** Cuánto dura la clase shell--animating: algo más que la transición CSS (220ms) para que termine entera. */
+export const SIDEBAR_ANIMATION_MS = 300;
 
 @Component({
   selector: 'app-shell',
@@ -62,6 +67,11 @@ export class ShellComponent implements OnInit {
   clientContext: ClientSidenavContext | null = null;
   // Modo pantalla (tele): sin sidenav ni notificaciones, solo el dashboard
   readonly isDisplay: boolean;
+  // Sidebar contraído a íconos (tooltips activos solo en este modo)
+  collapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+  // Transiciones activas solo mientras se contrae/expande (no en la carga inicial ni en modo cliente)
+  animating = false;
+  private animationTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly router: Router,
@@ -91,6 +101,27 @@ export class ShellComponent implements OnInit {
       this.appNotifications.startPolling();
       this.destroyRef.onDestroy(() => this.appNotifications.stopPolling());
     }
+  }
+
+  toggleCollapsed(): void {
+    this.collapsed = !this.collapsed;
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(this.collapsed));
+
+    this.animating = true;
+    clearTimeout(this.animationTimer);
+    this.animationTimer = setTimeout(() => { this.animating = false; }, SIDEBAR_ANIMATION_MS);
+    // Sin updateContentMargins(): a mitad de la transición Material leería el ancho intermedio.
+    // El margen del contenido lo fija la misma clase CSS que el ancho (ver shell.component.scss).
+  }
+
+  // Atajo "[" para contraer/expandir, ignorado mientras se escribe o con modificadores
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (this.isDisplay || event.key !== '[') return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"]')) return;
+    this.toggleCollapsed();
   }
 
   get firstName(): string {
