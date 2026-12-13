@@ -13,7 +13,7 @@
       <app-card-shell
         *ngFor="let _ of unitRows.controls; let i = index"
         [title]="units[i].name" [state]="cardState(i)" [collapsible]="false" [expanded]="true"
-        [subtitle]="identityLine(units[i]) || null" [gapCount]="units[i].missing.length">
+        [subtitle]="identityLine(units[i]) || null" [gapCount]="gapCountFor(units[i])">
         <span badges class="ups-unit-meta">
           <span class="badge" [ngClass]="statusBadgeClass(i)">
             <span class="dot"></span>{{ statusBadgeLabel(i) }}

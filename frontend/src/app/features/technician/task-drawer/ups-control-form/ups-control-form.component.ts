@@ -141,6 +141,16 @@ export class UpsControlFormComponent implements OnChanges {
     return [unit.make, unit.model, unit.serial, unit.ip].filter(v => !!v).join(' · ');
   }
 
+  /**
+   * Faltantes para el chip de la card. En solo lectura, los guardados al cerrar (como doc_gap_count);
+   * null si el log no tiene docCheck. En edición, los en vivo.
+   */
+  gapCountFor(unit: UpsAsset): number | null {
+    if (!this.readOnly) return unit.missing.length;
+    const saved = this.existingPayload?.docCheck?.find(d => d.assetId === unit.assetId);
+    return saved ? saved.missing.length : null;
+  }
+
   toggleDoc(assetId: number): void {
     if (this.docOpen.has(assetId)) this.docOpen.delete(assetId);
     else this.docOpen.add(assetId);
@@ -186,22 +196,25 @@ export class UpsControlFormComponent implements OnChanges {
       };
     });
 
-    // Ficha InfraDoc al momento del control: solo claves y códigos (regla 3).
-    const checkedAt = new Date().toISOString();
-    const docCheck: UpsDocCheckEntry[] = this.units.map(asset => ({
-      assetId:  asset.assetId,
-      name:     asset.name,
-      missing:  [...asset.missing],
-      warnings: [...asset.warnings],
-      checkedAt,
-    }));
-
-    return {
+    const payload: UpsControlPayload = {
       type: 'UPS_CONTROL',
       units,
-      docCheck,
       notes: this.toText(raw.notes) ?? undefined,
     };
+
+    // Ficha InfraDoc al momento del control: solo claves y códigos (regla 3).
+    // Sin units (InfraDoc no respondió) no se manda: un [] pisaría doc_gap_count con 0.
+    if (this.units.length) {
+      const checkedAt = new Date().toISOString();
+      payload.docCheck = this.units.map((asset): UpsDocCheckEntry => ({
+        assetId:  asset.assetId,
+        name:     asset.name,
+        missing:  [...asset.missing],
+        warnings: [...asset.warnings],
+        checkedAt,
+      }));
+    }
+    return payload;
   }
 
   submit(): void {

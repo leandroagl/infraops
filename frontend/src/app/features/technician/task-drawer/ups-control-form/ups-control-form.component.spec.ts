@@ -114,6 +114,37 @@ describe('UpsControlFormComponent', () => {
     ]);
   });
 
+  it('sin units (InfraDoc no respondió) no manda docCheck, para no pisar doc_gap_count', () => {
+    init(component, fixture, []);
+    expect(component.buildPayload().docCheck).toBeUndefined();
+  });
+
+  describe('chip de doc en solo lectura', () => {
+    const readOnlyInit = (payload: UpsControlPayload) => {
+      component.units = UNITS;
+      component.readOnly = true;
+      component.existingPayload = payload;
+      component.ngOnChanges({ units: new SimpleChange(undefined, UNITS, true) });
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelectorAll('app-card-shell');
+    };
+
+    it('usa los faltantes guardados al cerrar, no los en vivo', () => {
+      const cards = readOnlyInit({
+        type: 'UPS_CONTROL', units: [],
+        docCheck: [{ assetId: 20, name: 'UPS Rack Principal', missing: ['mac'], warnings: [], checkedAt: 'x' }],
+      });
+      expect(cards[0].textContent).toContain('doc incompleta · 1');
+      expect(cards[1].textContent).not.toContain('doc incompleta');
+      expect(cards[1].textContent).not.toContain('doc completa');
+    });
+
+    it('sin docCheck guardado (log viejo) no muestra chip', () => {
+      const cards = readOnlyInit({ type: 'UPS_CONTROL', units: [] });
+      expect(cards[1].textContent).not.toContain('doc incompleta');
+    });
+  });
+
   it('docCheck no guarda serie, IP ni MAC', () => {
     init(component, fixture);
     const json = JSON.stringify(component.buildPayload().docCheck);
