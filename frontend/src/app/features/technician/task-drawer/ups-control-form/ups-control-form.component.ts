@@ -7,38 +7,13 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
-import { UPS_DOC_FIELDS, UpsAsset, UpsDocField } from '../../../../core/models/infradoc.models';
+import { UpsAsset } from '../../../../core/models/infradoc.models';
 import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   UpsControlPayload,
   UpsDocCheckEntry,
   UpsUnitEntry,
 } from '../../../../core/models/maintenance-log.models';
-
-/** Etiquetas de la ficha InfraDoc de UPS, en el orden del mínimo documentable. */
-export const UPS_DOC_LABELS: Record<UpsDocField, string> = {
-  make:             'Marca',
-  model:            'Modelo',
-  serial:           'N° de serie',
-  purchaseDate:     'Compra',
-  va:               'Capacidad (VA)',
-  watts:            'Output (W)',
-  outlets:          'Bocas',
-  batteryInstalled: 'Batería instalada',
-  batteryReplace:   'Reemplazo de batería',
-  ip:               'IP',
-  mac:              'MAC',
-};
-
-const DATE_FIELDS: UpsDocField[] = ['purchaseDate', 'batteryInstalled', 'batteryReplace'];
-const MONO_FIELDS: UpsDocField[] = ['serial', 'va', 'watts', 'outlets', 'ip', 'mac', ...DATE_FIELDS];
-
-export interface UpsDocRow {
-  field: UpsDocField;
-  label: string;
-  value: string | null;
-  mono: boolean;
-}
 
 @Component({
   selector: 'app-ups-control-form',
@@ -55,9 +30,6 @@ export class UpsControlFormComponent implements OnChanges {
   @Output() requestNotDone  = new EventEmitter<void>();
 
   form!: FormGroup;
-
-  /** assetIds con la ficha InfraDoc abierta (cerrada por defecto). */
-  docOpen = new Set<number>();
 
   constructor(private fb: FormBuilder) {}
 
@@ -141,37 +113,9 @@ export class UpsControlFormComponent implements OnChanges {
     return [unit.make, unit.model, unit.serial, unit.ip].filter(v => !!v).join(' · ');
   }
 
-  /**
-   * Faltantes para el chip de la card. En solo lectura, los guardados al cerrar (como doc_gap_count);
-   * null si el log no tiene docCheck. En edición, los en vivo.
-   */
-  gapCountFor(unit: UpsAsset): number | null {
-    if (!this.readOnly) return unit.missing.length;
-    const saved = this.existingPayload?.docCheck?.find(d => d.assetId === unit.assetId);
-    return saved ? saved.missing.length : null;
-  }
-
-  toggleDoc(assetId: number): void {
-    if (this.docOpen.has(assetId)) this.docOpen.delete(assetId);
-    else this.docOpen.add(assetId);
-  }
-
-  docRows(unit: UpsAsset): UpsDocRow[] {
-    return UPS_DOC_FIELDS.map(field => {
-      const raw = unit[field];
-      let value = raw === null || raw === '' ? null : String(raw);
-      if (value !== null && DATE_FIELDS.includes(field)) value = this.formatDate(value);
-      return {
-        field,
-        label: UPS_DOC_LABELS[field],
-        value,
-        mono: MONO_FIELDS.includes(field),
-      };
-    });
-  }
-
-  private formatDate(value: string): string {
-    return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split('-').reverse().join('/') : value;
+  /** docCheck guardado al cerrar para esa UPS (solo lectura); null si el log no lo tiene. */
+  savedDocFor(assetId: number): UpsDocCheckEntry | null {
+    return this.existingPayload?.docCheck?.find(d => d.assetId === assetId) ?? null;
   }
 
   // ── Payload ─────────────────────────────────────────────────────────────────

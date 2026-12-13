@@ -119,30 +119,11 @@ describe('UpsControlFormComponent', () => {
     expect(component.buildPayload().docCheck).toBeUndefined();
   });
 
-  describe('chip de doc en solo lectura', () => {
-    const readOnlyInit = (payload: UpsControlPayload) => {
-      component.units = UNITS;
-      component.readOnly = true;
-      component.existingPayload = payload;
-      component.ngOnChanges({ units: new SimpleChange(undefined, UNITS, true) });
-      fixture.detectChanges();
-      return (fixture.nativeElement as HTMLElement).querySelectorAll('app-card-shell');
-    };
-
-    it('usa los faltantes guardados al cerrar, no los en vivo', () => {
-      const cards = readOnlyInit({
-        type: 'UPS_CONTROL', units: [],
-        docCheck: [{ assetId: 20, name: 'UPS Rack Principal', missing: ['mac'], warnings: [], checkedAt: 'x' }],
-      });
-      expect(cards[0].textContent).toContain('doc incompleta · 1');
-      expect(cards[1].textContent).not.toContain('doc incompleta');
-      expect(cards[1].textContent).not.toContain('doc completa');
-    });
-
-    it('sin docCheck guardado (log viejo) no muestra chip', () => {
-      const cards = readOnlyInit({ type: 'UPS_CONTROL', units: [] });
-      expect(cards[1].textContent).not.toContain('doc incompleta');
-    });
+  it('savedDocFor devuelve el docCheck guardado de esa UPS, o null', () => {
+    const entry = { assetId: 20, name: 'UPS Rack Principal', missing: ['mac'], warnings: [], checkedAt: 'x' };
+    init(component, fixture, UNITS, { type: 'UPS_CONTROL', units: [], docCheck: [entry] });
+    expect(component.savedDocFor(20)).toEqual(entry);
+    expect(component.savedDocFor(21)).toBeNull();
   });
 
   it('docCheck no guarda serie, IP ni MAC', () => {
@@ -172,37 +153,12 @@ describe('UpsControlFormComponent', () => {
       expect(cards()[1].querySelector('.cs-sub')).toBeNull();
     });
 
-    it('chip de doc incompleta con la cantidad de faltantes', () => {
-      init(component, fixture, [unit({ missing: ['mac', 'serial'] }), unit({ assetId: 21 })]);
-      expect(cards()[0].textContent).toContain('doc incompleta · 2');
-      expect(cards()[1].textContent).not.toContain('doc incompleta');
-    });
-
-    it('ficha cerrada por defecto; toggleDoc la abre con los 11 campos', () => {
+    it('una ficha InfraDoc por UPS, aparte de la card del control', () => {
       init(component, fixture);
-      expect(el().querySelector('.ups-doc')).toBeNull();
-      component.toggleDoc(21);
-      fixture.detectChanges();
-      const doc = cards()[1].querySelector('.ups-doc')!;
-      expect(doc.querySelectorAll('dt').length).toBe(11);
-      expect(doc.querySelectorAll('dd.miss').length).toBe(11);
-      expect(doc.textContent).toContain('falta');
-      expect(cards()[0].querySelector('.ups-doc')).toBeNull();
-    });
-
-    it('la ficha muestra el aviso de reemplazo de batería vencido', () => {
-      init(component, fixture, [unit({ warnings: ['BATTERY_REPLACE_DUE'] })]);
-      component.toggleDoc(20);
-      fixture.detectChanges();
-      expect(el().querySelector('.ups-doc')!.textContent).toContain('Reemplazo de batería vencido');
-    });
-
-    it('la ficha linkea a InfraDoc', () => {
-      init(component, fixture);
-      component.toggleDoc(20);
-      fixture.detectChanges();
-      const a = el().querySelector('.ups-doc a') as HTMLAnchorElement;
-      expect(a.getAttribute('href')).toBe('https://doc.test/agent/asset.php?client_id=5&asset_id=20');
+      const docs = el().querySelectorAll('app-ups-doc-card');
+      expect(docs.length).toBe(2);
+      expect(el().querySelectorAll('.ups-device').length).toBe(2);
+      expect(el().textContent).toContain('Control mensual');
     });
   });
 

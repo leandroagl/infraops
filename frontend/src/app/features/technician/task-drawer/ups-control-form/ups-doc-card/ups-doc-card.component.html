@@ -1,0 +1,86 @@
+<app-card-shell
+  [title]="unit.name"
+  [state]="gapCount === null ? 'info' : gapCount === 0 ? 'ok' : 'warn'"
+  [gapCount]="gapCount"
+  [readOnlyBadge]="isSavedView"
+  [expanded]="expanded"
+  (expandedChange)="expanded = $event">
+
+  <ng-container ngProjectAs="[sub]">
+    <span class="fi-sub" *ngIf="!isSavedView">
+      <span [class.miss]="isMissing('make')">{{ unit.make ?? 'Marca falta' }}</span>
+      <span [class.miss]="isMissing('model')"> {{ unit.model ?? 'modelo falta' }}</span>
+    </span>
+    <span class="fi-sub" *ngIf="isSavedView">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
+  </ng-container>
+
+  <!-- ── Solo lectura: lo guardado en el log ── -->
+  <ng-container *ngIf="isSavedView">
+    <div class="fi-row" *ngIf="saved!.missing.length">
+      <span class="fi-row-lbl">Faltaban</span>
+      <div class="chips">
+        <span class="miss-chip" *ngFor="let m of saved!.missing">{{ label(m) }}</span>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ── En vivo ── -->
+  <ng-container *ngIf="!isSavedView">
+
+    <div class="fi-row">
+      <span class="fi-row-lbl">Equipo</span>
+      <div class="fi-vals">
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Serie', v: unit.serial, f: 'serial', mono: true }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Compra', v: date(unit.purchaseDate), f: 'purchaseDate', mono: true }"></ng-container>
+      </div>
+    </div>
+
+    <div class="fi-row">
+      <span class="fi-row-lbl lbl--ups">Capacidad</span>
+      <div class="fi-vals">
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Capacidad', v: withUnit(unit.va, 'VA'), f: 'va', mono: true }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Output', v: withUnit(unit.watts, 'W'), f: 'watts', mono: true }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Bocas', v: unit.outlets, f: 'outlets', mono: true }"></ng-container>
+      </div>
+    </div>
+
+    <div class="fi-row">
+      <span class="fi-row-lbl">Batería</span>
+      <div class="fi-vals">
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Instalada', v: date(unit.batteryInstalled), f: 'batteryInstalled', mono: true }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'Reemplazo', v: date(unit.batteryReplace), f: 'batteryReplace', mono: true, warn: batteryReplaceDue }"></ng-container>
+      </div>
+    </div>
+
+    <div class="fi-row">
+      <span class="fi-row-lbl">Red</span>
+      <div class="fi-vals">
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'IP', v: unit.ip, f: 'ip', mono: true }"></ng-container>
+        <ng-container *ngTemplateOutlet="kv; context: { k: 'MAC', v: unit.mac, f: 'mac', mono: true }"></ng-container>
+      </div>
+    </div>
+  </ng-container>
+
+  <div class="fi-notes" *ngIf="batteryReplaceDue">
+    <div class="fi-note">⚠ Reemplazo de batería vencido según InfraDoc</div>
+  </div>
+
+  <div class="fi-actions" *ngIf="!readOnly">
+    <a mat-button class="fi-link" [href]="unit.infradocUrl" target="_blank" rel="noopener">
+      Abrir en InfraDoc
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+      </svg>
+    </a>
+  </div>
+</app-card-shell>
+
+<!-- Valor de la ficha: dato o "falta" -->
+<ng-template #kv let-k="k" let-v="v" let-f="f" let-mono="mono" let-warn="warn">
+  <div class="kv">
+    <span class="kv-k">{{ k }}</span>
+    <span class="kv-v" [class.mono]="mono" [class.warn]="warn" *ngIf="v !== null && v !== undefined">{{ v }}</span>
+    <span class="kv-v miss" *ngIf="(v === null || v === undefined) && isMissing(f)">falta</span>
+    <span class="kv-v na" *ngIf="(v === null || v === undefined) && !isMissing(f)">sin datos</span>
+  </div>
+</ng-template>

@@ -192,8 +192,8 @@ registeredAt, notes?
    (`NAS_PORTS`), probe por `assetId`. Bahías/discos/útil/RAID alimentan el control mensual (respaldo manual si
    faltan); el log guarda `diskCount`/`totalSpaceGB` + `storageSource` (los usan las señales de desvío) y un
    `docCheck` por NAS (claves y probe, misma excepción acotada). `doc_gap_count` = faltantes + errores.
-   **UPS (`UPS_CONTROL`):** cada card se identifica por marca · modelo · serie · IP (subtítulo) y trae su ficha InfraDoc
-   colapsable (mínimo: marca, modelo, serie, compra, VA, W, bocas, batería instalada, reemplazo de batería, IP, MAC) vía el mismo
+   **UPS (`UPS_CONTROL`):** cada card de control se identifica por marca · modelo · serie · IP (subtítulo) y va precedida por su
+   ficha InfraDoc en card propia (`app-ups-doc-card`, mismo armado que NAS: "Ficha InfraDoc" + "Control mensual"; mínimo: marca, modelo, serie, compra, VA, W, bocas, batería instalada, reemplazo de batería, IP, MAC) vía el mismo
    `GET /infradoc/clients/:clientId/ups-assets` (`backend/src/integrations/infradoc/ups-doc`). Aviso (no suma) si el reemplazo de
    batería ya venció. `docCheck` por UPS (solo claves y avisos, misma excepción acotada); `doc_gap_count` = faltantes.
    **Veeam (`VEEAM_BACKUP`):** `GET /tasks/:taskId/veeam-control` (`backend/src/veeam-control`) lee de Veeam jobs,

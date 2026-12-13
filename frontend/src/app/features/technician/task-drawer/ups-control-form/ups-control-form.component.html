@@ -7,122 +7,101 @@
 
   <ng-container *ngIf="units.length">
 
-    <div class="sec-label">Equipos UPS · InfraDoc</div>
+    <div class="sec-label">Equipos UPS</div>
 
     <div class="ups-list" formArrayName="unitRows">
-      <app-card-shell
-        *ngFor="let _ of unitRows.controls; let i = index"
-        [title]="units[i].name" [state]="cardState(i)" [collapsible]="false" [expanded]="true"
-        [subtitle]="identityLine(units[i]) || null" [gapCount]="gapCountFor(units[i])">
-        <span badges class="ups-unit-meta">
-          <span class="badge" [ngClass]="statusBadgeClass(i)">
-            <span class="dot"></span>{{ statusBadgeLabel(i) }}
+      <div class="ups-device" *ngFor="let _ of unitRows.controls; let i = index">
+        <div class="ups-sub-lbl">Ficha InfraDoc</div>
+        <app-ups-doc-card
+          [unit]="units[i]"
+          [saved]="savedDocFor(units[i].assetId)"
+          [readOnly]="readOnly">
+        </app-ups-doc-card>
+        <div class="ups-sub-lbl">Control mensual</div>
+        <app-card-shell
+          [title]="units[i].name" [state]="cardState(i)" [collapsible]="false" [expanded]="true"
+          [subtitle]="identityLine(units[i]) || null">
+          <span badges class="ups-unit-meta">
+            <span class="badge" [ngClass]="statusBadgeClass(i)">
+              <span class="dot"></span>{{ statusBadgeLabel(i) }}
+            </span>
+            <span class="badge badge--neutral">{{ capacityLabel(units[i]) }}</span>
+            <span class="badge badge--neutral"
+                  matTooltip="Fecha de instalación de batería — referencia de InfraDoc">
+              batería {{ batteryInstalledLabel(units[i]) }}
+            </span>
           </span>
-          <span class="badge badge--neutral">{{ capacityLabel(units[i]) }}</span>
-          <span class="badge badge--neutral"
-                matTooltip="Fecha de instalación de batería — referencia de InfraDoc">
-            batería {{ batteryInstalledLabel(units[i]) }}
-          </span>
-        </span>
 
-        <div class="ups-unit-body" [formGroupName]="i">
+          <div class="ups-unit-body" [formGroupName]="i">
 
-          <div class="ups-row">
-            <span class="ups-row-lbl">Estado de batería</span>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
-                            [ngClass]="{
-                              'mf-sel--ok':   unitRows.at(i).get('batteryState')?.value === 'ok',
-                              'mf-sel--warn': unitRows.at(i).get('batteryState')?.value === 'degraded',
-                              'mf-sel--crit': unitRows.at(i).get('batteryState')?.value === 'replace'
-                            }">
-              <mat-select formControlName="batteryState" placeholder="—">
-                <mat-option value="ok">OK</mat-option>
-                <mat-option value="degraded">Degradada</mat-option>
-                <mat-option value="replace">A reemplazar</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <div class="ups-row">
-            <span class="ups-row-lbl">Alarmas activas</span>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
-                            [ngClass]="{
-                              'mf-sel--ok':   unitRows.at(i).get('alarmsPresent')?.value === false,
-                              'mf-sel--crit': unitRows.at(i).get('alarmsPresent')?.value === true
-                            }">
-              <mat-select formControlName="alarmsPresent" placeholder="—">
-                <mat-option [value]="false">No</mat-option>
-                <mat-option [value]="true">Sí</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <mat-form-field *ngIf="unitRows.at(i).get('alarmsPresent')?.value === true"
-                          appearance="outline" subscriptSizing="dynamic" class="ups-txt-ff">
-            <textarea matInput rows="2" formControlName="alarmsText"
-                      placeholder="Detalle de la alarma"></textarea>
-          </mat-form-field>
-
-          <div class="ups-row">
-            <span class="ups-row-lbl">Carga conectada</span>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
-                            [ngClass]="{
-                              'mf-sel--ok':   unitRows.at(i).get('loadState')?.value === 'ok',
-                              'mf-sel--crit': unitRows.at(i).get('loadState')?.value === 'overloaded'
-                            }">
-              <mat-select formControlName="loadState" placeholder="—">
-                <mat-option value="ok">Dentro de parámetros</mat-option>
-                <mat-option value="overloaded">Sobrecargada</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <div class="ups-row">
-            <span class="ups-row-lbl">Comunicación / monitoreo</span>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
-                            [ngClass]="{
-                              'mf-sel--ok':   unitRows.at(i).get('commState')?.value === 'ok',
-                              'mf-sel--crit': unitRows.at(i).get('commState')?.value === 'down'
-                            }">
-              <mat-select formControlName="commState" placeholder="—">
-                <mat-option value="ok">Responde / monitoreada</mat-option>
-                <mat-option value="down">Sin comunicación</mat-option>
-                <mat-option value="not_managed">No administrable</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          <!-- Ficha InfraDoc (en vivo, colapsable) -->
-          <button mat-button type="button" class="ups-doc-toggle" (click)="toggleDoc(units[i].assetId)"
-                  [attr.aria-expanded]="docOpen.has(units[i].assetId)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 [class.flip]="docOpen.has(units[i].assetId)">
-              <path d="M9 6l6 6-6 6"/>
-            </svg>
-            Ficha InfraDoc
-          </button>
-
-          <div class="ups-doc" *ngIf="docOpen.has(units[i].assetId)">
-            <dl class="kv-grid">
-              <ng-container *ngFor="let r of docRows(units[i])">
-                <dt>{{ r.label }}</dt>
-                <dd *ngIf="r.value !== null" [class.num]="r.mono">{{ r.value }}</dd>
-                <dd *ngIf="r.value === null" class="miss">falta</dd>
-              </ng-container>
-            </dl>
-            <div class="ups-doc-note" *ngIf="units[i].warnings.includes('BATTERY_REPLACE_DUE')">
-              ⚠ Reemplazo de batería vencido según InfraDoc
+            <div class="ups-row">
+              <span class="ups-row-lbl">Estado de batería</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
+                              [ngClass]="{
+                                'mf-sel--ok':   unitRows.at(i).get('batteryState')?.value === 'ok',
+                                'mf-sel--warn': unitRows.at(i).get('batteryState')?.value === 'degraded',
+                                'mf-sel--crit': unitRows.at(i).get('batteryState')?.value === 'replace'
+                              }">
+                <mat-select formControlName="batteryState" placeholder="—">
+                  <mat-option value="ok">OK</mat-option>
+                  <mat-option value="degraded">Degradada</mat-option>
+                  <mat-option value="replace">A reemplazar</mat-option>
+                </mat-select>
+              </mat-form-field>
             </div>
-            <a mat-button class="ups-doc-link" [href]="units[i].infradocUrl" target="_blank" rel="noopener">
-              Abrir en InfraDoc
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
-              </svg>
-            </a>
-          </div>
 
-        </div>
-      </app-card-shell>
+            <div class="ups-row">
+              <span class="ups-row-lbl">Alarmas activas</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
+                              [ngClass]="{
+                                'mf-sel--ok':   unitRows.at(i).get('alarmsPresent')?.value === false,
+                                'mf-sel--crit': unitRows.at(i).get('alarmsPresent')?.value === true
+                              }">
+                <mat-select formControlName="alarmsPresent" placeholder="—">
+                  <mat-option [value]="false">No</mat-option>
+                  <mat-option [value]="true">Sí</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+            <mat-form-field *ngIf="unitRows.at(i).get('alarmsPresent')?.value === true"
+                            appearance="outline" subscriptSizing="dynamic" class="ups-txt-ff">
+              <textarea matInput rows="2" formControlName="alarmsText"
+                        placeholder="Detalle de la alarma"></textarea>
+            </mat-form-field>
+
+            <div class="ups-row">
+              <span class="ups-row-lbl">Carga conectada</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
+                              [ngClass]="{
+                                'mf-sel--ok':   unitRows.at(i).get('loadState')?.value === 'ok',
+                                'mf-sel--crit': unitRows.at(i).get('loadState')?.value === 'overloaded'
+                              }">
+                <mat-select formControlName="loadState" placeholder="—">
+                  <mat-option value="ok">Dentro de parámetros</mat-option>
+                  <mat-option value="overloaded">Sobrecargada</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+            <div class="ups-row">
+              <span class="ups-row-lbl">Comunicación / monitoreo</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ups-sel-ff"
+                              [ngClass]="{
+                                'mf-sel--ok':   unitRows.at(i).get('commState')?.value === 'ok',
+                                'mf-sel--crit': unitRows.at(i).get('commState')?.value === 'down'
+                              }">
+                <mat-select formControlName="commState" placeholder="—">
+                  <mat-option value="ok">Responde / monitoreada</mat-option>
+                  <mat-option value="down">Sin comunicación</mat-option>
+                  <mat-option value="not_managed">No administrable</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+          </div>
+        </app-card-shell>
+      </div>
     </div>
 
   </ng-container>
