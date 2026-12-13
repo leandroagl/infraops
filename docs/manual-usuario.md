@@ -631,7 +631,7 @@ Dentro del panel abierto:
 
 | Campo | Descripción |
 |---|---|
-| Usuario | Usuario administrador de Veeam B&R. Debe existir en todos los servidores Veeam monitoreados |
+| Usuario | Usuario de Windows agregado en Veeam B&R con rol Veeam Backup Viewer (solo lectura). Debe existir en todos los servidores Veeam monitoreados |
 | Contraseña | Contraseña del usuario Veeam. Dejar vacío para no modificar |
 
 El host y el puerto de cada servidor se cargan por cliente en Admin → Backups.

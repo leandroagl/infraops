@@ -41,7 +41,7 @@ export function veeamTroubleshoot(kind: VeeamErrorKind, host: string, port: numb
         checks: [
           'Que el usuario de Admin → Integraciones → Veeam exista en este servidor',
           'Que la contraseña no haya cambiado ni vencido, y que el usuario no esté bloqueado',
-          'Que el usuario tenga el rol Veeam Backup Administrator',
+          'Que el usuario (de Windows) esté agregado en Veeam con el rol Veeam Backup Viewer (solo lectura)',
         ],
       };
     case 'version':
