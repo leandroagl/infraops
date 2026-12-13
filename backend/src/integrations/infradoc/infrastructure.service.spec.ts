@@ -9,6 +9,7 @@ import { InfrastructureService } from './infrastructure.service';
 import { InfradocSoftwareService, SecurityLicense } from './infradoc-software.service';
 import { TaskConfigService } from '../../task-config/task-config.service';
 import { TaskType } from '../../tasks/task-type.enum';
+import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 
 describe('InfrastructureService', () => {
   let service: InfrastructureService;
@@ -79,6 +80,10 @@ describe('InfrastructureService', () => {
         { provide: InfradocAssetsService, useValue: infradocAssetsService },
         { provide: TaskConfigService, useValue: taskConfigService },
         { provide: InfradocSoftwareService, useValue: infradocSoftwareService },
+        {
+          provide: IntegrationConfigService,
+          useValue: { getInfraDocConfigDecrypted: jest.fn().mockResolvedValue({ url: 'https://doc.test/' }) },
+        },
       ],
     }).compile();
 
@@ -167,6 +172,70 @@ describe('InfrastructureService', () => {
       expect(result[0].batteryInstalled).toBeNull();
       expect(result[0].watts).toBeNull();
       expect(result[0].va).toBeNull();
+      expect(result[0].missing).toEqual(
+        expect.arrayContaining(['va', 'watts', 'outlets', 'batteryInstalled', 'batteryReplace']),
+      );
+    });
+
+    it('arma la ficha: identificación, interfaz primaria y asset_specs', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([
+        makeUps({
+          asset_serial: 'AS1234',
+          asset_purchase_date: '2024-01-10',
+          interface_ip: '192.168.1.50',
+          interface_mac: '00:11:22:33:44:55',
+          asset_specs: {
+            va: '1500', watts: 1000, outlets: '8',
+            battery_installed: '2024-01-10', battery_replace: '2028-01-10',
+          },
+        }),
+      ]);
+
+      const [ups] = await service.getUpsAssets('uuid-1');
+
+      expect(ups).toMatchObject({
+        make: 'APC', model: 'SMT1500', serial: 'AS1234', purchaseDate: '2024-01-10',
+        va: 1500, watts: 1000, outlets: 8,
+        batteryInstalled: '2024-01-10', batteryReplace: '2028-01-10',
+        ip: '192.168.1.50', mac: '00:11:22:33:44:55',
+        missing: [], warnings: [],
+      });
+    });
+
+    it('cuenta como faltante un número en cero o vacío', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([
+        makeUps({ asset_specs: { va: 1500, watts: '0', outlets: '' } }),
+      ]);
+
+      const [ups] = await service.getUpsAssets('uuid-1');
+
+      expect(ups.watts).toBeNull();
+      expect(ups.outlets).toBeNull();
+      expect(ups.missing).toEqual(expect.arrayContaining(['watts', 'outlets']));
+      expect(ups.missing).not.toContain('va');
+    });
+
+    it('arma el link a la ficha en InfraDoc', async () => {
+      infradocAssetsService.getAssets.mockResolvedValue([makeUps({ asset_client_id: '5' })]);
+
+      const [ups] = await service.getUpsAssets('uuid-1');
+
+      expect(ups.infradocUrl).toBe('https://doc.test/agent/asset.php?client_id=5&asset_id=20');
+    });
+
+    describe('con fecha fija', () => {
+      beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-12-13T12:00:00')));
+      afterEach(() => jest.useRealTimers());
+
+      it('avisa si el reemplazo de batería ya pasó', async () => {
+        infradocAssetsService.getAssets.mockResolvedValue([
+          makeUps({ asset_specs: { battery_replace: '2026-11-01' } }),
+        ]);
+
+        const [ups] = await service.getUpsAssets('uuid-1');
+
+        expect(ups.warnings).toEqual(['BATTERY_REPLACE_DUE']);
+      });
     });
 
     it('ignora assets que no son tipo ups', async () => {
