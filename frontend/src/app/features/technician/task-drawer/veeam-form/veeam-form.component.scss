@@ -1,86 +1,272 @@
 @use '../../../../shared/styles/status-rows';
 
-.vf {
+// Control Veeam por job — mockup docs/mockups/veeam-control-v4.html
+
+.vc {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
 }
 
+.mono { font-family: var(--font-mono); }
 
-.vf-summary { margin-top: -8px; }
-
-.vf-col-hdr {
-  margin-top: -4px;
-
-  &__name  { flex: 1; min-width: 0; }
-  &__cov   { width: 110px; flex-shrink: 0; text-align: center; }
-  &__fulls { width: 60px;  flex-shrink: 0; text-align: center; }
+.vc-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--tx-md);
 }
 
-.vf-vm-list { margin-top: -8px; }
-
-.vf-cov-ff {
-  width: 110px;
-  flex-shrink: 0;
-
-  --mat-form-field-container-height:           28px;
-  --mat-form-field-container-vertical-padding: 4px;
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mat-select-trigger-text-color:                  var(--tx-hi);
-  --mat-select-trigger-text-size:                   10px;
+// Columnas: Job · Fuentes · Fulls · Último punto · Retención
+.vc-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 64px 84px 74px;
+  gap: 10px;
+  align-items: center;
 }
 
-.vf-fulls-ff {
-  width: 60px;
-  flex-shrink: 0;
-
-  --mat-form-field-container-height:           28px;
-  --mat-form-field-container-vertical-padding: 4px;
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-input-text-color:       var(--tx-hi);
-
-  input { text-align: center; font-size: 10px; }
+.vc-hdr {
+  padding: 0 10px 0 13px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--tx-lo);
 }
 
-mat-form-field.vf-notes-ff {
+.vc-job {
+  display: flex;
+  flex-direction: column;
+
+  &--grp {
+    border: 1px solid var(--border-lo);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+
+    .vc-row { border: none; border-radius: 0; border-left: 3px solid var(--crit); }
+  }
+}
+
+.vc-row,
+.vc-out {
+  background: var(--card);
+  border: 1px solid var(--border-lo);
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+
+  &.st-warn { border-left-color: var(--warn); }
+  &.st-crit { border-left-color: var(--crit); }
+  &.st-off  { border-left-color: var(--neutral); opacity: .55; }
+}
+
+.vc-row.st-ok { border-left-color: var(--ok); }
+.vc-job--grp .vc-row.st-warn { border-left-color: var(--warn); }
+
+.vc-sub {
+  padding: 5px 10px 5px 30px;
+  background: var(--surface);
+  border-top: 1px solid var(--border-lo);
+
+  .vc-name { font-weight: 400; color: var(--tx-md); }
+}
+
+.vc-name-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.vc-name {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vc-hint {
+  font-size: 10px;
+  color: var(--tx-lo);
+
+  &.h-warn { color: var(--warn); }
+  &.h-crit { color: var(--crit); }
+}
+
+.vc-nvms {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent-bd);
+}
+
+.vc-chev {
+  --mdc-icon-button-state-layer-size: 20px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--tx-lo);
+
+  svg { width: 12px; height: 12px; transition: transform .15s; }
+  svg.flip { transform: rotate(-90deg); }
+}
+
+.vc-dots { display: flex; gap: 3px; }
+
+.sd {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  background: var(--ok-bg);
+  color: var(--ok);
+  border: 1px solid var(--ok-bd);
+
+  &.no { background: transparent; color: var(--crit); border: 1px dashed var(--crit-bd); }
+  &.na { background: transparent; color: var(--tx-lo); border: 1px dashed var(--border-md); }
+}
+
+.vc-fulls {
+  font-family: var(--font-mono);
+  font-size: 12px;
+
+  &.f-ok   { color: var(--ok); }
+  &.f-warn { color: var(--warn); }
+  &.f-crit { color: var(--crit); }
+  &.f-off  { color: var(--tx-lo); }
+}
+
+.vc-ago {
+  font-size: 11px;
+  color: var(--tx-md);
+
+  &--crit { color: var(--crit); font-weight: 500; }
+}
+
+.vc-ret {
+  justify-self: start;
+  font-size: 11px;
+  color: var(--tx-md);
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: var(--elevated);
+  border: 1px solid var(--border-lo);
+  white-space: nowrap;
+}
+
+.vc-probe {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ok);
+
+  &__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  &--fail { color: var(--crit); }
+}
+
+// VMs fuera de jobs / modo manual
+.vc-list { display: flex; flex-direction: column; gap: 6px; }
+
+.vc-out {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 124px auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.vc-cov-ff { width: 124px; }
+
+.vc-reason-ff {
+  grid-column: 1 / -1;
   width: 100%;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
-  --mdc-outlined-text-field-hover-label-text-color: var(--tx-md);
-  --mdc-outlined-text-field-focus-label-text-color: var(--accent);
 }
 
-// Coverage select coloring via CSS custom properties (sin ::ng-deep)
-mat-form-field.cov--ok {
-  --mdc-outlined-text-field-outline-color: var(--ok-bd);
-  --mat-select-trigger-text-color: var(--ok);
-}
-mat-form-field.cov--warn {
-  --mdc-outlined-text-field-outline-color: var(--warn-bd);
-  --mat-select-trigger-text-color: var(--warn);
-}
-mat-form-field.cov--no {
-  --mdc-outlined-text-field-outline-color: var(--crit-bd);
-  --mat-select-trigger-text-color: var(--crit);
+.vc-seg {
+  height: 30px;
+  --mat-standard-button-toggle-height: 28px;
 }
 
-// Fulls input coloring
-mat-form-field.fulls--ok {
-  --mdc-outlined-text-field-outline-color: var(--ok-bd);
-  --mdc-outlined-text-field-input-text-color: var(--ok);
+.vc-diff {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+
+  &__what  { color: var(--tx-md); flex: 1; }
+  &__names { font-size: 11px; }
 }
-mat-form-field.fulls--warn {
-  --mdc-outlined-text-field-outline-color: var(--warn-bd);
-  --mdc-outlined-text-field-input-text-color: var(--warn);
+
+.vc-notes-ff { width: 100%; }
+
+// ── Cobertura: VMs de InfraDoc por host ESXi ──────────
+.vc-cov-host {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  & + & { margin-top: 8px; }
+
+  &__hdr  { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+  &__name { color: var(--tx-hi); }
+  &__note { margin-left: auto; font-size: 9px; color: var(--tx-lo); }
 }
-mat-form-field.fulls--no {
-  --mdc-outlined-text-field-outline-color: var(--crit-bd);
-  --mdc-outlined-text-field-input-text-color: var(--crit);
+
+.vc-cov-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid var(--border-lo);
+  font-size: 11px;
+
+  &__names { color: var(--tx-hi); }
 }
+
+.vc-cov-tag {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+
+  &.st-ok   { background: var(--ok-bg);   color: var(--ok);    border-color: var(--ok-bd); }
+  &.st-crit { background: var(--crit-bg); color: var(--crit);  border-color: var(--crit-bd); }
+  &.st-off  { background: var(--neutral-bg, var(--elevated)); color: var(--tx-md); }
+}
+
+// ── Prueba de restore ─────────────────────────────────
+.vc-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.vc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  color: var(--tx-md);
+
+  &__d { font-family: var(--font-mono); font-size: 9px; opacity: .8; }
+
+  &--done { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
+  &--next { border-style: dashed; border-color: var(--accent); color: var(--accent); }
+}
+
+.vc-restore__last { margin-top: 6px; font-size: 11px; color: var(--tx-md); }
+.vc-restore__grid { margin-top: 4px; }
+.vc-restore__result { justify-self: start; }

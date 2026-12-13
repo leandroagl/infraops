@@ -22,6 +22,6 @@ import { RouterDocService } from './router-doc/router-doc.service';
   ],
   controllers: [InfrastructureController],
   providers: [InfrastructureService, InfradocAssetsService, InfradocSoftwareService, ServerDocService, AccessProbeService, RouterDocService, NasDocService],
-  exports: [InfrastructureService, InfradocSoftwareService],
+  exports: [InfrastructureService, InfradocSoftwareService, InfradocAssetsService],
 })
 export class InfradocIntegrationModule {}

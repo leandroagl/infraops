@@ -65,10 +65,50 @@ export interface NasDocCheckEntry {
   checkedAt: string;
 }
 
+/**
+ * Prueba de restore del mes (opcional). done=false también se guarda: deja marcado que ese mes no se hizo.
+ * El ciclo es por cliente: termina cuando todas las VMs respaldadas tienen una prueba OK.
+ */
+export type VeeamRestoreTest =
+  | { done: false; cycle: number }
+  | {
+      done: true;
+      cycle: number;
+      vmName: string;
+      type: 'files' | 'instant_recovery';
+      what: string | null;
+      pointDate: string | null;      // YYYY-MM-DD
+      durationMin: number | null;
+      result: 'ok' | 'warning' | 'error';
+      note: string | null;
+      completesCycle: boolean;
+    };
+
 export interface VeeamVmEntry {
   vmName: string;
   coverage: 'job' | 'agent' | 'excluded' | 'no_backup';
   fullsInMonth: number | null;
+  // Opcionales: los logs anteriores al control automático (2026-12) no los tienen.
+  jobName?: string | null;
+  lastPointAt?: string | null;
+  source?: 'veeam' | 'manual';
+  excludedReason?: string | null;
+  inInfradoc?: boolean;
+  inVmware?: boolean | null;
+}
+
+export interface VeeamLogJob {
+  name: string;
+  /** agent = backup de Veeam Agent (no figura en /jobs de Veeam). */
+  kind: 'backup' | 'replica' | 'agent';
+  disabled: boolean;
+  retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
+  vmNames: string[];
+}
+
+/** Faltantes de doc del control Veeam: claves y nombres de VM (de Veeam/VMware), nunca IPs. */
+export interface VeeamDocCheck {
+  missing: string[];
 }
 
 export interface RouterChecks {
@@ -238,6 +278,12 @@ export interface QnapPayload {
 export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
+  jobs?: VeeamLogJob[];
+  server?: { host: string; version: string | null; reachable: boolean };
+  /** Hosts ESXi con los nombres de sus VMs (de VMware, no de InfraDoc) para la cobertura por host. */
+  hosts?: { name: string; source: 'live' | 'log' | 'none'; at: string | null; vms: string[] }[];
+  docCheck?: VeeamDocCheck;
+  restoreTest?: VeeamRestoreTest;
   notes: string | null;
 }
 

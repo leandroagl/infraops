@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { SimpleChange, NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject, of, throwError } from 'rxjs';
 
 import { DrawerShellComponent } from '../../../shared/components/drawer-shell/drawer-shell.component';
+import { VeeamControl } from '../../../core/models/veeam-control.models';
+import { VeeamControlService } from '../../../core/services/veeam-control.service';
 import { TaskDrawerComponent } from './task-drawer.component';
 import { InfradocService } from '../../../core/services/infradoc.service';
 import { MaintenanceLogsService } from '../../../core/services/maintenance-logs.service';
@@ -1008,6 +1010,13 @@ describe('TaskDrawerComponent — pure unit tests', () => {
       expect(c.deviationStatusLabel({ status: 'CONFIRMED', odooTicketId: 123 } as any)).toBe('Ticket #123 creado');
     });
 
+    it('deviationTicketUrl: link al ticket de Odoo si está CONFIRMED con ticket', () => {
+      const c = makeDeviationComponent();
+      expect(c.deviationTicketUrl({ status: 'CONFIRMED', odooTicketId: 123 } as any))
+        .toBe('https://ondra.odoo.com/odoo/helpdesk/7/tickets/123');
+      expect(c.deviationTicketUrl({ status: 'DISMISSED', odooTicketId: null } as any)).toBeNull();
+    });
+
     it('deviationStatusLabel muestra "Descartado" si está DISMISSED', () => {
       const c = makeDeviationComponent();
       expect(c.deviationStatusLabel({ status: 'DISMISSED', odooTicketId: null } as any)).toBe('Descartado');
@@ -1134,6 +1143,9 @@ describe('TaskDrawerComponent — pure unit tests', () => {
 describe('TaskDrawerComponent — template tests', () => {
   let component: TaskDrawerComponent;
   let fixture: ComponentFixture<TaskDrawerComponent>;
+  const veeamControlMock = jasmine.createSpyObj<VeeamControlService>('VeeamControlService', { get: of({
+    server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [],
+  }) });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -1150,11 +1162,64 @@ describe('TaskDrawerComponent — template tests', () => {
         { provide: MaintenanceDeviationsService, useValue: { getByTaskId: () => of([]), updateStatus: () => of({}) } },
         { provide: DeviationRulesService, useValue: { getAvailableSignals: () => of([]) } },
         { provide: ToastService, useValue: { ok: () => undefined, error: () => undefined } },
+        { provide: VeeamControlService, useValue: veeamControlMock },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TaskDrawerComponent);
     component = fixture.componentInstance;
+  });
+
+  describe('control Veeam', () => {
+    function openTask(type: TaskType, status: TaskStatus = 'PENDING'): void {
+      const infradoc = TestBed.inject(InfradocService) as unknown as { getClientInfrastructure: () => unknown };
+      infradoc.getClientInfrastructure = () => of({ esxiHosts: [], windowsVMs: [], domainControllers: [], linuxVMs: [], nas: [] });
+      component.task = makeTask({ type, status, scheduledDate: futureDate(10) });
+      component.ngOnChanges({ task: new SimpleChange(undefined, component.task, true) });
+    }
+
+    it('tarea VEEAM_BACKUP activa pide el control al backend', () => {
+      veeamControlMock.get.calls.reset();
+      openTask('VEEAM_BACKUP');
+      expect(veeamControlMock.get).toHaveBeenCalledWith('task-1');
+    });
+
+    it('otro tipo de tarea no lo pide', () => {
+      veeamControlMock.get.calls.reset();
+      openTask('QNAP_MAINTENANCE');
+      expect(veeamControlMock.get).not.toHaveBeenCalled();
+    });
+
+    it('mientras lee Veeam no se puede completar', () => {
+      const pending = new Subject<VeeamControl>();
+      veeamControlMock.get.and.returnValue(pending.asObservable());
+      component.userRole = 'TECHNICIAN';
+      openTask('VEEAM_BACKUP');
+      component.taskConfig = { ...mockTaskConfig, taskType: 'VEEAM_BACKUP', defaultTimeMinutes: 60, odooTagIds: [1] };
+      expect(component.loadingVeeamControl).toBeTrue();
+      expect(component.canComplete).toBeFalse();
+      pending.next({ server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] });
+      expect(component.canComplete).toBeTrue();
+      veeamControlMock.get.and.returnValue(of({ server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] }));
+    });
+
+    it('al cambiar de tarea, la respuesta o el error de la anterior no tocan la nueva', () => {
+      const first = new Subject<VeeamControl>();
+      veeamControlMock.get.and.returnValue(first.asObservable());
+      openTask('VEEAM_BACKUP');
+      veeamControlMock.get.and.returnValue(of({ server: null, vmwareAvailable: false, hosts: [], infradocVms: [], restore: { cycle: 1, tested: [], last: null }, jobs: [], outsideVms: [], docMissing: [] }));
+      openTask('VEEAM_BACKUP', 'DONE'); // tarea cerrada: no pide nada
+      expect(component.loadingVeeamControl).toBeFalse();
+      first.error(new Error('timeout'));
+      expect(component.loadingVeeamControl).toBeFalse();
+      expect(first.observed).toBeFalse();
+    });
+
+    it('tarea cerrada (solo lectura) no lo pide', () => {
+      veeamControlMock.get.calls.reset();
+      openTask('VEEAM_BACKUP', 'DONE');
+      expect(veeamControlMock.get).not.toHaveBeenCalled();
+    });
   });
 
   function setupWithType(type: TaskType, status: TaskStatus = 'PENDING'): void {

@@ -33,7 +33,7 @@ describe('VeeamService', () => {
       mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok123' })));
       const result = await (svc as any).authenticate('host', 9419, 'user', 'pass');
       expect(result.token).toBe('tok123');
-      expect(result.version).toBe('1.1-rev2');
+      expect(result.version).toBe('1.2-rev0');
       expect(mockHttpService.post).toHaveBeenCalledTimes(1);
     });
 
@@ -43,7 +43,7 @@ describe('VeeamService', () => {
         .mockReturnValueOnce(of(mockAxios({ access_token: 'tok456' })));
       const result = await (svc as any).authenticate('host', 9419, 'user', 'pass');
       expect(result.token).toBe('tok456');
-      expect(result.version).toBe('1.1-rev1');
+      expect(result.version).toBe('1.1-rev2');
       expect(mockHttpService.post).toHaveBeenCalledTimes(2);
     });
 
@@ -249,5 +249,77 @@ describe('VeeamService', () => {
     );
     expect(status.isRunning).toBe(true);
     expect(status.hoursAgo).toBeGreaterThan(1.5);
+  });
+
+  describe('getCoverage', () => {
+    const monthStart = new Date('2026-12-01T00:00:00-03:00');
+    const page = <T>(data: T[]) => of(mockAxios({ data }));
+
+    function routeGets(routes: Record<string, (params: any) => any>) {
+      mockHttpService.get.mockImplementation((url: string, cfg: { params?: any }) => {
+        const key = Object.keys(routes).find((k) => url.endsWith(k));
+        if (!key) throw new Error(`GET inesperado ${url}`);
+        return routes[key](cfg?.params);
+      });
+    }
+
+    beforeEach(() => {
+      mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok' })));
+    });
+
+    it('lee jobs, backups, objetos y puntos y arma la cobertura con la versión del VBR', async () => {
+      routeGets({
+        '/api/v1/serverInfo': () => of(mockAxios({ buildVersion: '12.3.0.310' })),
+        '/api/v1/jobs': () => page([{ id: 'j1', name: '01 DC', type: 'Backup', isDisabled: false,
+          storage: { retentionPolicy: { type: 'Days', quantity: 4 } } }]),
+        '/api/v1/backups': () => page([{ id: 'b1', jobId: 'j1' }]),
+        '/api/v1/backupObjects': () => page([{ id: 'o1', name: 'DC' }]),
+        '/api/v1/backupObjects/o1/restorePoints': () => page([
+          { type: 'Increment', creationTime: '2026-12-09T00:01:00-03:00', backupId: 'b1' },
+          { type: 'Full', creationTime: '2026-12-05T00:01:00-03:00', backupId: 'b1' },
+          { type: 'Full', creationTime: '2026-11-28T00:01:00-03:00', backupId: 'b1' },
+        ]),
+      });
+      const cov = await svc.getCoverage('h', 9419, 'u', 'p', monthStart);
+      expect(cov.version).toBe('12.3.0.310');
+      expect(cov.jobs).toEqual([{
+        id: 'j1', name: '01 DC', kind: 'backup', disabled: false,
+        retention: { type: 'Days', quantity: 4 },
+        vms: [{ name: 'DC', fullsInMonth: 1, lastPointAt: '2026-12-09T00:01:00-03:00' }],
+      }]);
+    });
+
+    it('pide los puntos ordenados por fecha desc y pagina hasta salir del mes', async () => {
+      const inMonth = Array.from({ length: 2 }, (_, i) => ({ type: 'Full', creationTime: `2026-12-0${i + 2}T00:00:00-03:00`, backupId: 'b1' }));
+      const rpParams: any[] = [];
+      routeGets({
+        '/api/v1/serverInfo': () => of(mockAxios({ buildVersion: '12' })),
+        '/api/v1/jobs': () => page([{ id: 'j1', name: 'J', type: 'Backup', isDisabled: false }]),
+        '/api/v1/backups': () => page([{ id: 'b1', jobId: 'j1' }]),
+        '/api/v1/backupObjects': () => page([{ id: 'o1', name: 'DC' }]),
+        '/api/v1/backupObjects/o1/restorePoints': (params) => {
+          rpParams.push(params);
+          return params.skip === 0
+            ? page(inMonth)
+            : page([{ type: 'Full', creationTime: '2026-11-30T00:00:00-03:00', backupId: 'b1' }]);
+        },
+      });
+      (svc as any).RESTORE_POINTS_PAGE = 2;
+      const cov = await svc.getCoverage('h', 9419, 'u', 'p', monthStart);
+      expect(rpParams[0]).toMatchObject({ orderColumn: 'CreationTime', orderAsc: false, skip: 0, limit: 2 });
+      expect(rpParams).toHaveLength(2);
+      expect(cov.jobs[0].vms[0].fullsInMonth).toBe(2);
+    });
+
+    it('version null si serverInfo falla', async () => {
+      routeGets({
+        '/api/v1/serverInfo': () => mockAxiosError(500),
+        '/api/v1/jobs': () => page([]),
+        '/api/v1/backups': () => page([]),
+        '/api/v1/backupObjects': () => page([]),
+      });
+      const cov = await svc.getCoverage('h', 9419, 'u', 'p', monthStart);
+      expect(cov).toEqual({ version: null, jobs: [] });
+    });
   });
 });

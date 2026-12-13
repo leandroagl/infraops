@@ -93,6 +93,10 @@ export class ShellComponent implements OnInit {
     }
   }
 
+  get firstName(): string {
+    return this.currentUser?.name?.trim().split(/\s+/)[0] ?? '';
+  }
+
   isActive(route: string): boolean {
     return this.router.isActive(route, {
       paths: 'subset',

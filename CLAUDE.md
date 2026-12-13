@@ -192,6 +192,18 @@ registeredAt, notes?
    (`NAS_PORTS`), probe por `assetId`. Bahías/discos/útil/RAID alimentan el control mensual (respaldo manual si
    faltan); el log guarda `diskCount`/`totalSpaceGB` + `storageSource` (los usan las señales de desvío) y un
    `docCheck` por NAS (claves y probe, misma excepción acotada). `doc_gap_count` = faltantes + errores.
+   **Veeam (`VEEAM_BACKUP`):** `GET /tasks/:taskId/veeam-control` (`backend/src/veeam-control`) lee de Veeam jobs,
+   retención y puntos de restauración (fulls del mes y último punto por VM; VM → job por `backupId → backup.jobId`,
+   backups huérfanos ignorados) y **no interpreta el schedule**. Cruza **V** (nombres de VMware del último log de
+   servidores), **B** (Veeam) e **I** (VMs de InfraDoc); el servidor Veeam **no se cruza** con InfraDoc (se conecta por FQDN y Veeam
+   no expone su IP privada, solo el hostname de Windows, que no coincide). Fulls ≥2/1/0 (API `1.2-rev0` primero: `restorePoint.type` solo viene ahí; sin tipo → `null`), último punto
+   crítico >36 h; réplicas aparte; **Agents** desde `/backups` (`WindowsPhysical`, jobId real; "Disk (Imported)" con jobId
+   en ceros se ignora); arrastre Agent/Excluida/Sin backup del último log. **Cobertura** por host ESXi en vivo (URL
+   VMware de InfraDoc, timeout 10 s; si falla, nombres del último log de servidores). **Prueba de restore** opcional:
+   `payload.restoreTest` (`done:false` = sin prueba ese mes), ciclo por cliente calculado de los logs Veeam anteriores
+   (completo cuando todas las VMs respaldadas tienen prueba OK); señales de desvío `restoreTestDone` (para cargar el
+   tiempo) y `restoreTestWithProblems`. Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
+   acotada) → `doc_gap_count`. API documentada en `docs/veeam/api.md` (`npm run veeam:explore`).
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
    en PostgreSQL. No crear tablas separadas por tipo de control.
@@ -228,7 +240,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 |---|---|---|
 | InfraDoc | Lectura (API) | Inventario de infraestructura por cliente |
 | Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes |
-| Veeam | Lectura (API) | Estado de jobs de backup; un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones) |
+| Veeam | Lectura (API) | Estado de jobs de backup (Monitoreo) y fulls/último punto por VM (control mensual); un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones). Ver `docs/veeam/api.md` |
 | JetBackup | Lectura (API) | Estado de jobs de backup de hosting; un único WHM global (URL/usuario/token en Integraciones), los jobs se asignan a cada cliente en Admin → Backups. Ver `docs/jetbackup/api.md` |
 
 ---

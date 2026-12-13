@@ -24,6 +24,7 @@ import { AppNotificationsModule } from './app-notifications/app-notifications.mo
 import { UnifiModule } from './unifi/unifi.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
+import { VeeamControlModule } from './veeam-control/veeam-control.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { MonitoringModule } from './monitoring/monitoring.module';
     UnifiModule,
     DashboardModule,
     MonitoringModule,
+    VeeamControlModule,
   ],
 })
 export class AppModule {}

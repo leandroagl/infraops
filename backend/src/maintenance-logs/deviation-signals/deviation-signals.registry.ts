@@ -15,7 +15,7 @@ import {
   anyUpsCommDown,
   anyUpsOverloaded,
 } from './ups.signals';
-import { anyVmWithoutBackup } from './veeam.signals';
+import { anyVmWithoutBackup, restoreTestDone, restoreTestWithProblems } from './veeam.signals';
 import {
   anyDcWithDnsIssue,
   anyDcWithReplIssue,
@@ -48,6 +48,18 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       label: 'Alguna VM sin backup',
       valueType: 'boolean',
       compute: (payload: VeeamBackupPayload) => anyVmWithoutBackup(payload),
+    },
+    {
+      key: 'restoreTestDone',
+      label: 'Se hizo la prueba de restore',
+      valueType: 'boolean',
+      compute: (payload: VeeamBackupPayload) => restoreTestDone(payload),
+    },
+    {
+      key: 'restoreTestWithProblems',
+      label: 'Prueba de restore con Warning o Error',
+      valueType: 'boolean',
+      compute: (payload: VeeamBackupPayload) => restoreTestWithProblems(payload),
     },
   ],
   [TaskType.WINDOWS_DOMAIN_MAINTENANCE]: [

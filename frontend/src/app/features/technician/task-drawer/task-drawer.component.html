@@ -82,9 +82,13 @@
                   state="info" [collapsible]="false" [expanded]="true">
     <div *ngFor="let deviation of resolvedDeviations" class="d-deviation-row">
       <span>{{ deviationSignalLabel(deviation) }}</span>
-      <span class="badge" [ngClass]="deviation.status === 'CONFIRMED' ? 'badge--accent' : 'badge--neutral'">
-        {{ deviationStatusLabel(deviation) }}
-      </span>
+      <a *ngIf="deviationTicketUrl(deviation) as url; else plainStatus" class="badge badge--accent d-deviation-link"
+         [href]="url" target="_blank" rel="noopener">{{ deviationStatusLabel(deviation) }}</a>
+      <ng-template #plainStatus>
+        <span class="badge" [ngClass]="deviation.status === 'CONFIRMED' ? 'badge--accent' : 'badge--neutral'">
+          {{ deviationStatusLabel(deviation) }}
+        </span>
+      </ng-template>
     </div>
   </app-card-shell>
 
@@ -123,6 +127,8 @@
   <app-veeam-form
     *ngIf="infrastructure && task.type === 'VEEAM_BACKUP'"
     [vms]="veeamVms"
+    [control]="veeamControl"
+    [controlLoading]="loadingVeeamControl"
     [existingPayload]="veeamPayload"
     [readOnly]="formReadOnly"
     (saved)="onRequestComplete($event)"
@@ -250,7 +256,7 @@
           <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
           <span *ngIf="!completing">Completar mantenimiento</span>
         </button>
-        <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="completing || isConfigMissing || loadingVeeamControl" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
       </ng-container>
 

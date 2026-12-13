@@ -256,15 +256,52 @@ export interface QnapPayload {
   notes?: string;
 }
 
+/** Prueba de restore del mes (opcional); done=false deja marcado que no se hizo. Espejo del backend. */
+export type VeeamRestoreTest =
+  | { done: false; cycle: number }
+  | {
+      done: true;
+      cycle: number;
+      vmName: string;
+      type: 'files' | 'instant_recovery';
+      what: string | null;
+      pointDate: string | null;
+      durationMin: number | null;
+      result: 'ok' | 'warning' | 'error';
+      note: string | null;
+      completesCycle: boolean;
+    };
+
 export interface VeeamVmEntry {
   vmName: string;
   coverage: 'job' | 'agent' | 'excluded' | 'no_backup';
   fullsInMonth: number | null;
+  // Opcionales: los logs anteriores al control automático (2026-12) no los tienen.
+  jobName?: string | null;
+  lastPointAt?: string | null;
+  source?: 'veeam' | 'manual';
+  excludedReason?: string | null;
+  inInfradoc?: boolean;
+  inVmware?: boolean | null;
+}
+
+export interface VeeamLogJob {
+  name: string;
+  kind: 'backup' | 'replica' | 'agent';
+  disabled: boolean;
+  retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
+  vmNames: string[];
 }
 
 export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
+  jobs?: VeeamLogJob[];
+  server?: { host: string; version: string | null; reachable: boolean };
+  /** Hosts ESXi con los nombres de sus VMs (de VMware, no de InfraDoc) para la cobertura por host. */
+  hosts?: { name: string; source: 'live' | 'log' | 'none'; at: string | null; vms: string[] }[];
+  docCheck?: { missing: string[] };
+  restoreTest?: VeeamRestoreTest;
   notes: string | null;
 }
 

@@ -8,7 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
 import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
@@ -39,6 +39,8 @@ import { MaintenanceDeviationDto, MaintenanceDeviationStatus } from '../../../co
 import { MaintenanceFormComponent } from './maintenance-form/maintenance-form.component';
 import { QnapFormComponent } from './qnap-form/qnap-form.component';
 import { VeeamFormComponent } from './veeam-form/veeam-form.component';
+import { VeeamControlService } from '../../../core/services/veeam-control.service';
+import { VeeamControl } from '../../../core/models/veeam-control.models';
 import { AvControlFormComponent } from './av-control-form/av-control-form.component';
 import { UpsControlFormComponent } from './ups-control-form/ups-control-form.component';
 import { ServerHostFormComponent } from './server-host-form/server-host-form.component';
@@ -85,6 +87,9 @@ export class TaskDrawerComponent implements OnChanges {
   infrastructure: ClientInfrastructure | null = null;
   savedPayload: MaintenancePayload | null = null;
   veeamVms: { name: string; os: string }[] = [];
+  veeamControl: VeeamControl | null = null;
+  loadingVeeamControl = false;
+  private veeamControlSub: Subscription | null = null;
   securityLicenses: SecurityLicense[] = [];
   loadingLicenses = false;
   upsAssets: UpsAsset[] = [];
@@ -119,6 +124,7 @@ export class TaskDrawerComponent implements OnChanges {
     private maintenanceDeviationsService?: MaintenanceDeviationsService,
     private deviationRulesService?: DeviationRulesService,
     private toast?: ToastService,
+    private veeamControlService?: VeeamControlService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -203,10 +209,30 @@ export class TaskDrawerComponent implements OnChanges {
     });
   }
 
+  private loadVeeamControl(): void {
+    if (!this.veeamControlService) return;
+    this.loadingVeeamControl = true;
+    this.veeamControlSub = this.veeamControlService.get(this.task.id).subscribe({
+      next: (control) => {
+        this.veeamControl = control;
+        this.loadingVeeamControl = false;
+      },
+      error: () => {
+        // Sin control el form queda en modo manual con las VMs de InfraDoc.
+        this.loadingVeeamControl = false;
+      },
+    });
+  }
+
   loadInfrastructure(): void {
     this.infrastructure = null;
     this.savedPayload = null;
     this.veeamVms = [];
+    // Una lectura de Veeam de la tarea anterior no debe tocar esta.
+    this.veeamControlSub?.unsubscribe();
+    this.veeamControlSub = null;
+    this.veeamControl = null;
+    this.loadingVeeamControl = false;
     this.securityLicenses = [];
     this.upsAssets = [];
     this.infraError = '';
@@ -218,6 +244,11 @@ export class TaskDrawerComponent implements OnChanges {
 
     if (this.task.type === 'UPS_CONTROL') {
       this.loadUpsAssets();
+    }
+
+    // Tarea cerrada: se muestra lo guardado en el log, sin leer Veeam.
+    if (this.task.type === 'VEEAM_BACKUP' && this.isActiveTask) {
+      this.loadVeeamControl();
     }
 
     this.infradocService.getClientInfrastructure(this.task.clientId).pipe(
@@ -294,6 +325,12 @@ export class TaskDrawerComponent implements OnChanges {
     return deviation.status === 'CONFIRMED'
       ? `Ticket #${deviation.odooTicketId} creado`
       : 'Descartado';
+  }
+
+  /** Link al ticket de Odoo del desvío confirmado; null si no hay ticket o falta la URL base. */
+  deviationTicketUrl(deviation: MaintenanceDeviationDto): string | null {
+    if (deviation.status !== 'CONFIRMED' || deviation.odooTicketId == null) return null;
+    return this.odooUrl.ticketUrl(deviation.odooTicketId) || null;
   }
 
   deviationSignalLabel(deviation: MaintenanceDeviationDto): string {
@@ -450,7 +487,8 @@ export class TaskDrawerComponent implements OnChanges {
     return this.isActiveTask
       && this.canExecute
       && !this.isConfigMissing
-      && !this.isUnassigned;
+      && !this.isUnassigned
+      && !(this.task.type === 'VEEAM_BACKUP' && this.loadingVeeamControl);
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────────

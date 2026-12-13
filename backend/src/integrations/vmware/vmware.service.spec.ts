@@ -107,4 +107,15 @@ describe('VmwareService', () => {
     expect(proc.kill).toHaveBeenCalledWith('SIGTERM');
     jest.useRealTimers();
   });
+
+  it('acepta un timeout propio: corta antes y lo dice en el mensaje', async () => {
+    jest.useFakeTimers();
+    const proc = makeProc({ hang: true });
+    const promise = service.runHealthCheck('192.168.1.10:344', 10_000);
+    await Promise.resolve();
+    jest.advanceTimersByTime(10_001);
+    await expect(promise).rejects.toThrow('El host ESXi no respondió en 10 segundos');
+    expect(proc.kill).toHaveBeenCalledWith('SIGTERM');
+    jest.useRealTimers();
+  });
 });
