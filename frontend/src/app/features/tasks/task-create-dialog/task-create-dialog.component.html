@@ -9,22 +9,13 @@
 
     <div class="sec-label">Qué y dónde</div>
     <div class="dlg-grid">
-      <div class="c8">
+      <div class="c12">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Cliente</mat-label>
           <mat-select formControlName="clientId">
             <mat-option value="">Seleccioná un cliente...</mat-option>
             <mat-option *ngFor="let c of clients" [value]="c.id">{{ c.name }}</mat-option>
           </mat-select>
-        </mat-form-field>
-      </div>
-
-      <div class="c4">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Fecha programada</mat-label>
-          <input matInput [matDatepicker]="picker" formControlName="scheduledDate" />
-          <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
-          <mat-datepicker #picker></mat-datepicker>
         </mat-form-field>
       </div>
 
@@ -46,7 +37,7 @@
 
     <div class="sec-label">Asignación</div>
     <div class="dlg-grid">
-      <div class="c6">
+      <div class="c12">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Técnico</mat-label>
           <mat-select formControlName="technicianId">
