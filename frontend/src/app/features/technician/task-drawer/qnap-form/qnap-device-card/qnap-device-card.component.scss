@@ -1,52 +1,5 @@
-// ── Card root ──────────────────────────────────────────────────
-.qdc {
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--nas);
-  border-radius: var(--radius-sm);
-  padding: 10px 14px 12px 11px;
-  background: transparent;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-
-  &.qdc--warn {
-    border-color: var(--warn-bd);
-    border-left-color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 3%, transparent);
-  }
-
-  &.qdc--crit {
-    border-color: var(--crit-bd);
-    border-left-color: var(--crit);
-    background: color-mix(in srgb, var(--crit) 3%, transparent);
-  }
-}
-
-// ── Header ────────────────────────────────────────────────────
-.qdc-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.qdc-name-block {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.qdc-name {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--tx-hi);
-}
-
-.qdc-ip {
-  font-size: 11px;
-  color: var(--tx-lo);
-  font-family: var(--font-mono);
-}
+// Card: <app-card-shell> (fondo, franja y header con el color de cardHealth).
+.qdc-ip { font-size: 11px; color: var(--tx-md); }
 
 // ── Body ───────────────────────────────────────────────────────
 .qdc-body {

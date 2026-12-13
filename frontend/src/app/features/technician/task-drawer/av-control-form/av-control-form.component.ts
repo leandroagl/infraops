@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { SecurityLicense } from '../../../../core/models/infradoc.models';
+import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   AvControlPayload,
   AvLicenseEntry,
@@ -109,6 +110,11 @@ export class AvControlFormComponent implements OnChanges {
       v.decommissionedRemoved != null ||
       v.quarantineCleaned != null
     );
+  }
+
+  /** Estado de la card: info (gris) mientras la fila está vacía. */
+  cardState(i: number): CardState {
+    return this.hasData(i) ? this.cardHealth(i) : 'info';
   }
 
   statusBadgeClass(i: number): string {

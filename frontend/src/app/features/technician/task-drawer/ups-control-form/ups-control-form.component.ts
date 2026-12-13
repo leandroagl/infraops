@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { UpsAsset } from '../../../../core/models/infradoc.models';
+import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   UpsControlPayload,
   UpsUnitEntry,
@@ -72,6 +73,11 @@ export class UpsControlFormComponent implements OnChanges {
       v.loadState != null ||
       v.commState != null
     );
+  }
+
+  /** Estado de la card: info (gris) mientras la fila está vacía. */
+  cardState(i: number): CardState {
+    return this.hasData(i) ? this.cardHealth(i) : 'info';
   }
 
   statusBadgeClass(i: number): string {

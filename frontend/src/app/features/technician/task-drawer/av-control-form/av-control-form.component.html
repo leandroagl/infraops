@@ -19,27 +19,21 @@
     <div class="sec-label">Licencias de seguridad · InfraDoc</div>
 
     <div class="av-lic-list" formArrayName="licenseRows">
-      <div
+      <app-card-shell
         *ngFor="let _ of licenseRows.controls; let i = index"
-        class="av-lic"
-        [ngClass]="{ 'is-warn': cardHealth(i) === 'warn', 'is-crit': cardHealth(i) === 'crit' }"
-        [formGroupName]="i">
+        [title]="licenses[i].productName" [state]="cardState(i)" [collapsible]="false" [expanded]="true">
+        <span badges class="av-lic-meta">
+          <span class="badge" [ngClass]="statusBadgeClass(i)">
+            <span class="dot"></span>{{ statusBadgeLabel(i) }}
+          </span>
+          <span class="badge badge--neutral">{{ licenses[i].licenseType ?? 'tipo s/d' }}</span>
+          <span class="badge" [ngClass]="expiryClass(licenses[i])"
+                matTooltip="Vencimiento — las alertas y tickets van por Vencimientos">
+            {{ expiryLabel(licenses[i]) }}
+          </span>
+        </span>
 
-        <div class="av-lic-hdr">
-          <span class="av-lic-name">{{ licenses[i].productName }}</span>
-          <div class="av-lic-meta">
-            <span class="badge" [ngClass]="statusBadgeClass(i)">
-              <span class="dot"></span>{{ statusBadgeLabel(i) }}
-            </span>
-            <span class="badge badge--neutral">{{ licenses[i].licenseType ?? 'tipo s/d' }}</span>
-            <span class="badge" [ngClass]="expiryClass(licenses[i])"
-                  matTooltip="Vencimiento — las alertas y tickets van por Vencimientos">
-              {{ expiryLabel(licenses[i]) }}
-            </span>
-          </div>
-        </div>
-
-        <div class="av-lic-body">
+        <div class="av-lic-body" [formGroupName]="i">
 
           <!-- Paso 1: Reporte a la consola -->
           <div class="av-step">
@@ -139,7 +133,7 @@
           </div>
 
         </div>
-      </div>
+      </app-card-shell>
     </div>
 
   </ng-container>

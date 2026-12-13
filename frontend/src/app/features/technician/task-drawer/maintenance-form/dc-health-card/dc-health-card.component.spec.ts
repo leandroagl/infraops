@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { Pipe, PipeTransform } from '@angular/core';
 import { DcHealthCardComponent } from './dc-health-card.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { DcHealthSnapshot } from '../../../../../core/models/maintenance-log.models';
 
@@ -65,7 +66,7 @@ describe('DcHealthCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [DcHealthCardComponent, MockLocalDatePipe],
+      declarations: [DcHealthCardComponent, MockLocalDatePipe, CardShellComponent],
       imports: [
         CommonModule,
         ReactiveFormsModule,
@@ -142,5 +143,45 @@ describe('DcHealthCardComponent', () => {
     fg.get('rawJson')!.setValue(JSON.stringify(makeSnapshot({ warnings: ['Replication lag detected'] })));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.dc-warnings')).toBeTruthy();
+  });
+
+  describe('card-shell', () => {
+    const shell = () => fixture.nativeElement.querySelector('app-card-shell .cs') as HTMLElement;
+    const load = (overrides: Partial<DcHealthSnapshot> = {}) => {
+      const fg = createComponent();
+      fg.get('rawJson')!.setValue(JSON.stringify(makeSnapshot(overrides)));
+      fixture.detectChanges();
+    };
+
+    it('formato común con nombre e IP, sin colapsar', () => {
+      createComponent();
+      expect(shell().querySelector('.cs-name')?.textContent).toContain('DC01');
+      expect(shell().querySelector('.cs-title')?.textContent).toContain('192.168.1.10');
+      expect(shell().querySelector('.cs-toggle')).toBeNull();
+    });
+
+    it('info sin snapshot cargado', () => {
+      createComponent();
+      expect(component.cardState).toBe('info');
+      expect(shell().classList).toContain('cs--info');
+    });
+
+    it('ok con snapshot sano', () => {
+      load();
+      expect(component.cardState).toBe('ok');
+    });
+
+    it('crit con algún chequeo en false o fallos de replicación', () => {
+      load({ dns_srv_ok: false });
+      expect(component.cardState).toBe('crit');
+      load({ repl_failures: 2 });
+      expect(component.cardState).toBe('crit');
+      expect(shell().classList).toContain('cs--crit');
+    });
+
+    it('warn con advertencias del script', () => {
+      load({ warnings: ['Replication lag detected'] });
+      expect(component.cardState).toBe('warn');
+    });
   });
 });

@@ -7,6 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { AvControlFormComponent } from './av-control-form.component';
+import { CardShellComponent } from '../../../../shared/components/card-shell/card-shell.component';
 import { SecurityLicense } from '../../../../core/models/infradoc.models';
 import { AvControlPayload } from '../../../../core/models/maintenance-log.models';
 
@@ -33,7 +34,7 @@ describe('AvControlFormComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [AvControlFormComponent],
+      declarations: [AvControlFormComponent, CardShellComponent],
       imports: [
         ReactiveFormsModule,
         NoopAnimationsModule,
@@ -65,6 +66,34 @@ describe('AvControlFormComponent', () => {
     it('notas vacías por defecto', () => {
       init(component, fixture);
       expect(component.form.get('notes')?.value).toBe('');
+    });
+  });
+
+  describe('card-shell', () => {
+    const shells = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-card-shell .cs')) as HTMLElement[];
+
+    it('una card común por licencia con el producto, sin colapsar', () => {
+      init(component, fixture);
+      expect(shells().length).toBe(2);
+      expect(shells()[0].querySelector('.cs-name')?.textContent).toContain('Kaspersky Endpoint Security');
+      expect(shells()[0].querySelector('.cs-toggle')).toBeNull();
+    });
+
+    it('cardState: info sin datos, si no el cardHealth', () => {
+      init(component, fixture);
+      expect(component.cardState(0)).toBe('info');
+      component.licenseRows.at(0).patchValue({ offlineDevices: 0, outdatedDevices: 0, devicesInConsole: 20 });
+      expect(component.cardState(0)).toBe(component.cardHealth(0));
+      component.licenseRows.at(0).patchValue({ offlineDevices: 3 });
+      expect(component.cardState(0)).toBe('warn');
+    });
+
+    it('la card toma el color de cardState', () => {
+      init(component, fixture);
+      component.licenseRows.at(0).patchValue({ outdatedDevices: 2 });
+      fixture.detectChanges();
+      expect(shells()[0].classList).toContain('cs--warn');
+      expect(shells()[1].classList).toContain('cs--info');
     });
   });
 

@@ -1,19 +1,7 @@
 @use '../checklist';
 
-.rdc {
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--net);
-  border-radius: var(--radius-sm);
-  padding: 10px 14px 12px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.rdc-hdr { display: flex; align-items: center; gap: 8px; }
-.rdc-identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rdc-device-name { font-size: 13px; font-weight: 500; color: var(--tx-hi); }
-.rdc-device-ip { font-size: 11px; color: var(--tx-lo); font-family: var(--font-mono); }
+// Card: <app-card-shell> (fondo, franja y header con el color de cardState).
+.rdc-device-ip { font-size: 11px; color: var(--tx-md); }
 
 mat-form-field.ck-version { grid-column: 1 / -1; width: 200px; }
 

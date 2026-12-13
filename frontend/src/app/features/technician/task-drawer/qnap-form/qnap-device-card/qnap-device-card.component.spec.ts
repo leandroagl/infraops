@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { QnapDeviceCardComponent } from './qnap-device-card.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 
 const mockDevice: InfraAsset = {
@@ -37,7 +38,7 @@ describe('QnapDeviceCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [QnapDeviceCardComponent],
+      declarations: [QnapDeviceCardComponent, CardShellComponent],
       imports: [
         ReactiveFormsModule, CommonModule, NoopAnimationsModule,
         MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule,
@@ -50,6 +51,25 @@ describe('QnapDeviceCardComponent', () => {
     component.device = mockDevice;
     component.group = makeGroup(fb);
     fixture.detectChanges();
+  });
+
+  describe('card-shell', () => {
+    const shell = () => (fixture.nativeElement as HTMLElement).querySelector('app-card-shell .cs') as HTMLElement;
+
+    it('usa el formato común de card con nombre e IP, sin colapsar', () => {
+      expect(shell()).toBeTruthy();
+      expect(shell().querySelector('.cs-name')?.textContent).toContain('QNAP TS-219P+');
+      expect(shell().querySelector('.cs-title')?.textContent).toContain('192.168.0.1');
+      expect(shell().querySelector('.cs-toggle')).toBeNull();
+      expect(shell().querySelector('.qdc-body')).toBeTruthy();
+    });
+
+    it('el estado de la card sigue a cardHealth', () => {
+      expect(shell().classList).toContain('cs--ok');
+      component.group.patchValue({ raidStatus: 'failed' });
+      fixture.detectChanges();
+      expect(shell().classList).toContain('cs--crit');
+    });
   });
 
   describe('spaceRatio', () => {

@@ -22,41 +22,7 @@
   margin-top: -8px;
 }
 
-.ups-unit {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--ups);
-  border-radius: var(--radius);
-  overflow: hidden;
-
-  &.is-warn {
-    border-color: var(--warn-bd);
-    border-left-color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 3%, transparent);
-  }
-
-  &.is-crit {
-    border-color: var(--crit-bd);
-    border-left-color: var(--crit);
-    background: color-mix(in srgb, var(--crit) 3%, transparent);
-  }
-}
-
-.ups-unit-hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-lo);
-}
-
-.ups-unit-name {
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--tx-hi);
-}
-
+// Card: <app-card-shell> (fondo, franja y header con el color de cardState).
 .ups-unit-meta {
   display: flex;
   gap: 6px;
@@ -67,7 +33,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
 }
 
 .ups-row {

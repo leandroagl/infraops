@@ -1,11 +1,9 @@
-<div class="dc-card">
-  <div class="dc-card-header">
-    <span class="dc-card-name">{{ dc.name }}</span>
-    <span class="dc-card-ip">{{ dc.ip ?? '—' }}</span>
-    <span *ngIf="parsed" class="dc-card-domain">{{ parsed.domain ?? '—' }}</span>
-    <span *ngIf="parsed" class="dc-card-timestamp">{{ parsed.collected_at | localDate }}</span>
-    <button *ngIf="parsed && !readOnly" mat-stroked-button (click)="edit()" class="dc-edit-btn">Editar</button>
-  </div>
+<app-card-shell [title]="dc.name" [state]="cardState" [collapsible]="false" [expanded]="true">
+  <span sub class="dc-card-sub">
+    <span class="mono">{{ dc.ip ?? '—' }}</span>
+    <ng-container *ngIf="parsed"> · {{ parsed.domain ?? '—' }} · {{ parsed.collected_at | localDate }}</ng-container>
+  </span>
+  <button badges *ngIf="parsed && !readOnly" mat-stroked-button (click)="edit()" class="dc-edit-btn">Editar</button>
 
   <!-- Input area -->
   <ng-container *ngIf="!parsed && !readOnly">
@@ -96,4 +94,4 @@
     </div>
 
   </div>
-</div>
+</app-card-shell>

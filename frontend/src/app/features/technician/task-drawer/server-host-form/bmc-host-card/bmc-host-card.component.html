@@ -1,16 +1,6 @@
-<div class="bhc" [ngClass]="{ 'bhc--ok': isOk }">
-
-  <!-- Header -->
-  <div class="bhc-hdr">
-    <div class="bhc-dot"></div>
-    <div class="bhc-name-block">
-      <span class="bhc-name">{{ host.name }}</span>
-      <div *ngIf="host.bmcIp || bmcTypeLabel" class="bhc-ip-row">
-        <span *ngIf="host.bmcIp" class="mono bhc-ip">{{ host.bmcIp }}</span>
-        <span *ngIf="bmcTypeLabel" class="badge badge--bmc">{{ bmcTypeLabel }}</span>
-      </div>
-    </div>
-  </div>
+<app-card-shell [title]="host.name" [state]="cardState" [collapsible]="false" [expanded]="true">
+  <span sub *ngIf="host.bmcIp" class="mono bhc-ip">{{ host.bmcIp }}</span>
+  <span badges *ngIf="bmcTypeLabel" class="badge badge--bmc">{{ bmcTypeLabel }}</span>
 
   <!-- Estado hardware -->
   <div class="bhc-section-lbl">Estado hardware</div>
@@ -63,5 +53,4 @@
              placeholder="ej. 2.20.1" />
     </mat-form-field>
   </div>
-
-</div>
+</app-card-shell>

@@ -30,6 +30,17 @@ describe('BmcHostCardComponent', () => {
     component.ngOnDestroy();
   });
 
+  describe('cardState', () => {
+    it('ok con hardware sin alertas', () => {
+      expect(component.cardState).toBe('ok');
+    });
+
+    it('crit cuando hay alertas de hardware', () => {
+      component.alertStatusCtrl.setValue('alerta');
+      expect(component.cardState).toBe('crit');
+    });
+  });
+
   describe('buildEntry()', () => {
     it('retorna hostId y hostName del host recibido', () => {
       const entry = component.buildEntry();
@@ -240,18 +251,6 @@ describe('BmcHostCardComponent', () => {
     it('retorna null cuando bmcType es null', () => {
       component.host = makeHost({ bmcType: null });
       expect(component.bmcTypeLabel).toBeNull();
-    });
-  });
-
-  describe('isOk', () => {
-    it('es true cuando alertStatus es "ok"', () => {
-      component.alertStatusCtrl.setValue('ok');
-      expect(component.isOk).toBeTrue();
-    });
-
-    it('es false cuando alertStatus es "alerta"', () => {
-      component.alertStatusCtrl.setValue('alerta');
-      expect(component.isOk).toBeFalse();
     });
   });
 
