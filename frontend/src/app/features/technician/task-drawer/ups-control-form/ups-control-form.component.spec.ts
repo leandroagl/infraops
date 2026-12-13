@@ -122,6 +122,59 @@ describe('UpsControlFormComponent', () => {
     expect(json).not.toContain('00:11:22:33:44:55');
   });
 
+  describe('identificación y ficha InfraDoc', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const cards = () => el().querySelectorAll('app-card-shell');
+
+    it('identityLine arma marca · modelo · serie · IP', () => {
+      expect(component.identityLine(UNITS[0])).toBe('APC · SMT1500 · AS1234 · 192.168.1.50');
+    });
+
+    it('identityLine omite los vacíos', () => {
+      expect(component.identityLine(unit({ make: null, serial: null }))).toBe('SMT1500 · 192.168.1.50');
+    });
+
+    it('identityLine vacío sin datos y la card no muestra subtítulo', () => {
+      init(component, fixture);
+      expect(component.identityLine(UNITS[1])).toBe('');
+      expect(cards()[0].querySelector('.cs-sub')?.textContent).toContain('APC · SMT1500 · AS1234 · 192.168.1.50');
+      expect(cards()[1].querySelector('.cs-sub')).toBeNull();
+    });
+
+    it('chip de doc incompleta con la cantidad de faltantes', () => {
+      init(component, fixture, [unit({ missing: ['mac', 'serial'] }), unit({ assetId: 21 })]);
+      expect(cards()[0].textContent).toContain('doc incompleta · 2');
+      expect(cards()[1].textContent).not.toContain('doc incompleta');
+    });
+
+    it('ficha cerrada por defecto; toggleDoc la abre con los 11 campos', () => {
+      init(component, fixture);
+      expect(el().querySelector('.ups-doc')).toBeNull();
+      component.toggleDoc(21);
+      fixture.detectChanges();
+      const doc = cards()[1].querySelector('.ups-doc')!;
+      expect(doc.querySelectorAll('dt').length).toBe(11);
+      expect(doc.querySelectorAll('dd.miss').length).toBe(11);
+      expect(doc.textContent).toContain('falta');
+      expect(cards()[0].querySelector('.ups-doc')).toBeNull();
+    });
+
+    it('la ficha muestra el aviso de reemplazo de batería vencido', () => {
+      init(component, fixture, [unit({ warnings: ['BATTERY_REPLACE_DUE'] })]);
+      component.toggleDoc(20);
+      fixture.detectChanges();
+      expect(el().querySelector('.ups-doc')!.textContent).toContain('Reemplazo de batería vencido');
+    });
+
+    it('la ficha linkea a InfraDoc', () => {
+      init(component, fixture);
+      component.toggleDoc(20);
+      fixture.detectChanges();
+      const a = el().querySelector('.ups-doc a') as HTMLAnchorElement;
+      expect(a.getAttribute('href')).toBe('https://doc.test/agent/asset.php?client_id=5&asset_id=20');
+    });
+  });
+
   it('textos vacíos → null (alarmsText/notes)', () => {
     init(component, fixture);
     component.unitRows.at(0).patchValue({ alarmsText: '   ' });

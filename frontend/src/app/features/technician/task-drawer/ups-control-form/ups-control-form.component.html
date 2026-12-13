@@ -12,7 +12,8 @@
     <div class="ups-list" formArrayName="unitRows">
       <app-card-shell
         *ngFor="let _ of unitRows.controls; let i = index"
-        [title]="units[i].name" [state]="cardState(i)" [collapsible]="false" [expanded]="true">
+        [title]="units[i].name" [state]="cardState(i)" [collapsible]="false" [expanded]="true"
+        [subtitle]="identityLine(units[i]) || null" [gapCount]="units[i].missing.length">
         <span badges class="ups-unit-meta">
           <span class="badge" [ngClass]="statusBadgeClass(i)">
             <span class="dot"></span>{{ statusBadgeLabel(i) }}
@@ -89,6 +90,35 @@
                 <mat-option value="not_managed">No administrable</mat-option>
               </mat-select>
             </mat-form-field>
+          </div>
+
+          <!-- Ficha InfraDoc (en vivo, colapsable) -->
+          <button mat-button type="button" class="ups-doc-toggle" (click)="toggleDoc(units[i].assetId)"
+                  [attr.aria-expanded]="docOpen.has(units[i].assetId)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 [class.flip]="docOpen.has(units[i].assetId)">
+              <path d="M9 6l6 6-6 6"/>
+            </svg>
+            Ficha InfraDoc
+          </button>
+
+          <div class="ups-doc" *ngIf="docOpen.has(units[i].assetId)">
+            <dl class="kv-grid">
+              <ng-container *ngFor="let r of docRows(units[i])">
+                <dt>{{ r.label }}</dt>
+                <dd *ngIf="r.value !== null" [class.num]="r.mono">{{ r.value }}</dd>
+                <dd *ngIf="r.value === null" class="miss">falta</dd>
+              </ng-container>
+            </dl>
+            <div class="ups-doc-note" *ngIf="units[i].warnings.includes('BATTERY_REPLACE_DUE')">
+              ⚠ Reemplazo de batería vencido según InfraDoc
+            </div>
+            <a mat-button class="ups-doc-link" [href]="units[i].infradocUrl" target="_blank" rel="noopener">
+              Abrir en InfraDoc
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+              </svg>
+            </a>
           </div>
 
         </div>

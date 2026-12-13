@@ -7,13 +7,38 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
-import { UpsAsset } from '../../../../core/models/infradoc.models';
+import { UPS_DOC_FIELDS, UpsAsset, UpsDocField } from '../../../../core/models/infradoc.models';
 import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   UpsControlPayload,
   UpsDocCheckEntry,
   UpsUnitEntry,
 } from '../../../../core/models/maintenance-log.models';
+
+/** Etiquetas de la ficha InfraDoc de UPS, en el orden del mínimo documentable. */
+export const UPS_DOC_LABELS: Record<UpsDocField, string> = {
+  make:             'Marca',
+  model:            'Modelo',
+  serial:           'N° de serie',
+  purchaseDate:     'Compra',
+  va:               'Capacidad (VA)',
+  watts:            'Output (W)',
+  outlets:          'Bocas',
+  batteryInstalled: 'Batería instalada',
+  batteryReplace:   'Reemplazo de batería',
+  ip:               'IP',
+  mac:              'MAC',
+};
+
+const DATE_FIELDS: UpsDocField[] = ['purchaseDate', 'batteryInstalled', 'batteryReplace'];
+const MONO_FIELDS: UpsDocField[] = ['serial', 'va', 'watts', 'outlets', 'ip', 'mac', ...DATE_FIELDS];
+
+export interface UpsDocRow {
+  field: UpsDocField;
+  label: string;
+  value: string | null;
+  mono: boolean;
+}
 
 @Component({
   selector: 'app-ups-control-form',
@@ -30,6 +55,9 @@ export class UpsControlFormComponent implements OnChanges {
   @Output() requestNotDone  = new EventEmitter<void>();
 
   form!: FormGroup;
+
+  /** assetIds con la ficha InfraDoc abierta (cerrada por defecto). */
+  docOpen = new Set<number>();
 
   constructor(private fb: FormBuilder) {}
 
@@ -105,6 +133,35 @@ export class UpsControlFormComponent implements OnChanges {
     if (unit.va !== null) parts.push(`${unit.va} VA`);
     if (unit.watts !== null) parts.push(`${unit.watts} W`);
     return parts.length ? parts.join(' · ') : 'capacidad s/d';
+  }
+
+  // ── Identificación y ficha InfraDoc ─────────────────────────────────────────
+  /** "marca · modelo · serie · IP", omitiendo lo no cargado. '' si no hay nada. */
+  identityLine(unit: UpsAsset): string {
+    return [unit.make, unit.model, unit.serial, unit.ip].filter(v => !!v).join(' · ');
+  }
+
+  toggleDoc(assetId: number): void {
+    if (this.docOpen.has(assetId)) this.docOpen.delete(assetId);
+    else this.docOpen.add(assetId);
+  }
+
+  docRows(unit: UpsAsset): UpsDocRow[] {
+    return UPS_DOC_FIELDS.map(field => {
+      const raw = unit[field];
+      let value = raw === null || raw === '' ? null : String(raw);
+      if (value !== null && DATE_FIELDS.includes(field)) value = this.formatDate(value);
+      return {
+        field,
+        label: UPS_DOC_LABELS[field],
+        value,
+        mono: MONO_FIELDS.includes(field),
+      };
+    });
+  }
+
+  private formatDate(value: string): string {
+    return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split('-').reverse().join('/') : value;
   }
 
   // ── Payload ─────────────────────────────────────────────────────────────────
