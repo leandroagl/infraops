@@ -11,6 +11,7 @@ import { UpsAsset } from '../../../../core/models/infradoc.models';
 import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   UpsControlPayload,
+  UpsDocCheckEntry,
   UpsUnitEntry,
 } from '../../../../core/models/maintenance-log.models';
 
@@ -128,9 +129,20 @@ export class UpsControlFormComponent implements OnChanges {
       };
     });
 
+    // Ficha InfraDoc al momento del control: solo claves y códigos (regla 3).
+    const checkedAt = new Date().toISOString();
+    const docCheck: UpsDocCheckEntry[] = this.units.map(asset => ({
+      assetId:  asset.assetId,
+      name:     asset.name,
+      missing:  [...asset.missing],
+      warnings: [...asset.warnings],
+      checkedAt,
+    }));
+
     return {
       type: 'UPS_CONTROL',
       units,
+      docCheck,
       notes: this.toText(raw.notes) ?? undefined,
     };
   }

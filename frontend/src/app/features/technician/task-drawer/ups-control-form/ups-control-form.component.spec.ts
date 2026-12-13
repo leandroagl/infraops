@@ -11,9 +11,29 @@ import { CardShellComponent } from '../../../../shared/components/card-shell/car
 import { UpsAsset } from '../../../../core/models/infradoc.models';
 import { UpsControlPayload } from '../../../../core/models/maintenance-log.models';
 
+function unit(overrides: Partial<UpsAsset> = {}): UpsAsset {
+  return {
+    assetId: 20, name: 'UPS Rack Principal',
+    make: 'APC', model: 'SMT1500', serial: 'AS1234', purchaseDate: '2024-01-10',
+    va: 1500, watts: 900, outlets: 8,
+    batteryInstalled: '2025-06-01', batteryReplace: '2028-06-01',
+    ip: '192.168.1.50', mac: '00:11:22:33:44:55',
+    missing: [], warnings: [],
+    infradocUrl: 'https://doc.test/agent/asset.php?client_id=5&asset_id=20',
+    ...overrides,
+  };
+}
+
 const UNITS: UpsAsset[] = [
-  { assetId: 20, name: 'UPS Rack Principal', batteryInstalled: '2025-06-01', watts: 900, va: 1500 },
-  { assetId: 21, name: 'UPS Recepción',      batteryInstalled: null,         watts: null, va: null },
+  unit(),
+  unit({
+    assetId: 21, name: 'UPS Recepción',
+    make: null, model: null, serial: null, purchaseDate: null,
+    va: null, watts: null, outlets: null, batteryInstalled: null, batteryReplace: null, ip: null, mac: null,
+    missing: ['make', 'model', 'serial', 'purchaseDate', 'va', 'watts', 'outlets',
+              'batteryInstalled', 'batteryReplace', 'ip', 'mac'],
+    infradocUrl: 'https://doc.test/agent/asset.php?client_id=5&asset_id=21',
+  }),
 ];
 
 function init(
@@ -81,6 +101,25 @@ describe('UpsControlFormComponent', () => {
     expect(payload.units[0].alarmsPresent).toBe(true);
     expect(payload.units[0].loadState).toBe('overloaded');
     expect(payload.units[0].commState).toBe('down');
+  });
+
+  it('build lleva docCheck por UPS con faltantes y avisos', () => {
+    const units: UpsAsset[] = [UNITS[0], { ...UNITS[1], missing: ['mac', 'serial'], warnings: ['BATTERY_REPLACE_DUE'] }];
+    init(component, fixture, units);
+    const payload = component.buildPayload();
+    expect(payload.docCheck).toEqual([
+      { assetId: 20, name: 'UPS Rack Principal', missing: [], warnings: [], checkedAt: jasmine.any(String) },
+      { assetId: 21, name: 'UPS Recepción', missing: ['mac', 'serial'], warnings: ['BATTERY_REPLACE_DUE'],
+        checkedAt: jasmine.any(String) },
+    ]);
+  });
+
+  it('docCheck no guarda serie, IP ni MAC', () => {
+    init(component, fixture);
+    const json = JSON.stringify(component.buildPayload().docCheck);
+    expect(json).not.toContain('AS1234');
+    expect(json).not.toContain('192.168.1.50');
+    expect(json).not.toContain('00:11:22:33:44:55');
   });
 
   it('textos vacíos → null (alarmsText/notes)', () => {

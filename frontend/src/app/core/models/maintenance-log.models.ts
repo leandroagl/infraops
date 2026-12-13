@@ -355,9 +355,19 @@ export interface UpsUnitEntry {
   notes?: string;
 }
 
+/** Espejo de UpsDocCheckEntry del backend: solo claves faltantes y avisos, nunca serie/IP/MAC. */
+export interface UpsDocCheckEntry {
+  assetId: number;
+  name: string;
+  missing: string[];
+  warnings: string[];
+  checkedAt: string;
+}
+
 export interface UpsControlPayload {
   type: 'UPS_CONTROL';
   units: UpsUnitEntry[];
+  docCheck?: UpsDocCheckEntry[];
   notes?: string;
 }
 
