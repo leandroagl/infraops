@@ -44,3 +44,24 @@ VMs que no están en ningún job. Si Veeam no responde, se carga a mano como ant
 **Métrica de impacto:** pendiente; todavía no hay un número medido.
 
 **Estado:** implementado, pendiente de prueba y puesta en producción.
+
+---
+
+## 2026-12-12 — Registro de pruebas de restore de Veeam
+
+**Proceso:** pruebas periódicas de restore de los backups Veeam de cada cliente.
+
+**Antes:** la prueba de restore dependía de que alguien se acordara de hacerla; no quedaba registro de qué VM se
+probó, cuándo ni con qué resultado, y el tiempo invertido no se cargaba en ningún ticket.
+
+**Ahora:** el control mensual de Veeam lleva un ciclo por cliente: sugiere qué VM probar (la primera que falta) y
+registra tipo de prueba, restore point, duración y resultado. El ciclo se completa cuando todas las VMs respaldadas
+tienen una prueba exitosa. Cada prueba genera un ticket sugerido para cargar el tiempo, y si falla queda marcada como
+problema. Los meses sin prueba quedan registrados. Además, el control cruza en vivo las VMs de cada host ESXi con lo
+que respalda Veeam (incluidos los Veeam Agent).
+
+**Herramienta:** InfraOps (mantenimiento Veeam) + API de Veeam + VMware + InfraDoc + Odoo.
+
+**Métrica de impacto:** pendiente; todavía no hay un número medido.
+
+**Estado:** implementado, pendiente de prueba y puesta en producción.

@@ -196,8 +196,13 @@ registeredAt, notes?
    retención y puntos de restauración (fulls del mes y último punto por VM; VM → job por `backupId → backup.jobId`,
    backups huérfanos ignorados) y **no interpreta el schedule**. Cruza **V** (nombres de VMware del último log de
    servidores), **B** (Veeam) e **I** (VMs de InfraDoc); el servidor Veeam **no se cruza** con InfraDoc (se conecta por FQDN y Veeam
-   no expone su IP privada, solo el hostname de Windows, que no coincide). Fulls ≥2/1/0, último punto crítico >36 h; réplicas aparte; arrastre Agent/Excluida/Sin backup del
-   último log. Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
+   no expone su IP privada, solo el hostname de Windows, que no coincide). Fulls ≥2/1/0 (API `1.2-rev0` primero: `restorePoint.type` solo viene ahí; sin tipo → `null`), último punto
+   crítico >36 h; réplicas aparte; **Agents** desde `/backups` (`WindowsPhysical`, jobId real; "Disk (Imported)" con jobId
+   en ceros se ignora); arrastre Agent/Excluida/Sin backup del último log. **Cobertura** por host ESXi en vivo (URL
+   VMware de InfraDoc, timeout 10 s; si falla, nombres del último log de servidores). **Prueba de restore** opcional:
+   `payload.restoreTest` (`done:false` = sin prueba ese mes), ciclo por cliente calculado de los logs Veeam anteriores
+   (completo cuando todas las VMs respaldadas tienen prueba OK); señales de desvío `restoreTestDone` (para cargar el
+   tiempo) y `restoreTestWithProblems`. Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
    acotada) → `doc_gap_count`. API documentada en `docs/veeam/api.md` (`npm run veeam:explore`).
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
