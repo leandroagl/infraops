@@ -7,8 +7,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { of } from 'rxjs';
 import { throwError } from 'rxjs';
 import { TaskCreateDialogComponent } from './task-create-dialog.component';
@@ -88,8 +86,6 @@ describe('TaskCreateDialogComponent', () => {
         MatSelectModule,
         MatButtonModule,
         MatProgressSpinnerModule,
-        MatDatepickerModule,
-        MatNativeDateModule,
         SharedModule,
       ],
       providers: [
@@ -121,10 +117,28 @@ describe('TaskCreateDialogComponent', () => {
     expect(el.querySelector('.dlg-primary')?.textContent).toContain('Crear tarea');
   });
 
-  it('campos en grilla: cliente c8 y fecha c4', () => {
+  it('campos en grilla a ancho completo, sin fecha programada', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.dlg-grid > .c8 mat-select[formControlName="clientId"]')).not.toBeNull();
-    expect(el.querySelector('.dlg-grid > .c4 input[formControlName="scheduledDate"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c12 mat-select[formControlName="clientId"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c12 mat-select[formControlName="type"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c12 mat-select[formControlName="technicianId"]')).not.toBeNull();
+    expect(el.querySelector('[formControlName="scheduledDate"]')).toBeNull();
+    expect(component.form.get('scheduledDate')).toBeNull();
+  });
+
+  it('crea la tarea con la fecha de hoy (local) como fecha programada', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 11, 13, 23, 30));
+    tasksServiceSpy.create.and.returnValue(of({ id: 't1' } as any));
+    component.form.patchValue({ clientId: 'c1', technicianId: 'tech1', type: 'UPS_CONTROL' });
+
+    component.confirm();
+
+    expect(tasksServiceSpy.create).toHaveBeenCalledWith({
+      clientId: 'c1', technicianId: 'tech1', type: 'UPS_CONTROL', scheduledDate: '2026-12-13',
+    });
+    expect(dialogRefSpy.close).toHaveBeenCalledWith({ id: 't1' } as any);
+    jasmine.clock().uninstall();
   });
 
   it('crea el componente correctamente', () => {

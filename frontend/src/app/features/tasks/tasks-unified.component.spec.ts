@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -304,6 +305,15 @@ describe('TasksUnifiedComponent', () => {
     environment.allowManualTaskCreation = false;
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[color="primary"]')).toBeNull();
+  });
+
+  it('abre el popup Nueva tarea en tamaño chico (dlg-sm)', () => {
+    const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as any);
+    component.openCreateDialog();
+    expect(dialog.open).toHaveBeenCalledWith(TaskCreateDialogComponent, jasmine.objectContaining({
+      panelClass: 'dlg-sm', maxWidth: '92vw',
+    }));
   });
 
   describe('deviationBadges', () => {
