@@ -53,10 +53,9 @@ describe('DOCS_SECTIONS', () => {
   });
 
   it('las secciones de administración solo son visibles para ADMIN', () => {
-    ['usuarios', 'admin'].forEach(id => {
-      const section = DOCS_SECTIONS.find(s => s.id === id);
-      expect(section).toBeTruthy(`sección "${id}" no encontrada`);
-      expect(section!.roles).toEqual(['ADMIN']);
-    });
+    const admin = DOCS_SECTIONS.filter(s => s.group === 'Administración');
+    expect(admin.map(s => s.id)).toContain('usuarios');
+    expect(admin.map(s => s.id)).toContain('admin-integraciones');
+    admin.forEach(s => expect(s.roles).withContext(s.id).toEqual(['ADMIN']));
   });
 });

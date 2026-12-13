@@ -1,0 +1,30 @@
+# Monitoreo (`/monitoreo`, ADMIN / TL / TECHNICIAN / COORDINATOR)
+
+Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando. Solo aparecen clientes **activos** en InfraOps: los archivados (por ejemplo, un lead que dejó de ser cliente) quedan fuera.
+
+> Monitoreo reemplazó a las vistas Backups y Alertas, que ya no existen. `/notifications` (Vencimientos) sigue funcionando en paralelo hasta su retiro.
+
+**KPIs (panel superior):** Críticos, Warnings, Sin ticket y Más viejo.
+
+**Modos:**
+- **Activos:** críticos y warnings.
+- **Próximos:** ítems fuera del umbral, hasta 45 días (lo que vence más allá no se muestra).
+- **Todo:** incluye los que están OK.
+
+**Vista:** *Por cliente* (grupos desplegables), *Lista* o *Tarjetas* (una card por cliente coloreada por su peor estado, como en Backups; el click abre el drawer con la señal más grave y las demás del cliente como relacionadas). **Filtros:** por fuente, "solo sin ticket" y buscador.
+
+**Severidades:**
+
+| Fuente | Crítico | Warning |
+|---|---|---|
+| Backups | Job Failed | Warning, job sin correr hace más de 48 h o sin ninguna ejecución registrada, sin lectura |
+| Red | `wan_down`, `console_offline` | `wan_failover`, `device_offline` |
+| Vencimientos | Vencido | Dentro del umbral del tipo (Admin → Monitoreo → Vencimientos, 15 días por defecto) |
+
+Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y comparten un único ticket.
+
+**Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (OK / Warning / Error, y "N servidor sin respuesta" si corresponde) como en el mantenimiento Veeam. Muestra el detalle de la fuente (jobs del cliente agrupados por servidor Veeam / JetBackup / Acronis con los afectados resaltados; un servidor caído muestra el aviso "Revisar configuración"; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
+
+**Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. Mientras Odoo responde el botón muestra "Abriendo ticket…" (puede tardar unos segundos); al terminar aparece abajo un aviso verde con el número de ticket, que es un link directo a Odoo, y la tabla se actualiza sola, aunque hayas cerrado el panel. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
+
+**Configuración (solo ADMIN):** el ícono de engranaje lleva a Admin → Automatización → **Monitoreo**.
