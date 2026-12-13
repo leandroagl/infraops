@@ -68,7 +68,7 @@
     </tr>
   </thead>
   <tbody>
-    <ng-container *ngFor="let group of groups">
+    <ng-container *ngFor="let group of groups; trackBy: trackGroup">
       <tr class="group-header">
         <td colspan="5">
           <div class="group-label">
@@ -86,7 +86,7 @@
           </div>
         </td>
       </tr>
-      <tr *ngFor="let task of group.tasks"
+      <tr *ngFor="let task of group.tasks; trackBy: trackTask"
           class="task-row"
           [class.selected]="task.id === selectedTaskId"
           [class.cancelled]="task.status === 'NOT_DONE'"

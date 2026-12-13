@@ -73,6 +73,15 @@ describe('CycleTableComponent', () => {
     fixture.detectChanges();
   });
 
+  it('no recrea las filas cuando el padre reconstruye los grupos (el tooltip de notas sobrevive al hover)', () => {
+    const rowBefore = fixture.nativeElement.querySelector('.task-row');
+    // El padre arma `groups` con un getter: objetos de grupo nuevos en cada change detection
+    component.groups = GROUPS.map(g => ({ ...g, tasks: [...g.tasks] }));
+    fixture.detectChanges();
+    const rowAfter = fixture.nativeElement.querySelector('.task-row');
+    expect(rowAfter).toBe(rowBefore);
+  });
+
   it('renderiza un group-header por cada grupo', () => {
     const headers = fixture.nativeElement.querySelectorAll('.group-header');
     expect(headers.length).toBe(2);
