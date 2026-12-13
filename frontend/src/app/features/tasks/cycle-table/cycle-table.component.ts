@@ -29,6 +29,11 @@ export class CycleTableComponent {
   @Output() techFilterChange = new EventEmitter<string | null>();
   @Output() statusFilterChange = new EventEmitter<string | null>();
 
+  /** El padre reconstruye `groups` en cada change detection: sin trackBy las filas se recrean
+   *  (y se destruye el tooltip de notas al hacer hover). */
+  trackGroup(_: number, group: TaskGroup): string { return group.clientId; }
+  trackTask(_: number, task: Task): string { return task.id; }
+
   get selectedTechnicianObj(): Technician | null {
     if (!this.techFilter) return null;
     return this.technicians?.find(t => t.id === this.techFilter) ?? null;
