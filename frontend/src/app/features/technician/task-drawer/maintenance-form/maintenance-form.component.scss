@@ -154,8 +154,8 @@ mat-form-field {
   overflow: hidden;
 
   &.st-ok   { border-color: var(--ok-bd); }
-  &.st-warn { border-color: var(--warn-bd); background: color-mix(in srgb, var(--warn) 5%, transparent); }
-  &.st-crit { border-color: var(--crit-bd); background: color-mix(in srgb, var(--crit) 5%, transparent); }
+  &.st-warn { border-color: var(--warn-bd); background: color-mix(in srgb, var(--warn) 5%, var(--card)); }
+  &.st-crit { border-color: var(--crit-bd); background: color-mix(in srgb, var(--crit) 5%, var(--card)); }
 }
 
 .mf-srv-stripe {
@@ -246,7 +246,7 @@ mat-form-field.mf-srv-rs-ff {
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   box-shadow: var(--shadow-card);
-  &.mf-cl-rpt--warn { border-color: var(--warn-bd); background: color-mix(in srgb, var(--warn) 3%, transparent); }
+  &.mf-cl-rpt--warn { border-color: var(--warn-bd); background: color-mix(in srgb, var(--warn) 3%, var(--card)); }
 }
 
 .mf-cl-rpt-hdr {

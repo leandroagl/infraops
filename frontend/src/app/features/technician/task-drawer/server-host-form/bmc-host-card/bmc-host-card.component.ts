@@ -13,6 +13,7 @@ import { merge, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { BmcAlertCategory, BmcEntry } from '../../../../../core/models/maintenance-log.models';
+import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 
 @Component({
   selector: 'app-bmc-host-card',
@@ -107,8 +108,8 @@ export class BmcHostCardComponent implements OnInit, OnChanges, OnDestroy {
     return this.alertStatusCtrl.value === 'alerta';
   }
 
-  get isOk(): boolean {
-    return this.alertStatusCtrl.value === 'ok';
+  get cardState(): CardState {
+    return this.alertStatusCtrl.value === 'alerta' ? 'crit' : 'ok';
   }
 
   get bmcTypeLabel(): string | null {

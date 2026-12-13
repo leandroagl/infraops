@@ -1,11 +1,5 @@
-<div class="rdc">
-
-  <div class="rdc-hdr">
-    <div class="rdc-identity">
-      <span class="rdc-device-name">{{ deviceLabel }}</span>
-      <span class="rdc-device-ip">{{ deviceModel ? deviceModel + ' · ' : '' }}{{ device.ip ?? '—' }}</span>
-    </div>
-  </div>
+<app-card-shell [title]="deviceLabel" [state]="cardState" [collapsible]="false" [expanded]="true">
+  <span sub class="mono rdc-device-ip">{{ subtitle }}</span>
 
   <div class="ck" [formGroup]="group">
     <div class="ck-item" *ngFor="let item of items">
@@ -28,4 +22,4 @@
 
     <div class="ck-help ck-na" *ngIf="kind === 'unifi'">↳ {{ unifiNotApplicable }}</div>
   </div>
-</div>
+</app-card-shell>

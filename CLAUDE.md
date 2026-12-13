@@ -408,7 +408,9 @@ avisos o acciones). Contenido con los estilos globales de `shared/styles/_drawer
 - `.kv-grid` (`<dl>`, `dd.num` en mono) → pares etiqueta/valor; `.kv-grid--card` si va fuera de una card
 
 Ya migrado: ficha de estado de Monitoreo, fichas InfraDoc (servidor/router/redes/NAS), banners del task-drawer
-(desvíos, vencimiento). **Pendiente:** cards de equipo de cada form (QNAP, ESXi, BMC, router, DC, UPS) — migrarlas de a una.
+(desvíos, vencimiento) y cards de equipo de los forms (QNAP, UPS, licencias AV, router, ESXi, BMC, DC) con
+`[collapsible]="false" [expanded]="true"` y `cardState` por componente (`info` = sin datos/sin ejecutar, `err` = control
+falló). Nunca fondo `transparent` ni `color-mix(..., transparent)` en cards/filas: tintes sobre `var(--card)`.
 
 ### Popups (MatDialog) — formato único
 

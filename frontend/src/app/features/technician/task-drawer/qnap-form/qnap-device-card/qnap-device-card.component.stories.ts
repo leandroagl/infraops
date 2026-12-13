@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { QnapDeviceCardComponent } from './qnap-device-card.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 
 const fb = new FormBuilder();
@@ -48,7 +49,7 @@ const meta: Meta<QnapDeviceCardComponent> = {
   component: QnapDeviceCardComponent,
   decorators: [
     moduleMetadata({
-      declarations: [QnapDeviceCardComponent],
+      declarations: [QnapDeviceCardComponent, CardShellComponent],
       imports: [
         ReactiveFormsModule, CommonModule,
         MatFormFieldModule, MatInputModule,

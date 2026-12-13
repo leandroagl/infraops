@@ -8,6 +8,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { NEVER, of, throwError, Observable } from 'rxjs';
 import { RouterFormComponent } from './router-form.component';
 import { RouterDeviceCardComponent } from './router-device-card/router-device-card.component';
+import { CardShellComponent } from '../../../../shared/components/card-shell/card-shell.component';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import { RouterMaintenancePayload } from '../../../../core/models/maintenance-log.models';
 import { HaPairDoc, RouterDoc, RouterDocEntry, RouterProbe } from '../../../../core/models/router-doc.models';
@@ -339,7 +340,7 @@ describe('RouterFormComponent', () => {
   describe('render', () => {
     it('router de infraestructura ausente de la ficha → su checklist se muestra igual (Review Focus 3)', async () => {
       await TestBed.configureTestingModule({
-        declarations: [RouterFormComponent, RouterDeviceCardComponent],
+        declarations: [RouterFormComponent, RouterDeviceCardComponent, CardShellComponent],
         imports: [NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatButtonToggleModule],
         providers: [{ provide: InfradocService, useValue: infradoc }],
         schemas: [NO_ERRORS_SCHEMA],

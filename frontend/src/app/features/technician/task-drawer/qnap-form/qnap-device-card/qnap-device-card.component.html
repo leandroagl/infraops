@@ -1,17 +1,8 @@
-<div class="qdc"
-     [class.qdc--warn]="cardHealth === 'warn'"
-     [class.qdc--crit]="cardHealth === 'crit'">
-
-  <!-- Header -->
-  <div class="qdc-hdr">
-    <div class="qdc-name-block">
-      <span class="qdc-name">{{ deviceLabel }}</span>
-      <span class="qdc-ip">{{ device.ip ?? '—' }}</span>
-    </div>
-    <span class="badge" [ngClass]="raidBadgeClass()">
-      <span class="dot"></span>{{ raidBadgeLabel() }}
-    </span>
-  </div>
+<app-card-shell [title]="deviceLabel" [state]="cardHealth" [collapsible]="false" [expanded]="true">
+  <span sub class="mono qdc-ip">{{ device.ip ?? '—' }}</span>
+  <span badges class="badge" [ngClass]="raidBadgeClass()">
+    <span class="dot"></span>{{ raidBadgeLabel() }}
+  </span>
 
   <div [formGroup]="group" class="qdc-body">
 
@@ -117,4 +108,4 @@
     </mat-form-field>
 
   </div>
-</div>
+</app-card-shell>

@@ -4,6 +4,7 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { DcHealthSnapshot } from '../../../../../core/models/maintenance-log.models';
+import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 
 @Component({
   selector: 'app-dc-health-card',
@@ -53,6 +54,15 @@ export class DcHealthCardComponent implements OnInit, OnDestroy {
       this.parsed = null;
       this.parseError = 'JSON inválido';
     }
+  }
+
+  /** info sin snapshot · crit con un chequeo en false o fallos de replicación · warn con advertencias. */
+  get cardState(): CardState {
+    const p = this.parsed;
+    if (!p) return 'info';
+    const checks = [p.repl_healthy, p.dns_test_pass, p.dns_service_ok, p.dns_srv_ok, p.sysvol_state_ok];
+    if (checks.includes(false) || (p.repl_failures ?? 0) > 0) return 'crit';
+    return p.warnings.length ? 'warn' : 'ok';
   }
 
   edit(): void {

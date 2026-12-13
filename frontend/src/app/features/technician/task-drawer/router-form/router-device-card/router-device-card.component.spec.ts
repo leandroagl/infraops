@@ -5,6 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { RouterDeviceCardComponent } from './router-device-card.component';
+import { CardShellComponent } from '../../../../../shared/components/card-shell/card-shell.component';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 
 const mockDevice: InfraAsset = {
@@ -35,7 +36,7 @@ describe('RouterDeviceCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [RouterDeviceCardComponent],
+      declarations: [RouterDeviceCardComponent, CardShellComponent],
       imports: [ReactiveFormsModule, NoopAnimationsModule, MatFormFieldModule, MatInputModule, MatButtonToggleModule],
     }).compileComponents();
 
@@ -50,6 +51,39 @@ describe('RouterDeviceCardComponent', () => {
     render();
     expect(text()).toContain('RT-Central');
     expect(text()).toContain('192.168.0.1');
+  });
+
+  describe('card-shell', () => {
+    const shell = () => el().querySelector('app-card-shell .cs') as HTMLElement;
+    const answerAll = () => component.group.patchValue({
+      firmware: 'up_to_date', backup: 'yes', vpnDisabledUsers: 'none', natOpenNoAddressList: 'none', dualIsp: 'single',
+    });
+
+    it('formato común con nombre, modelo e IP, sin colapsar', () => {
+      render();
+      expect(shell().querySelector('.cs-name')?.textContent).toContain('RT-Central');
+      expect(shell().querySelector('.cs-title')?.textContent).toContain('MikroTik RB4011 · 192.168.0.1');
+      expect(shell().querySelector('.cs-toggle')).toBeNull();
+    });
+
+    it('cardState: info con ítems sin responder', () => {
+      render();
+      expect(component.cardState).toBe('info');
+      expect(shell().classList).toContain('cs--info');
+    });
+
+    it('cardState: ok con todo respondido sin negativos', () => {
+      answerAll();
+      render();
+      expect(component.cardState).toBe('ok');
+    });
+
+    it('cardState: crit con algún negativo, aunque falten respuestas', () => {
+      component.group.patchValue({ firmware: 'pending' });
+      render();
+      expect(component.cardState).toBe('crit');
+      expect(shell().classList).toContain('cs--crit');
+    });
   });
 
   it('IP null → —', () => {

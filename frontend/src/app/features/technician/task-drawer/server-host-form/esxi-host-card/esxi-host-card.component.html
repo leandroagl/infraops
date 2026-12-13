@@ -1,12 +1,6 @@
-<div class="ehc">
-
-  <!-- Header -->
-  <div class="ehc-hdr">
-    <div class="ehc-dot"></div>
-    <div class="ehc-name-block">
-      <span class="ehc-name">{{ host.name }}</span>
-      <span class="mono ehc-ip">{{ host.ip ?? '—' }}</span>
-    </div>
+<app-card-shell [title]="host.name" [state]="cardState" [collapsible]="false" [expanded]="true">
+  <span sub class="mono ehc-ip">{{ host.ip ?? '—' }}</span>
+  <ng-container ngProjectAs="[badges]">
     <span *ngIf="!vmwareUri" class="badge badge--neutral ehc-no-vmware">Sin VMware</span>
     <button mat-flat-button color="primary" class="ehc-btn"
             [disabled]="!canRun"
@@ -15,7 +9,7 @@
                             class="ehc-spinner"></mat-progress-spinner>
       {{ result ? 'Re-ejecutar' : 'Ejecutar control VMware' }}
     </button>
-  </div>
+  </ng-container>
 
   <!-- Error -->
   <div *ngIf="error" class="ehc-error">{{ error }}</div>
@@ -107,4 +101,4 @@
     </div>
 
   </ng-container>
-</div>
+</app-card-shell>

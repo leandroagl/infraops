@@ -7,6 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { UpsControlFormComponent } from './ups-control-form.component';
+import { CardShellComponent } from '../../../../shared/components/card-shell/card-shell.component';
 import { UpsAsset } from '../../../../core/models/infradoc.models';
 import { UpsControlPayload } from '../../../../core/models/maintenance-log.models';
 
@@ -33,7 +34,7 @@ describe('UpsControlFormComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [UpsControlFormComponent],
+      declarations: [UpsControlFormComponent, CardShellComponent],
       imports: [
         ReactiveFormsModule,
         NoopAnimationsModule,
@@ -175,6 +176,34 @@ describe('UpsControlFormComponent', () => {
     it('ok (sin datos) con la fila vacía', () => {
       init(component, fixture);
       expect(component.cardHealth(0)).toBe('ok');
+    });
+  });
+
+  describe('card-shell', () => {
+    const shells = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('app-card-shell .cs')) as HTMLElement[];
+
+    it('una card común por UPS con el nombre, sin colapsar', () => {
+      init(component, fixture);
+      expect(shells().length).toBe(2);
+      expect(shells()[0].querySelector('.cs-name')?.textContent).toContain('UPS Rack Principal');
+      expect(shells()[0].querySelector('.cs-toggle')).toBeNull();
+    });
+
+    it('cardState: info sin datos, si no el cardHealth', () => {
+      init(component, fixture);
+      expect(component.cardState(0)).toBe('info');
+      component.unitRows.at(0).patchValue({ batteryState: 'ok' });
+      expect(component.cardState(0)).toBe('ok');
+      component.unitRows.at(0).patchValue({ alarmsPresent: true });
+      expect(component.cardState(0)).toBe('crit');
+    });
+
+    it('la card toma el color de cardState', () => {
+      init(component, fixture);
+      component.unitRows.at(0).patchValue({ batteryState: 'degraded' });
+      fixture.detectChanges();
+      expect(shells()[0].classList).toContain('cs--warn');
+      expect(shells()[1].classList).toContain('cs--info');
     });
   });
 

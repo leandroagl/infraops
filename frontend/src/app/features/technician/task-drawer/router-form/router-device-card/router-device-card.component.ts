@@ -2,6 +2,7 @@ import { Component, Input } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { RouterKind } from '../../../../../core/models/router-doc.models';
+import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 import {
   ChecklistItem, NEGATIVE_VALUES, ROUTER_CHECK_ITEMS, TICKET_REMINDER, UNIFI_NOT_APPLICABLE,
 } from '../router-checklist.constants';
@@ -31,6 +32,16 @@ export class RouterDeviceCardComponent {
 
   get deviceModel(): string {
     return [this.device.make, this.device.model].filter(Boolean).join(' ');
+  }
+
+  /** crit si hay algún negativo · ok con todo respondido · info mientras falten respuestas. */
+  get cardState(): CardState {
+    if (this.items.some(i => this.isNegative(i))) return 'crit';
+    return this.items.every(i => this.group.get(i.control)?.value != null) ? 'ok' : 'info';
+  }
+
+  get subtitle(): string {
+    return `${this.deviceModel ? this.deviceModel + ' · ' : ''}${this.device.ip ?? '—'}`;
   }
 
   get firmwareUpdated(): boolean {

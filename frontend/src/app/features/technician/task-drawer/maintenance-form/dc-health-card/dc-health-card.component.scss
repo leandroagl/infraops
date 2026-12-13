@@ -1,42 +1,6 @@
-.dc-card {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 12px 14px;
-  margin-bottom: 10px;
-  background: var(--surface-2, var(--surface));
-}
-
-.dc-card-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-
-.dc-card-name {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--tx);
-}
-
-.dc-card-ip {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--tx-lo);
-}
-
-.dc-card-domain {
-  font-size: 12px;
-  color: var(--tx-lo);
-}
-
-.dc-card-timestamp {
-  font-size: 11px;
-  color: var(--tx-lo);
-  margin-left: auto;
-}
+// Card: <app-card-shell> (fondo, franja y header con el color de cardState).
+:host { display: block; margin-bottom: 10px; }
+.dc-card-sub { font-size: 11px; color: var(--tx-md); }
 
 .dc-edit-btn {
   font-size: 12px;
@@ -106,7 +70,7 @@
 .dc-metric-val {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--tx);
+  color: var(--tx-hi);
 }
 
 .dc-badge {
@@ -128,7 +92,7 @@
   }
 
   &.dc-badge--na {
-    background: var(--surface-3, var(--surface-2, var(--surface)));
+    background: var(--neutral-bg);
     color: var(--tx-lo);
   }
 }
