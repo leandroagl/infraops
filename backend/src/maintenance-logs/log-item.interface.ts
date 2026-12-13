@@ -332,9 +332,22 @@ export interface UpsUnitEntry {
   notes?: string;
 }
 
+/**
+ * Ficha InfraDoc de una UPS al momento del control: solo claves de campo faltantes y códigos de aviso,
+ * nunca serie, IP ni MAC (regla 3, misma excepción acotada que NasDocCheckEntry).
+ */
+export interface UpsDocCheckEntry {
+  assetId: number;
+  name: string;
+  missing: string[];
+  warnings: string[];
+  checkedAt: string;
+}
+
 export interface UpsControlPayload {
   type: 'UPS_CONTROL';
   units: UpsUnitEntry[];
+  docCheck?: UpsDocCheckEntry[];
   notes?: string;
 }
 

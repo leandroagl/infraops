@@ -11,9 +11,29 @@ import { CardShellComponent } from '../../../../shared/components/card-shell/car
 import { UpsAsset } from '../../../../core/models/infradoc.models';
 import { UpsControlPayload } from '../../../../core/models/maintenance-log.models';
 
+function unit(overrides: Partial<UpsAsset> = {}): UpsAsset {
+  return {
+    assetId: 20, name: 'UPS Rack Principal',
+    make: 'APC', model: 'SMT1500', serial: 'AS1234', purchaseDate: '2024-01-10',
+    va: 1500, watts: 900, outlets: 8,
+    batteryInstalled: '2025-06-01', batteryReplace: '2028-06-01',
+    ip: '192.168.1.50', mac: '00:11:22:33:44:55',
+    missing: [], warnings: [],
+    infradocUrl: 'https://doc.test/agent/asset.php?client_id=5&asset_id=20',
+    ...overrides,
+  };
+}
+
 const UNITS: UpsAsset[] = [
-  { assetId: 20, name: 'UPS Rack Principal', batteryInstalled: '2025-06-01', watts: 900, va: 1500 },
-  { assetId: 21, name: 'UPS Recepción',      batteryInstalled: null,         watts: null, va: null },
+  unit(),
+  unit({
+    assetId: 21, name: 'UPS Recepción',
+    make: null, model: null, serial: null, purchaseDate: null,
+    va: null, watts: null, outlets: null, batteryInstalled: null, batteryReplace: null, ip: null, mac: null,
+    missing: ['make', 'model', 'serial', 'purchaseDate', 'va', 'watts', 'outlets',
+              'batteryInstalled', 'batteryReplace', 'ip', 'mac'],
+    infradocUrl: 'https://doc.test/agent/asset.php?client_id=5&asset_id=21',
+  }),
 ];
 
 function init(
@@ -81,6 +101,65 @@ describe('UpsControlFormComponent', () => {
     expect(payload.units[0].alarmsPresent).toBe(true);
     expect(payload.units[0].loadState).toBe('overloaded');
     expect(payload.units[0].commState).toBe('down');
+  });
+
+  it('build lleva docCheck por UPS con faltantes y avisos', () => {
+    const units: UpsAsset[] = [UNITS[0], { ...UNITS[1], missing: ['mac', 'serial'], warnings: ['BATTERY_REPLACE_DUE'] }];
+    init(component, fixture, units);
+    const payload = component.buildPayload();
+    expect(payload.docCheck).toEqual([
+      { assetId: 20, name: 'UPS Rack Principal', missing: [], warnings: [], checkedAt: jasmine.any(String) },
+      { assetId: 21, name: 'UPS Recepción', missing: ['mac', 'serial'], warnings: ['BATTERY_REPLACE_DUE'],
+        checkedAt: jasmine.any(String) },
+    ]);
+  });
+
+  it('sin units (InfraDoc no respondió) no manda docCheck, para no pisar doc_gap_count', () => {
+    init(component, fixture, []);
+    expect(component.buildPayload().docCheck).toBeUndefined();
+  });
+
+  it('savedDocFor devuelve el docCheck guardado de esa UPS, o null', () => {
+    const entry = { assetId: 20, name: 'UPS Rack Principal', missing: ['mac'], warnings: [], checkedAt: 'x' };
+    init(component, fixture, UNITS, { type: 'UPS_CONTROL', units: [], docCheck: [entry] });
+    expect(component.savedDocFor(20)).toEqual(entry);
+    expect(component.savedDocFor(21)).toBeNull();
+  });
+
+  it('docCheck no guarda serie, IP ni MAC', () => {
+    init(component, fixture);
+    const json = JSON.stringify(component.buildPayload().docCheck);
+    expect(json).not.toContain('AS1234');
+    expect(json).not.toContain('192.168.1.50');
+    expect(json).not.toContain('00:11:22:33:44:55');
+  });
+
+  describe('identificación y ficha InfraDoc', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const cards = () => el().querySelectorAll('app-card-shell');
+
+    it('identityLine arma marca · modelo · serie · IP', () => {
+      expect(component.identityLine(UNITS[0])).toBe('APC · SMT1500 · AS1234 · 192.168.1.50');
+    });
+
+    it('identityLine omite los vacíos', () => {
+      expect(component.identityLine(unit({ make: null, serial: null }))).toBe('SMT1500 · 192.168.1.50');
+    });
+
+    it('identityLine vacío sin datos y la card no muestra subtítulo', () => {
+      init(component, fixture);
+      expect(component.identityLine(UNITS[1])).toBe('');
+      expect(cards()[0].querySelector('.cs-sub')?.textContent).toContain('APC · SMT1500 · AS1234 · 192.168.1.50');
+      expect(cards()[1].querySelector('.cs-sub')).toBeNull();
+    });
+
+    it('una ficha InfraDoc por UPS, aparte de la card del control', () => {
+      init(component, fixture);
+      const docs = el().querySelectorAll('app-ups-doc-card');
+      expect(docs.length).toBe(2);
+      expect(el().querySelectorAll('.ups-device').length).toBe(2);
+      expect(el().textContent).toContain('Control mensual');
+    });
   });
 
   it('textos vacíos → null (alarmsText/notes)', () => {

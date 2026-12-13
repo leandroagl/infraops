@@ -13,14 +13,28 @@ import {
 import { TaskConfigService } from '../../task-config/task-config.service';
 import { InfradocSoftwareService, SecurityLicense } from './infradoc-software.service';
 import { TaskType } from '../../tasks/task-type.enum';
+import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { parsePositiveNumber } from './nas-doc/nas-doc.rules';
+import { computeUpsMissing, upsWarnings } from './ups-doc/ups-doc.rules';
+import { UpsDocBase, UpsDocField, UpsDocWarning } from './ups-doc/ups-doc.types';
 
-export interface UpsAsset {
+/** UPS del cliente con su ficha InfraDoc (mínimo documentable, faltantes y aviso). */
+export interface UpsAsset extends UpsDocBase {
   assetId: number;
   name: string;
-  batteryInstalled: string | null;
-  watts: number | null;
-  va: number | null;
+  missing: UpsDocField[];
+  warnings: UpsDocWarning[];
+  infradocUrl: string;
 }
+
+const text = (v: unknown): string | null =>
+  (typeof v === 'string' && v.trim() !== '') || typeof v === 'number' ? String(v).trim() : null;
+
+/** Fecha local YYYY-MM-DD (el aviso de batería se compara por día). */
+const localToday = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 @Injectable()
 export class InfrastructureService {
@@ -29,6 +43,7 @@ export class InfrastructureService {
     private readonly infradocAssetsService: InfradocAssetsService,
     private readonly taskConfigService: TaskConfigService,
     private readonly infradocSoftwareService: InfradocSoftwareService,
+    private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
   async getSecurityLicenses(clientId: string): Promise<SecurityLicense[]> {
@@ -38,8 +53,8 @@ export class InfrastructureService {
     return this.infradocSoftwareService.getSecurityLicenses(meta.infradocId);
   }
 
-  // Assets de tipo UPS del cliente, leídos en vivo de InfraDoc (sin cachear).
-  // batteryInstalled/watts/va vienen de asset_specs y degradan a null si faltan.
+  // Assets de tipo UPS del cliente con su ficha, leídos en vivo de InfraDoc (sin cachear).
+  // Los valores vacíos o no numéricos degradan a null y cuentan como faltantes.
   async getUpsAssets(clientId: string): Promise<UpsAsset[]> {
     const meta = await this.clientsService.findClientMeta(clientId);
     if (!meta) throw new NotFoundException('Cliente no encontrado');
@@ -47,37 +62,43 @@ export class InfrastructureService {
 
     const raw = await this.infradocAssetsService.getAssets(meta.infradocId);
     const seen = new Set<string>();
-    const result: UpsAsset[] = [];
-
+    const ups: RawInfradocAsset[] = [];
     for (const asset of raw) {
       if ((asset.asset_type ?? '').trim().toLowerCase() !== 'ups') continue;
       if (seen.has(asset.asset_id)) continue;
       seen.add(asset.asset_id);
-
-      const specs = asset.asset_specs ?? {};
-      result.push({
-        assetId: Number(asset.asset_id),
-        name: asset.asset_name,
-        batteryInstalled: this.specString(specs['battery_installed']),
-        watts: this.specNumber(specs['watts']),
-        va: this.specNumber(specs['va']),
-      });
+      ups.push(asset);
     }
+    if (ups.length === 0) return [];
 
-    return result;
-  }
+    const { url } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const baseUrl = url.replace(/\/$/, '');
+    const today = localToday();
 
-  private specString(value: unknown): string | null {
-    return typeof value === 'string' && value.trim() !== '' ? value : null;
-  }
-
-  private specNumber(value: unknown): number | null {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value === 'string' && value.trim() !== '') {
-      const n = Number(value);
-      return Number.isFinite(n) ? n : null;
-    }
-    return null;
+    return ups.map((a) => {
+      const specs = a.asset_specs ?? {};
+      const base: UpsDocBase = {
+        make: text(a.asset_make),
+        model: text(a.asset_model),
+        serial: text(a.asset_serial),
+        purchaseDate: text(a.asset_purchase_date),
+        va: parsePositiveNumber(specs['va']),
+        watts: parsePositiveNumber(specs['watts']),
+        outlets: parsePositiveNumber(specs['outlets']),
+        batteryInstalled: text(specs['battery_installed']),
+        batteryReplace: text(specs['battery_replace']),
+        ip: text(a.interface_ip),
+        mac: text(a.interface_mac),
+      };
+      return {
+        assetId: Number(a.asset_id),
+        name: a.asset_name,
+        ...base,
+        missing: computeUpsMissing(base),
+        warnings: upsWarnings(base.batteryReplace, today),
+        infradocUrl: `${baseUrl}/agent/asset.php?client_id=${a.asset_client_id}&asset_id=${a.asset_id}`,
+      };
+    });
   }
 
   async getClientInfrastructure(

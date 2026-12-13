@@ -35,10 +35,34 @@ export interface SecurityLicense {
 // Asset de tipo UPS de un cliente en InfraDoc. Solo lectura, en vivo, sin cachear —
 // alimenta el control de UPS (UPS_CONTROL). batteryInstalled/watts/va vienen de
 // asset_specs y pueden ser null. Espejo de backend InfrastructureService.UpsAsset.
+/** Mínimo documentable de la ficha de UPS (espejo de backend ups-doc.types.ts), en orden de visualización. */
+export const UPS_DOC_FIELDS = [
+  'make', 'model', 'serial', 'purchaseDate',
+  'va', 'watts', 'outlets',
+  'batteryInstalled', 'batteryReplace',
+  'ip', 'mac',
+] as const;
+export type UpsDocField = (typeof UPS_DOC_FIELDS)[number];
+export type UpsDocWarning = 'BATTERY_REPLACE_DUE';
+
+/** UPS del cliente con su ficha InfraDoc, leída en vivo. */
 export interface UpsAsset {
   assetId: number;
   name: string;
-  batteryInstalled: string | null;
-  watts: number | null;
+  make: string | null;
+  model: string | null;
+  serial: string | null;
+  purchaseDate: string | null;
+  /** Capacidad (VA). */
   va: number | null;
+  /** Output (W). */
+  watts: number | null;
+  outlets: number | null;
+  batteryInstalled: string | null;
+  batteryReplace: string | null;
+  ip: string | null;
+  mac: string | null;
+  missing: UpsDocField[];
+  warnings: UpsDocWarning[];
+  infradocUrl: string;
 }

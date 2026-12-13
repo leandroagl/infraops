@@ -11,6 +11,7 @@ import { UpsAsset } from '../../../../core/models/infradoc.models';
 import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   UpsControlPayload,
+  UpsDocCheckEntry,
   UpsUnitEntry,
 } from '../../../../core/models/maintenance-log.models';
 
@@ -106,6 +107,17 @@ export class UpsControlFormComponent implements OnChanges {
     return parts.length ? parts.join(' · ') : 'capacidad s/d';
   }
 
+  // ── Identificación y ficha InfraDoc ─────────────────────────────────────────
+  /** "marca · modelo · serie · IP", omitiendo lo no cargado. '' si no hay nada. */
+  identityLine(unit: UpsAsset): string {
+    return [unit.make, unit.model, unit.serial, unit.ip].filter(v => !!v).join(' · ');
+  }
+
+  /** docCheck guardado al cerrar para esa UPS (solo lectura); null si el log no lo tiene. */
+  savedDocFor(assetId: number): UpsDocCheckEntry | null {
+    return this.existingPayload?.docCheck?.find(d => d.assetId === assetId) ?? null;
+  }
+
   // ── Payload ─────────────────────────────────────────────────────────────────
   buildPayload(): UpsControlPayload {
     const raw = this.form.getRawValue() as {
@@ -128,11 +140,25 @@ export class UpsControlFormComponent implements OnChanges {
       };
     });
 
-    return {
+    const payload: UpsControlPayload = {
       type: 'UPS_CONTROL',
       units,
       notes: this.toText(raw.notes) ?? undefined,
     };
+
+    // Ficha InfraDoc al momento del control: solo claves y códigos (regla 3).
+    // Sin units (InfraDoc no respondió) no se manda: un [] pisaría doc_gap_count con 0.
+    if (this.units.length) {
+      const checkedAt = new Date().toISOString();
+      payload.docCheck = this.units.map((asset): UpsDocCheckEntry => ({
+        assetId:  asset.assetId,
+        name:     asset.name,
+        missing:  [...asset.missing],
+        warnings: [...asset.warnings],
+        checkedAt,
+      }));
+    }
+    return payload;
   }
 
   submit(): void {

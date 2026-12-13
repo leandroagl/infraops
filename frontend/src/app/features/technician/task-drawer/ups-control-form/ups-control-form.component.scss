@@ -18,8 +18,23 @@
 .ups-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 20px;
   margin-top: -8px;
+}
+
+// Por UPS: ficha InfraDoc + control mensual (mismo armado que QNAP).
+.ups-device {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ups-sub-lbl {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--tx-lo);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
 }
 
 // Card: <app-card-shell> (fondo, franja y header con el color de cardState).

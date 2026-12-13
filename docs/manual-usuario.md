@@ -313,6 +313,8 @@ Más un campo de observaciones generales al final. El vencimiento de cada licenc
 
 Se genera junto con el resto del ciclo para los clientes que tienen al menos un equipo de tipo UPS registrado en InfraDoc; los clientes sin UPS se omiten. El formulario muestra una fila por cada UPS del cliente, leída en vivo de InfraDoc, y se controla estado de batería, alarmas, carga conectada y comunicación. Las anomalías se manejan como desvíos, igual que en el resto de los controles.
 
+Cada UPS tiene dos cards, como en los NAS: arriba la **Ficha InfraDoc** y abajo el **Control mensual**. La card del control muestra debajo del nombre **marca · modelo · serie · IP** para distinguir las UPS cuando el cliente tiene más de una. La ficha lleva el chip **doc incompleta · N** si a InfraDoc le faltan datos (arranca abierta en ese caso, colapsada si está completa) y muestra el mínimo que debe tener cargado cada UPS (marca, modelo, serie, compra, capacidad VA, output W, bocas, batería instalada, reemplazo de batería, IP y MAC), marca lo que falta, avisa si la fecha de reemplazo de batería ya pasó y tiene el link para completarla en InfraDoc. Los faltantes no bloquean el cierre, pero la tarea aparece en el filtro "Doc incompleta" de Mis tareas.
+
 ---
 
 ## Monitoreo (`/monitoreo`, ADMIN / TL / TECHNICIAN / COORDINATOR)
