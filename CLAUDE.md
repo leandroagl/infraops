@@ -478,7 +478,8 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   las listas (Backups, Sites UniFi, Usuarios) suman `_admin-list.scss` (filas `.adm-row`, buscador con `matchesSearch`
   de `shared/utils/search.ts`, toggles inline con guardado optimista). Sin `mat-table` en las pantallas de Admin (sí en popups)
 - `/clients` — Lista de clientes con horas de suscripción y detalle por cliente
-- `/docs` — Módulo de documentación integrada, contenido filtrado por rol
+- `/docs` — Manual de usuario integrado (`frontend/src/assets/docs/*.md` + `docs-sections.ts`), filtrado por rol; grupo
+  "Integraciones y conectividad" (todos los roles): qué tiene que existir de cada sistema (usuarios, NAT, servicios), sin datos sensibles
 - `/profile` — Perfil del usuario, cambio de contraseña, avatar upload
 - `/dashboard` — Dashboard operativo para la tele (único acceso del rol `DISPLAY`)
 
@@ -533,7 +534,7 @@ docs/
 ## Que proponer?
 
   - Proponer siempre que sea necesario, la actualización de los archivos CLAUDE.md y README.md
-  - Proponer actualizar el docs/manual-usuario.md siempre que sea necesario
+  - Proponer actualizar la página de `frontend/src/assets/docs/` que corresponda siempre que sea necesario (es el manual que muestra `/docs`; `docs/manual-usuario.md` es solo índice)
   - Hay una cadena de mail activa ("Automatización de operaciones técnicas — seguimiento")
     donde se reporta a un stakeholder externo qué procesos manuales pasó a automatizar
     InfraOps. Cuando se implemente una feature nueva que resuelva un flujo que antes era
