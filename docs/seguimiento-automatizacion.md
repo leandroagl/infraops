@@ -65,3 +65,24 @@ que respalda Veeam (incluidos los Veeam Agent).
 **Métrica de impacto:** pendiente; todavía no hay un número medido.
 
 **Estado:** implementado, pendiente de prueba y puesta en producción.
+
+---
+
+## 2026-12-13 — Varios servidores Veeam por cliente y diagnóstico de conexión
+
+**Proceso:** monitoreo diario y control mensual de backups Veeam en clientes con más de un servidor Veeam.
+
+**Antes:** InfraOps leía un solo servidor Veeam por cliente; si el cliente tenía otro (por ejemplo, uno por sede), sus
+jobs había que revisarlos a mano en la consola. Cuando un servidor no respondía, el técnico solo veía un error genérico
+y tenía que averiguar por su cuenta si era DNS, firewall, credenciales o versión.
+
+**Ahora:** se cargan todos los servidores Veeam del cliente y tanto Monitoreo como el control mensual leen cada uno por
+separado y muestran los jobs agrupados por servidor. Si uno cae, el resto se sigue mostrando y las VMs de ese servidor
+se cargan a mano como antes. El aviso indica qué revisar según el tipo de falla (nombre que no resuelve, timeout,
+conexión rechazada, credenciales o versión de API).
+
+**Herramienta:** InfraOps (Monitoreo y mantenimiento Veeam) + API de Veeam.
+
+**Métrica de impacto:** pendiente; todavía no hay un número medido.
+
+**Estado:** implementado, pendiente de prueba con datos reales y puesta en producción.
