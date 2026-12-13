@@ -35,6 +35,14 @@ export interface VeeamOutsideVm {
   previousExcludedReason: string | null;
 }
 
+/** VMs de un host ESXi: en vivo, del último mantenimiento de servidores, o ninguna. */
+export interface VeeamControlHost {
+  name: string;
+  source: 'live' | 'log' | 'none';
+  at: string | null;
+  vms: string[];
+}
+
 export interface VeeamControl {
   server: {
     host: string;
@@ -44,6 +52,8 @@ export interface VeeamControl {
     error: string | null;
   } | null;
   vmwareAvailable: boolean;
+  hosts: VeeamControlHost[];
+  infradocVms: string[];
   jobs: VeeamControlJob[];
   outsideVms: VeeamOutsideVm[];
   docMissing: string[];

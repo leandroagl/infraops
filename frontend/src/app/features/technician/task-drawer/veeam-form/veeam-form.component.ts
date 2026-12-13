@@ -9,6 +9,7 @@ import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { VeeamBackupPayload, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
 import {
   VeeamControl,
+  VeeamControlHost,
   VeeamControlJob,
   VeeamControlState,
   VeeamControlVm,
@@ -26,6 +27,13 @@ interface OutsideMeta {
 }
 
 interface DocGroup { label: string; names: string[] }
+
+interface CoverageLine { coverage: VeeamCoverage; label: string; names: string[] }
+interface CoverageHost { name: string; note: string | null; lines: CoverageLine[] }
+
+const COVERAGE_LABEL: Record<VeeamCoverage, string> = { job: 'Job', agent: 'Agent', excluded: 'Excluida', no_backup: 'Sin backup' };
+const COVERAGE_ORDER: VeeamCoverage[] = ['job', 'agent', 'excluded', 'no_backup'];
+const NO_HOST = 'Sin host VMware';
 
 const RANK: Record<VeeamControlState, number> = { off: 0, ok: 1, warn: 2, crit: 3 };
 
@@ -57,6 +65,8 @@ export class VeeamFormComponent implements OnChanges {
   jobs: VeeamControlJob[] = [];
   outsideMeta: OutsideMeta[] = [];
   docMissing: string[] = [];
+  hosts: VeeamControlHost[] = [];
+  infradocVms: string[] = [];
   manual = true;
   private expandedJobs = new Set<string>();
 
@@ -168,6 +178,62 @@ export class VeeamFormComponent implements OnChanges {
     return groups;
   }
 
+  // ── Cobertura (VMs de InfraDoc por host) ─────────────
+
+  /** Cobertura de cada VM: jobs y agents de Veeam, y para las de fuera de jobs lo que elige el técnico. */
+  private coverageByVm(): Map<string, VeeamCoverage> {
+    const map = new Map<string, VeeamCoverage>();
+    this.jobs.forEach((j) => {
+      if (j.kind === 'replica') return;
+      const cov: VeeamCoverage = j.kind === 'agent' ? 'agent' : j.disabled ? 'no_backup' : 'job';
+      j.vms.forEach((v) => { if (!map.has(norm(v.vmName)) || cov !== 'no_backup') map.set(norm(v.vmName), cov); });
+    });
+    this.outsideMeta.forEach((m, i) => map.set(norm(m.vmName), this.coverageOf(i)));
+    return map;
+  }
+
+  get coverageHosts(): CoverageHost[] {
+    const map = this.coverageByVm();
+    const groups = [...this.hosts.map((h) => ({ name: h.name, note: hostNote(h), names: [] as string[] })),
+      { name: NO_HOST, note: null, names: [] as string[] }];
+    for (const vm of this.infradocVms) {
+      const idx = this.hosts.findIndex((h) => h.vms.some((n) => norm(n) === norm(vm)));
+      groups[idx >= 0 ? idx : groups.length - 1].names.push(vm);
+    }
+    return groups.filter((g) => g.names.length).map((g) => ({
+      name: g.name,
+      note: g.note,
+      lines: COVERAGE_ORDER
+        .map((c) => ({ coverage: c, label: COVERAGE_LABEL[c], names: g.names.filter((n) => (map.get(norm(n)) ?? 'no_backup') === c) }))
+        .filter((l) => l.names.length),
+    }));
+  }
+
+  get coverageCounts(): { total: number; backed: number; noBackup: number; excluded: number } {
+    const map = this.coverageByVm();
+    const of = (n: string) => map.get(norm(n)) ?? 'no_backup';
+    const covs = this.infradocVms.map(of);
+    return {
+      total: covs.length,
+      backed: covs.filter((c) => c === 'job' || c === 'agent').length,
+      noBackup: covs.filter((c) => c === 'no_backup').length,
+      excluded: covs.filter((c) => c === 'excluded').length,
+    };
+  }
+
+  get coverageTitle(): string {
+    const c = this.coverageCounts;
+    return `${c.total} VMs · ${c.backed} respaldadas · ${c.noBackup} sin backup · ${c.excluded} ${c.excluded === 1 ? 'excluida' : 'excluidas'}`;
+  }
+
+  get coverageState(): 'ok' | 'crit' {
+    return this.coverageCounts.noBackup > 0 ? 'crit' : 'ok';
+  }
+
+  coverageTagClass(c: VeeamCoverage): string {
+    return c === 'no_backup' ? 'st-crit' : c === 'excluded' ? 'st-off' : 'st-ok';
+  }
+
   // ── VMs fuera de jobs (form) ─────────────────────────
 
   coverageOf(i: number): VeeamCoverage {
@@ -251,6 +317,7 @@ export class VeeamFormComponent implements OnChanges {
         name: j.name, kind: j.kind, disabled: j.disabled, retention: j.retention, vmNames: j.vms.map((v) => v.vmName),
       }));
       payload.docCheck = { missing: [...this.docMissing] };
+      payload.hosts = this.hosts.map((h) => ({ name: h.name, source: h.source, at: h.at, vms: [...h.vms] }));
     }
     return payload;
   }
@@ -287,6 +354,8 @@ export class VeeamFormComponent implements OnChanges {
       this.manual = false;
       this.jobs = this.control.jobs;
       this.docMissing = this.control.docMissing;
+      this.hosts = this.control.hosts ?? [];
+      this.infradocVms = this.control.infradocVms ?? [];
       this.setRows(this.control.outsideVms.map((o) => ({
         meta: { vmName: o.vmName, inInfradoc: o.inInfradoc, inVmware: o.inVmware },
         coverage: o.previousCoverage ?? 'no_backup',
@@ -296,6 +365,8 @@ export class VeeamFormComponent implements OnChanges {
       this.manual = true;
       this.jobs = [];
       this.docMissing = [];
+      this.hosts = [];
+      this.infradocVms = [];
       const base = this.control
         ? this.control.outsideVms.map((o) => ({
             meta: { vmName: o.vmName, inInfradoc: o.inInfradoc, inVmware: o.inVmware },
@@ -347,6 +418,8 @@ export class VeeamFormComponent implements OnChanges {
     const hasJobs = !!p.jobs?.length;
     this.manual = !hasJobs;
     this.docMissing = p.docCheck?.missing ?? [];
+    this.hosts = p.hosts ?? [];
+    this.infradocVms = p.vms.filter((v) => v.inInfradoc === true).map((v) => v.vmName);
     this.jobs = (p.jobs ?? []).map((j) => {
       const vms: VeeamControlVm[] = j.kind === 'replica'
         ? j.vmNames.map((n) => ({ vmName: n, fullsInMonth: null, lastPointAt: null, inInfradoc: true, inVmware: null, state: j.disabled ? 'off' : 'ok', hint: null }))
@@ -370,6 +443,16 @@ export class VeeamFormComponent implements OnChanges {
       fulls: toChoice(v.fullsInMonth),
     })));
   }
+}
+
+function hostNote(h: VeeamControlHost): string | null {
+  if (h.source === 'live') return 'en vivo';
+  if (h.source === 'log' && h.at) {
+    const d = new Date(h.at);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `del mantenimiento del ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  }
+  return 'sin datos';
 }
 
 function toChoice(fulls: number | null | undefined): FullsChoice {

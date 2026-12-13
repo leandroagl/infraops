@@ -261,6 +261,8 @@ export interface VeeamBackupPayload {
   vms: VeeamVmEntry[];
   jobs?: VeeamLogJob[];
   server?: { host: string; version: string | null; reachable: boolean };
+  /** Hosts ESXi con los nombres de sus VMs (de VMware, no de InfraDoc) para la cobertura por host. */
+  hosts?: { name: string; source: 'live' | 'log' | 'none'; at: string | null; vms: string[] }[];
   docCheck?: VeeamDocCheck;
   notes: string | null;
 }

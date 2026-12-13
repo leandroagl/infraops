@@ -39,7 +39,7 @@
   </ng-container>
 
   <div class="vc-loading" *ngIf="controlLoading">
-    <mat-spinner diameter="18"></mat-spinner> Leyendo Veeam…
+    <mat-spinner diameter="18"></mat-spinner> Leyendo Veeam y ESXi…
   </div>
 
   <!-- Mientras lee Veeam no hay nada editable: el control que llega reconstruye el form. -->
@@ -155,6 +155,24 @@
         </mat-form-field>
       </div>
     </div>
+  </ng-container>
+
+  <!-- ── Cobertura: cada VM de InfraDoc, por host ESXi ── -->
+  <ng-container *ngIf="!manual && infradocVms.length">
+    <div class="sec-label">Cobertura · VMs de InfraDoc</div>
+    <app-card-shell class="vc-cov" [title]="coverageTitle" [state]="coverageState" [collapsible]="false" [expanded]="true">
+      <ng-container ngProjectAs="[sub]">por host ESXi</ng-container>
+      <div class="vc-cov-host" *ngFor="let h of coverageHosts">
+        <div class="vc-cov-host__hdr">
+          <span class="vc-cov-host__name mono">{{ h.name }}</span>
+          <span class="vc-cov-host__note" *ngIf="h.note">{{ h.note }}</span>
+        </div>
+        <div class="vc-cov-line" *ngFor="let l of h.lines">
+          <span class="vc-cov-line__names">{{ l.names.join(' · ') }}</span>
+          <span class="vc-cov-tag" [ngClass]="coverageTagClass(l.coverage)">{{ l.label }}</span>
+        </div>
+      </div>
+    </app-card-shell>
   </ng-container>
 
   <!-- ── Observaciones ─────────────────────────────── -->

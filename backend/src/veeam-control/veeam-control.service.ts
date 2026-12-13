@@ -10,8 +10,11 @@ import { VeeamCoverage } from '../integrations/veeam/veeam-coverage';
 import type { BackupJobStatus } from '../integrations/veeam/dto/veeam-api.dto';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
+import { VmwareService } from '../integrations/vmware/vmware.service';
+import { classifyUrls } from '../integrations/infradoc/server-doc/server-doc.rules';
+import type { InfraAssetDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
 import { buildControl } from './veeam-control.rules';
-import { PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
+import { ControlHost, PreviousVmChoice, VeeamControlDto } from './veeam-control.types';
 
 /**
  * Control mensual VEEAM_BACKUP: cruza la cobertura leída de Veeam con InfraDoc (en vivo), los nombres
@@ -27,6 +30,7 @@ export class VeeamControlService {
     private readonly veeamService: VeeamService,
     private readonly integrationConfig: IntegrationConfigService,
     private readonly infrastructure: InfrastructureService,
+    private readonly vmware: VmwareService,
   ) {}
 
   async getForTask(taskId: string): Promise<VeeamControlDto> {
@@ -34,12 +38,14 @@ export class VeeamControlService {
     if (!task) throw new NotFoundException('Tarea no encontrada');
     if (task.type !== TaskType.VEEAM_BACKUP) throw new BadRequestException('La tarea no es de control Veeam');
 
-    const [config, infra, vmwareVms, previous] = await Promise.all([
+    const [config, infra, serverLog, previous] = await Promise.all([
       this.configRepo.findOne({ where: { clientId: task.clientId, isEnabled: true } }),
       this.infrastructure.getClientInfrastructure(task.clientId),
-      this.lastVmwareNames(task),
+      this.lastServerLog(task),
       this.previousChoices(task),
     ]);
+    // ESXi en vivo, en paralelo con Veeam (no rechaza: cae al último mantenimiento de servidores).
+    const hostsRead = this.readHosts(infra.esxiHosts ?? [], serverLog);
     const infradocAssets = [...infra.windowsVMs, ...infra.domainControllers, ...infra.linuxVMs]
       .map((v) => ({ name: v.name, ip: v.ip ?? null }));
     const infradocVms = infradocAssets.map((v) => v.name);
@@ -64,19 +70,46 @@ export class VeeamControlService {
       }
     }
 
+    const hosts = await hostsRead;
+    const known = hosts.filter((h) => h.source !== 'none');
+    const vmwareVms = known.length ? known.flatMap((h) => h.vms) : null;
+
     const control = buildControl({ coverage: coverage.jobs, infradocVms, infradocAssets, vmwareVms, previous, replicaLastRun, now: new Date() });
-    return { server, ...control };
+    return { server, hosts, infradocVms, ...control };
   }
 
-  private async lastVmwareNames(task: Task): Promise<string[] | null> {
-    const log = await this.logRepo.findOne({
+  /**
+   * VMs de cada host ESXi: health check en vivo por la URL de VMware de InfraDoc (344–348); si no hay URL
+   * o no responde, las del último mantenimiento de servidores de ese host.
+   */
+  private async readHosts(esxiHosts: InfraAssetDto[], serverLog: MaintenanceLog | null): Promise<ControlHost[]> {
+    const payload = serverLog?.payload as { esxiHosts?: { assetId: number; vmwareCheck?: { vms?: { names?: string[] } } | null }[] } | undefined;
+    const logged = new Map((payload?.esxiHosts ?? []).map((h) => [h.assetId, h.vmwareCheck?.vms?.names]));
+    const loggedAt = serverLog?.registeredAt ? new Date(serverLog.registeredAt).toISOString() : null;
+    return Promise.all(esxiHosts.map(async (h): Promise<ControlHost> => {
+      const fallback = (): ControlHost => {
+        const names = logged.get(h.assetId);
+        return Array.isArray(names)
+          ? { name: h.name, source: 'log', at: loggedAt, vms: names }
+          : { name: h.name, source: 'none', at: null, vms: [] };
+      };
+      const url = classifyUrls(h.uri1, h.uri2).vmwareUrl;
+      if (!url) return fallback();
+      try {
+        const result = await this.vmware.runHealthCheck(`${new URL(url.url).hostname}:${url.port}`, ESXI_TIMEOUT_MS);
+        return { name: h.name, source: 'live', at: new Date().toISOString(), vms: result.vms.names ?? [] };
+      } catch {
+        return fallback();
+      }
+    }));
+  }
+
+  private async lastServerLog(task: Task): Promise<MaintenanceLog | null> {
+    return this.logRepo.findOne({
       where: { task: { clientId: task.clientId, type: TaskType.SERVER_HOST_MAINTENANCE, scheduledDate: LessThanOrEqual(task.scheduledDate) } },
       relations: ['task'],
       order: { task: { scheduledDate: 'DESC' } },
     });
-    const hosts = (log?.payload as { esxiHosts?: { vmwareCheck?: { vms?: { names?: string[] } } | null }[] } | undefined)?.esxiHosts ?? [];
-    const lists = hosts.map((h) => h.vmwareCheck?.vms?.names).filter((n): n is string[] => Array.isArray(n));
-    return lists.length ? lists.flat() : null;
   }
 
   private async previousChoices(task: Task): Promise<PreviousVmChoice[]> {
@@ -89,6 +122,9 @@ export class VeeamControlService {
     return vms.map((v) => ({ vmName: v.vmName, coverage: v.coverage, excludedReason: v.excludedReason ?? null }));
   }
 }
+
+/** Un ESXi lento no frena el drawer: pasado esto se usan sus VMs del último mantenimiento de servidores. */
+const ESXI_TIMEOUT_MS = 10_000;
 
 /** Día 1, 00:00 hora local, del mes de una fecha 'YYYY-MM-DD'. */
 function monthStartOf(scheduledDate: string): Date {

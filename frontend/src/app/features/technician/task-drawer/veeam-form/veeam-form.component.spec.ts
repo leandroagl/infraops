@@ -26,6 +26,8 @@ function control(over: Partial<VeeamControl> = {}): VeeamControl {
   return {
     server: { host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null },
     vmwareAvailable: true,
+    hosts: [],
+    infradocVms: [],
     jobs: [
       job('01 DC', [vm('DC')]),
       job('03 SQL', [vm('SQL', { fullsInMonth: 1, state: 'warn', hint: 'verificar cadena' })], { state: 'warn', retention: { type: 'RestorePoints', quantity: 30 } }),
@@ -234,6 +236,69 @@ describe('VeeamFormComponent', () => {
       });
       expect(el.querySelector('.vc-agents [data-job="FS_Disco_E"]')).toBeTruthy();
       expect(component.outsideRows.length).toBe(0);
+    });
+  });
+
+  describe('cobertura', () => {
+    const cov = () => control({
+      jobs: [
+        job('01 DC', [vm('DC')]),
+        job('FS_Disco_E', [vm('FS', { inVmware: null })], { kind: 'agent', retention: null, host: 'FS.acme.local · 10.0.0.5' }),
+      ],
+      outsideVms: [
+        { vmName: 'TEST-W11', inInfradoc: true, inVmware: true, previousCoverage: 'excluded', previousExcludedReason: 'lab' },
+        { vmName: 'APP', inInfradoc: true, inVmware: true, previousCoverage: null, previousExcludedReason: null },
+      ],
+      hosts: [
+        { name: 'esxi01', source: 'live', at: hoursAgo(0), vms: ['DC', 'TEST-W11'] },
+        { name: 'esxi02', source: 'log', at: '2026-12-03T10:00:00.000Z', vms: ['APP'] },
+      ],
+      infradocVms: ['DC', 'FS', 'TEST-W11', 'APP'],
+    });
+    const card = () => el.querySelector<HTMLElement>('.vc-cov')!;
+    const hostBlock = (name: string) =>
+      Array.from(card().querySelectorAll<HTMLElement>('.vc-cov-host')).find((h) => h.querySelector('.vc-cov-host__name')?.textContent?.trim() === name)!;
+
+    it('agrupa las VMs de InfraDoc por host con su cobertura', () => {
+      init({ control: cov() });
+      expect(hostBlock('esxi01').textContent).toContain('Job');
+      expect(hostBlock('esxi01').textContent).toContain('DC');
+      expect(hostBlock('esxi01').textContent).toContain('Excluida');
+      expect(hostBlock('esxi02').textContent).toContain('Sin backup');
+      expect(hostBlock('Sin host VMware').textContent).toContain('Agent');
+      expect(hostBlock('Sin host VMware').textContent).toContain('FS');
+    });
+
+    it('host leído del último mantenimiento muestra la fecha', () => {
+      init({ control: cov() });
+      expect(hostBlock('esxi01').textContent).toContain('en vivo');
+      expect(hostBlock('esxi02').textContent).toContain('03/12');
+    });
+
+    it('título con conteos y estado crit si hay VMs sin backup', () => {
+      init({ control: cov() });
+      expect(component.coverageTitle).toBe('4 VMs · 2 respaldadas · 1 sin backup · 1 excluida');
+      expect(component.coverageState).toBe('crit');
+    });
+
+    it('cambiar la cobertura de una VM fuera de jobs actualiza la card', () => {
+      init({ control: cov() });
+      component.outsideRows.at(1).patchValue({ coverage: 'agent' });
+      fixture.detectChanges();
+      expect(component.coverageTitle).toBe('4 VMs · 3 respaldadas · 0 sin backup · 1 excluida');
+      expect(component.coverageState).toBe('ok');
+    });
+
+    it('payload guarda los hosts con sus VMs', () => {
+      init({ control: cov() });
+      let emitted: VeeamBackupPayload | undefined;
+      component.saved.subscribe((p) => (emitted = p));
+      component.outsideRows.at(1).patchValue({ coverage: 'no_backup' });
+      component.submit();
+      expect(emitted!.hosts).toEqual([
+        { name: 'esxi01', source: 'live', at: jasmine.any(String), vms: ['DC', 'TEST-W11'] },
+        { name: 'esxi02', source: 'log', at: '2026-12-03T10:00:00.000Z', vms: ['APP'] },
+      ]);
     });
   });
 

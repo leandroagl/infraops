@@ -10,7 +10,8 @@ const TIMEOUT_MS = 30_000;
 export class VmwareService {
   constructor(private readonly integrationConfigService: IntegrationConfigService) {}
 
-  async runHealthCheck(hostUri: string): Promise<VmwareHealthResult> {
+  /** timeoutMs: 30 s por defecto (mantenimiento de servidores); el control Veeam usa menos para no frenar el drawer. */
+  async runHealthCheck(hostUri: string, timeoutMs = TIMEOUT_MS): Promise<VmwareHealthResult> {
     const colonIdx = hostUri.lastIndexOf(':');
     const host = colonIdx > 0 ? hostUri.slice(0, colonIdx) : hostUri;
     const port = colonIdx > 0 ? hostUri.slice(colonIdx + 1) : '443';
@@ -26,7 +27,10 @@ export class VmwareService {
       let stderr = '';
       proc.stdout.on('data', (c: Buffer) => { stdout += c.toString(); });
       proc.stderr.on('data', (c: Buffer) => { stderr += c.toString(); });
-      const timer = setTimeout(() => { proc.kill('SIGTERM'); reject(new GatewayTimeoutException('El host ESXi no respondió en 30 segundos')); }, TIMEOUT_MS);
+      const timer = setTimeout(() => {
+        proc.kill('SIGTERM');
+        reject(new GatewayTimeoutException(`El host ESXi no respondió en ${Math.round(timeoutMs / 1000)} segundos`));
+      }, timeoutMs);
       proc.on('close', (code: number | null) => {
         clearTimeout(timer);
         if (code !== 0) { reject(new BadGatewayException(stderr.trim() || 'Error al ejecutar el health check de VMware')); return; }

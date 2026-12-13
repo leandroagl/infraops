@@ -10,6 +10,7 @@ describe('VeeamControlService', () => {
   let veeam: { getCoverage: jest.Mock; getJobStatuses: jest.Mock };
   let integrationConfig: { getVeeamConfigDecrypted: jest.Mock };
   let infrastructure: { getClientInfrastructure: jest.Mock };
+  let vmware: { runHealthCheck: jest.Mock };
   let svc: VeeamControlService;
 
   const coverage = {
@@ -18,7 +19,11 @@ describe('VeeamControlService', () => {
       vms: [{ name: 'DC', fullsInMonth: 4, lastPointAt: new Date().toISOString() }] }],
   };
 
-  const serverLog = { payload: { type: 'SERVER_HOST_MAINTENANCE', esxiHosts: [
+  const esxiHosts = [
+    { assetId: 1, name: 'esxi01', uri1: null, uri2: null },
+    { assetId: 2, name: 'esxi02', uri1: null, uri2: null },
+  ];
+  const serverLog = { registeredAt: '2026-12-03T10:00:00.000Z', payload: { type: 'SERVER_HOST_MAINTENANCE', esxiHosts: [
     { assetId: 1, vmwareCheck: { vms: { names: ['DC', 'TS01'] } } },
     { assetId: 2, vmwareCheck: { vms: { names: ['APP-NEW'] } } },
   ] } };
@@ -43,11 +48,12 @@ describe('VeeamControlService', () => {
     };
     integrationConfig = { getVeeamConfigDecrypted: jest.fn().mockResolvedValue({ username: 'u', password: 'p' }) };
     infrastructure = { getClientInfrastructure: jest.fn().mockResolvedValue({
-      windowsVMs: [{ name: 'TS01' }], domainControllers: [{ name: 'DC' }], linuxVMs: [],
+      esxiHosts, windowsVMs: [{ name: 'TS01' }], domainControllers: [{ name: 'DC' }], linuxVMs: [],
     }) };
+    vmware = { runHealthCheck: jest.fn() };
     svc = new VeeamControlService(
       taskRepo as never, logRepo as never, configRepo as never, veeam as never,
-      integrationConfig as never, infrastructure as never,
+      integrationConfig as never, infrastructure as never, vmware as never,
     );
   });
 
@@ -113,7 +119,7 @@ describe('VeeamControlService', () => {
 
   it('agent: reconoce la VM de InfraDoc por IP', async () => {
     infrastructure.getClientInfrastructure.mockResolvedValue({
-      windowsVMs: [{ name: 'TS01', ip: '10.0.0.5' }], domainControllers: [{ name: 'DC', ip: null }], linuxVMs: [],
+      esxiHosts, windowsVMs: [{ name: 'TS01', ip: '10.0.0.5' }], domainControllers: [{ name: 'DC', ip: null }], linuxVMs: [],
     });
     veeam.getCoverage.mockResolvedValue({ version: '12', jobs: [
       { id: 'a1', name: 'Disco_E', kind: 'agent', disabled: false, retention: null,
@@ -131,6 +137,46 @@ describe('VeeamControlService', () => {
     expect(veeamCall.where.task.clientId).toBe('c1');
     expect(veeamCall.where.task.id).toBeDefined(); // excluye la tarea actual
     expect(veeamCall.order).toEqual({ task: { scheduledDate: 'DESC' } });
+  });
+
+  describe('hosts ESXi (cobertura)', () => {
+    it('host con URL de VMware (344–348) → health check en vivo con host:puerto', async () => {
+      infrastructure.getClientInfrastructure.mockResolvedValue({
+        esxiHosts: [{ assetId: 1, name: 'esxi01', uri1: 'https://esxi01.acme.com:344', uri2: null }],
+        windowsVMs: [{ name: 'TS01' }], domainControllers: [{ name: 'DC' }], linuxVMs: [],
+      });
+      vmware.runHealthCheck.mockResolvedValue({ vms: { names: ['DC', 'TS01', 'APP-NEW'] } });
+      const dto = await svc.getForTask('t1');
+      expect(vmware.runHealthCheck).toHaveBeenCalledWith('esxi01.acme.com:344', 10_000);
+      expect(dto.hosts).toEqual([{ name: 'esxi01', source: 'live', at: expect.any(String), vms: ['DC', 'TS01', 'APP-NEW'] }]);
+      expect(dto.vmwareAvailable).toBe(true);
+    });
+
+    it('si el host no responde, usa sus VMs del último mantenimiento de servidores', async () => {
+      infrastructure.getClientInfrastructure.mockResolvedValue({
+        esxiHosts: [{ assetId: 1, name: 'esxi01', uri1: 'esxi01.acme.com:344', uri2: null }],
+        windowsVMs: [{ name: 'TS01' }], domainControllers: [{ name: 'DC' }], linuxVMs: [],
+      });
+      vmware.runHealthCheck.mockRejectedValue(new Error('El host ESXi no respondió en 30 segundos'));
+      const dto = await svc.getForTask('t1');
+      expect(dto.hosts).toEqual([{ name: 'esxi01', source: 'log', at: '2026-12-03T10:00:00.000Z', vms: ['DC', 'TS01'] }]);
+    });
+
+    it('host sin URL ni log → source none, sin VMs', async () => {
+      infrastructure.getClientInfrastructure.mockResolvedValue({
+        esxiHosts: [{ assetId: 9, name: 'esxi09', uri1: null, uri2: null }],
+        windowsVMs: [{ name: 'TS01' }], domainControllers: [], linuxVMs: [],
+      });
+      const dto = await svc.getForTask('t1');
+      expect(dto.hosts).toEqual([{ name: 'esxi09', source: 'none', at: null, vms: [] }]);
+      expect(dto.vmwareAvailable).toBe(false);
+      expect(vmware.runHealthCheck).not.toHaveBeenCalled();
+    });
+
+    it('devuelve la lista de VMs de InfraDoc', async () => {
+      const dto = await svc.getForTask('t1');
+      expect(dto.infradocVms).toEqual(['TS01', 'DC']);
+    });
   });
 
   it('tarea de otro tipo → BadRequestException', async () => {

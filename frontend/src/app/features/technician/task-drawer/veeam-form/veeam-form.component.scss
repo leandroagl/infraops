@@ -210,3 +210,40 @@
 }
 
 .vc-notes-ff { width: 100%; }
+
+// ── Cobertura: VMs de InfraDoc por host ESXi ──────────
+.vc-cov-host {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  & + & { margin-top: 8px; }
+
+  &__hdr  { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+  &__name { color: var(--tx-hi); }
+  &__note { margin-left: auto; font-size: 9px; color: var(--tx-lo); }
+}
+
+.vc-cov-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid var(--border-lo);
+  font-size: 11px;
+
+  &__names { color: var(--tx-hi); }
+}
+
+.vc-cov-tag {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+
+  &.st-ok   { background: var(--ok-bg);   color: var(--ok);    border-color: var(--ok-bd); }
+  &.st-crit { background: var(--crit-bg); color: var(--crit);  border-color: var(--crit-bd); }
+  &.st-off  { background: var(--neutral-bg, var(--elevated)); color: var(--tx-md); }
+}

@@ -6,6 +6,7 @@ import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entit
 import { VeeamModule } from '../integrations/veeam/veeam.module';
 import { IntegrationConfigModule } from '../integration-config/integration-config.module';
 import { InfradocIntegrationModule } from '../integrations/infradoc/infradoc-integration.module';
+import { VmwareIntegrationModule } from '../integrations/vmware/vmware-integration.module';
 import { VeeamControlController } from './veeam-control.controller';
 import { VeeamControlService } from './veeam-control.service';
 
@@ -15,6 +16,7 @@ import { VeeamControlService } from './veeam-control.service';
     VeeamModule,
     IntegrationConfigModule,
     InfradocIntegrationModule,
+    VmwareIntegrationModule,
   ],
   controllers: [VeeamControlController],
   providers: [VeeamControlService],

@@ -34,6 +34,15 @@ export interface OutsideVm {
   previousExcludedReason: string | null;
 }
 
+/** VMs de un host ESXi: en vivo, del último mantenimiento de servidores si no respondió, o ninguna. */
+export interface ControlHost {
+  name: string;
+  source: 'live' | 'log' | 'none';
+  /** live: momento de la lectura · log: fecha del mantenimiento de servidores · none: null. */
+  at: string | null;
+  vms: string[];
+}
+
 export interface VeeamControlDto {
   server: {
     host: string;
@@ -43,6 +52,10 @@ export interface VeeamControlDto {
     error: string | null;
   } | null;
   vmwareAvailable: boolean;
+  /** Hosts ESXi del cliente en InfraDoc con sus VMs (cobertura por host). */
+  hosts: ControlHost[];
+  /** VMs documentadas en InfraDoc (Windows, DC, Linux): base de la cobertura. */
+  infradocVms: string[];
   jobs: ControlJob[];
   outsideVms: OutsideVm[];
   docMissing: string[];
