@@ -24,5 +24,6 @@ Estado de cada host ESXi del cliente: VMs encendidas, apagadas y con snapshots, 
 |---|---|
 | "El host ESXi no respondió" | NAT del puerto publicado hacia el ESXi · firewall · IP de ONDRA permitida · host encendido |
 | Error de credenciales | Que el usuario exista **en ese host** con el rol de solo lectura y la contraseña sea la de Integraciones |
-| El host no aparece en el mantenimiento | Asset de tipo `Server` en InfraDoc con la URL de VMware cargada |
+| El host no aparece en el mantenimiento | Que el asset sea de tipo `Server` en InfraDoc |
+| El host aparece sin datos de VMware | Falta la URL de VMware en el asset (figura como faltante en la ficha) |
 | Cobertura Veeam "del mantenimiento del dd/mm" | El host no respondió en vivo (10 s): se usaron las VMs del último mantenimiento de servidores. Revisar acceso como arriba |

@@ -2,7 +2,7 @@
 
 ## Qué lee InfraOps
 
-Alertas de red de los sites de cada cliente: WAN caída o en failover, consola offline, dispositivos offline. Lo usan `/monitoreo` (fuente **Red**) y la ficha de routers UniFi. Solo lectura.
+Alertas de red de los sites de cada cliente: WAN caída o en failover, consola offline, dispositivos offline. Lo usa `/monitoreo` (fuente **Red**). Solo lectura.
 
 ## Qué tiene que existir
 

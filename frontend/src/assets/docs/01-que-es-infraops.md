@@ -12,4 +12,4 @@ Reemplaza las planillas Excel para hacer visible, trazable y medible el trabajo 
 | **TL** | Team Leader |
 | **COORDINATOR** | Coordinación del equipo |
 | **TECHNICIAN** | Técnicos |
-| **DISPLAY** (Pantalla) | Teles de la oficina: solo ven el dashboard (ver "Pantallas (teles)") |
+| **DISPLAY** (Pantalla) | Teles de la oficina: solo ven el dashboard |

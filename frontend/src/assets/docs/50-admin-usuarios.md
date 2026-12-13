@@ -11,7 +11,7 @@ El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/ad
 | **Por cliente** | Backups, Sites UniFi |
 | **Acceso** | Usuarios |
 
- La gestión de tareas se hace desde la vista `/tasks` (ver sección anterior), y el listado de vencimientos desde `/notifications` (ver más abajo) — ambas accesibles desde la barra de navegación principal, no desde el Panel Admin.
+La gestión de tareas se hace desde `/tasks` y el listado de vencimientos desde `/notifications`, ambas en el panel lateral, no desde el Panel Admin.
 
 ## Usuarios
 

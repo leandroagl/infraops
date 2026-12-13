@@ -2,7 +2,7 @@
 
 ## Qué lee InfraOps
 
-En las fichas InfraDoc de **Servidores**, **Routers** y **NAS**, el botón **Probar accesos** comprueba desde el servidor de InfraOps si cada URL documentada responde. **No inicia sesión** en ningún equipo: solo mide si el acceso está publicado y contesta. InfraOps toma las URLs de InfraDoc por asset; nunca se le pasa una URL a mano.
+En las fichas InfraDoc de **Servidores**, **NAS** y **routers en HA**, el botón **Probar accesos** comprueba desde el servidor de InfraOps si cada URL documentada responde. **No inicia sesión** en ningún equipo: solo mide si el acceso está publicado y contesta. InfraOps toma las URLs de InfraDoc por asset; nunca se le pasa una URL a mano.
 
 ## Qué tiene que existir
 
@@ -16,7 +16,7 @@ En las fichas InfraDoc de **Servidores**, **Routers** y **NAS**, el botón **Pro
 | BMC (iLO / iDRAC / XClarity) | 693–699 | URL 1 del servidor; par del de VMware: BMC = VMware + 350 (344 ↔ 694) |
 | NAS | 808–809 | Fuera de rango → aviso amarillo |
 | Router en HA (MikroTik) | — | Un nombre (CNAME) por router; master y backup no pueden resolver a la misma IP |
-| Router UniFi | — | URL del site en el Site Manager |
+| Router UniFi | — | URL del site en el Site Manager: solo se documenta, no se prueba |
 
 ## Qué se carga en InfraOps
 

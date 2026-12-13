@@ -26,4 +26,4 @@ Lista de todos los ítems con fecha de vencimiento próxima o ya vencida en toda
 | Vence | Fecha de vencimiento junto con "vence en N días" / "vencido hace N días" (ordenable) |
 | Ticket | Enlace al ticket de Odoo si ya se creó automáticamente, "pendiente" si el ítem está dentro de la ventana de creación pero el ticket todavía no se generó, o "—" si todavía no corresponde |
 
-Para **ADMIN**, un ícono de engranaje en la barra superior abre Admin → Monitoreo, tab Vencimientos (ver más abajo).
+Para **ADMIN**, un ícono de engranaje en el encabezado de la página abre Admin → Monitoreo, tab Vencimientos (ver **Monitoreo (config)** en Administración).
