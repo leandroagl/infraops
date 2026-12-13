@@ -104,6 +104,8 @@ export interface VeeamLogJob {
   disabled: boolean;
   retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
   vmNames: string[];
+  /** Servidor del que salió (servers[].key); falta en logs de un solo servidor. */
+  serverKey?: string;
 }
 
 /** Faltantes de doc del control Veeam: claves y nombres de VM (de Veeam/VMware), nunca IPs. */
@@ -279,7 +281,10 @@ export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
   jobs?: VeeamLogJob[];
+  /** Logs viejos (un solo servidor). */
   server?: { host: string; version: string | null; reachable: boolean };
+  /** Servidores Veeam leídos en el control (host:puerto, versión y si respondió). */
+  servers?: { key: string; host: string; port: number; version: string | null; reachable: boolean }[];
   /** Hosts ESXi con los nombres de sus VMs (de VMware, no de InfraDoc) para la cobertura por host. */
   hosts?: { name: string; source: 'live' | 'log' | 'none'; at: string | null; vms: string[] }[];
   docCheck?: VeeamDocCheck;

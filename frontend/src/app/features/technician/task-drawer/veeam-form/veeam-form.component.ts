@@ -12,6 +12,7 @@ import {
   VeeamControl,
   VeeamControlHost,
   VeeamControlJob,
+  VeeamControlServer,
   VeeamControlState,
   VeeamControlVm,
   VeeamCoverage,
@@ -29,6 +30,19 @@ interface OutsideMeta {
 }
 
 interface DocGroup { label: string; names: string[] }
+
+/** Jobs de un servidor Veeam, con lo que necesita el header del grupo. */
+interface ServerGroup {
+  key: string;
+  subtitle: string;
+  state: 'ok' | 'warn' | 'crit';
+  badge: string;
+  troubleshoot: VeeamTroubleshoot | null;
+  error: string | null;
+  backup: VeeamControlJob[];
+  agents: VeeamControlJob[];
+  replicas: VeeamControlJob[];
+}
 
 interface CoverageLine { coverage: VeeamCoverage; label: string; names: string[] }
 interface CoverageHost { name: string; note: string | null; lines: CoverageLine[] }
@@ -73,6 +87,7 @@ export class VeeamFormComponent implements OnChanges {
   docMissing: string[] = [];
   hosts: VeeamControlHost[] = [];
   infradocVms: string[] = [];
+  servers: VeeamControlServer[] = [];
   restore: VeeamRestoreCycle = EMPTY_CYCLE;
   /** true = se está registrando (o se registró) la prueba de restore del mes. */
   restoring = false;
@@ -91,33 +106,41 @@ export class VeeamFormComponent implements OnChanges {
     return this.form.get('outside') as FormArray;
   }
 
-  get backupJobs(): VeeamControlJob[] {
-    return this.jobs.filter((j) => j.kind === 'backup');
+  /**
+   * Un grupo por servidor Veeam con sus backups, agents y réplicas. Los jobs sin servidor (logs de un solo
+   * servidor) van al primero.
+   */
+  get serverGroups(): ServerGroup[] {
+    return this.servers.map((s, i) => {
+      const jobs = this.jobs.filter((j) => j.serverKey === s.key || (!j.serverKey && i === 0));
+      const disabled = s.errorKind === 'disabled';
+      const live = !this.readOnly;
+      return {
+        key: s.key,
+        subtitle: [s.port ? `${s.host}:${s.port}` : s.host, s.version ? `VBR ${s.version}` : null].filter(Boolean).join(' · '),
+        state: s.reachable ? 'ok' : disabled ? 'warn' : 'crit',
+        badge: s.reachable ? 'conectado' : disabled ? 'deshabilitado' : live ? 'no responde' : 'no respondió',
+        troubleshoot: !s.reachable && live ? veeamTroubleshoot(s.errorKind ?? 'other', s.host, s.port) : null,
+        error: s.reachable ? null : s.error,
+        backup: jobs.filter((j) => j.kind === 'backup'),
+        agents: jobs.filter((j) => j.kind === 'agent'),
+        replicas: jobs.filter((j) => j.kind === 'replica'),
+      };
+    });
   }
 
-  get agentJobs(): VeeamControlJob[] {
-    return this.jobs.filter((j) => j.kind === 'agent');
+  trackGroup = (_: number, g: ServerGroup): string => g.key;
+
+  get unreachableCount(): number {
+    return this.servers.filter((s) => !s.reachable).length;
   }
 
-  get replicaJobs(): VeeamControlJob[] {
-    return this.jobs.filter((j) => j.kind === 'replica');
-  }
-
-  /** Aviso "Revisar configuración" cuando no se pudo leer el servidor; null si respondió. */
-  get troubleshoot(): VeeamTroubleshoot | null {
-    const server = this.control?.server;
-    if (!server || server.reachable) return null;
-    return veeamTroubleshoot(server.errorKind ?? 'other', server.host, server.port);
-  }
-
-  get serverBadge(): string {
-    const server = this.control?.server;
-    if (server?.reachable) return 'conectado';
-    return server?.errorKind === 'disabled' ? 'deshabilitado' : 'no responde';
-  }
-
-  get serverReachable(): boolean {
-    return !!this.control?.server?.reachable;
+  /**
+   * "Job" se elige a mano fuera de jobs cuando falta algún servidor (modo manual, o uno caído: sus VMs
+   * quedan fuera de jobs y el técnico carga los fulls).
+   */
+  get jobAllowed(): boolean {
+    return this.manual || this.unreachableCount > 0;
   }
 
   /** Pills: jobs de backup y agents (las réplicas no suman). */
@@ -268,7 +291,7 @@ export class VeeamFormComponent implements OnChanges {
       ...this.jobs.filter((j) => j.kind !== 'replica' && !j.disabled).flatMap((j) => j.vms.map((v) => v.vmName)),
       ...this.outsideMeta.filter((_, i) => {
         const cov = this.coverageOf(i);
-        return cov === 'agent' || (this.manual && cov === 'job');
+        return cov === 'agent' || (this.jobAllowed && cov === 'job');
       }).map((m) => m.vmName),
     ];
     const seen = new Set<string>();
@@ -370,7 +393,7 @@ export class VeeamFormComponent implements OnChanges {
 
   showFulls(i: number): boolean {
     const cov = this.coverageOf(i);
-    return cov === 'agent' || (this.manual && cov === 'job');
+    return cov === 'agent' || (this.jobAllowed && cov === 'job');
   }
 
   needsReason(i: number): boolean {
@@ -419,7 +442,8 @@ export class VeeamFormComponent implements OnChanges {
       : [];
     const outside: VeeamVmEntry[] = this.outsideMeta.map((m, i) => {
       const r = raw.outside[i];
-      const withFulls = r.coverage === 'agent' || (!auto && r.coverage === 'job');
+      // Fuera de jobs, "Job" solo existe cargado a mano (manual o servidor caído): lleva fulls.
+      const withFulls = r.coverage === 'agent' || r.coverage === 'job';
       return {
         vmName: m.vmName,
         coverage: r.coverage,
@@ -437,13 +461,13 @@ export class VeeamFormComponent implements OnChanges {
       restoreTest: this.restorePayload(),
       notes: raw.notes?.trim() || null,
     };
-    const server = this.control?.server;
-    if (server) {
-      payload.server = { host: server.host, version: server.version, reachable: server.reachable };
+    if (this.servers.length) {
+      payload.servers = this.servers.map((s) => ({ key: s.key, host: s.host, port: s.port, version: s.version, reachable: s.reachable }));
     }
     if (auto) {
       payload.jobs = this.jobs.map((j) => ({
         name: j.name, kind: j.kind, disabled: j.disabled, retention: j.retention, vmNames: j.vms.map((v) => v.vmName),
+        ...(j.serverKey ? { serverKey: j.serverKey } : {}),
       }));
       payload.docCheck = { missing: [...this.docMissing] };
       payload.hosts = this.hosts.map((h) => ({ name: h.name, source: h.source, at: h.at, vms: [...h.vms] }));
@@ -483,9 +507,10 @@ export class VeeamFormComponent implements OnChanges {
 
   private build(): void {
     const saved = this.readOnly ? this.existingPayload : undefined;
+    this.servers = this.control?.servers ?? [];
     if (saved) {
       this.buildFromPayload(saved);
-    } else if (this.control?.server?.reachable) {
+    } else if (this.control && this.servers.some((s) => s.reachable)) {
       this.manual = false;
       this.jobs = this.control.jobs;
       this.docMissing = this.control.docMissing;
@@ -559,7 +584,7 @@ export class VeeamFormComponent implements OnChanges {
     this.outsideMeta.forEach((m, i) => {
       const entry = byName.get(norm(m.vmName));
       if (!entry) return;
-      if (!this.manual && entry.coverage === 'job') return; // en automático "Job" lo decide Veeam
+      if (!this.jobAllowed && entry.coverage === 'job') return; // con todos los servidores, "Job" lo decide Veeam
       this.outsideRows.at(i).patchValue({
         coverage: entry.coverage,
         fulls: toChoice(entry.fullsInMonth),
@@ -573,6 +598,10 @@ export class VeeamFormComponent implements OnChanges {
   private buildFromPayload(p: VeeamBackupPayload): void {
     const hasJobs = !!p.jobs?.length;
     this.manual = !hasJobs;
+    // Logs de un solo servidor (server) o sin servidor guardado: un grupo para que los jobs se vean igual.
+    const legacy = p.server ?? (hasJobs ? { host: '', version: null, reachable: true } : null);
+    this.servers = (p.servers ?? (legacy ? [{ key: 'VEEAM', port: 0, ...legacy }] : []))
+      .map((s) => ({ ...s, error: null, errorKind: null }));
     this.docMissing = p.docCheck?.missing ?? [];
     this.hosts = p.hosts ?? [];
     this.infradocVms = p.vms.filter((v) => v.inInfradoc === true).map((v) => v.vmName);
@@ -587,7 +616,7 @@ export class VeeamFormComponent implements OnChanges {
           });
       const lastPoints = vms.map((v) => v.lastPointAt);
       return {
-        name: j.name, kind: j.kind, disabled: j.disabled, retention: j.retention, vms,
+        name: j.name, kind: j.kind, disabled: j.disabled, retention: j.retention, vms, serverKey: j.serverKey,
         lastPointAt: lastPoints.length && lastPoints.every((d) => d) ? lastPoints.sort()[0] : null,
         state: j.disabled ? 'off' : vms.reduce<VeeamControlState>((w, v) => (RANK[v.state] > RANK[w] ? v.state : w), vms.length ? 'ok' : 'crit'),
       };

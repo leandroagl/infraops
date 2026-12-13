@@ -6,7 +6,7 @@ describe('VeeamControlService', () => {
   const task = { id: 't1', clientId: 'c1', type: TaskType.VEEAM_BACKUP, scheduledDate: '2026-12-01' };
   let taskRepo: { findOne: jest.Mock };
   let logRepo: { findOne: jest.Mock; find: jest.Mock };
-  let configRepo: { findOne: jest.Mock };
+  let configRepo: { find: jest.Mock };
   let veeam: { getCoverage: jest.Mock; getJobStatuses: jest.Mock };
   let integrationConfig: { getVeeamConfigDecrypted: jest.Mock };
   let infrastructure: { getClientInfrastructure: jest.Mock };
@@ -42,7 +42,7 @@ describe('VeeamControlService', () => {
     logRepo = { findOne: jest.fn().mockImplementation((opts: { where: { task: { type: TaskType } } }) =>
       Promise.resolve(opts.where.task.type === TaskType.SERVER_HOST_MAINTENANCE ? serverLog : veeamLog)),
       find: jest.fn().mockResolvedValue([]) };
-    configRepo = { findOne: jest.fn().mockResolvedValue({ host: '192.168.1.15', port: 9419, isEnabled: true }) };
+    configRepo = { find: jest.fn().mockResolvedValue([{ id: 'v1', host: '192.168.1.15', port: 9419, isEnabled: true }]) };
     veeam = {
       getCoverage: jest.fn().mockResolvedValue(coverage),
       getJobStatuses: jest.fn().mockResolvedValue([]),
@@ -60,10 +60,56 @@ describe('VeeamControlService', () => {
 
   it('arma el control con Veeam OK', async () => {
     const dto = await svc.getForTask('t1');
-    expect(dto.server).toEqual({ host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null });
+    expect(dto.servers).toEqual([{ key: 'VEEAM:v1', host: '192.168.1.15', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null }]);
+    expect(dto.jobs[0].serverKey).toBe('VEEAM:v1');
     expect(dto.jobs.map((j) => j.name)).toEqual(['01 DC']);
     expect(dto.outsideVms.map((v) => v.vmName)).toEqual(['TS01']);
     expect(dto.docMissing).toEqual([]);
+  });
+
+  describe('varios servidores Veeam', () => {
+    const cov2 = {
+      version: '12.1',
+      jobs: [
+        { id: 'k1', name: '05 SQL', kind: 'backup', disabled: false, retention: null,
+          vms: [{ name: 'TS01', fullsInMonth: 2, lastPointAt: new Date().toISOString() }] },
+        { id: 'k2', name: 'Replicas', kind: 'replica', disabled: false, retention: null, vms: [{ name: 'TS01', fullsInMonth: null, lastPointAt: null }] },
+      ],
+    };
+    beforeEach(() => configRepo.find.mockResolvedValue([
+      { id: 'v1', host: 'h', port: 9419, isEnabled: true },
+      { id: 'v2', host: 'h', port: 9420, isEnabled: true },
+    ]));
+
+    it('lee cada servidor y junta sus jobs, cada uno con su servidor', async () => {
+      veeam.getCoverage.mockImplementation((_h: string, port: number) => Promise.resolve(port === 9419 ? coverage : cov2));
+      veeam.getJobStatuses.mockImplementation((_h: string, port: number) =>
+        Promise.resolve(port === 9420 ? [{ jobName: 'Replicas', lastRunAt: '2026-12-10T05:00:00.000Z' }] : []));
+      const dto = await svc.getForTask('t1');
+      expect(dto.servers.map((s) => [s.key, s.version, s.reachable])).toEqual([['VEEAM:v1', '12.3', true], ['VEEAM:v2', '12.1', true]]);
+      expect(dto.jobs.map((j) => [j.name, j.serverKey])).toEqual([['01 DC', 'VEEAM:v1'], ['05 SQL', 'VEEAM:v2'], ['Replicas', 'VEEAM:v2']]);
+      expect(dto.jobs.find((j) => j.name === 'Replicas')?.lastPointAt).toBe('2026-12-10T05:00:00.000Z');
+      expect(dto.outsideVms).toEqual([]);
+    });
+
+    it('si uno no responde: los jobs del otro igual, y sus VMs quedan fuera de jobs', async () => {
+      veeam.getCoverage.mockImplementation((_h: string, port: number) =>
+        port === 9419 ? Promise.resolve(coverage) : Promise.reject(Object.assign(new Error('getaddrinfo ENOTFOUND h'), { code: 'ENOTFOUND' })));
+      const dto = await svc.getForTask('t1');
+      expect(dto.servers[1]).toMatchObject({ key: 'VEEAM:v2', reachable: false, errorKind: 'dns' });
+      expect(dto.jobs.map((j) => j.name)).toEqual(['01 DC']);
+      expect(dto.outsideVms.map((v) => v.vmName)).toEqual(['TS01']);
+    });
+
+    it('uno apagado en Admin: no se conecta y figura deshabilitado', async () => {
+      configRepo.find.mockResolvedValue([
+        { id: 'v1', host: 'h', port: 9419, isEnabled: true },
+        { id: 'v2', host: 'h', port: 9420, isEnabled: false },
+      ]);
+      const dto = await svc.getForTask('t1');
+      expect(veeam.getCoverage).toHaveBeenCalledTimes(1);
+      expect(dto.servers[1]).toMatchObject({ key: 'VEEAM:v2', reachable: false, errorKind: 'disabled' });
+    });
   });
 
   it('mes evaluado = día 1 del mes de scheduledDate', async () => {
@@ -76,7 +122,7 @@ describe('VeeamControlService', () => {
   it('Veeam con timeout → reachable false, error, sin jobs y VMs de InfraDoc fuera de jobs con arrastre', async () => {
     veeam.getCoverage.mockRejectedValue(new Error('timeout of 30000ms exceeded'));
     const dto = await svc.getForTask('t1');
-    expect(dto.server).toMatchObject({ reachable: false, error: 'timeout of 30000ms exceeded', errorKind: 'timeout', version: null });
+    expect(dto.servers[0]).toMatchObject({ reachable: false, error: 'timeout of 30000ms exceeded', errorKind: 'timeout', version: null });
     expect(dto.jobs).toEqual([]);
     expect(dto.outsideVms.find((v) => v.vmName === 'TS01')).toMatchObject({ previousCoverage: 'agent' });
     expect(dto.outsideVms.map((v) => v.vmName)).toContain('DC');
@@ -85,28 +131,28 @@ describe('VeeamControlService', () => {
   it('Veeam con 401 → reachable false', async () => {
     veeam.getCoverage.mockRejectedValue({ message: 'Request failed with status code 401', response: { status: 401 } });
     const dto = await svc.getForTask('t1');
-    expect(dto.server?.reachable).toBe(false);
-    expect(dto.server?.errorKind).toBe('auth');
+    expect(dto.servers[0].reachable).toBe(false);
+    expect(dto.servers[0].errorKind).toBe('auth');
   });
 
   it('servidor deshabilitado en Admin → no se conecta, aviso "disabled" y modo manual', async () => {
-    configRepo.findOne.mockResolvedValue({ host: 'acme.ondravirtual.com.ar', port: 9419, isEnabled: false });
+    configRepo.find.mockResolvedValue([{ id: 'v1', host: 'acme.ondravirtual.com.ar', port: 9419, isEnabled: false }]);
     const dto = await svc.getForTask('t1');
     expect(veeam.getCoverage).not.toHaveBeenCalled();
-    expect(dto.server).toEqual({ host: 'acme.ondravirtual.com.ar', port: 9419, version: null, reachable: false, error: null, errorKind: 'disabled' });
+    expect(dto.servers).toEqual([{ key: 'VEEAM:v1', host: 'acme.ondravirtual.com.ar', port: 9419, version: null, reachable: false, error: null, errorKind: 'disabled' }]);
   });
 
   it('cliente sin config Veeam → server null', async () => {
-    configRepo.findOne.mockResolvedValue(null);
+    configRepo.find.mockResolvedValue([]);
     const dto = await svc.getForTask('t1');
-    expect(dto.server).toBeNull();
+    expect(dto.servers).toEqual([]);
     expect(veeam.getCoverage).not.toHaveBeenCalled();
   });
 
   it('host FQDN: no cruza el servidor Veeam con InfraDoc ni suma faltante', async () => {
-    configRepo.findOne.mockResolvedValue({ host: 'acme.ondravirtual.com.ar', port: 9419, isEnabled: true });
+    configRepo.find.mockResolvedValue([{ id: 'v1', host: 'acme.ondravirtual.com.ar', port: 9419, isEnabled: true }]);
     const dto = await svc.getForTask('t1');
-    expect(dto.server).toEqual({ host: 'acme.ondravirtual.com.ar', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null });
+    expect(dto.servers[0]).toEqual({ key: 'VEEAM:v1', host: 'acme.ondravirtual.com.ar', port: 9419, version: '12.3', reachable: true, error: null, errorKind: null });
     expect(dto.docMissing).toEqual([]);
   });
 

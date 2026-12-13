@@ -13,6 +13,8 @@ export interface VeeamJobCoverage {
   vms: VeeamVmCoverage[];
   /** Solo agents: FQDN del equipo (del restore point) e IP (nombre del backupObject). */
   agentHost?: { fqdn: string | null; ip: string };
+  /** Servidor del que salió (VEEAM:<configId>), cuando el cliente tiene más de uno. Lo pone el control. */
+  serverKey?: string;
 }
 export interface VeeamBackupRef { id: string; jobId: string; name?: string; platformName?: string }
 export interface VeeamCoverage { version: string | null; jobs: VeeamJobCoverage[] }

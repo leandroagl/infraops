@@ -16,37 +16,6 @@
     </app-card-shell>
   </ng-container>
 
-  <!-- ── Servidor Veeam ─────────────────────────────── -->
-  <ng-container *ngIf="control?.server as server">
-    <div class="sec-label">Servidor Veeam</div>
-    <app-card-shell
-      title="Backups"
-      [state]="server.reachable ? 'ok' : server.errorKind === 'disabled' ? 'warn' : 'crit'"
-      [collapsible]="false"
-      [expanded]="!!troubleshoot">
-      <ng-container ngProjectAs="[sub]">
-        <span class="mono">{{ server.host }}:{{ server.port }}</span>
-        <span *ngIf="server.version"> · VBR {{ server.version }}</span>
-      </ng-container>
-      <ng-container ngProjectAs="[badges]">
-        <span class="vc-probe" [class.vc-probe--fail]="!server.reachable">
-          <span class="vc-probe__dot"></span>{{ serverBadge }}
-        </span>
-      </ng-container>
-
-      <div class="vc-trouble" *ngIf="troubleshoot as t">
-        <div class="sec-label">Revisar configuración · {{ t.title }}</div>
-        <ul class="vc-trouble__list">
-          <li *ngFor="let c of t.checks">{{ c }}</li>
-        </ul>
-        <div class="vc-trouble__err mono" *ngIf="server.error">{{ server.error }}</div>
-      </div>
-      <ng-container ngProjectAs="[foot]" *ngIf="!server.reachable">
-        Sin datos de Veeam: se carga a mano como hoy.
-      </ng-container>
-    </app-card-shell>
-  </ng-container>
-
   <div class="vc-loading" *ngIf="controlLoading">
     <mat-spinner diameter="18"></mat-spinner> Leyendo Veeam y ESXi…
   </div>
@@ -54,35 +23,48 @@
   <!-- Mientras lee Veeam no hay nada editable: el control que llega reconstruye el form. -->
   <ng-container *ngIf="!controlLoading">
 
-  <!-- ── Jobs (automático) ──────────────────────────── -->
-  <ng-container *ngIf="!manual">
-    <div class="sec-label">Jobs</div>
-    <div class="sr-summary">
+  <!-- ── Jobs por servidor Veeam ───────────────────── -->
+  <ng-container *ngIf="servers.length">
+    <div class="sec-label">{{ servers.length > 1 ? 'Servidores Veeam' : 'Servidor Veeam' }}</div>
+    <div class="sr-summary" *ngIf="!manual">
       <span class="sr-pill" [class.p-ok]="countJobs('ok') > 0">{{ countJobs('ok') }} OK</span>
       <span class="sr-pill" [class.p-warn]="countJobs('warn') > 0">{{ countJobs('warn') }} Warning</span>
       <span class="sr-pill" [class.p-crit]="countJobs('crit') > 0">{{ countJobs('crit') }} Error</span>
       <span class="sr-pill" *ngIf="countJobs('off') > 0">{{ countJobs('off') }} deshabilitado{{ countJobs('off') > 1 ? 's' : '' }}</span>
+      <span class="sr-pill p-crit" *ngIf="unreachableCount > 0">
+        {{ unreachableCount }} {{ unreachableCount === 1 ? 'servidor sin respuesta' : 'servidores sin respuesta' }}
+      </span>
     </div>
 
-    <div class="vc-hdr vc-cols">
-      <span>Job · VM</span><span>Fuentes</span><span>Fulls mes</span><span>Último punto</span><span>Retención</span>
+    <app-backup-source-group *ngFor="let g of serverGroups; trackBy: trackGroup" class="vc-srv"
+      title="Veeam" [subtitle]="g.subtitle" [state]="g.state" [badge]="g.badge"
+      [troubleshoot]="g.troubleshoot" [error]="g.error">
+      <ng-container *ngIf="g.backup.length || g.agents.length || g.replicas.length">
+        <div class="vc-hdr vc-cols">
+          <span>Job · VM</span><span>Fuentes</span><span>Fulls mes</span><span>Último punto</span><span>Retención</span>
+        </div>
+        <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.backup }"></ng-container>
+
+        <ng-container *ngIf="g.agents.length">
+          <div class="sec-label">Agents</div>
+          <div class="vc-agents">
+            <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.agents }"></ng-container>
+          </div>
+        </ng-container>
+
+        <ng-container *ngIf="g.replicas.length">
+          <div class="sec-label">Réplicas</div>
+          <div class="vc-replicas">
+            <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.replicas }"></ng-container>
+          </div>
+        </ng-container>
+      </ng-container>
+    </app-backup-source-group>
+
+    <div class="vc-manual-note" *ngIf="manual && !readOnly">Sin datos de Veeam: se carga a mano como hoy.</div>
+    <div class="vc-manual-note" *ngIf="!manual && unreachableCount > 0 && !readOnly">
+      Las VMs del servidor sin respuesta quedan fuera de jobs: elegí "Job" y cargá los fulls a mano.
     </div>
-
-    <ng-container *ngTemplateOutlet="jobList; context: { $implicit: backupJobs }"></ng-container>
-
-    <ng-container *ngIf="agentJobs.length">
-      <div class="sec-label">Agents</div>
-      <div class="vc-agents">
-        <ng-container *ngTemplateOutlet="jobList; context: { $implicit: agentJobs }"></ng-container>
-      </div>
-    </ng-container>
-
-    <ng-container *ngIf="replicaJobs.length">
-      <div class="sec-label">Réplicas</div>
-      <div class="vc-replicas">
-        <ng-container *ngTemplateOutlet="jobList; context: { $implicit: replicaJobs }"></ng-container>
-      </div>
-    </ng-container>
   </ng-container>
 
   <ng-template #jobList let-list>
@@ -139,13 +121,13 @@
       <div class="vc-out" *ngFor="let row of outsideRows.controls; let i = index" [formGroupName]="i" [ngClass]="'st-' + rowState(i)">
         <div class="vc-name-cell">
           <span class="vc-name">{{ outsideMeta[i].vmName }}</span>
-          <span class="vc-hint h-crit" *ngIf="!manual && coverageOf(i) === 'no_backup'">en ningún job</span>
+          <span class="vc-hint h-crit" *ngIf="!jobAllowed && coverageOf(i) === 'no_backup'">en ningún job</span>
         </div>
         <ng-container *ngTemplateOutlet="dots; context: { i: outsideMeta[i].inInfradoc, v: outsideMeta[i].inVmware, b: manual ? null : false }"></ng-container>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-cov-ff">
           <mat-select formControlName="coverage" (selectionChange)="onCoverageChange(i)">
-            <mat-option value="job" *ngIf="manual">Job</mat-option>
+            <mat-option value="job" *ngIf="jobAllowed">Job</mat-option>
             <mat-option value="agent">Agent</mat-option>
             <mat-option value="excluded">Excluida</mat-option>
             <mat-option value="no_backup">Sin backup</mat-option>

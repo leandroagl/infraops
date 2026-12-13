@@ -200,14 +200,19 @@ Los datos del NAS en InfraDoc, leídos en el momento. Igual que en servidores y 
 
 ### Veeam Backup
 
-Al abrir la tarea, InfraOps lee el servidor Veeam del cliente (el host de Admin → Backups) y los hosts ESXi, y arma
+Al abrir la tarea, InfraOps lee los servidores Veeam del cliente (los de Admin → Backups; puede haber más de uno) y los hosts ESXi, y arma
 el control solo. La cadena se sigue revisando en el repositorio como siempre: el drawer ahorra la carga de los números.
 
 De arriba hacia abajo:
 
 - **Documentación:** VMs que faltan en InfraDoc, VMs de InfraDoc que no están ni en Veeam ni en VMware (¿baja o renombre?).
   Suma al chip **doc incompleta · N** de Mis tareas; no bloquea el cierre.
-- **Servidor Veeam:** host, versión y si responde. Estados en inglés: **OK · Warning · Error**.
+- **Servidores Veeam:** un grupo por servidor con host:puerto, versión y si responde (conectado / no responde /
+  deshabilitado), y adentro sus jobs, agents y réplicas. Arriba, pills globales **OK · Warning · Error** y, si hay,
+  "N servidor sin respuesta".
+- **Revisar configuración:** si un servidor no responde, su grupo muestra la causa probable según el error (nombre que
+  no resuelve, timeout/NAT/firewall, conexión rechazada, credenciales, versión sin API REST, deshabilitado en Admin) con
+  lo que hay que revisar. El acceso se repara; no hay carga manual de jobs.
 - **Jobs (una fila por job):** fuentes **V B I** (VMware · Veeam · InfraDoc), **Fulls del mes** leídos de Veeam,
   **Último punto** y **Retención** (ej. "14 días" o "5 puntos", solo informativa).
   - Fulls: **2 o más** verde · **1** naranja "verificar cadena" · **0** rojo "sin full en el mes". La regla evita
@@ -233,8 +238,11 @@ De arriba hacia abajo:
     activan en Reglas de desvío.
   - Si no se hace, el log queda marcado "Sin prueba" ese mes, sin desvío.
 - **Mientras lee Veeam** (puede tardar): el form muestra "Leyendo Veeam y ESXi…" y Completar / Guardar progreso quedan deshabilitados.
-- **Si Veeam no responde:** la card del servidor sale en rojo y el form vuelve al modo manual de siempre (cobertura y
-  fulls a mano para cada VM).
+- **Si un servidor no responde y otro sí:** el control sigue automático con los jobs del que respondió. Las VMs del caído
+  quedan en **VMs fuera de jobs** con la opción **Job** habilitada (viene marcada si el mes pasado estaban en un job) y
+  los fulls se cargan a mano con la botonera.
+- **Si ningún servidor responde:** el form vuelve al modo manual de siempre (cobertura y fulls a mano para cada VM),
+  con el aviso de revisar configuración en cada servidor.
 - **Observaciones**
 
 ### Router
@@ -332,7 +340,7 @@ Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **
 
 Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y comparten un único ticket.
 
-**Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (Success / Warning / Failed) como en el mantenimiento Veeam. Muestra el detalle de la fuente (tabla completa de jobs del cliente con los afectados resaltados; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
+**Drawer de detalle:** mismo formato que el de Mis Tareas (cliente arriba; fuente, estado y link al ticket debajo). En backups suma el resumen de jobs (OK / Warning / Error, y "N servidor sin respuesta" si corresponde) como en el mantenimiento Veeam. Muestra el detalle de la fuente (jobs del cliente agrupados por servidor Veeam / JetBackup / Acronis con los afectados resaltados; un servidor caído muestra el aviso "Revisar configuración"; datos de la alerta UniFi; vencimiento con su umbral), "Se resuelve solo cuando…", el ticket y "Más de {cliente}" con el resto de sus ítems.
 
 **Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. Mientras Odoo responde el botón muestra "Abriendo ticket…" (puede tardar unos segundos); al terminar aparece abajo un aviso verde con el número de ticket, que es un link directo a Odoo, y la tabla se actualiza sola, aunque hayas cerrado el panel. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
 
@@ -528,10 +536,10 @@ Define qué backups monitorea `/monitoreo` para cada cliente. Hay dos tipos de b
 
 | Tipo | Qué se configura por cliente | Credenciales |
 |---|---|---|
-| **Veeam** | Host y puerto del servidor Veeam del cliente | Globales, en Admin → Integraciones → Veeam |
+| **Veeam** | Host y puerto de cada servidor Veeam del cliente (puede tener varios) | Globales, en Admin → Integraciones → Veeam |
 | **JetBackup** | Uno o más *jobs* del WHM de ONDRA | Globales, en Admin → Integraciones → JetBackup |
 
-Las configuraciones se ven en una card por proveedor (Veeam, JetBackup, Acronis), con cuántas están habilitadas. Una fila de Veeam representa el servidor del cliente (host:puerto); una de JetBackup representa un job (si un cliente tiene tres jobs, aparece en tres filas); una de Acronis, un plan con su tenant. Arriba hay un resumen por proveedor y un buscador por cliente, host, job o plan. El toggle de cada fila habilita o deshabilita la configuración al instante, sin abrir el popup.
+Las configuraciones se ven en una card por proveedor (Veeam, JetBackup, Acronis), con cuántas están habilitadas. Una fila de Veeam representa un servidor del cliente (host:puerto; un cliente con dos servidores aparece en dos filas); una de JetBackup representa un job (si un cliente tiene tres jobs, aparece en tres filas); una de Acronis, un plan con su tenant. Arriba hay un resumen por proveedor y un buscador por cliente, host, job o plan. El toggle de cada fila habilita o deshabilita la configuración al instante, sin abrir el popup.
 
 #### Agregar una configuración
 
@@ -565,7 +573,7 @@ Para cada job se toma la última ejecución registrada en JetBackup:
 
 > Por ahora JetBackup no distingue "Warning": cualquier ejecución que no termine bien se muestra como Failed. Esto se ajustará cuando haya un ejemplo real de ejecución parcial.
 
-Un cliente con Veeam y JetBackup muestra los jobs de ambos en el mismo detalle (el origen figura debajo del nombre del job) y su estado general es el peor de todos. Si alguno de los dos ambientes no responde, el cliente figura como desconectado en lugar de mostrar un estado parcial. Todos los días a las 7:00 se guarda además un snapshot del estado de cada cliente.
+Un cliente con varios orígenes (uno o más servidores Veeam, JetBackup, Acronis) muestra los jobs agrupados por origen en el mismo detalle y su estado general es el peor de todos. Si alguno no responde, el cliente figura como desconectado, pero se siguen viendo (y alertando) los jobs de los que sí respondieron. Todos los días a las 7:00 se guarda además un snapshot del estado de cada cliente.
 
 ---
 
