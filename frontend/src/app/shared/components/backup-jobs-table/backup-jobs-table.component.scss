@@ -5,6 +5,8 @@
 // ── Filas (diseño del mantenimiento Veeam, ver styles/_status-rows) ─────────
 :host { display: flex; flex-direction: column; gap: 8px; }
 
+app-backup-source-group .sr-col-hdr { margin-bottom: -1px; }
+
 .sr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .sr-row {
@@ -16,23 +18,16 @@
 
 // Columnas compartidas por encabezado y filas
 .col-name   { flex: 1; min-width: 0; }
-.col-type   { width: 84px; flex-shrink: 0; text-align: center; }
 .col-result { width: 70px; flex-shrink: 0; text-align: center; }
-.col-hours  { width: 44px; flex-shrink: 0; text-align: right; }
+.col-hours  { width: 50px; flex-shrink: 0; text-align: right; }
+.col-chev   { width: 14px; flex-shrink: 0; display: flex; justify-content: center; }
 
-.provider-chip {
-  font-size: fs(9px);
-  font-family: var(--font-mono);
-  padding: 2px 7px;
-  border-radius: 20px;
-  border: 1px solid;
-  font-weight: 500;
-  white-space: nowrap;
-
-  // Mismos colores que los badges de Admin → Backups.
-  &--veeam     { background: var(--srv-bg);    border-color: var(--srv-bd);    color: var(--srv); }
-  &--jetbackup { background: var(--purple-bg); border-color: var(--purple-bd); color: var(--purple); }
-  &--acronis   { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); }
+.chev {
+  width: 12px;
+  height: 12px;
+  color: var(--tx-lo);
+  transition: transform .15s;
+  &--open { transform: rotate(180deg); }
 }
 
 .job-msg-full {

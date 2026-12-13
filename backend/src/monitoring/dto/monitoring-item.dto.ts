@@ -1,4 +1,4 @@
-import type { BackupJobStatusDto } from '../../backups/dto/backup-status.dto';
+import type { BackupJobStatusDto, BackupSourceDto } from '../../backups/dto/backup-status.dto';
 import type { ExpirationType } from '../../notifications/dto/expiration-item.dto';
 
 export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION';
@@ -9,6 +9,8 @@ export interface BackupItemDetail {
   jobs: BackupJobStatusDto[];
   affectedJobIds: string[];
   lastReadAt: string;
+  /** Servidores/orígenes leídos: el drawer agrupa los jobs por fuente y avisa la que no respondió. */
+  sources: BackupSourceDto[];
 }
 
 export interface NetworkItemDetail {

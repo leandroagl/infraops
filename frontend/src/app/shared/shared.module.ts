@@ -7,6 +7,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterModule } from '@angular/router';
 import { BackupJobsTableComponent } from './components/backup-jobs-table/backup-jobs-table.component';
+import { BackupSourceGroupComponent } from './components/backup-source-group/backup-source-group.component';
 import { BackupJobsSummaryComponent } from './components/backup-jobs-summary/backup-jobs-summary.component';
 import { ConfirmDialogComponent } from './components/confirm-dialog/confirm-dialog.component';
 import { DrawerShellComponent } from './components/drawer-shell/drawer-shell.component';
@@ -18,8 +19,8 @@ import { CycleGenerationComponent } from './components/cycle-generation/cycle-ge
 import { LocalDatePipe } from './pipes/local-date.pipe';
 
 @NgModule({
-  declarations: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupJobsSummaryComponent, DrawerShellComponent, ToastComponent, CycleGenerationComponent],
+  declarations: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupSourceGroupComponent, BackupJobsSummaryComponent, DrawerShellComponent, ToastComponent, CycleGenerationComponent],
   imports: [CommonModule, MatDialogModule, MatButtonModule, MatTableModule, MatSnackBarModule, MatProgressSpinnerModule, RouterModule],
-  exports: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupJobsSummaryComponent, DrawerShellComponent, CycleGenerationComponent],
+  exports: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupSourceGroupComponent, BackupJobsSummaryComponent, DrawerShellComponent, CycleGenerationComponent],
 })
 export class SharedModule {}

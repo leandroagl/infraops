@@ -40,7 +40,7 @@ function classify(job: BackupJobStatusDto, clientId: string, resolve: SignalReso
 
 function subtitleFor(signalKey: string, jobs: BackupJobStatusDto[], staleHours: number): string {
   const names = jobs.map((j) => j.jobName).join(' · ');
-  if (signalKey === 'backup.failed') return `${names} — Failed`;
+  if (signalKey === 'backup.failed') return `${names} — Error`;
   if (signalKey === 'backup.warning') return `${names} — Warning`;
   return `${names} — sin correr hace más de ${staleHours} h`;
 }
@@ -62,9 +62,10 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[], resolve: Sig
   for (const st of statuses) {
     if (st.monitored === false) continue; // sin fuente habilitada: fuera de alcance de Monitoreo
     const base = { source: 'BACKUP' as const, clientId: st.clientId, clientName: st.clientName };
+    const sources = st.sources ?? [];
+    const unreadable = st.status === 'disconnected' || st.status === 'no_data';
 
-    if (st.status === 'disconnected' || st.status === 'no_data') {
-      if (!resolve('backup.no_data', st.clientId).enabled) continue;
+    if (unreadable && resolve('backup.no_data', st.clientId).enabled) {
       const signal = getMonitoringSignal('backup.no_data');
       items.push({
         ...base,
@@ -77,9 +78,9 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[], resolve: Sig
         count: 1,
         since: null,
         odooTicketId: null,
-        detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: st.lastReadAt },
+        // Con varios servidores, el que respondió aporta sus jobs: el drawer los muestra junto al aviso del caído.
+        detail: { kind: 'BACKUP', jobs: st.jobs, affectedJobIds: [], lastReadAt: st.lastReadAt, sources },
       });
-      continue;
     }
 
     const groups = new Map<string, BackupJobStatusDto[]>();
@@ -89,6 +90,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[], resolve: Sig
     }
 
     if (groups.size === 0) {
+      if (unreadable) continue; // sin lectura completa no se afirma "Backups OK"
       items.push({
         ...base,
         id: `BACKUP:${st.clientId}:ok`,
@@ -100,7 +102,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[], resolve: Sig
         count: 1,
         since: null,
         odooTicketId: null,
-        detail: { kind: 'BACKUP', jobs: st.jobs, affectedJobIds: [], lastReadAt: st.lastReadAt },
+        detail: { kind: 'BACKUP', jobs: st.jobs, affectedJobIds: [], lastReadAt: st.lastReadAt, sources },
       });
       continue;
     }
@@ -124,6 +126,7 @@ export function buildBackupItems(statuses: ClientBackupStatusDto[], resolve: Sig
           jobs: st.jobs,
           affectedJobIds: jobs.map((j) => j.jobId),
           lastReadAt: st.lastReadAt,
+          sources,
         },
       });
     }

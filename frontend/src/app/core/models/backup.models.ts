@@ -1,6 +1,19 @@
+import type { VeeamErrorKind } from './veeam-control.models';
 export type BackupJobResult = 'Success' | 'Warning' | 'Failed';
 
 export type BackupProvider = 'VEEAM' | 'JETBACKUP' | 'ACRONIS';
+
+/** Fuente leída para un cliente: cada servidor Veeam (VEEAM:<configId>), JetBackup o Acronis. */
+export interface BackupSource {
+  key: string;
+  provider: BackupProvider;
+  host: string | null;
+  port: number | null;
+  reachable: boolean;
+  error: string | null;
+  /** Solo Veeam: guía el aviso "Revisar configuración". */
+  errorKind: VeeamErrorKind | null;
+}
 
 // Detalle por recurso dentro de un job (Acronis: un plan cubre varias VMs o buzones).
 export interface BackupItemStatus {
@@ -35,6 +48,8 @@ export interface BackupJobStatus {
   isStale: boolean;
   items?: BackupItemStatus[];
   aggregate?: BackupAggregate | null;
+  /** BackupSource.key de la que salió el job; falta en snapshots viejos. */
+  sourceKey?: string;
 }
 
 export interface VeeamClientConfig {

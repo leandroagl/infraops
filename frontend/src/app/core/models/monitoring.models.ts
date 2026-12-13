@@ -1,4 +1,4 @@
-import type { BackupJobStatus } from './backup.models';
+import type { BackupJobStatus, BackupSource } from './backup.models';
 import type { ExpirationType } from './notification.models';
 
 export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION';
@@ -9,6 +9,8 @@ export interface BackupItemDetail {
   jobs: BackupJobStatus[];
   affectedJobIds: string[];
   lastReadAt: string;
+  /** Servidores/orígenes leídos: los jobs se agrupan por fuente. */
+  sources?: BackupSource[];
 }
 
 export interface NetworkItemDetail {

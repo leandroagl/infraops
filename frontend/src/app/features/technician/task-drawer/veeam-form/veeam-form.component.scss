@@ -270,3 +270,20 @@
 .vc-restore__last { margin-top: 6px; font-size: 11px; color: var(--tx-md); }
 .vc-restore__grid { margin-top: 4px; }
 .vc-restore__result { justify-self: start; }
+
+// ── Aviso "Revisar configuración" ─────────────────────
+.vc-trouble {
+  &__list {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12px;
+    color: var(--tx-md);
+    li + li { margin-top: 3px; }
+  }
+  &__err {
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--tx-lo);
+    word-break: break-word;
+  }
+}

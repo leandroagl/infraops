@@ -191,3 +191,5 @@ export function restoreCycle(history: { at: string; test: VeeamRestoreTest | und
   const t = lastDone?.test as Extract<VeeamRestoreTest, { done: true }> | undefined;
   return { cycle, tested, last: lastDone && t ? { vmName: t.vmName, at: lastDone.at, result: t.result, type: t.type } : null };
 }
+
+export { classifyVeeamError } from '../integrations/veeam/veeam-errors';

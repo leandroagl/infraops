@@ -15,7 +15,7 @@ const makeItem = (id: string, overrides: Partial<MonitoringItemDto> = {}): Monit
   count: 1,
   since: null,
   odooTicketId: null,
-  detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: '2026-12-08T00:00:00Z' },
+  detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: '2026-12-08T00:00:00Z', sources: [] },
   ...overrides,
 });
 

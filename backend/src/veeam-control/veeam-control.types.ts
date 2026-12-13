@@ -51,6 +51,9 @@ export interface RestoreCycle {
   last: { vmName: string; at: string; result: 'ok' | 'warning' | 'error'; type: 'files' | 'instant_recovery' } | null;
 }
 
+import type { VeeamErrorKind } from '../integrations/veeam/veeam-errors';
+export type { VeeamErrorKind };
+
 export interface VeeamControlDto {
   server: {
     host: string;
@@ -58,6 +61,7 @@ export interface VeeamControlDto {
     version: string | null;
     reachable: boolean;
     error: string | null;
+    errorKind: VeeamErrorKind | null;
   } | null;
   vmwareAvailable: boolean;
   /** Hosts ESXi del cliente en InfraDoc con sus VMs (cobertura por host). */

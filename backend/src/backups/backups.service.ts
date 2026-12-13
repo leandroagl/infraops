@@ -30,7 +30,8 @@ import type {
   CreateAcronisConfigsDto,
   UpdateAcronisConfigDto,
 } from './dto/acronis-config.dto';
-import type { ClientBackupStatusDto, ClientStatus } from './dto/backup-status.dto';
+import type { BackupSourceDto, ClientBackupStatusDto, ClientStatus } from './dto/backup-status.dto';
+import { classifyVeeamError } from '../integrations/veeam/veeam-errors';
 
 export type BackupConfigResponseDto =
   VeeamClientConfigResponseDto | JetbackupJobConfigResponseDto | AcronisPlanConfigResponseDto;
@@ -39,7 +40,8 @@ export type BackupConfigResponseDto =
 interface ClientSources {
   clientId: string;
   clientName: string;
-  veeam: VeeamClientConfig | null;
+  /** Puede haber más de un servidor Veeam por cliente (ej. 47Street). */
+  veeam: VeeamClientConfig[];
   jetbackup: JetbackupJobConfig[];
   acronis: AcronisPlanConfig[];
 }
@@ -106,12 +108,12 @@ export class BackupsService {
 
   private buildStatus(
     clientId: string, clientName: string, jobs: BackupJobStatusDto[],
-    extra: { lastReadAt: string; hasRunningJob: boolean; isSnapshot?: boolean },
+    extra: { lastReadAt: string; hasRunningJob: boolean; isSnapshot?: boolean; sources?: BackupSourceDto[]; status?: ClientStatus },
   ): ClientBackupStatusDto {
     return {
       clientId,
       clientName,
-      status: this.deriveClientStatus(jobs),
+      status: extra.status ?? this.deriveClientStatus(jobs),
       totalJobs: jobs.length,
       okCount: jobs.filter(j => j.lastResult === 'Success').length,
       warnCount: jobs.filter(j => j.lastResult === 'Warning').length,
@@ -119,6 +121,7 @@ export class BackupsService {
       hasRunningJob: extra.hasRunningJob,
       lastReadAt: extra.lastReadAt,
       jobs,
+      ...(extra.sources ? { sources: extra.sources } : {}),
       ...(extra.isSnapshot ? { isSnapshot: true } : {}),
     };
   }
@@ -130,12 +133,12 @@ export class BackupsService {
     const entry = (clientId: string, clientName: string): ClientSources => {
       let s = byClient.get(clientId);
       if (!s) {
-        s = { clientId, clientName, veeam: null, jetbackup: [], acronis: [] };
+        s = { clientId, clientName, veeam: [], jetbackup: [], acronis: [] };
         byClient.set(clientId, s);
       }
       return s;
     };
-    for (const v of veeams) entry(v.clientId, v.clientName).veeam = v;
+    for (const v of veeams) entry(v.clientId, v.clientName).veeam.push(v);
     for (const j of jets) entry(j.clientId, j.clientName).jetbackup.push(j);
     for (const a of acronis) entry(a.clientId, a.clientName).acronis.push(a);
     return [...byClient.values()];
@@ -149,7 +152,7 @@ export class BackupsService {
   }
 
   private hasEnabledSource(s: ClientSources): boolean {
-    return Boolean(s.veeam?.isEnabled) || s.jetbackup.some(j => j.isEnabled) || s.acronis.some(a => a.isEnabled);
+    return s.veeam.some(v => v.isEnabled) || s.jetbackup.some(j => j.isEnabled) || s.acronis.some(a => a.isEnabled);
   }
 
   private persistSnapshot(clientId: string, provider: BackupProvider, jobs: BackupJobStatus[]): void {
@@ -162,7 +165,7 @@ export class BackupsService {
     const { username, password } = await this.integrationConfigSvc.getVeeamConfigDecrypted();
     const jobs = await this.veeamService.getJobStatuses(config.host, config.port, username, password);
     this.persistSnapshot(config.clientId, 'VEEAM', jobs);
-    return jobs.map(j => ({ ...j, provider: 'VEEAM' as const }));
+    return jobs.map(j => ({ ...j, provider: 'VEEAM' as const, sourceKey: `VEEAM:${config.id}` }));
   }
 
   private async fetchJetbackupJobs(configs: JetbackupJobConfig[]): Promise<BackupJobStatusDto[]> {
@@ -171,7 +174,7 @@ export class BackupsService {
       conn, configs.map(c => ({ jobId: c.jobId, jobName: c.jobName })),
     );
     this.persistSnapshot(configs[0].clientId, 'JETBACKUP', jobs);
-    return jobs.map(j => ({ ...j, provider: 'JETBACKUP' as const }));
+    return jobs.map(j => ({ ...j, provider: 'JETBACKUP' as const, sourceKey: 'JETBACKUP' }));
   }
 
   private async fetchAcronisJobs(configs: AcronisPlanConfig[]): Promise<BackupJobStatusDto[]> {
@@ -180,33 +183,58 @@ export class BackupsService {
       conn, configs.map(c => ({ policyId: c.policyId, policyName: c.policyName })),
     );
     this.persistSnapshot(configs[0].clientId, 'ACRONIS', jobs);
-    return jobs.map(j => ({ ...j, provider: 'ACRONIS' as const }));
+    return jobs.map(j => ({ ...j, provider: 'ACRONIS' as const, sourceKey: 'ACRONIS' }));
   }
 
-  // Si falla cualquier proveedor se propaga el error: el cliente figura como desconectado
-  // en lugar de mostrar un estado "ok" parcial que oculte el ambiente caído.
+  // Cada fuente (servidor Veeam, JetBackup, Acronis) se lee por separado. Si falla alguna, el cliente figura
+  // como desconectado en lugar de mostrar un "ok" parcial que oculte el ambiente caído, pero conserva los jobs
+  // de las que respondieron y el error de la caída (Monitoreo los agrupa por fuente).
   private async statusFor(s: ClientSources): Promise<ClientBackupStatusDto> {
-    const tasks: Promise<BackupJobStatusDto[]>[] = [];
-    if (s.veeam?.isEnabled) tasks.push(this.fetchVeeamJobs(s.veeam));
+    const reads: { source: Omit<BackupSourceDto, 'reachable' | 'error' | 'errorKind'>; jobs: Promise<BackupJobStatusDto[]> }[] = [];
+    for (const v of s.veeam.filter(c => c.isEnabled)) {
+      reads.push({ source: { key: `VEEAM:${v.id}`, provider: 'VEEAM', host: v.host, port: v.port }, jobs: this.fetchVeeamJobs(v) });
+    }
     const enabledJets = s.jetbackup.filter(j => j.isEnabled);
-    if (enabledJets.length) tasks.push(this.fetchJetbackupJobs(enabledJets));
+    if (enabledJets.length) {
+      reads.push({ source: { key: 'JETBACKUP', provider: 'JETBACKUP', host: null, port: null }, jobs: this.fetchJetbackupJobs(enabledJets) });
+    }
     const enabledAcronis = s.acronis.filter(a => a.isEnabled);
-    if (enabledAcronis.length) tasks.push(this.fetchAcronisJobs(enabledAcronis));
-    const jobs = (await Promise.all(tasks)).flat();
+    if (enabledAcronis.length) {
+      reads.push({ source: { key: 'ACRONIS', provider: 'ACRONIS', host: null, port: null }, jobs: this.fetchAcronisJobs(enabledAcronis) });
+    }
+
+    const settled = await Promise.allSettled(reads.map(r => r.jobs));
+    const jobs: BackupJobStatusDto[] = [];
+    const sources: BackupSourceDto[] = reads.map((r, i) => {
+      const res = settled[i];
+      if (res.status === 'fulfilled') {
+        jobs.push(...res.value);
+        return { ...r.source, reachable: true, error: null, errorKind: null };
+      }
+      const err = res.reason as { message?: string } | undefined;
+      return {
+        ...r.source,
+        reachable: false,
+        error: err?.message ?? String(res.reason),
+        errorKind: r.source.provider === 'VEEAM' ? classifyVeeamError(res.reason) : null,
+      };
+    });
     return this.buildStatus(s.clientId, s.clientName, jobs, {
       lastReadAt: new Date().toISOString(),
       hasRunningJob: jobs.some(j => j.isRunning),
+      sources,
+      ...(sources.some(src => !src.reachable) ? { status: 'disconnected' as const } : {}),
     });
   }
 
   private async loadClientSources(clientId: string): Promise<ClientSources> {
-    const [veeam, jets, acronis] = await Promise.all([
-      this.configRepo.findOne({ where: { clientId } }),
+    const [veeams, jets, acronis] = await Promise.all([
+      this.configRepo.find({ where: { clientId } }),
       this.jetbackupRepo.find({ where: { clientId } }),
       this.acronisRepo.find({ where: { clientId } }),
     ]);
-    if (!veeam && !jets.length && !acronis.length) throw new NotFoundException('Config not found');
-    return this.groupSources(veeam ? [veeam] : [], jets, acronis)[0];
+    if (!veeams.length && !jets.length && !acronis.length) throw new NotFoundException('Config not found');
+    return this.groupSources(veeams, jets, acronis)[0];
   }
 
   async getClientStatus(clientId: string): Promise<ClientBackupStatusDto> {
@@ -283,7 +311,7 @@ export class BackupsService {
           switch (snap.provider ?? 'VEEAM') {
             case 'JETBACKUP': return activeJetJobs.has(snap.jobId);
             case 'ACRONIS': return activePlans.has(snap.jobId);
-            default: return Boolean(s.veeam?.isEnabled);
+            default: return s.veeam.some(v => v.isEnabled);
           }
         });
         if (!snaps.length) return this.disconnectedDto(s.clientId, s.clientName);
