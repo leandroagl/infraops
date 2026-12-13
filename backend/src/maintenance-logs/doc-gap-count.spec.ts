@@ -96,4 +96,25 @@ describe('docGapCountOf', () => {
       expect(docGapCountOf({ type: 'VEEAM_BACKUP', vms: [], notes: null })).toBeNull();
     });
   });
+
+  describe('UPS_CONTROL', () => {
+    const ups = (missing: string[], warnings: string[]) => ({
+      assetId: 1, name: 'UPS', missing, warnings, checkedAt: '2026-12-13T00:00:00Z',
+    });
+
+    it('suma los faltantes de cada UPS; los avisos no cuentan', () => {
+      expect(docGapCountOf({
+        type: 'UPS_CONTROL', units: [],
+        docCheck: [ups(['mac', 'serial'], ['BATTERY_REPLACE_DUE']), ups(['ip'], [])],
+      })).toBe(3);
+    });
+
+    it('0 con docCheck vacío', () => {
+      expect(docGapCountOf({ type: 'UPS_CONTROL', units: [], docCheck: [] })).toBe(0);
+    });
+
+    it('null sin docCheck (log viejo)', () => {
+      expect(docGapCountOf({ type: 'UPS_CONTROL', units: [] })).toBeNull();
+    });
+  });
 });

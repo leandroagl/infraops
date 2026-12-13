@@ -1,7 +1,7 @@
-import { DocCheckEntry, NasDocCheckEntry, RouterDocCheck, VeeamDocCheck } from './log-item.interface';
+import { DocCheckEntry, NasDocCheckEntry, RouterDocCheck, UpsDocCheckEntry, VeeamDocCheck } from './log-item.interface';
 
 /**
- * Cantidad de faltantes de documentación de un log de mantenimiento (servidores, routers, NAS o Veeam).
+ * Cantidad de faltantes de documentación de un log de mantenimiento (servidores, routers, NAS, UPS o Veeam).
  * null = el log no tiene control de documentación (otro tipo o anterior a la feature).
  */
 export function docGapCountOf(payload: unknown): number | null {
@@ -26,6 +26,12 @@ export function docGapCountOf(payload: unknown): number | null {
       (sum, e) => sum + (e.missing?.length ?? 0) + (e.errors?.length ?? 0),
       0,
     );
+  }
+
+  if (p.type === 'UPS_CONTROL') {
+    if (!Array.isArray(p.docCheck)) return null;
+    // El aviso de reemplazo de batería vencido no cuenta: solo faltantes.
+    return (p.docCheck as UpsDocCheckEntry[]).reduce((sum, e) => sum + (e.missing?.length ?? 0), 0);
   }
 
   if (p.type === 'VEEAM_BACKUP') {
