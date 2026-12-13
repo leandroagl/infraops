@@ -195,7 +195,11 @@ registeredAt, notes?
    **Veeam (`VEEAM_BACKUP`):** `GET /tasks/:taskId/veeam-control` (`backend/src/veeam-control`) lee de Veeam jobs,
    retención y puntos de restauración (fulls del mes y último punto por VM; VM → job por `backupId → backup.jobId`,
    backups huérfanos ignorados) y **no interpreta el schedule**. Cruza **V** (nombres de VMware del último log de
-   servidores), **B** (Veeam) e **I** (VMs de InfraDoc); el servidor Veeam **no se cruza** con InfraDoc (se conecta por FQDN y Veeam
+   servidores), **B** (Veeam) e **I** (VMs de InfraDoc). **Varios servidores por cliente** (`veeam_client_configs`, uno por fila de
+   Admin → Backups): cada uno se lee por separado y se agrupa por servidor (`serverKey = VEEAM:<configId>`, componente
+   compartido `app-backup-source-group` también en el drawer de Monitoreo); si uno cae, sus VMs van a fuera de jobs con "Job"
+   habilitado (arrastra job del mes pasado) y su grupo muestra "Revisar configuración" (`classifyVeeamError` →
+   `shared/utils/veeam-troubleshoot.ts`); si caen todos, modo manual; el servidor Veeam **no se cruza** con InfraDoc (se conecta por FQDN y Veeam
    no expone su IP privada, solo el hostname de Windows, que no coincide). Fulls ≥2/1/0 (API `1.2-rev0` primero: `restorePoint.type` solo viene ahí; sin tipo → `null`), último punto
    crítico >36 h; réplicas aparte; **Agents** desde `/backups` (`WindowsPhysical`, jobId real; "Disk (Imported)" con jobId
    en ceros se ignora); arrastre Agent/Excluida/Sin backup del último log. **Cobertura** por host ESXi en vivo (URL
