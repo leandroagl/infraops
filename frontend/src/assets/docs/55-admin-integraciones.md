@@ -1,6 +1,6 @@
 # Integraciones
 
-Accesible solo para **ADMIN**. Permite configurar las credenciales y endpoints de los sistemas externos (Odoo, InfraDoc, VMware, Veeam y JetBackup) sin tocar el servidor. Los cambios toman efecto de inmediato.
+Accesible solo para **ADMIN**. Permite configurar las credenciales y endpoints de los sistemas externos (Odoo, InfraDoc, VMware, Veeam, JetBackup, Acronis y UniFi) sin tocar el servidor. Los cambios toman efecto de inmediato.
 
 Los sistemas se muestran como paneles colapsables en dos columnas. Cerrado, cada panel muestra el nombre, una descripción y el **badge de estado** (Conectado · Error · Sin probar — se actualiza al presionar "Probar conexión"). Hacer click en el panel lo abre para ver y editar los campos; solo puede haber un panel abierto a la vez (abrir otro cierra el anterior).
 
@@ -54,6 +54,22 @@ El host y el puerto de cada servidor se cargan por cliente en Admin → Backups.
 | API token | Token generado en WHM → Manage API Tokens. Dejar vacío para no modificar |
 
 "Probar conexión" consulta la lista de jobs al WHM, así que verifica URL, usuario y token a la vez. Los jobs a monitorear se asignan a cada cliente en Admin → Backups.
+
+## Acronis Cyber Protect
+
+| Campo | Descripción |
+|---|---|
+| URL | URL del data center de Acronis donde está la cuenta de ONDRA |
+| Client ID / Client secret | Credenciales del API client creado en la consola de Acronis. Dejar vacío para no modificar |
+
+Los planes a monitorear se asignan a cada cliente en Admin → Backups.
+
+## UniFi
+
+- **UniFi Site Manager:** API key de la cuenta de ONDRA en `api.ui.com`. Los sites se asignan a cada cliente en Admin → Sites UniFi.
+- **UniFi Network — Servidor local:** URL de la controladora local y su API key.
+
+Qué tiene que existir del lado de cada sistema: ver el grupo **Integraciones y conectividad**.
 
 > Los campos de API Key y contraseñas se muestran enmascarados (`••••••••`). Usar el ícono del ojo para revelarlos temporalmente. Al guardar con el campo vacío, la credencial guardada no se modifica.
 

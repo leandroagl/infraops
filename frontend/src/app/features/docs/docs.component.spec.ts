@@ -80,6 +80,14 @@ describe('DocsComponent — filtrado por rol', () => {
     expect(adminIds.length).toBeGreaterThan(0);
     adminIds.forEach(id => expect(ids).not.toContain(id));
   });
+
+  it('TECHNICIAN ve la guía de integraciones y conectividad', async () => {
+    const { component } = await setup('TECHNICIAN');
+    const ids = component.visibleSections.map(s => s.id);
+    expect(ids).toContain('int-intro');
+    expect(ids).toContain('int-veeam');
+    expect(ids).toContain('int-unifi');
+  });
 });
 
 describe('DocsComponent — navegación', () => {
