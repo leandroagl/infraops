@@ -3,7 +3,7 @@
 | Estado | Significado |
 |---|---|
 | **PENDIENTE** | Tarea creada, aún no iniciada |
-| **EN CURSO** | El técnico empezó el mantenimiento |
+| **EN CURSO** | El técnico guardó progreso del control (pasa solo, no hay botón para iniciar) |
 | **HECHO** | Mantenimiento completado y registrado |
 | **ESCALADO** | El problema se derivó a un técnico senior, en el mismo ticket de Odoo |
 | **NO REALIZADO** | No se pudo concretar; requiere motivo registrado |
