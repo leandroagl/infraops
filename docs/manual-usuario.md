@@ -36,7 +36,6 @@ El manual vive en `frontend/src/assets/docs/` y es lo mismo que se ve en la app,
 ## Coordinación
 
 - [Asignación de técnicos](../frontend/src/assets/docs/40-asignacion-tecnicos.md) — TL, ADMIN
-- [Coordinación de visitas](../frontend/src/assets/docs/41-coordinacion-visitas.md) — TL, ADMIN, COORDINATOR
 
 ## Administración
 

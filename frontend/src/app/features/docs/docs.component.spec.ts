@@ -46,6 +46,10 @@ describe('DocsComponent — filtrado por rol', () => {
     expect(ids).not.toContain('usuarios');
   });
 
+  it('coordinación de visitas no se documenta (el flujo todavía no existe)', () => {
+    expect(DOCS_SECTIONS.map(s => s.id)).not.toContain('visitas');
+  });
+
   it('ADMIN ve todas las secciones', async () => {
     const { component } = await setup('ADMIN');
     expect(component.visibleSections.length).toBe(DOCS_SECTIONS.length);
@@ -55,14 +59,12 @@ describe('DocsComponent — filtrado por rol', () => {
     const { component } = await setup('TL');
     const ids = component.visibleSections.map(s => s.id);
     expect(ids).toContain('asignacion');
-    expect(ids).toContain('visitas');
     expect(ids).not.toContain('usuarios');
   });
 
-  it('COORDINATOR ve visitas y módulos pero no asignacion ni admin', async () => {
+  it('COORDINATOR ve módulos pero no asignacion ni admin', async () => {
     const { component } = await setup('COORDINATOR');
     const ids = component.visibleSections.map(s => s.id);
-    expect(ids).toContain('visitas');
     expect(ids).toContain('vencimientos');
     expect(ids).toContain('clientes');
     expect(ids).not.toContain('asignacion');

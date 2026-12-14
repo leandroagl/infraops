@@ -31,7 +31,6 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'vencimientos',        title: 'Vencimientos',           file: '31-vencimientos.md',        group: 'Módulos',       roles: ['*'] },
   { id: 'clientes',            title: 'Clientes',               file: '32-clientes.md',            group: 'Módulos',       roles: ['*'] },
   { id: 'asignacion',          title: 'Asignación de técnicos', file: '40-asignacion-tecnicos.md', group: 'Coordinación',  roles: ['TL', 'ADMIN'] },
-  { id: 'visitas',             title: 'Coordinación de visitas',file: '41-coordinacion-visitas.md', group: 'Coordinación',  roles: ['TL', 'ADMIN', 'COORDINATOR'] },
   { id: 'usuarios',            title: 'Usuarios y pantallas',   file: '50-admin-usuarios.md',      group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-mantenimientos',title: 'Mantenimientos',         file: '51-admin-mantenimientos.md', group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-monitoreo',     title: 'Monitoreo (config)',     file: '52-admin-monitoreo.md',     group: 'Administración', roles: ['ADMIN'] },
