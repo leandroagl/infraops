@@ -64,11 +64,29 @@ describe('DocsComponent — filtrado por rol', () => {
     const ids = component.visibleSections.map(s => s.id);
     expect(ids).toContain('visitas');
     expect(ids).toContain('vencimientos');
-    expect(ids).not.toContain('backups');
     expect(ids).toContain('clientes');
     expect(ids).not.toContain('asignacion');
     expect(ids).not.toContain('usuarios');
-    expect(ids).not.toContain('admin');
+    expect(ids).not.toContain('admin-integraciones');
+  });
+
+  it('TECHNICIAN ve tipos de tarea y monitoreo, no administración', async () => {
+    const { component } = await setup('TECHNICIAN');
+    const ids = component.visibleSections.map(s => s.id);
+    expect(ids).toContain('tipo-veeam');
+    expect(ids).toContain('monitoreo');
+    expect(ids).toContain('faq');
+    const adminIds = DOCS_SECTIONS.filter(s => s.group === 'Administración').map(s => s.id);
+    expect(adminIds.length).toBeGreaterThan(0);
+    adminIds.forEach(id => expect(ids).not.toContain(id));
+  });
+
+  it('TECHNICIAN ve la guía de integraciones y conectividad', async () => {
+    const { component } = await setup('TECHNICIAN');
+    const ids = component.visibleSections.map(s => s.id);
+    expect(ids).toContain('int-intro');
+    expect(ids).toContain('int-veeam');
+    expect(ids).toContain('int-unifi');
   });
 });
 

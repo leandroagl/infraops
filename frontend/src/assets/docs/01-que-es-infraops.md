@@ -6,9 +6,10 @@ Reemplaza las planillas Excel para hacer visible, trazable y medible el trabajo 
 
 ## Roles
 
-| Rol |  | Qué puede hacer |
-|---|---|---|
-| **ADMIN** |  | Acceso completo |
-| **TL** |  | Acceso completo + asignación de técnicos |
-| **COORDINATOR** |  | Panel admin + gestión de tareas (solo lectura en tareas) |
-| **TECHNICIAN** |  | Vista propia de tareas + ejecución |
+| Rol | Para quién |
+|---|---|
+| **ADMIN** | Socios, coordinación de operaciones y Technical Owner |
+| **TL** | Team Leader |
+| **COORDINATOR** | Coordinación del equipo |
+| **TECHNICIAN** | Técnicos |
+| **DISPLAY** (Pantalla) | Teles de la oficina: solo ven el dashboard |
