@@ -65,7 +65,7 @@ describe('DocsComponent — filtrado por rol', () => {
   it('COORDINATOR ve módulos pero no asignacion ni admin', async () => {
     const { component } = await setup('COORDINATOR');
     const ids = component.visibleSections.map(s => s.id);
-    expect(ids).toContain('vencimientos');
+    expect(ids).toContain('monitoreo');
     expect(ids).toContain('clientes');
     expect(ids).not.toContain('asignacion');
     expect(ids).not.toContain('usuarios');

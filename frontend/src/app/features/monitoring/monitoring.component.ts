@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
 import { AuthService } from '../../core/services/auth.service';
@@ -59,22 +59,36 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   private readonly groupOverrides = new Map<string, boolean>();
   private stateSub?: Subscription;
+  private paramSub?: Subscription;
 
   constructor(
     private readonly store: MonitoringStore,
     private readonly auth: AuthService,
     private readonly router: Router,
+    private readonly route: ActivatedRoute,
   ) {}
 
   /** El estado vive en MonitoringStore: al volver se ve lo último al instante y se refresca atrás. */
   ngOnInit(): void {
     this.stateSub = this.store.state$.subscribe(state => this.applyState(state));
+    this.paramSub = this.route.queryParamMap.subscribe(params => this.applySourceParam(params.get('source')));
     this.store.open();
+  }
+
+  /**
+   * `?source=EXPIRATION` (redirect de /notifications o la campana) filtra en esa fuente. Se escucha y no se lee
+   * del snapshot: con /monitoreo ya abierto Angular reusa el componente y la campana solo cambia el query param.
+   */
+  private applySourceParam(param: string | null): void {
+    const source = param as MonitoringSource | null;
+    if (!source || !ALL_SOURCES.includes(source)) return;
+    this.setSources([source]);
   }
 
   /** Solo se deja de escuchar: las lecturas en curso siguen y quedan en el store. */
   ngOnDestroy(): void {
     this.stateSub?.unsubscribe();
+    this.paramSub?.unsubscribe();
   }
 
   get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }

@@ -103,7 +103,7 @@ describe('ShellComponent', () => {
     const labels = (sel: string) =>
       Array.from(fixture.nativeElement.querySelectorAll(`${sel} .nav-item`) as NodeListOf<HTMLElement>)
         .map(e => e.textContent!.trim());
-    expect(labels('.sb-card--ops')).toEqual(['Dashboard', 'Mis tareas', 'Monitoreo', 'Vencimientos']);
+    expect(labels('.sb-card--ops')).toEqual(['Dashboard', 'Mis tareas', 'Monitoreo']);
     expect(labels('.sb-card--clients')).toEqual(['Clientes']);
     expect(labels('.sb-card--tools')).toEqual(['Documentación', 'Admin']);
   });
@@ -171,11 +171,14 @@ describe('ShellComponent', () => {
     expect(logoutBtn).toBeFalsy();
   });
 
-  it('navItems incluye Monitoreo antes de Vencimientos', () => {
+  it('navItems incluye Monitoreo', () => {
     const items = fixture.componentInstance.navItems;
-    const idx = items.findIndex(i => i.route === '/monitoreo');
-    expect(items[idx]).toEqual({ route: '/monitoreo', label: 'Monitoreo', icon: 'monitoring' });
-    expect(items[idx + 1].label).toBe('Vencimientos');
+    expect(items).toContain({ route: '/monitoreo', label: 'Monitoreo', icon: 'monitoring' });
+  });
+
+  it('el sidenav ya no lista Vencimientos (se ve en Monitoreo)', () => {
+    const routes = fixture.componentInstance.navItems.map(i => i.route);
+    expect(routes).not.toContain('/notifications');
   });
 
   it('el sidenav ya no lista Backups ni Alertas (reemplazadas por Monitoreo)', () => {

@@ -69,7 +69,7 @@ backend/src/
 ├── maintenance-logs/  # MaintenanceLog + payload jsonb por tipo
 ├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
 ├── task-config/       # Configuración por TaskType: tags Odoo, tiempos, descripciones
-├── notifications/     # Alertas de vencimiento (licencias, dominios, baterías)
+├── notifications/     # Vencimientos (lectura InfraDoc + tickets automáticos); la vista es la fuente EXPIRATION de Monitoreo
 ├── integration-config/# Credenciales Odoo/InfraDoc/VMware cifradas en DB (AES-256-GCM)
 ├── integrations/
 │   ├── infradoc/      # Lectura de inventario de infraestructura
@@ -154,8 +154,8 @@ registeredAt, notes?
    (`PATCH /tasks/:id/technician`; `PATCH /tasks/:id` sigue siendo solo ADMIN/TL).
 
 5. **Alertas de vencimiento:** InfraOps muestra visualmente los vencimientos próximos o
-   ya vencidos de licencias, garantías, dominios y certificados (módulo Vencimientos,
-   `/notifications`). Se lee en vivo desde InfraDoc, sin cachear.
+   ya vencidos de licencias, garantías, dominios y certificados (fuente Vencimientos de
+   `/monitoreo`). Se lee en vivo desde InfraDoc, sin cachear.
 
 6. **Creación automática de tickets por vencimiento:** un cron diario (8am) revisa, por
    tipo de vencimiento, si hay ítems dentro de la ventana configurada sin ticket creado
@@ -256,7 +256,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 ## UI — Patrones aprobados
 
 - **Shell sin toolbar:** el sidenav (`core/shell`, 212px) lleva logo + campana, card de usuario (menú perfil/logout) y la nav en
-  cards: Operación (Dashboard, Mis tareas, Monitoreo, Vencimientos) · Clientes · Documentación + Admin abajo
+  cards: Operación (Dashboard, Mis tareas, Monitoreo) · Clientes · Documentación + Admin abajo
   (`navGroups` en `ShellComponent`, mockup `docs/mockups/sidebar-v2.html`). DISPLAY: sin panel, solo el dashboard.
   **Contraíble a íconos (60px)** con el botón `.sb-collapse` del header o la tecla `[` (fuera de inputs); estado en
   `localStorage` (`SIDEBAR_COLLAPSED_KEY`); contraído, cada ítem muestra `matTooltip` a la derecha (`[matTooltipDisabled]="!collapsed"`).
@@ -452,12 +452,11 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
   — ADMIN/TL ven un banner para generar el ciclo del mes si falta (`<app-cycle-generation variant="banner">`, mismo
   componente compartido que la card del ciclo en Planificación): el TL genera sin entrar a Admin
-- `/notifications` — Vencimientos: licencias, garantías, dominios y certificados próximos a
-  vencer, con indicador de ticket automático ya creado en Odoo
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
   Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista/tarjetas, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
-  Reemplazó a `/backups` y `/alertas` (retiradas: sin ruta ni endpoints de estado; `BackupsService`/`UnifiAlertsService` del backend
-  siguen como services internos de Monitoreo). **`/notifications` convive hasta su retiro.**
+  Reemplazó a `/backups`, `/alertas` y `/notifications` (retiradas: sin pantalla ni endpoints de estado; `BackupsService`/`UnifiAlertsService`
+  y `NotificationsService` del backend siguen como services internos de Monitoreo). `/notifications` redirige a
+  `/monitoreo?source=EXPIRATION` (Monitoreo escucha `?source=`; la campana usa el mismo link).
   Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups),
   `monitoring_source_settings` (equipo/tags por fuente, incl. NETWORK, + `last_synced_at`), `monitoring_signal_rules` y
   `monitoring_signal_client_overrides` (catálogo de señales Backups/Red) y `monitoring_item_first_seen` (solo ids de ítems InfraOps + fechas,

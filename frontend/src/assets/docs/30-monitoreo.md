@@ -2,7 +2,7 @@
 
 Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando. Solo aparecen clientes **activos** en InfraOps: los archivados (por ejemplo, un lead que dejó de ser cliente) quedan fuera.
 
-> Monitoreo reemplazó a las vistas Backups y Alertas, que ya no existen. `/notifications` (Vencimientos) sigue funcionando en paralelo hasta su retiro.
+> Monitoreo reemplazó a las vistas Backups, Alertas y Vencimientos (`/notifications`), que ya no existen: los links viejos a `/notifications` abren Monitoreo filtrado en Vencimientos.
 
 **KPIs (panel superior):** Críticos, Warnings, Sin ticket y Más viejo.
 
@@ -28,3 +28,11 @@ Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y co
 **Abrir ticket:** botón manual disponible en las tres fuentes. Un ítem que ya tiene ticket no admite otro. Mientras Odoo responde el botón muestra "Abriendo ticket…" (puede tardar unos segundos); al terminar aparece abajo un aviso verde con el número de ticket, que es un link directo a Odoo, y la tabla se actualiza sola, aunque hayas cerrado el panel. El ticket de un backup se marca como resuelto solo cuando el problema desaparece en una lectura OK.
 
 **Configuración (solo ADMIN):** el ícono de engranaje lleva a Admin → Automatización → **Monitoreo**.
+
+## Vencimientos
+
+Licencias de software, garantías de hardware, dominios y certificados de toda la cartera, leídos en vivo desde InfraDoc. Para ver solo esta fuente, filtrar por **Vencimientos** (o entrar desde la campana, que ya abre Monitoreo filtrado).
+
+- **Vencido** → crítico. **Dentro del umbral del tipo** → warning (el umbral son los días configurados para ese tipo en Admin → Monitoreo → Vencimientos; 15 por defecto). **Más allá del umbral y hasta 45 días** → aparece en el modo **Próximos**.
+- Cada ítem muestra el tipo, el nombre (activo, licencia, dominio o certificado) y "Vence en N días" o "*Tipo* vencido".
+- **Ticket:** si el cron diario de las 8am ya creó el ticket en Odoo, se ve el link. Si no hay ticket, el KPI **Sin ticket** lo cuenta y se puede abrir a mano desde el drawer. Los tickets automáticos solo salen para los tipos habilitados en la configuración.

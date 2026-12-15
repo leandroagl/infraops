@@ -100,5 +100,9 @@ describe('NotificationBellComponent', () => {
       component.dismissAll();
       expect(mockService.markAllAsRead).toHaveBeenCalled();
     });
+    it('navigate abre Monitoreo filtrado en Vencimientos', () => {
+      component.navigate();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/monitoreo'], { queryParams: { source: 'EXPIRATION' } });
+    });
   });
 });

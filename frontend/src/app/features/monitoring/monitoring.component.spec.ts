@@ -9,8 +9,8 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { Router } from '@angular/router';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { MonitoringComponent } from './monitoring.component';
 import { MonitoringDrawerComponent } from './components/monitoring-drawer/monitoring-drawer.component';
 import { MonitoringItemRowComponent } from './components/monitoring-item-row/monitoring-item-row.component';
@@ -45,6 +45,7 @@ describe('MonitoringComponent', () => {
   let role = 'ADMIN';
   let responses: Record<string, Observable<MonitoringSourceResult>>;
   let router: jasmine.SpyObj<Router>;
+  let queryParams: BehaviorSubject<ParamMap>;
 
   const backup = makeItem();
   const network = makeItem({
@@ -80,6 +81,7 @@ describe('MonitoringComponent', () => {
         { provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } },
         { provide: OdooUrlService, useValue: { ticketUrl: () => '' } },
         { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -89,6 +91,7 @@ describe('MonitoringComponent', () => {
 
   beforeEach(() => {
     role = 'ADMIN';
+    queryParams = new BehaviorSubject(convertToParamMap({}));
     responses = {
       backup: of(result('BACKUP', [backup])),
       network: of(result('NETWORK', [network])),
@@ -170,6 +173,37 @@ describe('MonitoringComponent', () => {
     await setup();
     fixture.detectChanges();
     expect(el().querySelector('.toolbar mat-checkbox')).toBeNull();
+  });
+
+  describe('filtro de fuente por URL (?source=)', () => {
+    it('?source=EXPIRATION abre filtrado solo en Vencimientos', async () => {
+      queryParams.next(convertToParamMap({ source: 'EXPIRATION' }));
+      await setup();
+      fixture.detectChanges();
+
+      expect(component.filters.sources).toEqual(['EXPIRATION']);
+      expect(component.visible.length).toBeGreaterThan(0);
+      expect(component.visible.every(i => i.source === 'EXPIRATION')).toBeTrue();
+    });
+
+    it('un ?source= desconocido se ignora y quedan todas las fuentes', async () => {
+      queryParams.next(convertToParamMap({ source: 'FOO' }));
+      await setup();
+      fixture.detectChanges();
+
+      expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'EXPIRATION']);
+    });
+
+    it('con la vista ya abierta, un ?source= nuevo (campana) aplica el filtro', async () => {
+      await setup();
+      fixture.detectChanges();
+      expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'EXPIRATION']);
+
+      queryParams.next(convertToParamMap({ source: 'EXPIRATION' }));
+
+      expect(component.filters.sources).toEqual(['EXPIRATION']);
+      expect(component.visible.every(i => i.source === 'EXPIRATION')).toBeTrue();
+    });
   });
 
   describe('carga de Backups en dos etapas', () => {

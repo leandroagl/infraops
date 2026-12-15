@@ -15,20 +15,6 @@ describe('NotificationsService', () => {
   });
   afterEach(() => http.verify());
 
-  it('getExpirations hace GET a /notifications/expirations con days', () => {
-    service.getExpirations(30).subscribe();
-    const req = http.expectOne(`${base}/expirations?days=30`);
-    expect(req.request.method).toBe('GET');
-    req.flush([]);
-  });
-
-  it('getExpirations hace GET a /notifications/expirations sin days cuando no se provee', () => {
-    service.getExpirations().subscribe();
-    const req = http.expectOne(`${base}/expirations`);
-    expect(req.request.method).toBe('GET');
-    req.flush([]);
-  });
-
   it('getExpirationByTaskId hace GET a /notifications/expiration-tickets/by-task/:taskId', () => {
     service.getExpirationByTaskId('task-1').subscribe();
     const req = http.expectOne(`${base}/expiration-tickets/by-task/task-1`);

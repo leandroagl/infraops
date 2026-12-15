@@ -14,8 +14,9 @@ Hacer clic en la campana abre un panel con la lista de notificaciones pendientes
 
 ## Acciones
 
-- **Clic en una notificación** → marca como leída y la elimina del panel
-- **"Marcar todas como leídas"** → limpia todas de una vez
+- **Clic en el texto de una notificación** → abre Monitoreo filtrado en Vencimientos
+- **✕ de una notificación** → la marca como leída y la elimina del panel
+- **"Limpiar todo"** → marca todas como leídas de una vez
 
 Las notificaciones se eliminan del panel inmediatamente. Si el servidor no confirma el cambio, reaparecen en el próximo ciclo de actualización.
 

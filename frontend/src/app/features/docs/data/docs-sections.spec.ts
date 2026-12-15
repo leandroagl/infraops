@@ -44,12 +44,16 @@ describe('DOCS_SECTIONS', () => {
   });
 
   it('las secciones universales tienen roles ["*"]', () => {
-    const universal = ['que-es', 'acceso', 'perfil', 'notif-app', 'tareas', 'ejecucion', 'estados', 'vencimientos', 'clientes'];
+    const universal = ['que-es', 'acceso', 'perfil', 'notif-app', 'tareas', 'ejecucion', 'estados', 'monitoreo', 'clientes'];
     universal.forEach(id => {
       const section = DOCS_SECTIONS.find(s => s.id === id);
       expect(section).toBeTruthy(`sección "${id}" no encontrada`);
       expect(section!.roles).toContain('*');
     });
+  });
+
+  it('Vencimientos ya no es sección propia (se documenta dentro de Monitoreo)', () => {
+    expect(DOCS_SECTIONS.find(s => s.id === 'vencimientos')).toBeUndefined();
   });
 
   it('las secciones de administración solo son visibles para ADMIN', () => {

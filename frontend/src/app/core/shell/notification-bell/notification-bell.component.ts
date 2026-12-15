@@ -34,7 +34,7 @@ export class NotificationBellComponent {
 
   navigate(): void {
     this.menuTrigger.closeMenu();
-    this.router.navigate(['/notifications']);
+    this.router.navigate(['/monitoreo'], { queryParams: { source: 'EXPIRATION' } });
   }
 
   urgencyClass(n: AppNotification): string {

@@ -8,6 +8,6 @@ Para cada licencia se registra, en orden:
 3. **Bases / agente:** equipos con bases de firmas desactualizadas.
 4. **Detecciones:** elementos limpiados de cuarentena (solo registro).
 
-Más un campo de observaciones generales al final. El vencimiento de cada licencia se muestra solo como dato; las alertas y los tickets por vencimiento siguen saliendo del módulo Vencimientos.
+Más un campo de observaciones generales al final. El vencimiento de cada licencia se muestra solo como dato; las alertas y los tickets por vencimiento salen de Monitoreo (fuente Vencimientos).
 
 **Desvíos:** al guardar o completar, si algún valor supera los umbrales configurados en Admin (uso de licencias excedido o muy bajo, equipos sin reportar, equipos desactualizados) aparece un banner de **desvío**. El técnico decide **Confirmar y crear ticket** (abre un ticket en Odoo) o **Descartar**. Nunca se crea un ticket automáticamente. Los desvíos ya confirmados quedan en la card **Desvíos resueltos**, con el número de ticket como link directo a Odoo.
