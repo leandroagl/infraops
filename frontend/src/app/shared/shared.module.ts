@@ -5,6 +5,7 @@ import { MatDialogModule } from '@angular/material/dialog';
 import { MatTableModule } from '@angular/material/table';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterModule } from '@angular/router';
 import { BackupJobsTableComponent } from './components/backup-jobs-table/backup-jobs-table.component';
 import { BackupSourceGroupComponent } from './components/backup-source-group/backup-source-group.component';
@@ -16,11 +17,12 @@ import { CardShellComponent } from './components/card-shell/card-shell.component
 import { UserAvatarComponent } from './components/user-avatar/user-avatar.component';
 import { ToastComponent } from './components/toast/toast.component';
 import { CycleGenerationComponent } from './components/cycle-generation/cycle-generation.component';
+import { SortToggleComponent } from './components/sort-toggle/sort-toggle.component';
 import { LocalDatePipe } from './pipes/local-date.pipe';
 
 @NgModule({
-  declarations: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupSourceGroupComponent, BackupJobsSummaryComponent, DrawerShellComponent, ToastComponent, CycleGenerationComponent],
-  imports: [CommonModule, MatDialogModule, MatButtonModule, MatTableModule, MatSnackBarModule, MatProgressSpinnerModule, RouterModule],
-  exports: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupSourceGroupComponent, BackupJobsSummaryComponent, DrawerShellComponent, CycleGenerationComponent],
+  declarations: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupSourceGroupComponent, BackupJobsSummaryComponent, DrawerShellComponent, ToastComponent, CycleGenerationComponent, SortToggleComponent],
+  imports: [CommonModule, MatDialogModule, MatButtonModule, MatTableModule, MatSnackBarModule, MatProgressSpinnerModule, MatTooltipModule, RouterModule],
+  exports: [LocalDatePipe, ConfirmDialogComponent, UserAvatarComponent, CardShellComponent, DialogShellComponent, BackupJobsTableComponent, BackupSourceGroupComponent, BackupJobsSummaryComponent, DrawerShellComponent, CycleGenerationComponent, SortToggleComponent],
 })
 export class SharedModule {}

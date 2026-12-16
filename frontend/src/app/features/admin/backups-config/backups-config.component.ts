@@ -8,6 +8,9 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
 import type { BackupConfig, VeeamClientConfig } from '../../../core/models/backup.models';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
+import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
+
+export const BACKUPS_PREFS_KEY = 'infraops.admin.backups';
 
 type Provider = BackupConfig['provider'];
 
@@ -39,6 +42,8 @@ export class BackupsConfigComponent implements OnInit {
   loadError = false;
   saved = false;
   search = '';
+  /** Orden por nombre y cards colapsadas, recordados en localStorage. */
+  readonly prefs = new ListPrefs(BACKUPS_PREFS_KEY);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor(
@@ -51,11 +56,24 @@ export class BackupsConfigComponent implements OnInit {
     const rows = this.configs.filter(c => matchesSearch(this.search, c.clientName, this.detailLabel(c)));
     return PROVIDERS
       .map(p => {
-        const groupRows = rows.filter(r => r.provider === p.provider);
+        const groupRows = sortByName(rows.filter(r => r.provider === p.provider), r => r.clientName, this.prefs.sortDir);
         const total = this.configs.filter(c => c.provider === p.provider);
         return { ...p, rows: groupRows, total: total.length, enabledCount: total.filter(c => c.isEnabled).length };
       })
       .filter(g => g.rows.length > 0);
+  }
+
+  /** Con búsqueda activa todas las cards se muestran abiertas, para ver los resultados. */
+  isOpen(g: BackupGroup): boolean {
+    return !!this.search.trim() || !this.prefs.isCollapsed(g.provider);
+  }
+
+  toggleGroup(g: BackupGroup): void {
+    this.prefs.toggleCollapsed(g.provider);
+  }
+
+  onSortChange(dir: SortDir): void {
+    this.prefs.setSort(dir);
   }
 
   get summary() {

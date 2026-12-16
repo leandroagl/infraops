@@ -10,7 +10,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { UnifiSitesComponent } from './unifi-sites.component';
+import { UnifiSitesComponent, UNIFI_PREFS_KEY } from './unifi-sites.component';
+import { SharedModule } from '../../../shared/shared.module';
 import { AlertsService } from '../../../core/services/alerts.service';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import type { UnifiSiteConfig } from '../../../core/models/alerts.models';
@@ -30,6 +31,7 @@ describe('UnifiSitesComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
 
   beforeEach(async () => {
+    localStorage.removeItem(UNIFI_PREFS_KEY);
     svc = jasmine.createSpyObj('AlertsService', ['getSites', 'updateSite', 'deleteSite']);
     svc.getSites.and.returnValue(of([
       site('a', 's1'),
@@ -41,7 +43,7 @@ describe('UnifiSitesComponent', () => {
       declarations: [UnifiSitesComponent],
       imports: [
         NoopAnimationsModule, FormsModule, MatDialogModule, MatIconModule, MatSlideToggleModule,
-        MatButtonModule, MatTooltipModule, MatFormFieldModule, MatInputModule, MatProgressBarModule,
+        MatButtonModule, MatTooltipModule, MatFormFieldModule, MatInputModule, MatProgressBarModule, SharedModule,
       ],
       providers: [{ provide: AlertsService, useValue: svc }],
     }).compileComponents();
@@ -81,6 +83,34 @@ describe('UnifiSitesComponent', () => {
     it('usa toggle en lugar de checkbox', () => {
       expect(el().querySelectorAll('mat-slide-toggle').length).toBe(3);
       expect(el().querySelector('mat-checkbox')).toBeNull();
+    });
+  });
+
+  describe('orden por nombre y card colapsable', () => {
+    const names = () => Array.from(el().querySelectorAll('.adm-name')).map(n => n.textContent?.trim());
+
+    afterEach(() => localStorage.removeItem(UNIFI_PREFS_KEY));
+
+    it('ordena por cliente A→Z y pasa a Z→A recordándolo', () => {
+      comp.sites = [comp.sites[2], comp.sites[0], comp.sites[1]];
+      fixture.detectChanges();
+      expect(names()).toEqual(['ACME', 'Atalaya', 'Sarkany']);
+
+      comp.onSortChange('desc');
+      fixture.detectChanges();
+      expect(names()).toEqual(['Sarkany', 'Atalaya', 'ACME']);
+      expect(JSON.parse(localStorage.getItem(UNIFI_PREFS_KEY)!).sortDir).toBe('desc');
+    });
+
+    it('click en el header colapsa la card y lo recuerda; con búsqueda se muestra igual', () => {
+      (el().querySelector('.dr-group-hd') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(el().querySelectorAll('.us-row').length).toBe(0);
+      expect(JSON.parse(localStorage.getItem(UNIFI_PREFS_KEY)!).collapsed).toEqual(['UNIFI']);
+
+      comp.search = 'sark';
+      fixture.detectChanges();
+      expect(el().querySelectorAll('.us-row').length).toBe(1);
     });
   });
 

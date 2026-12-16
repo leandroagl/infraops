@@ -8,6 +8,10 @@ import type { UnifiSiteConfig } from '../../../core/models/alerts.models';
 import type { UnifiSiteDialogData } from './unifi-site-dialog/unifi-site-dialog.component';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
+import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
+
+export const UNIFI_PREFS_KEY = 'infraops.admin.unifi-sites';
+const GROUP_KEY = 'UNIFI';
 
 /** Admin → Sites UniFi: un grupo con una fila por site, formato dr-* (ver _admin-list). */
 @Component({
@@ -21,6 +25,8 @@ export class UnifiSitesComponent implements OnInit {
   loadError = false;
   saved = false;
   search = '';
+  /** Orden por nombre y card colapsada, recordados en localStorage. */
+  readonly prefs = new ListPrefs(UNIFI_PREFS_KEY);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor(
@@ -30,7 +36,21 @@ export class UnifiSitesComponent implements OnInit {
   ) {}
 
   get filtered(): UnifiSiteConfig[] {
-    return this.sites.filter(s => matchesSearch(this.search, s.clientName, s.siteName, s.siteId));
+    const rows = this.sites.filter(s => matchesSearch(this.search, s.clientName, s.siteName, s.siteId));
+    return sortByName(rows, s => s.clientName, this.prefs.sortDir);
+  }
+
+  /** Con búsqueda activa la card se muestra abierta, para ver los resultados. */
+  get isOpen(): boolean {
+    return !!this.search.trim() || !this.prefs.isCollapsed(GROUP_KEY);
+  }
+
+  toggleGroup(): void {
+    this.prefs.toggleCollapsed(GROUP_KEY);
+  }
+
+  onSortChange(dir: SortDir): void {
+    this.prefs.setSort(dir);
   }
 
   get enabledCount(): number {

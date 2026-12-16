@@ -14,6 +14,7 @@
               <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
             </svg>
           </button>
+          <app-sort-toggle [compact]="true" label="Cliente" [sort]="prefs.sortDir" (sortChange)="onSortChange($event)"></app-sort-toggle>
           <mat-menu #clientMenu="matMenu" panelClass="client-filter-menu">
             <button mat-menu-item (click)="onClientFilterChange(null)" [class.client-menu-item--active]="clientFilter === null">
               Todos los clientes
@@ -68,10 +69,14 @@
     </tr>
   </thead>
   <tbody>
-    <ng-container *ngFor="let group of groups; trackBy: trackGroup">
-      <tr class="group-header">
-        <td colspan="5">
+    <ng-container *ngFor="let group of sortedGroups; trackBy: trackGroup">
+      <tr class="group-header" [class.group-header--open]="isOpen(group)"
+          role="button" tabindex="0" [attr.aria-expanded]="isOpen(group)"
+          (click)="toggleGroup(group)" (keydown.enter)="toggleGroup(group)"
+          (keydown.space)="$event.preventDefault(); toggleGroup(group)">
+        <td colspan="6">
           <div class="group-label">
+            <svg class="group-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
             <span class="group-label__client">{{ group.clientName }}</span>
             <span class="group-label__count">{{ group.tasks.length }} tareas</span>
             <span class="group-label__progress">
@@ -86,6 +91,7 @@
           </div>
         </td>
       </tr>
+      <ng-container *ngIf="isOpen(group)">
       <tr *ngFor="let task of group.tasks; trackBy: trackTask"
           class="task-row"
           [class.selected]="task.id === selectedTaskId"
@@ -132,6 +138,7 @@
           </span>
         </td>
       </tr>
+      </ng-container>
     </ng-container>
 
     <tr *ngIf="groups.length === 0">

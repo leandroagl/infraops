@@ -17,6 +17,10 @@
   mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--tx-lo); margin: 0 4px 0 8px; }
 }
 
+// Orden por nombre (app-sort-toggle) a la izquierda del buscador: se lleva el margin auto.
+.adm-sort { margin-left: auto; }
+.adm-sort + .adm-search { margin-left: 0; }
+
 .adm-note { margin-left: auto; font-size: 11px; color: var(--tx-lo); }
 
 .adm-row {
