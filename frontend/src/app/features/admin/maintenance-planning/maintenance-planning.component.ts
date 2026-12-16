@@ -8,6 +8,7 @@ import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
 import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
 import { RotationModalComponent } from './rotation-modal/rotation-modal.component';
+import { expandCollapse, listHost, listItem } from '../../../shared/animations/motion';
 
 export const PLANNING_PREFS_KEY = 'infraops.admin.planning';
 
@@ -53,6 +54,7 @@ const MARKS_NONE = marks(() => false);
   selector: 'app-maintenance-planning',
   templateUrl: './maintenance-planning.component.html',
   styleUrl: './maintenance-planning.component.scss',
+  animations: [expandCollapse, listHost, listItem],
 })
 export class MaintenancePlanningComponent implements OnInit {
   rows: ClientSchedule[] = [];

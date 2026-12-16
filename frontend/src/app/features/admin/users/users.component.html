@@ -35,14 +35,14 @@
       </mat-form-field>
     </div>
 
-    <section class="dr-group">
+    <section class="dr-group" @listHost>
       <div class="dr-group-hd">
         <span class="dr-dot" style="background: var(--accent)"></span>
         <span class="dr-group-title">Usuarios</span>
         <span class="dr-group-count">{{ summary.active }} activos de {{ summary.total }}</span>
       </div>
 
-      <div *ngFor="let user of filtered; trackBy: trackUser" class="adm-row usr-row" [class.usr-row--off]="!user.isActive">
+      <div *ngFor="let user of filtered; trackBy: trackUser" @listItem class="adm-row usr-row" [class.usr-row--off]="!user.isActive">
         <app-user-avatar [name]="user.name" [avatarUrl]="user.avatarUrl" size="sm"></app-user-avatar>
 
         <span class="usr-info">

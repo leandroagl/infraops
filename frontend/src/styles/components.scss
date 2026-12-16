@@ -630,3 +630,17 @@ app-dialog-shell .dlg-body > p {
   &:last-child { margin-bottom: 0; }
   strong, b { color: var(--tx-hi); }
 }
+
+// ── Admin: cambio de sección y de tab ─────────────────────────
+// La sección que entra al outlet y el contenido lazy (matTabContent) de un tab hacen un fade suave
+// con desplazamiento mínimo. Los tabs siguen con animationDuration="0" (el slide de Material es pesado).
+app-admin-layout .admin-content > router-outlet + *,
+app-admin-layout .mat-mdc-tab-body-active .mat-mdc-tab-body-content > * {
+  display: block;
+  animation: admin-section-in var(--dur) var(--ease-out) both;
+}
+
+@keyframes admin-section-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}

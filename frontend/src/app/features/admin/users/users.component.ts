@@ -10,6 +10,7 @@ import { PasswordDisplayDialogComponent } from './password-display-dialog/passwo
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
+import { listHost, listItem } from '../../../shared/animations/motion';
 
 const SEED_ADMIN_EMAIL = 'admininfraops@ondra.com.ar';
 
@@ -18,6 +19,7 @@ const SEED_ADMIN_EMAIL = 'admininfraops@ondra.com.ar';
   selector: 'app-users',
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss',
+  animations: [listHost, listItem],
 })
 export class UsersComponent implements OnInit {
   users: User[] = [];

@@ -1,6 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { Component, HostBinding, inject } from '@angular/core';
 import { AuthService } from '../../../core/services/auth.service';
 import { ADMIN_AUDIT_PATH } from '../../../core/guards/admin.guard';
+import { prefersReducedMotion } from '../../../shared/animations/motion';
 
 interface AdminNavItem {
   path: string;
@@ -18,6 +19,9 @@ interface AdminNavGroup {
   styleUrl: './admin-layout.component.scss',
 })
 export class AdminLayoutComponent {
+  /** Con "reducir movimiento" del SO se apagan las animaciones de Angular de todas las secciones. */
+  @HostBinding('@.disabled') readonly reducedMotion = prefersReducedMotion();
+
   private readonly auth = inject(AuthService);
 
   private readonly allGroups: AdminNavGroup[] = [
