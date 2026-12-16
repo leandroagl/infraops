@@ -26,6 +26,7 @@ describe('NotificationsService', () => {
     certsData: object[] = [],
     domainsData: object[] = [],
     softwareData: object[] = [],
+    servicesData: object[] = [],
   ) => {
     httpService.get.mockImplementation((url: string) => {
       if (url.includes('/clients/'))      return of(axiosRes(CLIENTS_OK));
@@ -33,6 +34,7 @@ describe('NotificationsService', () => {
       if (url.includes('/certificates/')) return of(axiosRes({ success: 'True', data: certsData }));
       if (url.includes('/domains/'))      return of(axiosRes({ success: 'True', data: domainsData }));
       if (url.includes('/software/'))     return of(axiosRes({ success: 'True', data: softwareData }));
+      if (url.includes('/services/'))     return of(axiosRes({ success: 'True', data: servicesData }));
       return of(axiosRes({ success: 'True', data: [] }));
     });
   };
@@ -184,6 +186,53 @@ describe('NotificationsService', () => {
       expireDate: '2026-07-15',
       daysUntil: 17,
     });
+  });
+
+  it('normaliza un service con service_review_due', async () => {
+    setupMock([], [], [], [], [{
+      service_id: '7', service_name: 'Backup NAS',
+      service_review_due: '2026-07-10', service_client_id: '1',
+    }]);
+
+    const result = await service.getExpirations(90);
+    expect(result).toEqual([{
+      sourceId: '7',
+      type: 'service_review',
+      clientId: 1,
+      clientName: 'Acme SA',
+      itemName: 'Backup NAS',
+      expireDate: '2026-07-10',
+      daysUntil: 12,
+    }]);
+  });
+
+  it('omite services sin service_review_due', async () => {
+    setupMock([], [], [], [], [{
+      service_id: '7', service_name: 'Sin fecha', service_review_due: null, service_client_id: '1',
+    }]);
+    expect(await service.getExpirations(90)).toEqual([]);
+  });
+
+  it('excluye un service archivado', async () => {
+    setupMock([], [], [], [], [
+      { service_id: '1', service_name: 'Activo',    service_review_due: '2026-07-05', service_client_id: '1', service_archived_at: null },
+      { service_id: '2', service_name: 'Archivado', service_review_due: '2026-07-05', service_client_id: '1', service_archived_at: '2026-06-01 10:00:00' },
+    ]);
+    const result = await service.getExpirations(90);
+    expect(result.map(r => r.itemName)).toEqual(['Activo']);
+  });
+
+  it('services con "No resource" no rompe los demás tipos', async () => {
+    httpService.get.mockImplementation((url: string) => {
+      if (url.includes('/clients/'))  return of(axiosRes(CLIENTS_OK));
+      if (url.includes('/services/')) return of(axiosRes({ success: 'False', message: 'No resource (for this client and company) with the specified parameter(s).' }));
+      if (url.includes('/software/')) return of(axiosRes({ success: 'True', data: [{
+        software_id: '1', software_name: 'Kaspersky', software_expire: '2026-07-15', software_client_id: '1',
+      }] }));
+      return of(axiosRes({ success: 'True', data: [] }));
+    });
+    const result = await service.getExpirations(90);
+    expect(result.map(r => r.type)).toEqual(['software']);
   });
 
   it('normaliza un dominio con domain_expire', async () => {

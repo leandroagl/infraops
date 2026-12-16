@@ -9,6 +9,7 @@ interface RawClient     { client_id: string; client_name: string; }
 interface RawAsset      { asset_id: string; asset_name: string; asset_make: string | null; asset_model: string | null; asset_serial: string | null; asset_warranty_expire: string | null; asset_client_id: string; asset_archived_at: string | null; }
 interface RawCert       { certificate_id: string; certificate_name: string; certificate_expire: string | null; certificate_client_id: string; certificate_archived_at: string | null; }
 interface RawDomain     { domain_id: string; domain_name: string; domain_expire: string | null; domain_client_id: string; domain_archived_at: string | null; }
+interface RawService    { service_id: string; service_name: string; service_review_due: string | null; service_client_id: string; service_archived_at?: string | null; }
 interface RawSoftware   { software_id: string; software_name: string; software_expire: string | null; software_client_id: string; software_archived_at: string | null; }
 
 interface InfradocResponse<T> { success: string; data: T[]; message?: string; }
@@ -35,12 +36,13 @@ export class NotificationsService {
         ),
       );
 
-    const [clientsRes, assetsRes, certsRes, domainsRes, softwareRes] = await Promise.all([
+    const [clientsRes, assetsRes, certsRes, domainsRes, softwareRes, servicesRes] = await Promise.all([
       get<RawClient>('clients'),
       get<RawAsset>('assets'),
       get<RawCert>('certificates'),
       get<RawDomain>('domains'),
       get<RawSoftware>('software'),
+      get<RawService>('services'),
     ]);
 
     const clientMap = new Map<string, string>();
@@ -67,6 +69,11 @@ export class NotificationsService {
     for (const r of this.safe(softwareRes.data)) {
       if (!r.software_id || !r.software_expire || !r.software_client_id || r.software_archived_at) continue;
       items.push(this.toItem(r.software_id, 'software', r.software_client_id, r.software_name, r.software_expire, clientMap, today));
+    }
+
+    for (const r of this.safe(servicesRes.data)) {
+      if (!r.service_id || !r.service_review_due || !r.service_client_id || r.service_archived_at) continue;
+      items.push(this.toItem(r.service_id, 'service_review', r.service_client_id, r.service_name, r.service_review_due, clientMap, today));
     }
 
     return this.filterAndSort(items, days);

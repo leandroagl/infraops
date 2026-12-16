@@ -6,7 +6,7 @@ import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
  */
 @Entity('expiration_type_settings')
 export class ExpirationTypeSetting {
-  /** asset_warranty | certificate | domain | software */
+  /** asset_warranty | certificate | domain | software | service_review */
   @PrimaryColumn({ type: 'varchar' })
   type: string;
 

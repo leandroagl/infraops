@@ -6,6 +6,7 @@ const thresholds: Record<ExpirationType, number> = {
   certificate: 15,
   domain: 15,
   software: 15,
+  service_review: 15,
 };
 const clients = new Map<number, string>([[7, 'c-uuid']]);
 
@@ -29,6 +30,15 @@ describe('buildExpirationItems', () => {
     expect(item.severity).toBe('CRIT');
     expect(item.title).toBe('Dominio vencido');
     expect(item.provider).toBe('Dominio');
+  });
+
+  it('service_review: vencido "Revisión de servicio vencido", dentro de umbral su propia señal', () => {
+    const [expired] = buildExpirationItems([exp({ type: 'service_review', daysUntil: -2 })], thresholds, clients);
+    expect(expired.title).toBe('Revisión de servicio vencido');
+    expect(expired.provider).toBe('Revisión de servicio');
+    const [due] = buildExpirationItems([exp({ type: 'service_review', daysUntil: 5 })], thresholds, clients);
+    expect(due.signalKey).toBe('expiration.service_review');
+    expect(due.severity).toBe('WARN');
   });
 
   it('within threshold -> type signal WARN "Vence en N días"', () => {

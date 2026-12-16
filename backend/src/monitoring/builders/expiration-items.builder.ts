@@ -9,6 +9,7 @@ const TYPE_LABEL: Record<ExpirationType, string> = {
   certificate: 'Certificado',
   domain: 'Dominio',
   software: 'Licencia',
+  service_review: 'Revisión de servicio',
 };
 
 

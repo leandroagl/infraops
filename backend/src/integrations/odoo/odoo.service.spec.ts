@@ -1752,6 +1752,7 @@ describe('OdooService', () => {
         ['certificate', 'Certificado'],
         ['software', 'Licencia'],
         ['asset_warranty', 'Garantía'],
+        ['service_review', 'Revisión de servicio'],
       ];
       for (const [type, label] of cases) {
         odooRpc.callKw.mockResolvedValue(999);

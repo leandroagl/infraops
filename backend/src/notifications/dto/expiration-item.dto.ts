@@ -1,4 +1,4 @@
-export type ExpirationType = 'asset_warranty' | 'certificate' | 'domain' | 'software';
+export type ExpirationType = 'asset_warranty' | 'certificate' | 'domain' | 'software' | 'service_review';
 
 export class ExpirationItemDto {
   sourceId!: string;
