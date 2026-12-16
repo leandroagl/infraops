@@ -1,4 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
+import { DEVIATION_TASK_TYPE_LABELS } from '../deviation-rules/deviation-ticket-defaults';
+import { getDeviationSignals } from '../maintenance-logs/deviation-signals/deviation-signals.registry';
+import { TaskType } from '../tasks/task-type.enum';
 
 // Registro de tickets que InfraOps abre en Odoo (Admin → Auditoría → Tickets Odoo).
 // Vuelca el historial de las tablas que ya guardaban el ticket, con datos parciales:
@@ -47,7 +50,8 @@ export class OdooTicketLog1794400000000 implements MigrationInterface {
       FROM "tasks" t
       WHERE t."odoo_ticket_id" IS NOT NULL AND t."type"::text <> 'EXPIRATION_CONTROL'`);
 
-    // Desvíos confirmados: título = clave de la señal (la plantilla guardada tiene variables sin resolver).
+    // Desvíos confirmados: título provisorio = clave de la señal; abajo se reemplaza por "[Tipo] Etiqueta"
+    // (la plantilla guardada tiene variables sin resolver y el valor detectado ya no importa).
     await queryRunner.query(`
       INSERT INTO "odoo_ticket_log" ("odoo_ticket_id", "source", "client_id", "title", "source_ref", "created_at")
       SELECT d."odoo_ticket_id", 'DEVIATION', t."client_id", d."signal_key", d."task_id"::text,
@@ -55,6 +59,23 @@ export class OdooTicketLog1794400000000 implements MigrationInterface {
       FROM "maintenance_deviations" d
       JOIN "tasks" t ON t."id" = d."task_id"
       WHERE d."odoo_ticket_id" IS NOT NULL`);
+
+    const signals = (await queryRunner.query(
+      `SELECT DISTINCT d."task_type"::text AS task_type, d."signal_key"
+       FROM "maintenance_deviations" d WHERE d."odoo_ticket_id" IS NOT NULL`,
+    )) as { task_type: string; signal_key: string }[];
+    for (const { task_type, signal_key } of signals) {
+      const type = task_type as TaskType;
+      const label = getDeviationSignals(type).find((sig) => sig.key === signal_key)?.label ?? signal_key;
+      const typeLabel = DEVIATION_TASK_TYPE_LABELS[type];
+      await queryRunner.query(
+        `UPDATE "odoo_ticket_log" tl SET "title" = $1
+         FROM "maintenance_deviations" d
+         WHERE tl."source" = 'DEVIATION' AND tl."odoo_ticket_id" = d."odoo_ticket_id"
+           AND d."task_type"::text = $2 AND d."signal_key" = $3`,
+        [typeLabel ? `[${typeLabel}] ${label}` : label, task_type, signal_key],
+      );
+    }
 
     // Backups (Monitoreo): no se guardaba el título.
     await queryRunner.query(`
