@@ -7,6 +7,8 @@ import { User } from '../users/user.entity';
 import { UserRole } from '../users/user-role.enum';
 import { AccountLockedException, InvalidCredentialsException } from './auth.exceptions';
 import { AuthService, lockoutDurationMs } from './auth.service';
+import { RefreshReuseException } from './auth.exceptions';
+import { RefreshTokensService } from './sessions/refresh-tokens.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 
@@ -16,6 +18,8 @@ describe('AuthService', () => {
   let service: AuthService;
   let userRepository: { findOne: jest.Mock; update: jest.Mock; query: jest.Mock };
   let jwtService: { sign: jest.Mock };
+  let refreshTokens: { issue: jest.Mock; rotateOrReuse: jest.Mock; revoke: jest.Mock; revokeAllForUser: jest.Mock };
+  const issued = { token: 'refresh-token', expiresAt: new Date('2026-12-23T12:00:00Z') };
 
   const mockUser: User = {
     id: 'user-1',
@@ -41,17 +45,25 @@ describe('AuthService', () => {
   beforeEach(async () => {
     userRepository = { findOne: jest.fn(), update: jest.fn(), query: jest.fn() };
     jwtService = { sign: jest.fn() };
+    refreshTokens = {
+      issue: jest.fn(),
+      rotateOrReuse: jest.fn(),
+      revoke: jest.fn(),
+      revokeAllForUser: jest.fn(),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: getRepositoryToken(User), useValue: userRepository },
         { provide: JwtService, useValue: jwtService },
+        { provide: RefreshTokensService, useValue: refreshTokens },
       ],
     }).compile();
 
     service = module.get(AuthService);
     jest.clearAllMocks();
+    refreshTokens.issue.mockResolvedValue(issued);
   });
 
   describe('login', () => {
@@ -95,30 +107,27 @@ describe('AuthService', () => {
       expect(result.mustChangePassword).toBe(true);
     });
 
-    it('firma el token con vencimiento de 365 días para el rol DISPLAY', async () => {
-      userRepository.findOne.mockResolvedValue({
-        ...mockUser,
-        role: UserRole.DISPLAY,
-      });
-      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-      jwtService.sign.mockReturnValue('jwt-token');
-
-      await service.login(dto);
-
-      expect(jwtService.sign).toHaveBeenCalledWith(
-        expect.objectContaining({ role: UserRole.DISPLAY }),
-        { expiresIn: '365d' },
-      );
-    });
-
-    it('usa el vencimiento por defecto (sin opciones) para roles que no son DISPLAY', async () => {
-      userRepository.findOne.mockResolvedValue(mockUser);
+    it('DISPLAY recibe el mismo access corto que el resto (la sesión larga la da el refresh)', async () => {
+      userRepository.findOne.mockResolvedValue({ ...mockUser, role: UserRole.DISPLAY });
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
       jwtService.sign.mockReturnValue('jwt-token');
 
       await service.login(dto);
 
       expect(jwtService.sign.mock.calls[0]).toHaveLength(1);
+      expect(refreshTokens.issue).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'user-1', role: UserRole.DISPLAY }),
+      );
+    });
+
+    it('emite un refresh token y lo devuelve aparte de la respuesta', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      jwtService.sign.mockReturnValue('jwt-token');
+
+      const result = await service.login(dto);
+
+      expect(result.refresh).toEqual(issued);
     });
 
     it('lanza UnauthorizedException si el email no existe', async () => {
@@ -371,16 +380,95 @@ describe('AuthService', () => {
     });
   });
 
+  describe('refresh', () => {
+    beforeEach(() => {
+      jwtService.sign.mockReturnValue('new-access');
+    });
+
+    it('token válido: nuevo access con los datos actuales del usuario, sin refresh nuevo', async () => {
+      refreshTokens.rotateOrReuse.mockResolvedValue({ kind: 'valid', userId: 'user-1' });
+      userRepository.findOne.mockResolvedValue({ ...mockUser, role: UserRole.ADMIN });
+
+      const res = await service.refresh('rt');
+
+      expect(res.response.accessToken).toBe('new-access');
+      expect(res.response.user.role).toBe(UserRole.ADMIN);
+      expect(res.refresh).toBeUndefined();
+      expect(userRepository.findOne).toHaveBeenCalledWith({ where: { id: 'user-1' } });
+    });
+
+    it('rotado: devuelve el refresh nuevo para la cookie', async () => {
+      refreshTokens.rotateOrReuse.mockResolvedValue({
+        kind: 'rotated', userId: 'user-1', token: 'rt2', expiresAt: issued.expiresAt,
+      });
+      userRepository.findOne.mockResolvedValue(mockUser);
+
+      const res = await service.refresh('rt');
+
+      expect(res.refresh).toEqual({ token: 'rt2', expiresAt: issued.expiresAt });
+    });
+
+    it('gracia (otra pestaña rotó): access nuevo sin tocar la cookie', async () => {
+      refreshTokens.rotateOrReuse.mockResolvedValue({ kind: 'grace', userId: 'user-1' });
+      userRepository.findOne.mockResolvedValue(mockUser);
+
+      const res = await service.refresh('rt');
+
+      expect(res.response.accessToken).toBe('new-access');
+      expect(res.refresh).toBeUndefined();
+    });
+
+    it('token inválido/vencido → 401 Sesión expirada', async () => {
+      refreshTokens.rotateOrReuse.mockResolvedValue(null);
+
+      await expect(service.refresh('rt')).rejects.toThrow('Sesión expirada');
+    });
+
+    it('reuso de token revocado → revoca todas las sesiones del usuario y tira RefreshReuseException', async () => {
+      refreshTokens.rotateOrReuse.mockResolvedValue({ kind: 'reuse', userId: 'user-1' });
+      userRepository.findOne.mockResolvedValue(mockUser);
+
+      const err = await service.refresh('rt').catch((e: unknown) => e);
+
+      expect(err).toBeInstanceOf(RefreshReuseException);
+      expect((err as RefreshReuseException).auditUserId).toBe('user-1');
+      expect((err as RefreshReuseException).auditEmail).toBe('lea@ondra.com');
+      expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith('user-1');
+    });
+
+    it('usuario desactivado → 401', async () => {
+      refreshTokens.rotateOrReuse.mockResolvedValue({ kind: 'valid', userId: 'user-1' });
+      userRepository.findOne.mockResolvedValue({ ...mockUser, isActive: false });
+
+      await expect(service.refresh('rt')).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
   describe('logout', () => {
-    it('actualiza lastLogoutAt del usuario', async () => {
-      userRepository.update.mockResolvedValue({ affected: 1 });
+    it('revoca el refresh de la cookie y devuelve el usuario para auditar', async () => {
+      refreshTokens.revoke.mockResolvedValue('user-1');
+      userRepository.findOne.mockResolvedValue(mockUser);
 
-      await service.logout('user-1');
+      const res = await service.logout('rt');
 
-      expect(userRepository.update).toHaveBeenCalledWith(
-        'user-1',
-        expect.objectContaining({ lastLogoutAt: expect.any(Date) }),
-      );
+      expect(refreshTokens.revoke).toHaveBeenCalledWith('rt');
+      expect(res).toEqual({ id: 'user-1', email: 'lea@ondra.com' });
+    });
+
+    it('no toca lastLogoutAt: cerrar sesión en un dispositivo no corta los otros', async () => {
+      refreshTokens.revoke.mockResolvedValue('user-1');
+      userRepository.findOne.mockResolvedValue(mockUser);
+
+      await service.logout('rt');
+
+      expect(userRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('sin token o token desconocido → null', async () => {
+      refreshTokens.revoke.mockResolvedValue(null);
+
+      expect(await service.logout(undefined)).toBeNull();
+      expect(await service.logout('x')).toBeNull();
     });
   });
 
@@ -401,7 +489,26 @@ describe('AuthService', () => {
       expect(userRepository.update).toHaveBeenCalledWith('user-1', {
         passwordHash: 'new_hashed_password',
         mustChangePassword: false,
+        lastLogoutAt: expect.any(Date),
       });
+    });
+
+    it('cierra todas las sesiones y devuelve una sesión nueva para este dispositivo', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('h');
+      jwtService.sign.mockReturnValue('new-access');
+
+      const res = await service.changePassword('user-1', dto);
+
+      expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith('user-1');
+      // revocar antes de emitir: el refresh nuevo no debe quedar revocado
+      expect(refreshTokens.revokeAllForUser.mock.invocationCallOrder[0]).toBeLessThan(
+        refreshTokens.issue.mock.invocationCallOrder[0],
+      );
+      expect(res.response.accessToken).toBe('new-access');
+      expect(res.response.mustChangePassword).toBe(false);
+      expect(res.refresh).toEqual(issued);
     });
 
     it('lanza UnauthorizedException si la password actual es incorrecta', async () => {

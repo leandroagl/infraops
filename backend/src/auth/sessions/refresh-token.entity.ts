@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { User } from '../users/user.entity';
+import { User } from '../../users/user.entity';
 
 /** Refresh tokens emitidos. Se guarda solo el sha256 del token, nunca el token. */
 @Entity('refresh_tokens')

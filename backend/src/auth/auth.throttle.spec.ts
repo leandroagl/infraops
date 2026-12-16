@@ -15,7 +15,12 @@ describe('Rate limit de login', () => {
       imports: [ThrottlerModule.forRoot([{ ttl: 900_000, limit: 1000 }])],
       controllers: [AuthController],
       providers: [
-        { provide: AuthService, useValue: { login: jest.fn().mockResolvedValue({}) } },
+        { provide: AuthService, useValue: {
+          login: jest.fn().mockResolvedValue({
+            user: { id: 'u1', email: 'lea@ondra.com' },
+            refresh: { token: 'rt', expiresAt: null },
+          }),
+        } },
         { provide: AuditService, useValue: { log: jest.fn() } },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
       ],

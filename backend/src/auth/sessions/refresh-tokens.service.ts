@@ -3,9 +3,9 @@ import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
-import { parseDurationMs } from '../common/config/duration';
-import { UserRole } from '../users/user-role.enum';
-import { User } from '../users/user.entity';
+import { parseDurationMs } from '../../common/config/duration';
+import { UserRole } from '../../users/user-role.enum';
+import { User } from '../../users/user.entity';
 import { RefreshToken } from './refresh-token.entity';
 
 /** Si quedan menos de esto, el refresh rota (evita que la sesión venza en medio del uso). */
@@ -85,8 +85,13 @@ export class RefreshTokensService {
     return { kind: 'valid', userId: sub };
   }
 
-  async revoke(token: string): Promise<void> {
-    await this.repo.update({ tokenHash: hashToken(token), revokedAt: IsNull() }, { revokedAt: new Date() });
+  /** Revoca un token puntual (logout). Devuelve el dueño, o null si el token no existe. */
+  async revoke(token: string): Promise<string | null> {
+    const tokenHash = hashToken(token);
+    const record = await this.repo.findOne({ where: { tokenHash } });
+    if (!record) return null;
+    await this.repo.update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date() });
+    return record.userId;
   }
 
   async revokeAllForUser(userId: string): Promise<void> {

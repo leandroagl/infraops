@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import { IsNull } from 'typeorm';
-import { UserRole } from '../users/user-role.enum';
+import { UserRole } from '../../users/user-role.enum';
 import { RefreshToken } from './refresh-token.entity';
 import { RefreshTokensService } from './refresh-tokens.service';
 
@@ -139,10 +139,21 @@ describe('RefreshTokensService', () => {
     });
   });
 
-  it('revoke marca revocado el token (si no lo estaba)', async () => {
-    await service.revoke('old');
+  it('revoke marca revocado el token (si no lo estaba) y devuelve el userId', async () => {
+    repo.findOne.mockResolvedValue({ id: 'rt1', userId: 'u1' });
 
+    const userId = await service.revoke('old');
+
+    expect(repo.findOne).toHaveBeenCalledWith({ where: { tokenHash: sha('old') } });
     expect(repo.update).toHaveBeenCalledWith({ tokenHash: sha('old'), revokedAt: IsNull() }, { revokedAt: NOW });
+    expect(userId).toBe('u1');
+  });
+
+  it('revoke de un token desconocido devuelve null sin tocar nada', async () => {
+    repo.findOne.mockResolvedValue(null);
+
+    expect(await service.revoke('x')).toBeNull();
+    expect(repo.update).not.toHaveBeenCalled();
   });
 
   it('revokeAllForUser solo toca los no revocados del usuario', async () => {
