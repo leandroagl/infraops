@@ -40,11 +40,7 @@ describe('ExpirationTicketsService', () => {
 
   const defaultConfig = {
     url: 'u', db: 'd', username: 'u', apiKey: 'k',
-    helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-    expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-    expirationsTypeConfigs: {
-      domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [] },
-    },
+    helpdeskTeamId: 7,
     stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
   };
 

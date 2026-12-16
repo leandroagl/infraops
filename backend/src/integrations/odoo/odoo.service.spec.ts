@@ -105,13 +105,12 @@ describe('OdooService', () => {
     integrationConfigServiceMock = {
       getOdooConfigDecrypted: jest.fn().mockResolvedValue({
         url: 'u', db: 'd', username: 'u', apiKey: 'k', helpdeskTeamId: 7,
-        expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [],
+       
         stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
       }),
       getOdoo: jest.fn().mockResolvedValue({
         url: 'u', db: 'd', username: 'u', apiKey: 'k', helpdeskTeamId: 7,
-        expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: null,
+       
         stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
       }),
     };

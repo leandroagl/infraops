@@ -39,7 +39,7 @@ describe('MonitoringService', () => {
     alerts = { getAlerts: jest.fn().mockResolvedValue([]) };
     sites = { findEnabled: jest.fn().mockResolvedValue([]) };
     expirations = { getExpirationsWithTickets: jest.fn().mockResolvedValue([]) };
-    integrationConfig = { getOdoo: jest.fn().mockResolvedValue({ expirationsTypeConfigs: null, supportHelpdeskTeamId: 3 }) };
+    integrationConfig = { getOdoo: jest.fn().mockResolvedValue({ supportHelpdeskTeamId: 3 }) };
     tickets = {
       attachOpenTickets: jest.fn().mockImplementation(async (items) => items),
       findOpen: jest.fn().mockResolvedValue(null),
