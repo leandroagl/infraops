@@ -11,13 +11,14 @@ import { ExpirationTicketsService } from '../notifications/expiration-tickets.se
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { Client } from '../clients/client.entity';
 import type { ExpirationItemDto, ExpirationType } from '../notifications/dto/expiration-item.dto';
+import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { EffectiveMonitoringRules, MonitoringSignalRulesService } from './monitoring-signal-rules.service';
 import { MONITORING_TICKET_DEFAULTS } from './monitoring-ticket-defaults';
 import { renderTemplate } from '../common/render-template';
 import {
-  EXPIRATION_DEFAULT_THRESHOLD_DAYS, EXPIRATION_HORIZON_DAYS, MONITORING_SOURCES,
+  EXPIRATION_HORIZON_DAYS, MONITORING_SOURCES,
 } from './monitoring-signals.registry';
 import { buildBackupItems } from './builders/backup-items.builder';
 import { buildNetworkItems } from './builders/network-items.builder';
@@ -32,7 +33,6 @@ import type {
   BackupSnapshotResultDto,
 } from './dto/monitoring-item.dto';
 
-const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software'];
 /** Validar un ítem de Red contra una lectura de hace menos que esto evita releer toda la cloud de UniFi. */
 const NETWORK_LOOKUP_TTL_MS = 120_000;
 const SOURCE_LABELS: Record<MonitoringSource, string> = {
@@ -59,6 +59,7 @@ export class MonitoringService {
     private readonly settings: MonitoringSettingsService,
     private readonly odoo: OdooService,
     private readonly signalRules: MonitoringSignalRulesService,
+    private readonly expirationSettings: ExpirationSettingsService,
   ) {}
 
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
@@ -298,13 +299,13 @@ export class MonitoringService {
   }
 
   private async readExpirations(): Promise<{ items: MonitoringItemDto[]; raw: ExpirationItemDto[] }> {
-    const [raw, odoo, clients] = await Promise.all([
+    const [raw, typeSettings, clients] = await Promise.all([
       this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS),
-      this.integrationConfig.getOdoo(),
+      this.expirationSettings.getAll(),
       this.clientRepo.find({ where: { infradocId: Not(IsNull()), isActive: true } }),
     ]);
     const thresholds = Object.fromEntries(
-      EXPIRATION_TYPES.map((t) => [t, odoo.expirationsTypeConfigs?.[t]?.daysAhead ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS]),
+      typeSettings.map((s) => [s.type, s.daysAhead]),
     ) as Record<ExpirationType, number>;
     const clientIdByInfradocId = new Map<number, string>();
     for (const c of clients) if (c.infradocId != null) clientIdByInfradocId.set(c.infradocId, c.id);

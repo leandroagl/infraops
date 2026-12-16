@@ -31,6 +31,7 @@ describe('MonitoringService', () => {
   let settings: { get: jest.Mock };
   let odoo: { createDeviationTicket: jest.Mock };
   let signalRules: { getEffective: jest.Mock };
+  let expirationSettings: { getAll: jest.Mock };
   let service: MonitoringService;
 
   beforeEach(() => {
@@ -47,13 +48,19 @@ describe('MonitoringService', () => {
     settings = { get: jest.fn().mockResolvedValue({ source: 'BACKUP', helpdeskTeamId: null, tagIds: [] }) };
     odoo = { createDeviationTicket: jest.fn().mockResolvedValue(555) };
     signalRules = { getEffective: jest.fn().mockResolvedValue(new EffectiveMonitoringRules([], [])) };
+    expirationSettings = {
+      getAll: jest.fn().mockResolvedValue(['asset_warranty', 'certificate', 'domain', 'software'].map((type) => ({
+        type, enabled: false, helpdeskTeamId: null, daysAhead: 15, tagIds: [], taskName: null,
+        ticketDescription: null, timesheetDescription: null, defaultTimeMinutes: null, autoTicketSince: null,
+      }))),
+    };
     alerts.createTicket = jest.fn().mockResolvedValue({ odooTicketId: 777 });
     expirations.createTicketForItem = jest.fn().mockResolvedValue(888);
     clientRepo = { find: jest.fn().mockResolvedValue([{ id: 'c1', infradocId: 7, isActive: true }]) };
     service = new MonitoringService(
       backups as never, alerts as never, sites as never, expirations as never,
       integrationConfig as never, tickets as never, clientRepo as never,
-      settings as never, odoo as never, signalRules as never,
+      settings as never, odoo as never, signalRules as never, expirationSettings as never,
     );
     jest.restoreAllMocks();
   });
@@ -136,10 +143,11 @@ describe('MonitoringService', () => {
     expect(res).toMatchObject({ source: 'EXPIRATION', ok: false, error: 'infradoc sin respuesta', items: [] });
   });
 
-  it('EXPIRATION uses daysAhead from expirationsTypeConfigs, 15 when missing', async () => {
-    integrationConfig.getOdoo.mockResolvedValue({
-      expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: null, daysAhead: 45, tagIds: [] } },
-    });
+  it('readExpirations usa daysAhead de cada tipo (ExpirationSettingsService) como umbral', async () => {
+    const all = await expirationSettings.getAll();
+    expirationSettings.getAll.mockResolvedValue(
+      all.map((s: { type: string }) => (s.type === 'domain' ? { ...s, daysAhead: 45 } : s)),
+    );
     clientRepo.find.mockResolvedValue([{ id: 'c1', infradocId: 7 }]);
     const spy = jest.spyOn(expirationBuilder, 'buildExpirationItems').mockReturnValue([]);
     await service.getSource('EXPIRATION');

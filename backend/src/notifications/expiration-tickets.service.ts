@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { NotificationsService } from './notifications.service';
 import { ExpirationTicket } from './expiration-ticket.entity';
 import {
@@ -10,7 +10,7 @@ import {
 } from './dto/expiration-item.dto';
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
-import { OdooConfigResponseDto } from '../integration-config/dto/odoo-config.dto';
+import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
 import { Client } from '../clients/client.entity';
 import { TasksService } from '../tasks/tasks.service';
 import { TaskType } from '../tasks/task-type.enum';
@@ -42,6 +42,7 @@ export class ExpirationTicketsService {
     private readonly clientRepo: Repository<Client>,
     private readonly tasksService: TasksService,
     private readonly appNotificationsService: AppNotificationsService,
+    private readonly expirationSettings: ExpirationSettingsService,
   ) {}
 
   async getExpirationsWithTickets(days?: number): Promise<ExpirationItemDto[]> {
@@ -75,8 +76,7 @@ export class ExpirationTicketsService {
       this.logger.warn(`No se pudo leer InfraDoc para el detalle de la tarea ${taskId}: ${(err as Error).message}`);
     }
 
-    const config = await this.integrationConfigService.getOdoo();
-    const typeConfigs = (config.expirationsTypeConfigs ?? {}) as TypeConfigs;
+    const typeSettings = await this.expirationSettings.get(row.type);
 
     let slaDaysUntil: number | null = null;
     if (row.odooTicketId != null) {
@@ -100,7 +100,7 @@ export class ExpirationTicketsService {
       serial: liveItem?.serial,
       daysUntil: liveItem?.daysUntil ?? null,
       odooTicketId: row.odooTicketId,
-      defaultTimeMinutes: typeConfigs[row.type]?.defaultTimeMinutes ?? null,
+      defaultTimeMinutes: typeSettings.defaultTimeMinutes,
       slaDaysUntil,
     };
   }
@@ -199,19 +199,13 @@ export class ExpirationTicketsService {
     const client = await this.clientRepo.findOne({ where: { infradocId: item.clientId, isActive: true } });
     if (!client) throw new BadRequestException('El cliente no está vinculado en InfraOps');
 
-    const config = await this.integrationConfigService.getOdooConfigDecrypted();
-    const typeConfigs = (config.expirationsTypeConfigs ?? {}) as TypeConfigs;
-    const typeCfg = typeConfigs[item.type];
-    const teamId = typeCfg?.helpdeskTeamId ?? config.supportHelpdeskTeamId ?? null;
+    const typeCfg = await this.expirationSettings.get(item.type);
+    const teamId = typeCfg.helpdeskTeamId
+      ?? (await this.integrationConfigService.getOdooConfigDecrypted()).supportHelpdeskTeamId
+      ?? null;
     if (!teamId) throw new BadRequestException('No hay equipo de Odoo configurado para Vencimientos');
 
-    const cfg: TypeConfigEntry = {
-      ...typeCfg,
-      enabled: typeCfg?.enabled ?? false,
-      daysAhead: typeCfg?.daysAhead ?? 0,
-      helpdeskTeamId: teamId,
-      tagIds: typeCfg?.tagIds ?? [],
-    };
+    const cfg: TypeConfigEntry = { ...typeCfg, helpdeskTeamId: teamId };
     return this.createTicketWithTask(item, client.id, cfg, existing?.id);
   }
 
@@ -286,67 +280,6 @@ export class ExpirationTicketsService {
     }
 
     return odooTicketId;
-  }
-
-  // Guarda la config por tipo del módulo Vencimientos. Cuando un tipo pasa de
-  // deshabilitado a habilitado, pre-siembra su backlog actual (filas sin
-  // odooTicketId real) para que el cron no dispare tickets para todo lo que
-  // ya estaba pendiente — solo lo que aparezca de ahí en adelante.
-  async saveTypeConfig(type: string, entry: TypeConfigEntry, updatedBy: string): Promise<OdooConfigResponseDto> {
-    const before = await this.integrationConfigService.getOdoo();
-    const oldConfigs = (before.expirationsTypeConfigs ?? {}) as TypeConfigs;
-    const wasEnabled = oldConfigs[type]?.enabled ?? false;
-
-    const newConfigs: TypeConfigs = { ...oldConfigs, [type]: entry };
-    const result = await this.integrationConfigService.patchOdoo(
-      { expirationsTypeConfigs: newConfigs },
-      updatedBy,
-    );
-
-    if (entry.enabled && !wasEnabled) {
-      await this.seedBacklogForType(type, entry.daysAhead);
-    }
-
-    return result;
-  }
-
-  private async seedBacklogForType(type: string, daysAhead: number): Promise<void> {
-    const items = await this.notificationsService.getExpirations(daysAhead);
-    const matching = items.filter((i) => i.type === type);
-    if (matching.length === 0) return;
-
-    const existingRows = await this.ticketRepo.find();
-    const existingKeys = new Set(
-      existingRows.map((r) => this.key(r.type, r.sourceId, r.expireDate)),
-    );
-    const toSeed = matching.filter(
-      (i) => !existingKeys.has(this.key(i.type, i.sourceId, i.expireDate)),
-    );
-    if (toSeed.length === 0) return;
-
-    const infradocIds = [...new Set(toSeed.map((i) => i.clientId))];
-    const clients = await this.clientRepo.find({
-      where: { infradocId: In(infradocIds), isActive: true },
-    });
-    const byInfradocId = new Map(clients.map((c) => [c.infradocId as number, c]));
-
-    const rows = toSeed
-      .map((i) => {
-        const client = byInfradocId.get(i.clientId);
-        if (!client) return null;
-        return {
-          type: i.type,
-          sourceId: i.sourceId,
-          expireDate: i.expireDate,
-          clientId: client.id,
-          odooTicketId: null,
-        };
-      })
-      .filter((r): r is NonNullable<typeof r> => r !== null);
-
-    if (rows.length === 0) return;
-    await this.ticketRepo.insert(rows);
-    this.logger.log(`Backlog pre-sembrado para ${type}: ${rows.length} vencimientos marcados sin ticket automático`);
   }
 
   // "Tickets urgentes" — catch-up manual, acotado por [minDays, maxDays], para vencimientos

@@ -12,6 +12,7 @@ import { IntegrationConfigModule } from '../integration-config/integration-confi
 import { ClientsModule } from '../clients/clients.module';
 import { TasksModule } from '../tasks/tasks.module';
 import { AppNotificationsModule } from '../app-notifications/app-notifications.module';
+import { ExpirationSettingsModule } from '../expiration-settings/expiration-settings.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { AppNotificationsModule } from '../app-notifications/app-notifications.m
     ClientsModule,
     TasksModule,
     AppNotificationsModule,
+    ExpirationSettingsModule,
   ],
   controllers: [NotificationsController, NotificationsConfigController],
   providers: [NotificationsService, ExpirationTicketsService],

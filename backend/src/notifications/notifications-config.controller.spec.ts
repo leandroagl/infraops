@@ -3,11 +3,15 @@ import { NotificationsConfigController } from './notifications-config.controller
 import { ExpirationTicketsService } from './expiration-tickets.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
+import { UserRole } from '../users/user-role.enum';
 
-const mockUser = { sub: 'uid-1', email: 'admin@ondra.com.ar', role: 'ADMIN', mustChangePassword: false };
+const mockSettings = {
+  getAll: jest.fn(),
+  save: jest.fn(),
+};
 
 const mockService = {
-  saveTypeConfig: jest.fn(),
   getUrgentBacklogPreview: jest.fn(),
   createUrgentBacklogTickets: jest.fn(),
 };
@@ -19,7 +23,10 @@ describe('NotificationsConfigController', () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [NotificationsConfigController],
-      providers: [{ provide: ExpirationTicketsService, useValue: mockService }],
+      providers: [
+        { provide: ExpirationTicketsService, useValue: mockService },
+        { provide: ExpirationSettingsService, useValue: mockSettings },
+      ],
     })
       .overrideGuard(JwtAuthGuard).useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard).useValue({ canActivate: () => true })
@@ -27,14 +34,33 @@ describe('NotificationsConfigController', () => {
     controller = module.get<NotificationsConfigController>(NotificationsConfigController);
   });
 
-  it('PATCH /:type pasa el type de la URL, el body y el email del JWT como updatedBy', async () => {
-    const entry = { enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [] };
-    mockService.saveTypeConfig.mockResolvedValue({ expirationsTypeConfigs: { domain: entry } });
+  it('GET / delega en getAll', async () => {
+    mockSettings.getAll.mockResolvedValue([{ type: 'domain' }]);
+    const result = await controller.getAll();
+    expect(mockSettings.getAll).toHaveBeenCalled();
+    expect(result).toEqual([{ type: 'domain' }]);
+  });
 
-    const result = await controller.patch('domain', entry, mockUser as any);
+  it('PATCH /:type delega en save(type, dto) y devuelve la fila', async () => {
+    const entry = {
+      enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [],
+      taskName: null, ticketDescription: null, timesheetDescription: null, defaultTimeMinutes: null,
+    };
+    mockSettings.save.mockResolvedValue({ type: 'domain', ...entry, autoTicketSince: null });
 
-    expect(mockService.saveTypeConfig).toHaveBeenCalledWith('domain', entry, 'admin@ondra.com.ar');
-    expect(result).toEqual({ expirationsTypeConfigs: { domain: entry } });
+    const result = await controller.patch('domain', entry);
+
+    expect(mockSettings.save).toHaveBeenCalledWith('domain', entry);
+    expect(result).toEqual({ type: 'domain', ...entry, autoTicketSince: null });
+  });
+
+  it('PATCH /:type completa con null los campos opcionales que no vienen en el body', async () => {
+    mockSettings.save.mockResolvedValue({});
+    await controller.patch('domain', { enabled: false, helpdeskTeamId: null, daysAhead: 15, tagIds: [] });
+    expect(mockSettings.save).toHaveBeenCalledWith('domain', {
+      enabled: false, helpdeskTeamId: null, daysAhead: 15, tagIds: [],
+      taskName: null, ticketDescription: null, timesheetDescription: null, defaultTimeMinutes: null,
+    });
   });
 
   it('GET /urgent-preview llama getUrgentBacklogPreview con minDays y maxDays parseados', async () => {
@@ -67,5 +93,9 @@ describe('NotificationsConfigController', () => {
     const guards = Reflect.getMetadata('__guards__', NotificationsConfigController);
     expect(guards).toContain(JwtAuthGuard);
     expect(guards).toContain(RolesGuard);
+  });
+
+  it('solo ADMIN', () => {
+    expect(Reflect.getMetadata('roles', NotificationsConfigController)).toEqual([UserRole.ADMIN]);
   });
 });
