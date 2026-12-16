@@ -7,7 +7,6 @@ import { MarkdownModule } from 'ngx-markdown';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { JwtInterceptor } from './core/interceptors/jwt.interceptor';
-import { ErrorInterceptor } from './core/interceptors/error.interceptor';
 import { ShellModule } from './core/shell/shell.module';
 import { initAuth } from './core/auth-init';
 import { AuthService } from './core/services/auth.service';
@@ -25,7 +24,6 @@ import { AuthService } from './core/services/auth.service';
     provideAnimationsAsync(),
     { provide: APP_INITIALIZER, useFactory: initAuth, deps: [AuthService], multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: JwtInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
   ],
   bootstrap: [AppComponent],
 })
