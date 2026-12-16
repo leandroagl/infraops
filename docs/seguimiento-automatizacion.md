@@ -86,3 +86,21 @@ conexión rechazada, credenciales o versión de API).
 **Métrica de impacto:** pendiente; todavía no hay un número medido.
 
 **Estado:** implementado, pendiente de prueba con datos reales y puesta en producción.
+
+---
+
+## 2026-12-16 — Revisión periódica de servicios documentados
+
+**Proceso:** revisión periódica de la documentación, configuración y estado de los servicios de cada cliente.
+
+**Antes:** la fecha de revisión de cada servicio quedaba en InfraDoc y dependía de que alguien entrara a mirarla; sin
+ticket, el hábito se perdía.
+
+**Ahora:** cuando se acerca o vence la fecha de revisión de un servicio, aparece en Monitoreo y se abre solo un ticket
+en Odoo para el equipo configurado. Al marcar el servicio como revisado, la próxima fecha genera su propio ticket.
+
+**Herramienta:** InfraOps (Monitoreo → Vencimientos) + InfraDoc + Odoo.
+
+**Métrica de impacto:** pendiente; todavía no hay un número medido.
+
+**Estado:** implementado, pendiente de prueba y puesta en producción.
