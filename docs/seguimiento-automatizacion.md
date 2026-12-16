@@ -104,3 +104,26 @@ en Odoo para el equipo configurado. Al marcar el servicio como revisado, la pró
 **Métrica de impacto:** pendiente; todavía no hay un número medido.
 
 **Estado:** implementado, pendiente de prueba y puesta en producción.
+
+---
+
+## 2026-12-16 — Control de accesos y registro de auditoría
+
+**Proceso:** control de quién entra a InfraOps, bloqueo de intentos de acceso indebidos y revisión de cambios sensibles
+(usuarios, contraseñas, credenciales de integraciones).
+
+**Antes:** no quedaba registro de quién se logueaba, quién fallaba ni quién cambiaba usuarios o credenciales; detectar
+un intento de acceso indebido dependía de que alguien lo notara. Para cortarle el acceso a alguien (una notebook
+perdida, una sesión abierta en otra PC) había que desactivar el usuario.
+
+**Ahora:** cada login, intento fallido, cambio de contraseña, alta/baja/edición de usuarios y cambio de integraciones
+queda registrado con fecha, usuario e IP, y se consulta desde Admin → Auditoría (con filtros, exportación y aviso de IPs
+con varios intentos fallidos seguidos). Las cuentas se bloquean solas tras 10 intentos fallidos y un admin puede
+desbloquearlas. Las sesiones se renuevan solas mientras se usa el sistema y un admin puede cerrarlas en todos los
+dispositivos de un usuario con un clic.
+
+**Herramienta:** InfraOps (Admin → Auditoría y Admin → Usuarios).
+
+**Métrica de impacto:** pendiente; todavía no hay un número medido.
+
+**Estado:** implementado, pendiente de prueba y puesta en producción.
