@@ -446,6 +446,16 @@ ocultarla), cuerpo con scroll propio, `[foot-note]` (texto o acción secundaria 
 - **Botones:** Cancelar `mat-stroked-button`; primario `mat-flat-button class="dlg-primary"` (toma el color de ok/warn/crit,
   si no accent). Confirmaciones genéricas → `ConfirmDialogComponent` (`confirmLabel`, `intent`).
 
+### Motion — sutil y amigable
+
+Tokens `--dur-fast` 140ms · `--dur` 200ms · `--ease-out` (`tokens.scss`); los mismos valores en `MOTION` de
+`shared/animations/motion.ts` (Angular animations no lee CSS vars). `prefers-reduced-motion` apaga todo (regla en `reset.scss`
++ `@.disabled` en `AdminLayoutComponent`).
+- **Sección/tab de Admin:** fade + 4px por CSS (`components.scss`, acotado a `app-admin-layout`); tabs siguen con `animationDuration="0"`.
+- **Card colapsable:** cuerpo `<div *ngIf="open" @expandCollapse>` (no `ng-container`).
+- **Lista filtrable:** contenedor `@listHost` (fade al aparecer y bloquea la animación fila por fila en la carga) + filas `@listItem`.
+- **Specs:** las filas que salen se quitan al terminar su `:leave` → `await fixture.whenStable(); fixture.detectChanges();` antes de contar.
+
 ### Toasts — formato único
 
 Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(msg, link?)` · `info` · `warn` · `error`.
