@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 import { AuthModule } from './auth/auth.module';
@@ -46,6 +48,14 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
       serveStaticOptions: { index: false },
     }),
     ScheduleModule.forRoot(),
+    // Límite global por IP (15 min). Alto porque el front pollea notificaciones y Monitoreo;
+    // login y refresh tienen límites propios (auth.throttle.ts).
+    ThrottlerModule.forRoot({
+      throttlers: [
+        { ttl: 900_000, limit: parseInt(process.env.THROTTLE_GLOBAL_LIMIT ?? '1000', 10) },
+      ],
+      errorMessage: 'Demasiadas solicitudes. Intentá de nuevo en unos minutos.',
+    }),
     AuthModule,
     UsersModule,
     OdooIntegrationModule,
@@ -68,5 +78,6 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
     MonitoringModule,
     VeeamControlModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
