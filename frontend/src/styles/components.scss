@@ -197,6 +197,14 @@
   --mdc-outlined-text-field-container-shape: var(--field-radius);
 }
 
+// El toggle del datepicker es un icon-button de 40px: sin esto estira el campo por encima de --field-h.
+.mat-mdc-form-field .mat-datepicker-toggle {
+  --mdc-icon-button-state-layer-size: 28px;
+  --mdc-icon-button-icon-size: 18px;
+
+  .mat-mdc-icon-button svg { width: 18px; height: 18px; }
+}
+
 
 // ── Inputs ───────────────────────────────────────────────────
 .input {
