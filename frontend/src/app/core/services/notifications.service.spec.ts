@@ -22,6 +22,21 @@ describe('NotificationsService', () => {
     req.flush(null);
   });
 
+  it('getTypeConfigs hace GET a /notifications/config', () => {
+    let rows: unknown;
+    service.getTypeConfigs().subscribe(r => (rows = r));
+    const req = http.expectOne(`${base}/config`);
+    expect(req.request.method).toBe('GET');
+    req.flush([{ type: 'domain' }]);
+    expect(rows).toEqual([{ type: 'domain' }]);
+  });
+
+  it('ya no expone los métodos de Tickets urgentes', () => {
+    const api = service as unknown as Record<string, unknown>;
+    expect(api['getUrgentBacklogPreview']).toBeUndefined();
+    expect(api['createUrgentBacklogTickets']).toBeUndefined();
+  });
+
   it('patchTypeConfig hace PATCH a /notifications/config/:type con la entrada completa', () => {
     const entry = {
       enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [],

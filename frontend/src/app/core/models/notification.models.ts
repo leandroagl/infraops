@@ -17,25 +17,6 @@ export interface ExpirationDetail {
   slaDaysUntil: number | null;
 }
 
-export interface UrgentBacklogPreviewItem {
-  type: ExpirationType;
-  sourceId: string;
-  expireDate: string;
-  clientName: string | null;
-  itemName: string | null;
-  daysUntil: number;
-}
-
-export interface UrgentBacklogPreview {
-  count: number;
-  items: UrgentBacklogPreviewItem[];
-}
-
-export interface UrgentBacklogResult {
-  created: number;
-  errors: number;
-}
-
 export interface ExpirationTypeConfigEntry {
   enabled: boolean;
   helpdeskTeamId: number | null;
@@ -46,3 +27,9 @@ export interface ExpirationTypeConfigEntry {
   ticketDescription?: string | null;
   timesheetDescription?: string | null;
 }
+
+/** Fila de GET /notifications/config: la config del tipo + desde cuándo abre tickets automáticos. */
+export type ExpirationTypeConfigRow = ExpirationTypeConfigEntry & {
+  type: ExpirationType;
+  autoTicketSince: string | null;
+};

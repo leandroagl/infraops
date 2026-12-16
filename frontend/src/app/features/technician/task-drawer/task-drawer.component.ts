@@ -136,7 +136,7 @@ export class TaskDrawerComponent implements OnChanges {
 
       if (this.task.type === 'EXPIRATION_CONTROL') {
         // El tiempo predefinido de esta tarea viene por tipo de vencimiento
-        // (expirationsTypeConfigs), no de task_config — se resuelve en loadExpirationDetail.
+        // (config de Vencimientos por tipo), no de task_config — se resuelve en loadExpirationDetail.
         this.loadExpirationDetail();
       } else {
         this.expirationDetail = null;
@@ -460,7 +460,7 @@ export class TaskDrawerComponent implements OnChanges {
 
   get isConfigMissing(): boolean {
     if (this.task.type === 'EXPIRATION_CONTROL') {
-      // El tagging de Odoo ya se resolvió al crear el ticket (expirationsTypeConfigs) —
+      // El tagging de Odoo ya se resolvió al crear el ticket (config de Vencimientos por tipo) —
       // acá solo hace falta el tiempo estimado para el timesheet al cerrar.
       return this.taskConfig?.defaultTimeMinutes == null;
     }

@@ -13,7 +13,7 @@ import { of, throwError } from 'rxjs';
 import { NotificationsConfigComponent } from './notifications-config.component';
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
 import { NotificationsService } from '../../../core/services/notifications.service';
-import { ExpirationTypeConfigEntry } from '../../../core/models/notification.models';
+import { ExpirationType, ExpirationTypeConfigEntry, ExpirationTypeConfigRow } from '../../../core/models/notification.models';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { NotificationsTypeEditDialogComponent } from './type-edit-dialog/notifications-type-edit-dialog.component';
 
@@ -24,15 +24,15 @@ const DOMAIN_ENTRY: ExpirationTypeConfigEntry = {
   taskName: null, defaultTimeMinutes: 20, ticketDescription: null, timesheetDescription: null,
 };
 
-function mockConfig(expirationsTypeConfigs: object | null = null) {
-  return {
-    url: 'u', db: 'd', username: 'u', apiKey: '••••••••',
-    helpdeskTeamId: 7, supportHelpdeskTeamId: null, expirationsHelpdeskTeamId: 9,
-    expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-    expirationsTypeConfigs,
-    stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
-    updatedAt: null, updatedBy: null,
-  };
+/** Lo que devuelve GET /notifications/config: siempre los 4 tipos, con defaults si no hay fila. */
+function mockRows(overrides: Partial<Record<ExpirationType, ExpirationTypeConfigEntry>> = {}): ExpirationTypeConfigRow[] {
+  return (['asset_warranty', 'certificate', 'domain', 'software'] as ExpirationType[]).map(type => ({
+    type,
+    enabled: false, helpdeskTeamId: null, daysAhead: 15, tagIds: [],
+    taskName: null, defaultTimeMinutes: null, ticketDescription: null, timesheetDescription: null,
+    autoTicketSince: null,
+    ...overrides[type],
+  }));
 }
 
 describe('NotificationsConfigComponent', () => {
@@ -53,11 +53,11 @@ describe('NotificationsConfigComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
 
   beforeEach(async () => {
-    svc = jasmine.createSpyObj('IntegrationConfigService', ['getOdoo', 'getHelpdeskTeams']);
-    svc.getOdoo.and.returnValue(of(mockConfig({ domain: DOMAIN_ENTRY }) as any));
+    svc = jasmine.createSpyObj('IntegrationConfigService', ['getHelpdeskTeams']);
     svc.getHelpdeskTeams.and.returnValue(of(MOCK_TEAMS));
-    notifSvc = jasmine.createSpyObj('NotificationsService', ['patchTypeConfig']);
-    notifSvc.patchTypeConfig.and.returnValue(of({}));
+    notifSvc = jasmine.createSpyObj('NotificationsService', ['getTypeConfigs', 'patchTypeConfig']);
+    notifSvc.getTypeConfigs.and.returnValue(of(mockRows({ domain: DOMAIN_ENTRY })));
+    notifSvc.patchTypeConfig.and.returnValue(of(mockRows()[0]));
     toast = jasmine.createSpyObj('ToastService', ['ok', 'warn', 'error']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
 
@@ -80,16 +80,17 @@ describe('NotificationsConfigComponent', () => {
   });
 
   describe('carga', () => {
-    it('carga los 4 tipos, combinando la config guardada con defaults', () => {
+    it('carga las filas desde getTypeConfigs (no desde la config de Odoo)', () => {
+      expect(notifSvc.getTypeConfigs).toHaveBeenCalled();
       expect(comp.loading).toBe(false);
       expect(comp.configs.map(c => c.type)).toEqual(['asset_warranty', 'certificate', 'domain', 'software']);
       expect(row('domain').daysAhead).toBe(14);
       expect(row('certificate').enabled).toBe(false);
-      expect(row('certificate').daysAhead).toBe(30);
+      expect(row('certificate').daysAhead).toBe(15);
     });
 
-    it('loading termina en false y muestra error si getOdoo falla', () => {
-      svc.getOdoo.and.returnValue(throwError(() => new Error('fail')));
+    it('loading termina en false y muestra error si getTypeConfigs falla', () => {
+      notifSvc.getTypeConfigs.and.returnValue(throwError(() => new Error('fail')));
       create();
       expect(comp.loading).toBe(false);
       expect(comp.loadError).toBe(true);
@@ -102,6 +103,10 @@ describe('NotificationsConfigComponent', () => {
   });
 
   describe('render (formato Reglas de Backups/Red)', () => {
+    it('ya no muestra el botón Tickets urgentes', () => {
+      expect(el().textContent).not.toContain('Tickets urgentes');
+    });
+
     it('usa el layout dr-*: header, banda de ruta y un grupo con una fila por tipo', () => {
       expect(el().querySelector('.dr-title')?.textContent?.trim()).toBe('Reglas de vencimientos');
       expect(el().querySelector('.dr-route')).not.toBeNull();
