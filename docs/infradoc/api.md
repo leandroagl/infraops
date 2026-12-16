@@ -258,7 +258,7 @@ Campos: `certificate_id`, `certificate_name`, `certificate_description`, `certif
 `certificate_check_status` (nuevo) tomó estos valores: `ok` 72, `untrusted` 7, `unreachable` 7,
 `mismatch` 1 y null 5.
 
-### Services `/services/` (nuevo, no integrado en InfraOps)
+### Services `/services/` (integrado: tipo `service_review` de Vencimientos)
 
 Solo `GET read.php`. Filtros: `service_id` (incluye archivados), `service_name`, `review_due=1`
 (revisión vence en los próximos 30 días o ya venció, ordenado por fecha), `archived=1` (incluye archivados).
@@ -266,7 +266,9 @@ Campos: `service_id`, `service_name`, `service_description`, `service_category`,
 `service_backup`, `service_notes`, `service_review_due`, `service_reviewed_at`, `service_review_interval`,
 `service_client_id`, `tags`, fechas.
 Verificado: 15 servicios de 10 clientes (importancia High 7, Low 6, Medium 2). Ninguno tiene
-`service_review_due` cargado y `review_due=1` devuelve vacío.
+`service_review_due` cargado y `review_due=1` devuelve vacío. Desde 2026-12-16 InfraOps lee todos
+(`limit: 9999`, sin `client_id`) y arma un vencimiento `service_review` por servicio con `service_review_due`
+(nombre = `service_name`); los que no tienen fecha se saltean.
 
 ### Documents `/documents/`
 
@@ -333,7 +335,7 @@ Nuevos en 26.12 (tampoco usados salvo `asset_interfaces/read`): `racks`/`rack_un
 | Sedes del cliente | `locations/read.php?client_id` | `InfradocAssetsService.getLocations` |
 | Ficha de routers y redes (`/infradoc/clients/:id/router-doc`) | `assets` + `networks` + `locations` | `RouterDocService` |
 | Probe de CNAME HA (`/infradoc/assets/:id/probe-router-access`) | `assets/read.php?asset_id` | `AccessProbeService.probeRouterAsset` |
-| Vencimientos (licencias, dominios, certificados, garantías) | `software`, `domains`, `certificates`, `assets` | `NotificationsService.getExpirations` |
+| Vencimientos (licencias, dominios, certificados, garantías, revisiones de servicios) | `software`, `domains`, `certificates`, `assets`, `services` | `NotificationsService.getExpirations` |
 
 **Configuración:** los tres servicios obtienen la URL y la API key de `IntegrationConfigService`
 (`getInfraDocConfigDecrypted()`), es decir, de **Admin → Integraciones → InfraDoc** (key cifrada en DB).

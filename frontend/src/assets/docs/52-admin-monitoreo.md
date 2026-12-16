@@ -44,7 +44,7 @@ Una señal sin configuración está activa y sin ticket automático.
 
 Controla la creación automática de tickets en Odoo para vencimientos próximos. Corre en el mismo cron de Monitoreo que Backups y Red, todos los días a las **8:00**, y decide **por tipo de vencimiento**: un vencimiento abre ticket si entró a la ventana configurada desde la corrida anterior, no tiene ticket y su tipo está habilitado y con equipo.
 
-Mismo formato que las tabs Backups y Red: una fila por tipo (Garantía, Certificado, Dominio, Licencia). El toggle, los días ("Abrir ticket N días antes") y el equipo se guardan al cambiarlos ("Cambios guardados" arriba a la derecha); el lápiz abre el popup con el resto (nombre de la tarea, tiempo, tags y textos). La fila muestra chips con la cantidad de tags, el tiempo y "texto propio" si hay nombre o textos personalizados.
+Mismo formato que las tabs Backups y Red: una fila por tipo (Garantía, Certificado, Dominio, Licencia, Revisión de servicio). **Revisión de servicio** toma la fecha de revisión de los Services de InfraDoc y arranca apagado, como cualquier tipo nuevo: al prenderlo, las revisiones ya vencidas no abren ticket solas (ver abajo). El toggle, los días ("Abrir ticket N días antes") y el equipo se guardan al cambiarlos ("Cambios guardados" arriba a la derecha); el lápiz abre el popup con el resto (nombre de la tarea, tiempo, tags y textos). La fila muestra chips con la cantidad de tags, el tiempo y "texto propio" si hay nombre o textos personalizados.
 
 | Campo | Descripción |
 |---|---|

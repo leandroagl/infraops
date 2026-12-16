@@ -1,6 +1,6 @@
 # Monitoreo (`/monitoreo`, ADMIN / TL / TECHNICIAN / COORDINATOR)
 
-Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando. Solo aparecen clientes **activos** en InfraOps: los archivados (por ejemplo, un lead que dejó de ser cliente) quedan fuera.
+Vista única que junta tres fuentes: **Backups** (Veeam, JetBackup, Acronis), **Red** (alertas UniFi) y **Vencimientos** (licencias, garantías, dominios, certificados y revisiones de servicios). Se lee en vivo; si una fuente no responde aparece el aviso "Sin lectura de X" y el resto sigue funcionando. Solo aparecen clientes **activos** en InfraOps: los archivados (por ejemplo, un lead que dejó de ser cliente) quedan fuera.
 
 > Monitoreo reemplazó a las vistas Backups, Alertas y Vencimientos (`/notifications`), que ya no existen: los links viejos a `/notifications` abren Monitoreo filtrado en Vencimientos.
 
@@ -31,8 +31,9 @@ Los jobs de backup del mismo cliente con el mismo problema se agrupan (×N) y co
 
 ## Vencimientos
 
-Licencias de software, garantías de hardware, dominios y certificados de toda la cartera, leídos en vivo desde InfraDoc. Para ver solo esta fuente, filtrar por **Vencimientos** (o entrar desde la campana, que ya abre Monitoreo filtrado).
+Licencias de software, garantías de hardware, dominios, certificados y **revisiones de servicios** de toda la cartera, leídos en vivo desde InfraDoc. Para ver solo esta fuente, filtrar por **Vencimientos** (o entrar desde la campana, que ya abre Monitoreo filtrado).
 
 - **Vencido** → crítico. **Dentro del umbral del tipo** → warning (el umbral son los días configurados para ese tipo en Admin → Monitoreo → Vencimientos; 15 por defecto). **Más allá del umbral y hasta 45 días** → aparece en el modo **Próximos**.
-- Cada ítem muestra el tipo, el nombre (activo, licencia, dominio o certificado) y "Vence en N días" o "*Tipo* vencido".
+- **Revisión de servicio:** la fecha de revisión ("Review due") de cada Service cargado en InfraDoc. Avisa que toca volver a revisar la documentación, la configuración y el estado de ese servicio. Al marcarlo como revisado en InfraDoc la fecha avanza, y el próximo ciclo genera su propio ticket. Los servicios sin fecha de revisión no aparecen.
+- Cada ítem muestra el tipo, el nombre (activo, licencia, dominio, certificado o servicio) y "Vence en N días" o "*Tipo* vencido".
 - **Ticket:** si el cron diario de las 8am ya creó el ticket en Odoo, se ve el link. Si no hay ticket, el KPI **Sin ticket** lo cuenta y se puede abrir a mano desde el drawer. Los tickets automáticos solo salen para los tipos habilitados en la configuración.
