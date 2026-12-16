@@ -4,7 +4,8 @@ import { IsNull, Repository } from 'typeorm';
 import { NotificationsService } from './notifications.service';
 import { ExpirationTicket } from './expiration-ticket.entity';
 import { ExpirationItemDto, ExpirationDetailDto } from './dto/expiration-item.dto';
-import { OdooService } from '../integrations/odoo/odoo.service';
+import { OdooService, expirationTicketName } from '../integrations/odoo/odoo.service';
+import { TicketActor, TicketLogService } from '../ticket-log/ticket-log.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
 import { Client } from '../clients/client.entity';
@@ -38,6 +39,7 @@ export class ExpirationTicketsService {
     private readonly tasksService: TasksService,
     private readonly appNotificationsService: AppNotificationsService,
     private readonly expirationSettings: ExpirationSettingsService,
+    private readonly ticketLog: TicketLogService,
   ) {}
 
   async getExpirationsWithTickets(days?: number): Promise<ExpirationItemDto[]> {
@@ -117,7 +119,7 @@ export class ExpirationTicketsService {
   // Apertura manual desde Monitoreo: un solo vencimiento, sin importar si el tipo está habilitado
   // para el cron. Equipo y tags del tipo; si el tipo no tiene equipo, el de Soporte.
   // 409 si el vencimiento ya tiene ticket (fila con odooTicketId); reusa una fila pre-sembrada.
-  async createTicketForItem(item: ExpirationItemDto): Promise<number> {
+  async createTicketForItem(item: ExpirationItemDto, actor: TicketActor): Promise<number> {
     const existing = await this.ticketRepo.findOne({
       where: { type: item.type, sourceId: item.sourceId, expireDate: item.expireDate },
     });
@@ -135,7 +137,7 @@ export class ExpirationTicketsService {
     if (!teamId) throw new BadRequestException('No hay equipo de Odoo configurado para Vencimientos');
 
     const cfg: TypeConfigEntry = { ...typeCfg, helpdeskTeamId: teamId };
-    return this.createTicketWithTask(item, client.id, cfg, existing?.id);
+    return this.createTicketWithTask(item, client.id, cfg, actor, existing?.id);
   }
 
   // Crea el ticket en Odoo, persiste (o actualiza) la fila de expiration_tickets y
@@ -145,6 +147,7 @@ export class ExpirationTicketsService {
     item: ExpirationItemDto,
     clientId: string,
     cfg: TypeConfigEntry,
+    actor: TicketActor,
     existingRowId?: string,
   ): Promise<number> {
     const odooTicketId = await this.odooService.createExpirationTicket(
@@ -193,6 +196,7 @@ export class ExpirationTicketsService {
       }
     }
 
+    let taskId: string | null = null;
     try {
       const task = await this.tasksService.createFromExistingTicket({
         clientId,
@@ -201,12 +205,23 @@ export class ExpirationTicketsService {
         scheduledDate: new Date().toISOString().slice(0, 10),
         expirationType: item.type,
       });
+      taskId = task.id;
       await this.ticketRepo.update(ticketRowId, { taskId: task.id });
     } catch (err: unknown) {
       this.logger.error(
         `Ticket ${odooTicketId} creado pero falló crear la Task asociada: ${(err as Error).message}`,
       );
     }
+
+    this.ticketLog.record({
+      odooTicketId,
+      source: 'EXPIRATION',
+      trigger: actor.trigger,
+      userId: actor.trigger === 'MANUAL' ? actor.userId : null,
+      clientId,
+      title: expirationTicketName(item, cfg.taskName),
+      sourceRef: taskId,
+    });
 
     return odooTicketId;
   }

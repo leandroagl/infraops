@@ -1,4 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -37,7 +39,9 @@ export class MonitoringController {
 
   // itemId va en el body: contiene ':' y no es seguro como segmento de ruta.
   @Post('tickets')
-  createTicket(@Body() dto: CreateMonitoringTicketDto): Promise<{ odooTicketId: number }> {
-    return this.svc.createTicket(dto.itemId);
+  createTicket(
+    @Body() dto: CreateMonitoringTicketDto, @CurrentUser() user: JwtPayload,
+  ): Promise<{ odooTicketId: number }> {
+    return this.svc.createTicket(dto.itemId, user.sub);
   }
 }

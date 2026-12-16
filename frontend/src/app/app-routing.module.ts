@@ -40,7 +40,9 @@ const routes: Routes = [
       { path: 'notifications', redirectTo: '/monitoreo?source=EXPIRATION', pathMatch: 'full' },
       {
         path: 'admin',
+        // TL y Coordinación solo entran a Auditoría (Tickets Odoo): se chequea también al navegar entre secciones.
         canActivate: [AdminGuard],
+        canActivateChild: [AdminGuard],
         loadChildren: () =>
           import('./features/admin/admin.module').then(m => m.AdminModule),
       },

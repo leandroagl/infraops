@@ -40,6 +40,8 @@ import { BackupsConfigComponent } from './backups-config/backups-config.componen
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
 import { AuditComponent } from './audit/audit.component';
+import { AuditAccessComponent } from './audit/access/audit-access.component';
+import { TicketLogComponent } from './audit/ticket-log/ticket-log.component';
 import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
 import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
 import { SourceRulesComponent } from './monitoring-config/source-rules/source-rules.component';
@@ -69,6 +71,8 @@ import { RotationModalComponent } from './maintenance-planning/rotation-modal/ro
     BackupsConfigDialogComponent,
     UnifiSitesComponent,
     AuditComponent,
+    AuditAccessComponent,
+    TicketLogComponent,
     UnifiSiteDialogComponent,
     MonitoringConfigComponent,
     SourceRulesComponent,

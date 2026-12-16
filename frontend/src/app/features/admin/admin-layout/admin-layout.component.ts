@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../../../core/services/auth.service';
+import { ADMIN_AUDIT_PATH } from '../../../core/guards/admin.guard';
 
 interface AdminNavItem {
   path: string;
@@ -16,7 +18,9 @@ interface AdminNavGroup {
   styleUrl: './admin-layout.component.scss',
 })
 export class AdminLayoutComponent {
-  readonly groups: AdminNavGroup[] = [
+  private readonly auth = inject(AuthService);
+
+  private readonly allGroups: AdminNavGroup[] = [
     {
       label: 'Plataforma',
       items: [{ path: '/admin/integraciones', label: 'Integraciones' }],
@@ -43,4 +47,11 @@ export class AdminLayoutComponent {
       ],
     },
   ];
+
+  /** ADMIN ve todo; TL y Coordinación solo Auditoría (ver AdminGuard). */
+  readonly groups: AdminNavGroup[] = this.auth.getCurrentUser()?.role === 'ADMIN'
+    ? this.allGroups
+    : this.allGroups
+      .map(g => ({ ...g, items: g.items.filter(i => i.path === ADMIN_AUDIT_PATH) }))
+      .filter(g => g.items.length > 0);
 }

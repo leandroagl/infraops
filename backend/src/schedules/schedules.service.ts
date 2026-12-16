@@ -289,13 +289,14 @@ export class SchedulesService {
   // manual coinciden, ambos verían la tarea como inexistente y la duplicarían. Se ejecutan en serie.
   private generationQueue: Promise<unknown> = Promise.resolve();
 
-  generateMonth(year: number, month: number): Promise<GenerationResultDto> {
-    const run = this.generationQueue.then(() => this.runGenerateMonth(year, month));
+  /** userId = quien generó el ciclo: sus tickets quedan registrados como CYCLE a su nombre. */
+  generateMonth(year: number, month: number, userId: string): Promise<GenerationResultDto> {
+    const run = this.generationQueue.then(() => this.runGenerateMonth(year, month, userId));
     this.generationQueue = run.catch(() => undefined);
     return run;
   }
 
-  private async runGenerateMonth(year: number, month: number): Promise<GenerationResultDto> {
+  private async runGenerateMonth(year: number, month: number, userId: string): Promise<GenerationResultDto> {
     await this.closeUnfinishedTasksFromPreviousMonth(year, month);
     await this.applyRotationIfNeeded();
     const group = MONTH_TO_GROUP[month];
@@ -330,12 +331,15 @@ export class SchedulesService {
         if (exists) { tasksSkipped++; continue; }
 
         try {
-          await this.tasksService.create({
-            clientId: rule.clientId,
-            technicianId: rule.technicianId,
-            type,
-            scheduledDate: firstDay,
-          });
+          await this.tasksService.create(
+            {
+              clientId: rule.clientId,
+              technicianId: rule.technicianId,
+              type,
+              scheduledDate: firstDay,
+            },
+            { userId, source: 'CYCLE' },
+          );
           tasksCreated++;
           await new Promise(r => setTimeout(r, THROTTLE_MS));
         } catch (err) {

@@ -20,6 +20,7 @@ import { TaskStatus } from './task-status.enum';
 import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
 import { TasksService } from './tasks.service';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -34,6 +35,8 @@ describe('TasksService', () => {
   let clientRepository: { findOne: jest.Mock };
   let technicianRepository: { findOne: jest.Mock };
   let logRepository: { delete: jest.Mock; findOne: jest.Mock; find: jest.Mock };
+  let ticketLog: { record: jest.Mock };
+  const actor = { userId: 'user-1', source: 'TASK' as const };
   let odooService: {
     createTicket: jest.Mock;
     closeTicket: jest.Mock;
@@ -123,6 +126,7 @@ describe('TasksService', () => {
     };
     infrastructureService = { getClientInfrastructure: jest.fn(), getUpsAssets: jest.fn() };
     infradocSoftwareService = { getSecurityLicenses: jest.fn() };
+    ticketLog = { record: jest.fn() };
     taskConfigService = {
       findOne: jest.fn().mockResolvedValue({ odooTagIds: [1] }),
     };
@@ -138,6 +142,7 @@ describe('TasksService', () => {
         { provide: InfrastructureService,              useValue: infrastructureService },
         { provide: InfradocSoftwareService,            useValue: infradocSoftwareService },
         { provide: TaskConfigService,                  useValue: taskConfigService },
+        { provide: TicketLogService,                   useValue: ticketLog },
       ],
     }).compile();
 
@@ -420,7 +425,7 @@ describe('TasksService', () => {
       taskRepository.save.mockResolvedValue({ ...mockTask, odooTicketId: 42 });
       taskRepository.findOne.mockResolvedValue({ ...mockTask, odooTicketId: 42 });
 
-      const result = await service.create(createDto);
+      const result = await service.create(createDto, actor);
 
       expect(odooService.createTicket).toHaveBeenCalledWith(
         'client-1',
@@ -446,14 +451,57 @@ describe('TasksService', () => {
         new ServiceUnavailableException('Odoo no disponible'),
       );
 
-      await expect(service.create(createDto)).rejects.toThrow(ServiceUnavailableException);
+      await expect(service.create(createDto, actor)).rejects.toThrow(ServiceUnavailableException);
       expect(taskRepository.save).not.toHaveBeenCalled();
+      expect(ticketLog.record).not.toHaveBeenCalled();
+    });
+
+    describe('registro del ticket', () => {
+      beforeEach(() => {
+        clientRepository.findOne.mockResolvedValue(mockClient);
+        technicianRepository.findOne.mockResolvedValue(mockTechnician);
+        infrastructureService.getClientInfrastructure.mockResolvedValue(infraWithWindows);
+        odooService.createTicket.mockResolvedValue(42);
+        taskRepository.create.mockReturnValue({ ...mockTask, odooTicketId: 42 });
+        taskRepository.save.mockResolvedValue({ ...mockTask, id: 'task-new', odooTicketId: 42 });
+        taskRepository.findOne.mockResolvedValue({ ...mockTask, id: 'task-new', odooTicketId: 42 });
+      });
+
+      it('registra el ticket de una tarea suelta como TASK manual, con el nombre del ticket en Odoo', async () => {
+        await service.create(createDto, actor);
+
+        expect(ticketLog.record).toHaveBeenCalledWith({
+          odooTicketId: 42,
+          source: 'TASK',
+          trigger: 'MANUAL',
+          userId: 'user-1',
+          clientId: 'client-1',
+          title: 'Mantenimiento de servidores y dominio Windows',
+          sourceRef: 'task-new',
+        });
+      });
+
+      it('registra el ticket de la generación del ciclo como CYCLE', async () => {
+        await service.create(createDto, { userId: 'user-2', source: 'CYCLE' });
+
+        expect(ticketLog.record).toHaveBeenCalledWith(
+          expect.objectContaining({ source: 'CYCLE', trigger: 'MANUAL', userId: 'user-2' }),
+        );
+      });
+
+      it('no registra nada si Odoo no devolvió ticket', async () => {
+        odooService.createTicket.mockResolvedValue(null);
+
+        await service.create(createDto, actor);
+
+        expect(ticketLog.record).not.toHaveBeenCalled();
+      });
     });
 
     it('lanza NotFoundException con mensaje si el cliente no existe', async () => {
       clientRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'Cliente no encontrado',
       );
     });
@@ -462,7 +510,7 @@ describe('TasksService', () => {
       clientRepository.findOne.mockResolvedValue(mockClient);
       technicianRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'Técnico no encontrado',
       );
     });
@@ -472,7 +520,7 @@ describe('TasksService', () => {
       technicianRepository.findOne.mockResolvedValue(mockTechnician);
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'El cliente no tiene VMs Windows ni controladores de dominio en InfraDoc',
       );
       expect(odooService.createTicket).not.toHaveBeenCalled();
@@ -484,7 +532,7 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.SERVER_HOST_MAINTENANCE }),
+        service.create({ ...createDto, type: TaskType.SERVER_HOST_MAINTENANCE }, actor),
       ).rejects.toThrow('El cliente no tiene servidores ESXi/BMC registrados en InfraDoc');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
@@ -495,7 +543,7 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.ROUTER_MAINTENANCE }),
+        service.create({ ...createDto, type: TaskType.ROUTER_MAINTENANCE }, actor),
       ).rejects.toThrow('El cliente no tiene routers/firewalls registrados en InfraDoc');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
@@ -506,7 +554,7 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.QNAP_MAINTENANCE }),
+        service.create({ ...createDto, type: TaskType.QNAP_MAINTENANCE }, actor),
       ).rejects.toThrow('El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
@@ -517,7 +565,7 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.VEEAM_BACKUP }),
+        service.create({ ...createDto, type: TaskType.VEEAM_BACKUP }, actor),
       ).rejects.toThrow('El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
@@ -530,7 +578,7 @@ describe('TasksService', () => {
       taskRepository.save.mockResolvedValue({ ...mockTask, type: TaskType.SITE_VISIT, odooTicketId: null });
       taskRepository.findOne.mockResolvedValue({ ...mockTask, type: TaskType.SITE_VISIT, odooTicketId: null });
 
-      await service.create({ ...createDto, type: TaskType.SITE_VISIT });
+      await service.create({ ...createDto, type: TaskType.SITE_VISIT }, actor);
 
       expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
       expect(taskRepository.save).toHaveBeenCalled();
@@ -543,7 +591,7 @@ describe('TasksService', () => {
         new ServiceUnavailableException('InfraDoc no disponible'),
       );
 
-      await expect(service.create(createDto)).rejects.toThrow(ServiceUnavailableException);
+      await expect(service.create(createDto, actor)).rejects.toThrow(ServiceUnavailableException);
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
 
@@ -570,7 +618,7 @@ describe('TasksService', () => {
         taskRepository.save.mockResolvedValue(avTask);
         taskRepository.findOne.mockResolvedValue(avTask);
 
-        await service.create({ ...createDto, type: TaskType.AV_CONTROL });
+        await service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor);
 
         expect(infradocSoftwareService.getSecurityLicenses).toHaveBeenCalledWith(10);
         expect(odooService.createTicket).toHaveBeenCalledWith('client-1', 'tech-1', TaskType.AV_CONTROL);
@@ -584,7 +632,7 @@ describe('TasksService', () => {
         taskRepository.save.mockResolvedValue(avTask);
         taskRepository.findOne.mockResolvedValue(avTask);
 
-        await service.create({ ...createDto, type: TaskType.AV_CONTROL });
+        await service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor);
 
         expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
       });
@@ -593,7 +641,7 @@ describe('TasksService', () => {
         infradocSoftwareService.getSecurityLicenses.mockResolvedValue([]);
 
         await expect(
-          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor),
         ).rejects.toThrow(
           new BadRequestException('El cliente no tiene licencias de antivirus (Security Software) en InfraDoc'),
         );
@@ -604,7 +652,7 @@ describe('TasksService', () => {
         clientRepository.findOne.mockResolvedValue({ ...mockClient, infradocId: null });
 
         await expect(
-          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor),
         ).rejects.toThrow(BadRequestException);
         expect(infradocSoftwareService.getSecurityLicenses).not.toHaveBeenCalled();
         expect(odooService.createTicket).not.toHaveBeenCalled();
@@ -616,7 +664,7 @@ describe('TasksService', () => {
         );
 
         await expect(
-          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor),
         ).rejects.toThrow(ServiceUnavailableException);
         expect(odooService.createTicket).not.toHaveBeenCalled();
       });
@@ -638,7 +686,7 @@ describe('TasksService', () => {
         taskRepository.save.mockResolvedValue(upsTask);
         taskRepository.findOne.mockResolvedValue(upsTask);
 
-        await service.create({ ...createDto, type: TaskType.UPS_CONTROL });
+        await service.create({ ...createDto, type: TaskType.UPS_CONTROL }, actor);
 
         expect(infrastructureService.getUpsAssets).toHaveBeenCalledWith('client-1');
         expect(odooService.createTicket).toHaveBeenCalledWith('client-1', 'tech-1', TaskType.UPS_CONTROL);
@@ -648,7 +696,7 @@ describe('TasksService', () => {
         infrastructureService.getUpsAssets.mockResolvedValue([]);
 
         await expect(
-          service.create({ ...createDto, type: TaskType.UPS_CONTROL }),
+          service.create({ ...createDto, type: TaskType.UPS_CONTROL }, actor),
         ).rejects.toThrow(
           new BadRequestException('El cliente no tiene equipos UPS registrados en InfraDoc'),
         );
@@ -661,7 +709,7 @@ describe('TasksService', () => {
       technicianRepository.findOne.mockResolvedValue(mockTechnician);
       taskConfigService.findOne.mockResolvedValue({ odooTagIds: [] });
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'El tipo de tarea WINDOWS_DOMAIN_MAINTENANCE no tiene tags de Odoo configurados',
       );
       expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
@@ -673,7 +721,7 @@ describe('TasksService', () => {
       technicianRepository.findOne.mockResolvedValue(mockTechnician);
       taskConfigService.findOne.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(BadRequestException);
+      await expect(service.create(createDto, actor)).rejects.toThrow(BadRequestException);
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
   });

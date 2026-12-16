@@ -32,6 +32,7 @@ import type {
   MonitoringSourceResultDto,
   BackupSnapshotResultDto,
 } from './dto/monitoring-item.dto';
+import { TicketActor, TicketLogService } from '../ticket-log/ticket-log.service';
 
 /** Validar un ítem de Red contra una lectura de hace menos que esto evita releer toda la cloud de UniFi. */
 const NETWORK_LOOKUP_TTL_MS = 120_000;
@@ -78,6 +79,7 @@ export class MonitoringService {
     private readonly odoo: OdooService,
     private readonly signalRules: MonitoringSignalRulesService,
     private readonly expirationSettings: ExpirationSettingsService,
+    private readonly ticketLog: TicketLogService,
   ) {}
 
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
@@ -219,29 +221,49 @@ export class MonitoringService {
   }
 
   /** Abre el ticket de Odoo de un ítem activo (validaciones de la acción manual). Nunca crea un segundo ticket. */
-  async createTicket(itemId: string): Promise<{ odooTicketId: number }> {
+  async createTicket(itemId: string, userId: string): Promise<{ odooTicketId: number }> {
     const { item, expiration } = await this.lookupItem(itemId);
     if (item.odooTicketId != null) throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
     if (item.severity !== 'CRIT' && item.severity !== 'WARN') {
       throw new BadRequestException('Solo se abren tickets de ítems activos');
     }
     if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
-    return this.openTicketForItem(item, await this.signalRules.getEffective(), expiration);
+    return this.openTicketForItem(
+      item, await this.signalRules.getEffective(), expiration, { trigger: 'MANUAL', userId },
+    );
   }
 
-  /** Abre el ticket de un ítem ya validado, con los textos de la regla de su señal (o los default de la fuente). */
+  /**
+   * Abre el ticket de un ítem ya validado, con los textos de la regla de su señal (o los default de la fuente).
+   * actor: quien lo abre (manual desde el drawer o el cron), para el registro de tickets.
+   */
   async openTicketForItem(
-    item: MonitoringItemDto, rules: EffectiveMonitoringRules, expiration?: ExpirationItemDto,
+    item: MonitoringItemDto, rules: EffectiveMonitoringRules, expiration: ExpirationItemDto | undefined,
+    actor: TicketActor,
   ): Promise<{ odooTicketId: number }> {
     if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
     switch (item.source) {
       case 'BACKUP':
-        return this.createBackupTicket(item, item.clientId, rules);
+        return this.createBackupTicket(item, item.clientId, rules, actor);
       case 'NETWORK':
-        return this.createNetworkTicket(item, item.clientId, rules);
+        return this.createNetworkTicket(item, item.clientId, rules, actor);
       case 'EXPIRATION':
-        return this.createExpirationTicket(item, expiration);
+        return this.createExpirationTicket(item, actor, expiration);
     }
+  }
+
+  private recordTicket(
+    item: MonitoringItemDto, clientId: string, odooTicketId: number, title: string, actor: TicketActor,
+  ): void {
+    this.ticketLog.record({
+      odooTicketId,
+      source: item.source === 'NETWORK' ? 'NETWORK' : 'BACKUP',
+      trigger: actor.trigger,
+      userId: actor.trigger === 'MANUAL' ? actor.userId : null,
+      clientId,
+      title,
+      sourceRef: item.id,
+    });
   }
 
   private async supportTeamId(source: MonitoringSource): Promise<number> {
@@ -267,7 +289,7 @@ export class MonitoringService {
   }
 
   private async createBackupTicket(
-    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules,
+    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules, actor: TicketActor,
   ): Promise<{ odooTicketId: number }> {
     // Chequeo previo: evita crear el ticket de Odoo si ya hay uno abierto para este ítem.
     if (await this.tickets.findOpen(item.id)) {
@@ -297,33 +319,36 @@ export class MonitoringService {
       }
       throw err;
     }
+    this.recordTicket(item, clientId, odooTicketId, title, actor);
     return { odooTicketId };
   }
 
   private async createNetworkTicket(
-    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules,
+    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules, actor: TicketActor,
   ): Promise<{ odooTicketId: number }> {
     const route = await this.settings.get('NETWORK');
     const teamId = route.helpdeskTeamId ?? (await this.supportTeamId('NETWORK'));
     const detail = item.detail as NetworkItemDetail;
     const detalle = `Site: ${detail.siteName}\nDispositivo: ${detail.deviceName}\nMensaje: ${detail.message}`;
     const { title, description } = this.ticketTexts(item, 'NETWORK', rules, detalle);
-    return this.unifiAlerts.createTicket(
+    const result = await this.unifiAlerts.createTicket(
       item.id.slice('NETWORK:'.length), detail.siteId, clientId, teamId, route.tagIds, title, description,
     );
+    this.recordTicket(item, clientId, result.odooTicketId, title, actor);
+    return result;
   }
 
   // Sin el vencimiento crudo (cron), se lee InfraDoc en vivo (sin cache) para pasar el ExpirationItemDto
   // completo al método que también usa el cron; el ítem de monitoreo no trae el id numérico de cliente InfraDoc.
   private async createExpirationTicket(
-    item: MonitoringItemDto, expiration?: ExpirationItemDto,
+    item: MonitoringItemDto, actor: TicketActor, expiration?: ExpirationItemDto,
   ): Promise<{ odooTicketId: number }> {
     const live = expiration
       ?? this.matchExpiration(
         await this.expirations.getExpirationsWithTickets(expirationHorizon(await this.expirationSettings.getAll())), item,
       );
     if (!live) throw new NotFoundException(`Ítem ${item.id} no encontrado`);
-    return { odooTicketId: await this.expirations.createTicketForItem(live) };
+    return { odooTicketId: await this.expirations.createTicketForItem(live, actor) };
   }
 
   private matchExpiration(raw: ExpirationItemDto[], item: MonitoringItemDto): ExpirationItemDto | undefined {

@@ -38,6 +38,10 @@ describe('MonitoringAutoTicketsCron', () => {
     await cron.runBackups();
     expect(monitoring.readActiveItems).toHaveBeenCalledWith('BACKUP');
     expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(1);
+    // El cron abre como AUTO (sin usuario) para el registro de tickets.
+    expect(monitoring.openTicketForItem).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'BACKUP:1' }), expect.anything(), undefined, { trigger: 'AUTO' },
+    );
     expect(firstSeen.markTicketed).toHaveBeenCalledWith('BACKUP:1', expect.any(Date));
   });
 

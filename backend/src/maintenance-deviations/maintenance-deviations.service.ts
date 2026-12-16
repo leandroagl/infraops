@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { getDeviationSignals } from '../maintenance-logs/deviation-signals/deviation-signals.registry';
 import { Task } from '../tasks/task.entity';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { plainTextToHtml } from '../task-config/plain-text-to-html';
@@ -30,6 +31,7 @@ export class MaintenanceDeviationsService {
     private readonly taskRepo: Repository<Task>,
     private readonly odooService: OdooService,
     private readonly integrationConfigService: IntegrationConfigService,
+    private readonly ticketLog: TicketLogService,
   ) {}
 
   findByTaskId(taskId: string): Promise<MaintenanceDeviation[]> {
@@ -104,6 +106,16 @@ export class MaintenanceDeviationsService {
       title,
       description,
     );
+
+    this.ticketLog.record({
+      odooTicketId,
+      source: 'DEVIATION',
+      trigger: 'MANUAL',
+      userId,
+      clientId: task.clientId,
+      title,
+      sourceRef: task.id,
+    });
 
     deviation.status = MaintenanceDeviationStatus.CONFIRMED;
     deviation.odooTicketId = odooTicketId;

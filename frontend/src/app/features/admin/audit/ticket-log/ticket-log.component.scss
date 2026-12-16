@@ -1,0 +1,100 @@
+// Formato de listas de Admin (ver admin/_admin-list.scss). Colores por origen como el mockup v3.
+@use '../../admin-list';
+
+:host { display: block; padding: 16px 0 0; }
+
+// Color de cada origen (badge de fila y chip de la banda).
+.tl-o-TASK       { --c: var(--srv);  --c-bg: var(--srv-bg);  --c-bd: var(--srv-bd); }
+.tl-o-CYCLE      { --c: var(--win);  --c-bg: var(--win-bg);  --c-bd: var(--win-bd); }
+.tl-o-DEVIATION  { --c: var(--warn); --c-bg: var(--warn-bg); --c-bd: var(--warn-bd); }
+.tl-o-BACKUP     { --c: var(--bkp);  --c-bg: var(--bkp-bg);  --c-bd: var(--bkp-bd); }
+.tl-o-NETWORK    { --c: var(--net);  --c-bg: var(--net-bg);  --c-bd: var(--net-bd); }
+.tl-o-EXPIRATION { --c: var(--av);   --c-bg: var(--av-bg);   --c-bd: var(--av-bd); }
+
+.tl-summary { flex-wrap: wrap; }
+.tl-auto b { color: var(--accent); }
+.tl-origins { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 12px; }
+.tl-origin {
+  --mdc-outlined-button-container-height: 24px;
+  --mdc-outlined-button-outline-color: var(--c-bd);
+  --mdc-outlined-button-label-text-color: var(--tx-md);
+  --mdc-outlined-button-label-text-size: 11.5px;
+  padding: 0 10px;
+  min-width: 0;
+  b { color: var(--c); margin-left: 4px; font-family: var(--font-mono); }
+}
+.tl-origin--on {
+  --mdc-outlined-button-outline-color: var(--c);
+  --mdc-outlined-button-label-text-color: var(--c);
+  background: var(--c-bg);
+}
+.tl-export { margin-left: auto; }
+
+.tl-filters { flex-wrap: wrap; gap: 8px; }
+.tl-f-source  { width: 150px; }
+.tl-f-client  { width: 200px; }
+.tl-f-trigger { width: 140px; }
+.tl-f-user    { width: 170px; }
+.tl-f-dates   { width: 230px; }
+
+.tl-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  border-top: 1px solid var(--border-lo);
+}
+.tl-day-label { font-weight: 600; color: var(--tx-hi); }
+.tl-day-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--tx-lo);
+}
+
+.tl-row { grid-template-columns: 56px 72px 110px minmax(220px, 1fr) 150px; }
+
+// Cabecera de columnas: estilo label de sección (9px, uppercase).
+.tl-head {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--tx-lo);
+  padding-top: 6px;
+  padding-bottom: 6px;
+  &:hover { background: none; }
+}
+
+.tl-ticket {
+  color: var(--accent);
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+
+.tl-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--c-bd);
+  background: var(--c-bg);
+  color: var(--c);
+  white-space: nowrap;
+}
+
+.tl-what  { display: flex; flex-direction: column; min-width: 0; }
+.tl-title { font-size: 11px; color: var(--tx-lo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tl-who { color: var(--tx-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-who--auto { color: var(--accent); }
+
+.tl-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-lo);
+}

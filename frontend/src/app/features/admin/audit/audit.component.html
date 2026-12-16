@@ -2,118 +2,17 @@
   <div class="dr-header">
     <div>
       <h2 class="dr-title">Auditoría</h2>
-      <p class="dr-subtitle">Logins, bloqueos, cambios de contraseña, ABM de usuarios y cambios de integraciones.</p>
-    </div>
-    <div class="adm-hd-right">
-      <button mat-stroked-button (click)="exportCsv()">
-        <mat-icon>download</mat-icon>
-        Exportar CSV
-      </button>
+      <p class="dr-subtitle">{{ subtitle }}</p>
     </div>
   </div>
 
-  <div class="dr-route adm-summary au-summary" *ngIf="summary">
-    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-    <span><b>{{ summary.total }}</b> eventos</span>
-    <span class="adm-sep">·</span><span class="au-ok"><b>{{ summary.loginsOk }}</b> logins</span>
-    <span class="adm-sep">·</span><span class="au-crit"><b>{{ summary.loginsFailed }}</b> fallidos</span>
-    <span class="adm-sep">·</span><span><b>{{ summary.activeUsers }}</b> usuarios</span>
-  </div>
-
-  <section class="dr-group au-suspicious" *ngIf="suspicious.length">
-    <div class="dr-group-hd">
-      <span class="dr-dot" style="background: var(--crit)"></span>
-      <span class="dr-group-title">IPs sospechosas</span>
-      <span class="dr-group-count">3 o más logins fallidos en los últimos 10 minutos</span>
-    </div>
-    <div *ngFor="let s of suspicious" class="adm-row au-ip-row">
-      <span class="adm-mono">{{ s.ip }}</span>
-      <span class="au-crit">{{ s.attempts }} intentos</span>
-      <span class="adm-mute">último {{ s.last | date: 'HH:mm' }}</span>
-    </div>
-  </section>
-
-  <section class="dr-group">
-    <div class="dr-group-hd au-filters">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-user">
-        <mat-label>Usuario</mat-label>
-        <mat-select [(ngModel)]="filters.userId" (selectionChange)="applyFilters()">
-          <mat-option [value]="undefined">Todos</mat-option>
-          <mat-option *ngFor="let u of users" [value]="u.id">{{ u.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-action">
-        <mat-label>Acción</mat-label>
-        <mat-select [(ngModel)]="filters.action" (selectionChange)="applyFilters()">
-          <mat-option [value]="undefined">Todas</mat-option>
-          <mat-option *ngFor="let a of actions" [value]="a">{{ actionLabel(a) }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-result">
-        <mat-label>Resultado</mat-label>
-        <mat-select [(ngModel)]="filters.result" (selectionChange)="applyFilters()">
-          <mat-option [value]="undefined">Todos</mat-option>
-          <mat-option *ngFor="let r of results" [value]="r">{{ resultLabel(r) }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-dates">
-        <mat-label>Fechas</mat-label>
-        <mat-date-range-input [rangePicker]="range">
-          <input matStartDate [(ngModel)]="fromDate" placeholder="Desde" />
-          <input matEndDate [(ngModel)]="toDate" placeholder="Hasta" (dateChange)="applyFilters()" />
-        </mat-date-range-input>
-        <mat-datepicker-toggle matIconSuffix [for]="range"></mat-datepicker-toggle>
-        <mat-date-range-picker #range></mat-date-range-picker>
-      </mat-form-field>
-      <button mat-icon-button (click)="clearFilters()" matTooltip="Limpiar filtros" aria-label="Limpiar filtros">
-        <mat-icon>filter_alt_off</mat-icon>
-      </button>
-    </div>
-
-    <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
-
-    <div *ngFor="let it of items; trackBy: trackItem" class="adm-row au-row">
-      <span class="adm-mono au-date">{{ it.createdAt | date: 'dd/MM/yy HH:mm' }}</span>
-      <span class="adm-name">{{ actionLabel(it.action) }}</span>
-      <span><span class="au-badge" [ngClass]="'au-badge--' + resultState(it.result)">{{ resultLabel(it.result) }}</span></span>
-      <span class="au-who">
-        <span class="au-user">{{ it.userName ?? '—' }}</span>
-        <span class="au-email">{{ it.email }}</span>
-      </span>
-      <span class="adm-mono au-ip">{{ it.ip }}</span>
-    </div>
-
-    <div class="adm-empty" *ngIf="!loading && !items.length">Sin eventos para estos filtros.</div>
-
-    <div class="au-pager">
-      <span class="adm-mute">{{ rangeLabel }}</span>
-      <button mat-icon-button [disabled]="!canPrev" (click)="prevPage()" aria-label="Página anterior">
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-      <button mat-icon-button [disabled]="!canNext" (click)="nextPage()" aria-label="Página siguiente">
-        <mat-icon>chevron_right</mat-icon>
-      </button>
-    </div>
-  </section>
-
-  <section class="dr-group">
-    <div class="dr-group-hd">
-      <span class="dr-dot" style="background: var(--crit)"></span>
-      <span class="dr-group-title">Purgar</span>
-      <span class="dr-group-count">Elimina registros viejos; la purga queda registrada</span>
-    </div>
-    <div class="adm-row au-purge-row">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-purge">
-        <mat-label>Registros de más de</mat-label>
-        <mat-select [(ngModel)]="purgeMonths">
-          <mat-option *ngFor="let m of purgeOptions" [value]="m">{{ m }} meses</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <span></span>
-      <button mat-stroked-button class="au-purge-btn" (click)="purge()">
-        <mat-icon>delete_sweep</mat-icon>
-        Purgar
-      </button>
-    </div>
-  </section>
+  <mat-tab-group animationDuration="0" mat-stretch-tabs="false"
+                 [selectedIndex]="selectedIndex" (selectedIndexChange)="onTabChange($event)">
+    <mat-tab *ngIf="isAdmin" label="Accesos">
+      <ng-template matTabContent><app-audit-access></app-audit-access></ng-template>
+    </mat-tab>
+    <mat-tab label="Tickets Odoo">
+      <ng-template matTabContent><app-ticket-log></app-ticket-log></ng-template>
+    </mat-tab>
+  </mat-tab-group>
 </div>

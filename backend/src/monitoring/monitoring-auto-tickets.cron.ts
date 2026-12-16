@@ -61,7 +61,7 @@ export class MonitoringAutoTicketsCron {
           || (fs.windowStartAt !== null && fs.windowStartAt >= rule.autoTicketSince));
       if (!eligible) continue;
       try {
-        await this.monitoring.openTicketForItem(item, rules);
+        await this.monitoring.openTicketForItem(item, rules, undefined, { trigger: 'AUTO' });
         await this.firstSeen.markTicketed(item.id, now);
         opened++;
       } catch (err) {

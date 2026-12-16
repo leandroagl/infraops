@@ -1,3 +1,4 @@
+import type { JwtPayload } from '../auth/auth.types';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SchedulesController } from './schedules.controller';
 import { SchedulesService } from './schedules.service';
@@ -46,9 +47,9 @@ describe('SchedulesController', () => {
     expect(mockService.saveRotationConfig).toHaveBeenCalledWith(dto);
   });
 
-  it('generateMonth calls service.generateMonth with year and month', async () => {
-    await controller.generateMonth({ year: 2026, month: 8 });
-    expect(mockService.generateMonth).toHaveBeenCalledWith(2026, 8);
+  it('generateMonth calls service.generateMonth with year, month and the current user', async () => {
+    await controller.generateMonth({ year: 2026, month: 8 }, { sub: 'user-1' } as JwtPayload);
+    expect(mockService.generateMonth).toHaveBeenCalledWith(2026, 8, 'user-1');
   });
 
   it('getMonthlyPreview calls service.getMonthlyPreview with parsed ints', async () => {

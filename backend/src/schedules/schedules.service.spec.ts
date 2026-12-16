@@ -260,7 +260,7 @@ describe('SchedulesService', () => {
       taskRepo.findOne.mockResolvedValue(null); // no existe tarea previa
       tasksService.create.mockResolvedValue({ id: 'task-1' });
 
-      const promise = service.generateMonth(2026, 8);
+      const promise = service.generateMonth(2026, 8, 'user-1');
       jest.runAllTimersAsync();
       const result = await promise;
 
@@ -284,7 +284,7 @@ describe('SchedulesService', () => {
         return { id: `task-${dto.type}` };
       });
 
-      const both = Promise.all([service.generateMonth(2026, 8), service.generateMonth(2026, 8)]);
+      const both = Promise.all([service.generateMonth(2026, 8, 'user-1'), service.generateMonth(2026, 8, 'user-1')]);
       await jest.runAllTimersAsync();
       const [first, second] = await both;
 
@@ -296,8 +296,8 @@ describe('SchedulesService', () => {
 
     it('si una generación falla, la siguiente igual corre', async () => {
       scheduleRepo.find.mockRejectedValueOnce(new Error('db caída')).mockResolvedValue([]);
-      await expect(service.generateMonth(2026, 8)).rejects.toThrow('db caída');
-      await expect(service.generateMonth(2026, 8)).resolves.toMatchObject({ tasksCreated: 0 });
+      await expect(service.generateMonth(2026, 8, 'user-1')).rejects.toThrow('db caída');
+      await expect(service.generateMonth(2026, 8, 'user-1')).resolves.toMatchObject({ tasksCreated: 0 });
     });
 
     it('genera también la tarea AV_CONTROL del cliente', async () => {
@@ -316,16 +316,20 @@ describe('SchedulesService', () => {
       taskRepo.findOne.mockResolvedValue(null);
       tasksService.create.mockResolvedValue({ id: 'task-1' });
 
-      const promise = service.generateMonth(2026, 8);
+      const promise = service.generateMonth(2026, 8, 'user-1');
       await jest.runAllTimersAsync();
       await promise;
 
-      expect(tasksService.create).toHaveBeenCalledWith({
-        clientId: 'c-1',
-        technicianId: 't-1',
-        type: TaskType.AV_CONTROL,
-        scheduledDate: '2026-08-01',
-      });
+      expect(tasksService.create).toHaveBeenCalledWith(
+        {
+          clientId: 'c-1',
+          technicianId: 't-1',
+          type: TaskType.AV_CONTROL,
+          scheduledDate: '2026-08-01',
+        },
+        // Los tickets del ciclo se registran como CYCLE, a nombre de quien lo generó.
+        { userId: 'user-1', source: 'CYCLE' },
+      );
       jest.useRealTimers();
     });
 
@@ -350,7 +354,7 @@ describe('SchedulesService', () => {
         return { id: 'task-1' };
       });
 
-      const promise = service.generateMonth(2026, 8);
+      const promise = service.generateMonth(2026, 8, 'user-1');
       await jest.runAllTimersAsync();
       const result = await promise;
 
@@ -376,16 +380,19 @@ describe('SchedulesService', () => {
       taskRepo.findOne.mockResolvedValue(null);
       tasksService.create.mockResolvedValue({ id: 'task-1' });
 
-      const promise = service.generateMonth(2026, 8);
+      const promise = service.generateMonth(2026, 8, 'user-1');
       await jest.runAllTimersAsync();
       await promise;
 
-      expect(tasksService.create).toHaveBeenCalledWith({
-        clientId: 'c-1',
-        technicianId: 't-1',
-        type: TaskType.UPS_CONTROL,
-        scheduledDate: '2026-08-01',
-      });
+      expect(tasksService.create).toHaveBeenCalledWith(
+        {
+          clientId: 'c-1',
+          technicianId: 't-1',
+          type: TaskType.UPS_CONTROL,
+          scheduledDate: '2026-08-01',
+        },
+        { userId: 'user-1', source: 'CYCLE' },
+      );
       jest.useRealTimers();
     });
 
@@ -410,7 +417,7 @@ describe('SchedulesService', () => {
         return { id: 'task-1' };
       });
 
-      const promise = service.generateMonth(2026, 8);
+      const promise = service.generateMonth(2026, 8, 'user-1');
       await jest.runAllTimersAsync();
       const result = await promise;
 
@@ -435,7 +442,7 @@ describe('SchedulesService', () => {
       // Todas las tareas ya existen → skip sin throttle
       taskRepo.findOne.mockResolvedValue({ id: 'existing-task' });
 
-      const result = await service.generateMonth(2026, 8);
+      const result = await service.generateMonth(2026, 8, 'user-1');
       expect(tasksService.create).not.toHaveBeenCalled();
       expect(result.tasksSkipped).toBe(7); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
@@ -454,7 +461,7 @@ describe('SchedulesService', () => {
       ];
       scheduleRepo.find.mockResolvedValue(rules);
 
-      const result = await service.generateMonth(2026, 8);
+      const result = await service.generateMonth(2026, 8, 'user-1');
       expect(tasksService.create).not.toHaveBeenCalled();
       expect(result.tasksSkipped).toBe(7); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
@@ -536,7 +543,7 @@ describe('SchedulesService', () => {
         ])
         .mockResolvedValue([]); // llamadas subsiguientes (wasGenerated)
 
-      await service.generateMonth(2026, 8);
+      await service.generateMonth(2026, 8, 'user-1');
 
       expect(tasksService.updateStatus).toHaveBeenCalledTimes(2);
       expect(tasksService.updateStatus).toHaveBeenCalledWith('t-1', TaskStatus.NOT_DONE, {
@@ -550,7 +557,7 @@ describe('SchedulesService', () => {
     it('excluye EXPIRATION_CONTROL de la query de cierre de mes anterior', async () => {
       taskRepo.find.mockResolvedValue([]);
 
-      await service.generateMonth(2026, 8);
+      await service.generateMonth(2026, 8, 'user-1');
 
       const firstCall = taskRepo.find.mock.calls[0][0] as { where: Array<Record<string, any>> };
       expect(firstCall.where).toHaveLength(2);
@@ -563,7 +570,7 @@ describe('SchedulesService', () => {
 
     it('calcula correctamente el mes anterior cuando es enero', async () => {
       taskRepo.find.mockResolvedValue([]);
-      await service.generateMonth(2026, 1);
+      await service.generateMonth(2026, 1, 'user-1');
 
       // Primera llamada a taskRepo.find debe ser para diciembre 2025
       const firstCall = taskRepo.find.mock.calls[0][0] as Record<string, unknown>;
@@ -577,7 +584,7 @@ describe('SchedulesService', () => {
       tasksService.updateStatus.mockRejectedValue(new Error('Odoo error'));
 
       // No debe lanzar
-      await expect(service.generateMonth(2026, 8)).resolves.toBeDefined();
+      await expect(service.generateMonth(2026, 8, 'user-1')).resolves.toBeDefined();
     });
   });
 
@@ -594,7 +601,7 @@ describe('SchedulesService', () => {
       scheduleRepo.find.mockResolvedValue([]);
       taskRepo.findOne.mockResolvedValue(null);
 
-      await service.generateMonth(2026, 8);
+      await service.generateMonth(2026, 8, 'user-1');
       // techRepo.find no debe llamarse (no hay rotación)
       expect(techRepo.find).not.toHaveBeenCalled();
     });
@@ -612,7 +619,7 @@ describe('SchedulesService', () => {
       scheduleRepo.find.mockResolvedValue([]);
       taskRepo.findOne.mockResolvedValue(null);
 
-      await service.generateMonth(2026, 8);
+      await service.generateMonth(2026, 8, 'user-1');
 
       // Guardó el config con contador incrementado pero no llamó find para técnicos
       expect(rotationRepo.save).toHaveBeenCalledWith(
@@ -640,7 +647,7 @@ describe('SchedulesService', () => {
 
       taskRepo.findOne.mockResolvedValue(null);
 
-      await service.generateMonth(2026, 8);
+      await service.generateMonth(2026, 8, 'user-1');
 
       expect(techRepo.find).toHaveBeenCalled();
       expect(scheduleRepo.update).toHaveBeenCalledWith(
@@ -670,7 +677,7 @@ describe('SchedulesService', () => {
       techRepo.find.mockResolvedValue([{ id: 't-1', user: { name: 'Enzo' } }]);
       taskRepo.findOne.mockResolvedValue(null);
 
-      await service.generateMonth(2026, 8);
+      await service.generateMonth(2026, 8, 'user-1');
 
       expect(techRepo.find).toHaveBeenCalled();
       expect(scheduleRepo.update).toHaveBeenCalledWith(

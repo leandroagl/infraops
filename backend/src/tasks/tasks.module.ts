@@ -8,6 +8,7 @@ import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { OdooIntegrationModule } from '../integrations/odoo/odoo-integration.module';
 import { InfradocIntegrationModule } from '../integrations/infradoc/infradoc-integration.module';
 import { TaskConfigModule } from '../task-config/task-config.module';
+import { TicketLogModule } from '../ticket-log/ticket-log.module';
 import { Task } from './task.entity';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
@@ -20,6 +21,7 @@ import { TasksService } from './tasks.service';
     OdooIntegrationModule,
     InfradocIntegrationModule,
     TaskConfigModule,
+    TicketLogModule,
   ],
   controllers: [TasksController],
   providers: [TasksService, JwtAuthGuard, RolesGuard],

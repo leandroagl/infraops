@@ -9,7 +9,8 @@ import { Between, In, IsNull, MoreThan, Repository } from 'typeorm';
 import { Client } from '../clients/client.entity';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { Technician } from '../technicians/technician.entity';
-import { OdooService } from '../integrations/odoo/odoo.service';
+import { OdooService, ticketNameFor } from '../integrations/odoo/odoo.service';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
 import { InfradocSoftwareService } from '../integrations/infradoc/infradoc-software.service';
 import { ClientInfrastructureDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
@@ -45,6 +46,12 @@ const VALID_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   [TaskStatus.NOT_DONE]: [],
 };
 
+/** Quién crea la tarea (y su ticket): una tarea suelta (TASK) o la generación del ciclo (CYCLE). */
+export interface TaskCreationActor {
+  userId: string;
+  source: 'TASK' | 'CYCLE';
+}
+
 @Injectable()
 export class TasksService {
   private readonly logger = new Logger(TasksService.name);
@@ -70,6 +77,7 @@ export class TasksService {
     private readonly infrastructureService: InfrastructureService,
     private readonly infradocSoftwareService: InfradocSoftwareService,
     private readonly taskConfigService: TaskConfigService,
+    private readonly ticketLog: TicketLogService,
   ) {}
 
   async findAll(filters: FilterTasksDto): Promise<Task[]> {
@@ -139,7 +147,11 @@ export class TasksService {
     });
   }
 
-  async create(dto: CreateTaskDto): Promise<Task> {
+  /**
+   * Crea la tarea con su ticket de Odoo y lo registra en el log de tickets.
+   * actor.source: TASK = tarea suelta, CYCLE = generación del ciclo mensual.
+   */
+  async create(dto: CreateTaskDto, actor: TaskCreationActor): Promise<Task> {
     const client = await this.clientRepository.findOne({
       where: { id: dto.clientId },
     });
@@ -167,6 +179,17 @@ export class TasksService {
       odooTicketId,
     });
     const saved = await this.taskRepository.save(task);
+    if (odooTicketId != null) {
+      this.ticketLog.record({
+        odooTicketId,
+        source: actor.source,
+        trigger: 'MANUAL',
+        userId: actor.userId,
+        clientId: dto.clientId,
+        title: ticketNameFor(dto.type),
+        sourceRef: saved.id,
+      });
+    }
     return this.loadTask(saved.id);
   }
 

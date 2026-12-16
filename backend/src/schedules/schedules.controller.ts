@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -45,8 +47,8 @@ export class SchedulesController {
   }
 
   @Post('generate')
-  generateMonth(@Body() dto: GenerateMonthDto) {
-    return this.schedulesService.generateMonth(dto.year, dto.month);
+  generateMonth(@Body() dto: GenerateMonthDto, @CurrentUser() user: JwtPayload) {
+    return this.schedulesService.generateMonth(dto.year, dto.month, user.sub);
   }
 
   @Put(':clientId')

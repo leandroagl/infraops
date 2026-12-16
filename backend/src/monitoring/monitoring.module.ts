@@ -22,6 +22,8 @@ import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
 import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
 import { ExpirationSettingsModule } from '../expiration-settings/expiration-settings.module';
 
+import { TicketLogModule } from '../ticket-log/ticket-log.module';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([MonitoringTicket, MonitoringSourceSettings,
@@ -32,6 +34,7 @@ import { ExpirationSettingsModule } from '../expiration-settings/expiration-sett
     IntegrationConfigModule,
     OdooIntegrationModule,
     ExpirationSettingsModule,
+    TicketLogModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
   providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,
