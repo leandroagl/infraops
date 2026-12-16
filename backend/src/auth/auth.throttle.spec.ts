@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
+import { AuditService } from '../audit/audit.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
@@ -15,6 +16,7 @@ describe('Rate limit de login', () => {
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: { login: jest.fn().mockResolvedValue({}) } },
+        { provide: AuditService, useValue: { log: jest.fn() } },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
       ],
     }).compile();
