@@ -474,7 +474,9 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
     automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`)
   - **Por cliente:** Backups (una card por proveedor: Veeam = host + puerto; JetBackup = uno o más jobs
     elegidos del WHM, los ya asignados se muestran como "ya configurado"; Acronis = plan), Sites UniFi (`/admin/sites-unifi`)
-  - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN)
+  - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN; chip "Bloqueado hasta" + Desbloquear),
+    Auditoría (`/admin/auditoria`, backend `backend/src/audit`: tabla `audit_logs`, `AuditService.log` fire-and-forget,
+    filtros + resumen + IPs sospechosas ≥3 fallos/10 min + CSV + purga; integraciones auditadas con `AuditConfigChangeInterceptor`)
   Mapeos por cliente se centralizan en Admin, no en `/clients`. Sección nueva → ubicarla en el grupo que corresponda.
   **Formato único de Admin:** header `dr-*` (`_rules-layout.scss`, ancho completo) + banda resumen + cards `.dr-group`;
   las listas (Backups, Sites UniFi, Usuarios) suman `_admin-list.scss` (filas `.adm-row`, buscador con `matchesSearch`

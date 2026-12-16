@@ -39,6 +39,7 @@ import { SignalRuleRowComponent } from './signal-rules/signal-rule-row/signal-ru
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { AuditComponent } from './audit/audit.component';
 import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
 import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
 import { SourceRulesComponent } from './monitoring-config/source-rules/source-rules.component';
@@ -67,6 +68,7 @@ import { RotationModalComponent } from './maintenance-planning/rotation-modal/ro
     BackupsConfigComponent,
     BackupsConfigDialogComponent,
     UnifiSitesComponent,
+    AuditComponent,
     UnifiSiteDialogComponent,
     MonitoringConfigComponent,
     SourceRulesComponent,

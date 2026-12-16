@@ -37,7 +37,10 @@ export class AdminLayoutComponent {
     },
     {
       label: 'Acceso',
-      items: [{ path: '/admin/users', label: 'Usuarios' }],
+      items: [
+        { path: '/admin/users',     label: 'Usuarios'  },
+        { path: '/admin/auditoria', label: 'Auditoría' },
+      ],
     },
   ];
 }

@@ -9,7 +9,7 @@ El Panel Admin tiene un menú lateral con las secciones agrupadas por tipo. `/ad
 | **Plataforma** | Integraciones (credenciales globales) |
 | **Automatización** | Mantenimientos (Planificación, Tipos de tarea, Reglas de desvío), Monitoreo (Backups, Red, Vencimientos) |
 | **Por cliente** | Backups, Sites UniFi |
-| **Acceso** | Usuarios |
+| **Acceso** | Usuarios, Auditoría |
 
 La gestión de tareas se hace desde `/tasks` y los vencimientos desde `/monitoreo` (fuente Vencimientos), ambas en el panel lateral, no desde el Panel Admin.
 
@@ -22,6 +22,17 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 - **Cuenta bloqueada:** si un usuario falló 10 veces el login, su fila muestra el chip rojo **Bloqueado hasta HH:mm**. **Desbloquear** lo habilita en el momento y reinicia el escalado (el próximo bloqueo vuelve a ser de 5 minutos).
 - **Nuevo usuario:** genera el usuario con contraseña temporal automática (se muestra una sola vez)
 - **Editar:** cambiar nombre, rol, estado activo
+
+## Auditoría
+
+Registro de eventos de seguridad (solo **ADMIN**): Admin → Acceso → **Auditoría**.
+
+- **Qué se registra:** logins (correctos, fallidos y cuentas bloqueadas), logout, cambios y reseteos de contraseña, alta/edición/baja/desbloqueo de usuarios y cambios en Integraciones. De cada evento: fecha, quién, IP y resultado. Nunca se guardan contraseñas ni credenciales; en las ediciones solo qué campos cambiaron.
+- **Resumen:** total de eventos, logins, fallidos y usuarios distintos que entraron, según los filtros.
+- **IPs sospechosas:** aparece una card roja cuando una IP tuvo 3 o más logins fallidos en los últimos 10 minutos.
+- **Filtros:** usuario, acción, resultado y rango de fechas. Lista paginada de a 50.
+- **Exportar CSV:** descarga lo filtrado (hasta 10 000 filas).
+- **Purgar:** borra los registros de más de 3, 6 o 12 meses. Pide confirmación y la purga misma queda registrada.
 
 ## Pantallas (teles)
 
