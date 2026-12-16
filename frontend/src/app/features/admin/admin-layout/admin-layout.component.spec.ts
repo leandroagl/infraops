@@ -46,6 +46,7 @@ describe('AdminLayoutComponent', () => {
       '/admin/backups',
       '/admin/sites-unifi',
       '/admin/users',
+      '/admin/auditoria',
     ]);
   });
 

@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AdminLayoutComponent } from './admin-layout/admin-layout.component';
+import { AuditComponent } from './audit/audit.component';
 import { UsersComponent } from './users/users.component';
 import { IntegracionesComponent } from './integraciones/integraciones.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
@@ -14,6 +15,7 @@ export const adminRoutes: Routes = [
     component: AdminLayoutComponent,
     children: [
       { path: 'users',            component: UsersComponent               },
+      { path: 'auditoria',        component: AuditComponent               },
       { path: 'integraciones',    component: IntegracionesComponent       },
       { path: 'mantenimientos',   component: MaintenanceConfigComponent   },
       { path: 'monitoreo',        component: MonitoringConfigComponent    },
