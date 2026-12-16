@@ -114,7 +114,7 @@ describe('RefreshTokensService', () => {
         token: 'new-token',
         expiresAt: new Date(NOW.getTime() + 7 * 24 * H),
       });
-      expect(repo.update).toHaveBeenCalledWith({ id: 'rt1' }, { revokedAt: NOW });
+      expect(repo.update).toHaveBeenCalledWith({ id: 'rt1' }, { revokedAt: NOW, rotated: true });
       expect(repo.insert).toHaveBeenCalled();
     });
 
@@ -125,17 +125,23 @@ describe('RefreshTokensService', () => {
       expect(repo.update).not.toHaveBeenCalled();
     });
 
-    it('revocado hace 10 s (otra pestaña rotó) → grace', async () => {
-      repo.findOne.mockResolvedValue(record({ revokedAt: new Date(NOW.getTime() - 10_000) }));
+    it('rotado hace 10 s (otra pestaña rotó) → grace', async () => {
+      repo.findOne.mockResolvedValue(record({ revokedAt: new Date(NOW.getTime() - 10_000), rotated: true }));
 
       expect(await service.rotateOrReuse('old')).toEqual({ kind: 'grace', userId: 'u1' });
       expect(repo.insert).not.toHaveBeenCalled();
     });
 
-    it('revocado hace 31 s → reuse', async () => {
-      repo.findOne.mockResolvedValue(record({ revokedAt: new Date(NOW.getTime() - 31_000) }));
+    it('rotado hace 31 s → reuse', async () => {
+      repo.findOne.mockResolvedValue(record({ revokedAt: new Date(NOW.getTime() - 31_000), rotated: true }));
 
       expect(await service.rotateOrReuse('old')).toEqual({ kind: 'reuse', userId: 'u1' });
+    });
+
+    it('revocado a mano (logout, Cerrar sesiones, desactivar) → null, no es reuso', async () => {
+      repo.findOne.mockResolvedValue(record({ revokedAt: new Date(NOW.getTime() - 3_600_000), rotated: false }));
+
+      expect(await service.rotateOrReuse('old')).toBeNull();
     });
   });
 

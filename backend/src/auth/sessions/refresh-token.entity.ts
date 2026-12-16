@@ -25,6 +25,10 @@ export class RefreshToken {
   @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
   revokedAt: Date | null;
 
+  /** true = se revocó porque rotó (presentarlo de nuevo es reuso); false = revocado a mano (logout, cerrar sesiones). */
+  @Column({ type: 'boolean', default: false })
+  rotated: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

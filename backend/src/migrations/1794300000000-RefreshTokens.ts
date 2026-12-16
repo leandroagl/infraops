@@ -12,6 +12,7 @@ export class RefreshTokens1794300000000 implements MigrationInterface {
         "token_hash" character varying(64) NOT NULL,
         "expires_at" TIMESTAMP WITH TIME ZONE,
         "revoked_at" TIMESTAMP WITH TIME ZONE,
+        "rotated" boolean NOT NULL DEFAULT false,
         "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
         CONSTRAINT "PK_refresh_tokens" PRIMARY KEY ("id"),
         CONSTRAINT "UQ_refresh_tokens_token_hash" UNIQUE ("token_hash"),

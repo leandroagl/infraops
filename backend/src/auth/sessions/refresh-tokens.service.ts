@@ -16,9 +16,9 @@ const ROTATION_GRACE_MS = 30_000;
 export type RefreshOutcome =
   | { kind: 'valid'; userId: string }
   | { kind: 'rotated'; userId: string; token: string; expiresAt: Date | null }
-  /** Revocado hace < 30 s: emitir access, pero no tocar la cookie (ya tiene el nuevo). */
+  /** Rotado hace < 30 s: emitir access, pero no tocar la cookie (ya tiene el nuevo). */
   | { kind: 'grace'; userId: string }
-  /** Revocado hace más: posible robo → el caller revoca todo y audita. */
+  /** Rotado hace más: posible robo → el caller revoca todo y audita. */
   | { kind: 'reuse'; userId: string }
   | null;
 
@@ -70,6 +70,8 @@ export class RefreshTokensService {
 
     const now = Date.now();
     if (record.revokedAt) {
+      // Revocado a mano (logout, Cerrar sesiones, desactivar): sesión terminada, no es un robo.
+      if (!record.rotated) return null;
       return now - record.revokedAt.getTime() < ROTATION_GRACE_MS
         ? { kind: 'grace', userId: sub }
         : { kind: 'reuse', userId: sub };
@@ -77,7 +79,7 @@ export class RefreshTokensService {
     if (record.expiresAt && record.expiresAt.getTime() <= now) return null;
 
     if (record.expiresAt && record.expiresAt.getTime() - now < ROTATE_BEFORE_MS) {
-      await this.repo.update({ id: record.id }, { revokedAt: new Date(now) });
+      await this.repo.update({ id: record.id }, { revokedAt: new Date(now), rotated: true });
       // Solo rotan los que vencen: nunca DISPLAY.
       const issued = await this.issue({ id: sub, role: UserRole.TECHNICIAN });
       return { kind: 'rotated', userId: sub, ...issued };
