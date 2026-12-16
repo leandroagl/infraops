@@ -1,3 +1,4 @@
+import type { JwtPayload } from '../auth/auth.types';
 import { BadRequestException } from '@nestjs/common';
 import { MonitoringController } from './monitoring.controller';
 import { UserRole } from '../users/user-role.enum';
@@ -35,9 +36,10 @@ describe('MonitoringController', () => {
     expect(getBackupClient).toHaveBeenCalledWith('7b1f6a2e-0000-4000-8000-000000000001');
   });
 
-  it('POST tickets delegates itemId from the body', async () => {
-    await expect(controller.createTicket({ itemId: 'NETWORK:a1' })).resolves.toEqual({ odooTicketId: 5 });
-    expect(svc.createTicket).toHaveBeenCalledWith('NETWORK:a1');
+  it('POST tickets delegates itemId from the body and the current user', async () => {
+    await expect(controller.createTicket({ itemId: 'NETWORK:a1' }, { sub: 'user-1' } as JwtPayload))
+      .resolves.toEqual({ odooTicketId: 5 });
+    expect(svc.createTicket).toHaveBeenCalledWith('NETWORK:a1', 'user-1');
   });
 
   it('allows ADMIN, TL, TECHNICIAN, COORDINATOR', () => {

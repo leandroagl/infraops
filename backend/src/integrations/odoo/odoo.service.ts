@@ -49,6 +49,17 @@ const TICKET_META: Record<TaskType, { name: string }> = {
   [TaskType.EXPIRATION_CONTROL]:         { name: 'Vencimiento' },
 };
 
+/** Nombre del ticket de un vencimiento: nombre del tipo (o el default) – ítem. También lo usa el registro de tickets. */
+export function expirationTicketName(item: ExpirationItemDto, taskName?: string | null): string {
+  const typeLabel = taskName?.trim() || DEFAULT_EXPIRATION_TYPE_LABELS[item.type];
+  return `${typeLabel} – ${item.itemName}`;
+}
+
+/** Nombre con el que se abre en Odoo el ticket de un tipo de tarea (también lo usa el registro de tickets). */
+export function ticketNameFor(taskType: TaskType): string {
+  return TICKET_META[taskType].name;
+}
+
 @Injectable()
 export class OdooService {
   private readonly logger = new Logger(OdooService.name);
@@ -624,8 +635,7 @@ export class OdooService {
     }
 
     const saleLineId = await this.resolveSaleLineId(infraopsClientId);
-    const typeLabel = taskName?.trim() || DEFAULT_EXPIRATION_TYPE_LABELS[item.type];
-    const name = `${typeLabel} – ${item.itemName}`;
+    const name = expirationTicketName(item, taskName);
     const customIntro = ticketDescription?.trim() ? plainTextToHtml(ticketDescription) : '';
     const description = `${customIntro}<p>Fecha de vencimiento: <strong>${item.expireDate}</strong></p>`;
 

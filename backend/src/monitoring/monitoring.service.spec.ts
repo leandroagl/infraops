@@ -32,6 +32,7 @@ describe('MonitoringService', () => {
   let odoo: { createDeviationTicket: jest.Mock };
   let signalRules: { getEffective: jest.Mock };
   let expirationSettings: { getAll: jest.Mock };
+  let ticketLog: { record: jest.Mock };
   let service: MonitoringService;
 
   beforeEach(() => {
@@ -57,10 +58,12 @@ describe('MonitoringService', () => {
     alerts.createTicket = jest.fn().mockResolvedValue({ odooTicketId: 777 });
     expirations.createTicketForItem = jest.fn().mockResolvedValue(888);
     clientRepo = { find: jest.fn().mockResolvedValue([{ id: 'c1', infradocId: 7, isActive: true }]) };
+    ticketLog = { record: jest.fn() };
     service = new MonitoringService(
       backups as never, alerts as never, sites as never, expirations as never,
       integrationConfig as never, tickets as never, clientRepo as never,
       settings as never, odoo as never, signalRules as never, expirationSettings as never,
+      ticketLog as never,
     );
     jest.restoreAllMocks();
   });
@@ -381,24 +384,24 @@ describe('MonitoringService', () => {
 
     it('409 when item already has odooTicketId; Odoo not called', async () => {
       mockItem(backupItem({ odooTicketId: 9 }));
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toBeInstanceOf(ConflictException);
       expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
     });
 
     it('404 propagates from getItem', async () => {
       lookup().mockRejectedValue(new NotFoundException('x'));
-      await expect(service.createTicket('NETWORK:zz')).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.createTicket('NETWORK:zz', 'user-1')).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it.each(['OK', 'UPCOMING'] as const)('400 for %s items', async (severity) => {
       mockItem(backupItem({ severity }));
-      await expect(service.createTicket('BACKUP:c1:ok')).rejects.toThrow('Solo se abren tickets de ítems activos');
+      await expect(service.createTicket('BACKUP:c1:ok', 'user-1')).rejects.toThrow('Solo se abren tickets de ítems activos');
       expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
     });
 
     it('400 when clientId is null', async () => {
       mockItem(backupItem({ clientId: null }));
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toThrow(
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toThrow(
         'El cliente no está vinculado en InfraOps',
       );
       expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
@@ -407,7 +410,7 @@ describe('MonitoringService', () => {
     it('400 when no team resolves (backup)', async () => {
       mockItem(backupItem());
       integrationConfig.getOdoo.mockResolvedValue({ supportHelpdeskTeamId: null });
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toThrow(
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toThrow(
         'No hay equipo de Odoo configurado para Backups',
       );
       expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
@@ -416,11 +419,37 @@ describe('MonitoringService', () => {
     it('BACKUP uses route team and tags, lists affected jobs, saves the row', async () => {
       mockItem(backupItem());
       settings.get.mockResolvedValue({ source: 'BACKUP', helpdeskTeamId: 12, tagIds: [4, 5] });
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).resolves.toEqual({ odooTicketId: 555 });
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).resolves.toEqual({ odooTicketId: 555 });
       expect(odoo.createDeviationTicket).toHaveBeenCalledWith(
         'c1', 12, [4, 5], '[Backup] Acme: Jobs fallidos', 'Job A — Failed — sin espacio',
       );
       expect(tickets.save).toHaveBeenCalledWith('BACKUP:c1:veeam.failed', 'c1', 555);
+    });
+
+    it('BACKUP registra el ticket manual con el título enviado a Odoo y el ítem como referencia', async () => {
+      mockItem(backupItem());
+      await service.createTicket('BACKUP:c1:veeam.failed', 'user-1');
+      expect(ticketLog.record).toHaveBeenCalledWith({
+        odooTicketId: 555,
+        source: 'BACKUP',
+        trigger: 'MANUAL',
+        userId: 'user-1',
+        clientId: 'c1',
+        title: '[Backup] Acme: Jobs fallidos',
+        sourceRef: 'BACKUP:c1:veeam.failed',
+      });
+    });
+
+    it('openTicketForItem del cron registra AUTO sin usuario', async () => {
+      await service.openTicketForItem(backupItem(), new EffectiveMonitoringRules([], []), undefined, { trigger: 'AUTO' });
+      expect(ticketLog.record).toHaveBeenCalledWith(expect.objectContaining({ source: 'BACKUP', trigger: 'AUTO', userId: null }));
+    });
+
+    it('BACKUP con doble apertura (23505) no registra el ticket', async () => {
+      mockItem(backupItem());
+      tickets.save.mockRejectedValue({ code: '23505' });
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toBeInstanceOf(ConflictException);
+      expect(ticketLog.record).not.toHaveBeenCalled();
     });
 
     it('BACKUP no_data item gets a meaningful description', async () => {
@@ -428,7 +457,7 @@ describe('MonitoringService', () => {
         signalKey: 'backup.no_data',
         detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: 'x', sources: [] },
       }));
-      await service.createTicket('BACKUP:c1:backup.no_data');
+      await service.createTicket('BACKUP:c1:backup.no_data', 'user-1');
       expect(odoo.createDeviationTicket).toHaveBeenCalledWith(
         'c1', 3, [], expect.any(String),
         'No se pudo leer el estado de backups del cliente (sin conexión con el servidor de backup)',
@@ -437,27 +466,27 @@ describe('MonitoringService', () => {
 
     it('BACKUP falls back to Support team without tags when no route', async () => {
       mockItem(backupItem());
-      await service.createTicket('BACKUP:c1:veeam.failed');
+      await service.createTicket('BACKUP:c1:veeam.failed', 'user-1');
       expect(odoo.createDeviationTicket).toHaveBeenCalledWith('c1', 3, [], expect.any(String), expect.any(String));
     });
 
     it('BACKUP 409 when an open row exists (before calling Odoo)', async () => {
       mockItem(backupItem());
       tickets.findOpen.mockResolvedValue({ odooTicketId: 1 });
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toBeInstanceOf(ConflictException);
       expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
     });
 
     it('BACKUP maps unique violation 23505 on save to 409', async () => {
       mockItem(backupItem());
       tickets.save.mockRejectedValue({ code: '23505' });
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('BACKUP rethrows other save errors', async () => {
       mockItem(backupItem());
       tickets.save.mockRejectedValue(new Error('db down'));
-      await expect(service.createTicket('BACKUP:c1:veeam.failed')).rejects.toThrow('db down');
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).rejects.toThrow('db down');
     });
 
     const netItem = (over: Partial<MonitoringItemDto> = {}): MonitoringItemDto => ({
@@ -472,35 +501,49 @@ describe('MonitoringService', () => {
     it('NETWORK uses NETWORK settings team/tags and the rendered default title', async () => {
       mockItem(netItem());
       settings.get.mockResolvedValue({ source: 'NETWORK', helpdeskTeamId: 8, tagIds: [2] });
-      await expect(service.createTicket('NETWORK:a1')).resolves.toEqual({ odooTicketId: 777 });
+      await expect(service.createTicket('NETWORK:a1', 'user-1')).resolves.toEqual({ odooTicketId: 777 });
       expect(settings.get).toHaveBeenCalledWith('NETWORK');
       expect(alerts.createTicket).toHaveBeenCalledWith(
         'a1', 's1', 'c1', 8, [2], '[UniFi] Acme: WAN caída', 'Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
       );
     });
 
+    it('NETWORK registra el ticket con el título y el ítem como referencia', async () => {
+      mockItem(netItem());
+      await service.createTicket('NETWORK:a1', 'user-1');
+      expect(ticketLog.record).toHaveBeenCalledWith({
+        odooTicketId: 777,
+        source: 'NETWORK',
+        trigger: 'MANUAL',
+        userId: 'user-1',
+        clientId: 'c1',
+        title: '[UniFi] Acme: WAN caída',
+        sourceRef: 'NETWORK:a1',
+      });
+    });
+
     it('400 with label Red when no team resolves (network)', async () => {
       mockItem(netItem());
       integrationConfig.getOdoo.mockResolvedValue({ supportHelpdeskTeamId: null });
-      await expect(service.createTicket('NETWORK:a1')).rejects.toThrow('No hay equipo de Odoo configurado para Red');
+      await expect(service.createTicket('NETWORK:a1', 'user-1')).rejects.toThrow('No hay equipo de Odoo configurado para Red');
     });
 
     it('NETWORK falls back to Support team', async () => {
       mockItem(netItem());
-      await service.createTicket('NETWORK:a1');
+      await service.createTicket('NETWORK:a1', 'user-1');
       expect(alerts.createTicket).toHaveBeenCalledWith('a1', 's1', 'c1', 3, [], expect.any(String), expect.any(String));
     });
 
     it('BACKUP renders the default title and the rule texts when set', async () => {
       mockItem(backupItem({ signalKey: 'backup.failed', title: 'Backup fallido' }));
-      await service.createTicket('BACKUP:c1:backup.failed');
+      await service.createTicket('BACKUP:c1:backup.failed', 'user-1');
       expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
         'c1', 3, [], '[Backup] Acme: Backup fallido', 'Job A — Failed — sin espacio',
       );
       signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
         [textRule('backup.failed', { ticketTitle: '{cliente} - {señal}', ticketDescription: 'Revisar:\n{detalle}' })], [],
       ));
-      await service.createTicket('BACKUP:c1:backup.failed');
+      await service.createTicket('BACKUP:c1:backup.failed', 'user-1');
       expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
         'c1', 3, [], 'Acme - Backup fallido', 'Revisar:\nJob A — Failed — sin espacio',
       );
@@ -511,7 +554,7 @@ describe('MonitoringService', () => {
       signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
         [textRule('backup.failed', { ticketDescription: 'Revisar con urgencia' })], [],
       ));
-      await service.createTicket('BACKUP:c1:backup.failed');
+      await service.createTicket('BACKUP:c1:backup.failed', 'user-1');
       expect(odoo.createDeviationTicket).toHaveBeenLastCalledWith(
         'c1', 3, [], expect.any(String), 'Revisar con urgencia\n\nJob A — Failed — sin espacio',
       );
@@ -522,7 +565,7 @@ describe('MonitoringService', () => {
       signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
         [textRule('network.wan_down', { ticketTitle: 'Caída {cliente}', ticketDescription: '{señal}: {detalle}' })], [],
       ));
-      await service.createTicket('NETWORK:a1');
+      await service.createTicket('NETWORK:a1', 'user-1');
       expect(alerts.createTicket).toHaveBeenCalledWith(
         'a1', 's1', 'c1', 3, [], 'Caída Acme', 'WAN caída: Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
       );
@@ -536,16 +579,16 @@ describe('MonitoringService', () => {
       mockItem(exp);
       const raw = { sourceId: 'd1', type: 'domain', clientId: 1, clientName: 'C', itemName: 'a.com', expireDate: '2026-12-20', daysUntil: 5 };
       expirations.getExpirationsWithTickets.mockResolvedValue([{ ...raw, sourceId: 'other' }, raw]);
-      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20')).resolves.toEqual({ odooTicketId: 888 });
-      expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw);
+      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888 });
+      expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw, { trigger: 'MANUAL', userId: 'user-1' });
     });
 
     it('EXPIRATION lee InfraDoc una sola vez (valida y arma el ticket con la misma lectura)', async () => {
       const raw = { sourceId: 'd1', type: 'domain', clientId: 7, clientName: 'C', itemName: 'a.com', expireDate: '2026-12-20', daysUntil: -1 };
       expirations.getExpirationsWithTickets.mockResolvedValue([raw]);
-      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20')).resolves.toEqual({ odooTicketId: 888 });
+      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888 });
       expect(expirations.getExpirationsWithTickets).toHaveBeenCalledTimes(1);
-      expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw);
+      expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw, { trigger: 'MANUAL', userId: 'user-1' });
     });
   });
 });

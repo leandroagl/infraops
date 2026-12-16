@@ -11,6 +11,7 @@ import { DeviationOperator } from '../deviation-rules/deviation-operator.enum';
 import { MaintenanceDeviation } from './maintenance-deviation.entity';
 import { MaintenanceDeviationStatus } from './maintenance-deviation-status.enum';
 import { MaintenanceDeviationsService } from './maintenance-deviations.service';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 
 function deviation(overrides: Partial<MaintenanceDeviation> = {}): MaintenanceDeviation {
   return {
@@ -62,6 +63,7 @@ describe('MaintenanceDeviationsService', () => {
   let taskRepo: any;
   let odooService: { createDeviationTicket: jest.Mock };
   let integrationConfig: { getOdooConfigDecrypted: jest.Mock };
+  let ticketLog: { record: jest.Mock };
 
   beforeEach(async () => {
     deviationRepo = {
@@ -71,6 +73,7 @@ describe('MaintenanceDeviationsService', () => {
     };
     taskRepo = { findOne: jest.fn() };
     odooService = { createDeviationTicket: jest.fn() };
+    ticketLog = { record: jest.fn() };
     integrationConfig = { getOdooConfigDecrypted: jest.fn().mockResolvedValue({ supportHelpdeskTeamId: 2 }) };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -80,6 +83,7 @@ describe('MaintenanceDeviationsService', () => {
         { provide: getRepositoryToken(Task), useValue: taskRepo },
         { provide: OdooService, useValue: odooService },
         { provide: IntegrationConfigService, useValue: integrationConfig },
+        { provide: TicketLogService, useValue: ticketLog },
       ],
     }).compile();
 
@@ -137,6 +141,20 @@ describe('MaintenanceDeviationsService', () => {
       expect(result.odooTicketId).toBe(555);
       expect(result.resolvedByUserId).toBe('user-1');
       expect(result.resolvedAt).toBeInstanceOf(Date);
+    });
+
+    it('registra el ticket como DEVIATION manual, con el título enviado a Odoo y la tarea como referencia', async () => {
+      const { title } = await confirmWith({});
+
+      expect(ticketLog.record).toHaveBeenCalledWith({
+        odooTicketId: 600,
+        source: 'DEVIATION',
+        trigger: 'MANUAL',
+        userId: 'user-1',
+        clientId: 'client-1',
+        title,
+        sourceRef: 'task-1',
+      });
     });
 
     const confirmWith = async (d: Partial<MaintenanceDeviation>) => {
@@ -208,6 +226,7 @@ describe('MaintenanceDeviationsService', () => {
       ).rejects.toThrow(BadRequestException);
 
       expect(deviationRepo.save).not.toHaveBeenCalled();
+      expect(ticketLog.record).not.toHaveBeenCalled();
     });
 
     it('lanza NotFoundException si la tarea asociada no existe', async () => {

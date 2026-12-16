@@ -9,6 +9,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -33,8 +35,8 @@ export class TasksController {
 
   @Post()
   @Roles(UserRole.ADMIN, UserRole.TL)
-  create(@Body() dto: CreateTaskDto): Promise<Task> {
-    return this.tasksService.create(dto);
+  create(@Body() dto: CreateTaskDto, @CurrentUser() user: JwtPayload): Promise<Task> {
+    return this.tasksService.create(dto, { userId: user.sub, source: 'TASK' });
   }
 
   @Patch(':id')

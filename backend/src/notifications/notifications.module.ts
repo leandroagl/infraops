@@ -14,6 +14,8 @@ import { TasksModule } from '../tasks/tasks.module';
 import { AppNotificationsModule } from '../app-notifications/app-notifications.module';
 import { ExpirationSettingsModule } from '../expiration-settings/expiration-settings.module';
 
+import { TicketLogModule } from '../ticket-log/ticket-log.module';
+
 @Module({
   imports: [
     HttpModule.register({
@@ -26,6 +28,7 @@ import { ExpirationSettingsModule } from '../expiration-settings/expiration-sett
     TasksModule,
     AppNotificationsModule,
     ExpirationSettingsModule,
+    TicketLogModule,
   ],
   controllers: [NotificationsController, NotificationsConfigController],
   providers: [NotificationsService, ExpirationTicketsService],

@@ -7,6 +7,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 import { AuditModule } from './audit/audit.module';
+import { TicketLogModule } from './ticket-log/ticket-log.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { TechniciansModule } from './technicians/technicians.module';
@@ -58,6 +59,7 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
       errorMessage: 'Demasiadas solicitudes. Intentá de nuevo en unos minutos.',
     }),
     AuditModule,
+    TicketLogModule,
     AuthModule,
     UsersModule,
     OdooIntegrationModule,

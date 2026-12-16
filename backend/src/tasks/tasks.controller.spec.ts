@@ -1,3 +1,4 @@
+import type { JwtPayload } from '../auth/auth.types';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Client } from '../clients/client.entity';
@@ -109,16 +110,16 @@ describe('TasksController', () => {
     it('llama a tasksService.create con el DTO y devuelve la tarea creada', async () => {
       tasksService.create.mockResolvedValue(mockTask);
 
-      const result = await controller.create(dto);
+      const result = await controller.create(dto, { sub: 'user-1' } as JwtPayload);
 
-      expect(tasksService.create).toHaveBeenCalledWith(dto);
+      expect(tasksService.create).toHaveBeenCalledWith(dto, { userId: 'user-1', source: 'TASK' });
       expect(result).toEqual(mockTask);
     });
 
     it('propaga NotFoundException si el servicio lanza una', async () => {
       tasksService.create.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.create(dto)).rejects.toThrow(NotFoundException);
+      await expect(controller.create(dto, { sub: 'user-1' } as JwtPayload)).rejects.toThrow(NotFoundException);
     });
   });
 

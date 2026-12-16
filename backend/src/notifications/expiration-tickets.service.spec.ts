@@ -1,3 +1,4 @@
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -25,6 +26,8 @@ describe('ExpirationTicketsService', () => {
   let tasksService: { createFromExistingTicket: jest.Mock };
   let appNotificationsService: { create: jest.Mock };
   let expirationSettings: { get: jest.Mock };
+  let ticketLog: { record: jest.Mock };
+  const manual = { trigger: 'MANUAL' as const, userId: 'user-1' };
 
   const settingsFor = (type: ExpirationType, overrides: Partial<ExpirationTypeSettingsView> = {}): ExpirationTypeSettingsView => ({
     type, enabled: false, helpdeskTeamId: null, daysAhead: 15, tagIds: [], taskName: null,
@@ -61,6 +64,7 @@ describe('ExpirationTicketsService', () => {
     };
     clientRepo = { findOne: jest.fn(), find: jest.fn().mockResolvedValue([]) };
     tasksService = { createFromExistingTicket: jest.fn().mockResolvedValue({ id: 'task-1' }) };
+    ticketLog = { record: jest.fn() };
     appNotificationsService = { create: jest.fn().mockResolvedValue({ id: 'notif-1' }) };
     expirationSettings = {
       get: jest.fn(async (type: ExpirationType) => type === 'domain'
@@ -79,6 +83,7 @@ describe('ExpirationTicketsService', () => {
         { provide: TasksService,                useValue: tasksService },
         { provide: AppNotificationsService,     useValue: appNotificationsService },
         { provide: ExpirationSettingsService,   useValue: expirationSettings },
+        { provide: TicketLogService,            useValue: ticketLog },
       ],
     }).compile();
 
@@ -305,7 +310,7 @@ describe('ExpirationTicketsService', () => {
     });
 
     it('creates ticket + task using the type config team and returns the ticket id', async () => {
-      const id = await service.createTicketForItem(makeItem());
+      const id = await service.createTicketForItem(makeItem(), manual);
       expect(id).toBe(4242);
       expect(odooService.createExpirationTicket).toHaveBeenCalledWith(
         expect.objectContaining({ sourceId: 'd1' }), 'client-uuid', 9, [], null, null,
@@ -315,16 +320,46 @@ describe('ExpirationTicketsService', () => {
       );
     });
 
+    it('registra el ticket como EXPIRATION con el nombre enviado a Odoo y la tarea creada', async () => {
+      await service.createTicketForItem(makeItem(), manual);
+
+      expect(ticketLog.record).toHaveBeenCalledWith({
+        odooTicketId: 4242,
+        source: 'EXPIRATION',
+        trigger: 'MANUAL',
+        userId: 'user-1',
+        clientId: 'client-uuid',
+        title: 'Dominio – acme.com',
+        sourceRef: 'task-1',
+      });
+    });
+
+    it('registra como AUTO sin usuario cuando lo abre el cron', async () => {
+      await service.createTicketForItem(makeItem(), { trigger: 'AUTO' });
+
+      expect(ticketLog.record).toHaveBeenCalledWith(
+        expect.objectContaining({ trigger: 'AUTO', userId: null }),
+      );
+    });
+
+    it('registra el ticket sin referencia si falló crear la tarea asociada', async () => {
+      tasksService.createFromExistingTicket.mockRejectedValue(new Error('db down'));
+
+      await service.createTicketForItem(makeItem(), manual);
+
+      expect(ticketLog.record).toHaveBeenCalledWith(expect.objectContaining({ odooTicketId: 4242, sourceRef: null }));
+    });
+
     it('works even when the type is disabled (manual open)', async () => {
       expirationSettings.get.mockResolvedValue(settingsFor('domain', { enabled: false, helpdeskTeamId: 9 }));
-      await expect(service.createTicketForItem(makeItem())).resolves.toBe(4242);
+      await expect(service.createTicketForItem(makeItem(), manual)).resolves.toBe(4242);
     });
 
     it('createTicketForItem usa equipo, tags, nombre y texto del tipo desde ExpirationSettingsService', async () => {
       expirationSettings.get.mockResolvedValue(settingsFor('certificate', {
         enabled: true, helpdeskTeamId: 12, tagIds: [4, 5], taskName: 'Renovar cert', ticketDescription: 'Desc',
       }));
-      await service.createTicketForItem(makeItem({ type: 'certificate' }));
+      await service.createTicketForItem(makeItem({ type: 'certificate' }), manual);
       expect(expirationSettings.get).toHaveBeenCalledWith('certificate');
       expect(odooService.createExpirationTicket).toHaveBeenCalledWith(
         expect.anything(), 'client-uuid', 12, [4, 5], 'Renovar cert', 'Desc',
@@ -334,7 +369,7 @@ describe('ExpirationTicketsService', () => {
     it('falls back to the Support team when the type has no team', async () => {
       expirationSettings.get.mockResolvedValue(settingsFor('domain'));
       integrationConfigService.getOdooConfigDecrypted.mockResolvedValue({ ...defaultConfig, supportHelpdeskTeamId: 3 });
-      await service.createTicketForItem(makeItem());
+      await service.createTicketForItem(makeItem(), manual);
       expect(odooService.createExpirationTicket).toHaveBeenCalledWith(
         expect.anything(), 'client-uuid', 3, [], null, null,
       );
@@ -342,13 +377,13 @@ describe('ExpirationTicketsService', () => {
 
     it('400 when no team resolves', async () => {
       expirationSettings.get.mockResolvedValue(settingsFor('domain'));
-      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toBeInstanceOf(BadRequestException);
       expect(odooService.createExpirationTicket).not.toHaveBeenCalled();
     });
 
     it('400 when the client is not linked in InfraOps', async () => {
       clientRepo.findOne.mockResolvedValue(null);
-      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toBeInstanceOf(BadRequestException);
       expect(odooService.createExpirationTicket).not.toHaveBeenCalled();
     });
 
@@ -356,25 +391,25 @@ describe('ExpirationTicketsService', () => {
       ticketRepo.findOne.mockResolvedValue(
         { id: 'r1', type: 'domain', sourceId: 'd1', expireDate: '2026-07-15', odooTicketId: 99 },
       );
-      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toBeInstanceOf(ConflictException);
       expect(odooService.createExpirationTicket).not.toHaveBeenCalled();
     });
 
     it('400 message uses the Vencimientos label', async () => {
       expirationSettings.get.mockResolvedValue(settingsFor('domain'));
-      await expect(service.createTicketForItem(makeItem())).rejects.toThrow(
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toThrow(
         'No hay equipo de Odoo configurado para Vencimientos',
       );
     });
 
     it('maps 23505 on insert to 409 (concurrent double open)', async () => {
       ticketRepo.save.mockRejectedValue({ code: '23505' });
-      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('rethrows other insert errors', async () => {
       ticketRepo.save.mockRejectedValue(new Error('db down'));
-      await expect(service.createTicketForItem(makeItem())).rejects.toThrow('db down');
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toThrow('db down');
     });
 
     it('409 when the seeded row was already completed by another request (0 rows updated)', async () => {
@@ -382,7 +417,7 @@ describe('ExpirationTicketsService', () => {
         { id: 'r1', type: 'domain', sourceId: 'd1', expireDate: '2026-07-15', odooTicketId: null },
       );
       ticketRepo.update.mockResolvedValue({ affected: 0 });
-      await expect(service.createTicketForItem(makeItem())).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.createTicketForItem(makeItem(), manual)).rejects.toBeInstanceOf(ConflictException);
       expect(tasksService.createFromExistingTicket).not.toHaveBeenCalled();
     });
 
@@ -390,7 +425,7 @@ describe('ExpirationTicketsService', () => {
       ticketRepo.findOne.mockResolvedValue(
         { id: 'r1', type: 'domain', sourceId: 'd1', expireDate: '2026-07-15', odooTicketId: null },
       );
-      await service.createTicketForItem(makeItem());
+      await service.createTicketForItem(makeItem(), manual);
       expect(ticketRepo.update).toHaveBeenCalledWith({ id: 'r1', odooTicketId: IsNull() }, { odooTicketId: 4242 });
       expect(ticketRepo.save).not.toHaveBeenCalled();
     });
@@ -405,7 +440,7 @@ describe('ExpirationTicketsService', () => {
     it('llama appNotificationsService.create con los datos del ticket creado', async () => {
       const item = makeItem({ type: 'domain', clientId: 1 });
 
-      await service.createTicketForItem(item);
+      await service.createTicketForItem(item, manual);
 
       expect(appNotificationsService.create).toHaveBeenCalledWith(
         'EXPIRATION_TICKET_CREATED',
@@ -421,7 +456,7 @@ describe('ExpirationTicketsService', () => {
 
     it('no propaga la excepción si appNotificationsService.create falla', async () => {
       appNotificationsService.create.mockRejectedValue(new Error('DB error'));
-      await expect(service.createTicketForItem(makeItem())).resolves.toBe(999);
+      await expect(service.createTicketForItem(makeItem(), manual)).resolves.toBe(999);
     });
   });
 });
