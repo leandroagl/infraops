@@ -158,6 +158,24 @@ export class UsersComponent implements OnInit {
     });
   }
 
+  unlock(user: User): void {
+    this.usersService.unlock(user.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        const idx = this.users.findIndex(u => u.id === user.id);
+        if (idx !== -1) this.users[idx] = { ...this.users[idx], lockedUntil: updated.lockedUntil ?? null };
+        this.toast.ok(`Cuenta desbloqueada · ${user.name}`);
+      },
+      error: err =>
+        this.toast.error(err.error?.message ?? 'No se pudo desbloquear la cuenta.'),
+    });
+  }
+
+  lockedUntilLabel(iso: string): string {
+    const d = new Date(iso);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   resetPassword(user: User): void {
     this.usersService.resetPassword(user.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res =>

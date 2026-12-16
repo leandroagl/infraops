@@ -51,7 +51,7 @@ describe('UsersComponent', () => {
 
   beforeEach(async () => {
     usersServiceSpy = jasmine.createSpyObj('UsersService', [
-      'getAll', 'updateStatus', 'resetPassword', 'remove',
+      'getAll', 'updateStatus', 'resetPassword', 'remove', 'unlock',
     ]);
     authServiceSpy = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
     usersServiceSpy.getAll.and.returnValue(of([seedAdmin, techUser]));
@@ -188,6 +188,50 @@ describe('UsersComponent', () => {
 
   describe('roleLabel()', () => {
     it('DISPLAY → Pantalla', () => expect(component.roleLabel('DISPLAY')).toBe('Pantalla'));
+  });
+
+  describe('bloqueo de cuenta', () => {
+    const lockedUntil = new Date(2026, 11, 16, 14, 5).toISOString();
+
+    it('muestra el chip "Bloqueado hasta HH:mm" si lockedUntil', () => {
+      component.users = [{ ...techUser, lockedUntil }];
+      fixture.detectChanges();
+
+      const chip: HTMLElement | null = fixture.nativeElement.querySelector('.usr-locked');
+      expect(chip?.textContent).toContain('Bloqueado hasta 14:05');
+    });
+
+    it('no muestra el chip si lockedUntil es null', () => {
+      component.users = [{ ...techUser, lockedUntil: null }];
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.usr-locked')).toBeNull();
+    });
+
+    it('unlock llama al servicio, actualiza la fila local sin recargar y avisa con toast ok', () => {
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'ok');
+      const loadSpy = spyOn(component, 'loadUsers').and.callThrough();
+      component.users = [seedAdmin, { ...techUser, lockedUntil }];
+      usersServiceSpy.unlock.and.returnValue(of({ ...techUser, lockedUntil: null }));
+
+      component.unlock(component.users[1]);
+
+      expect(usersServiceSpy.unlock).toHaveBeenCalledWith(techUser.id);
+      expect(loadSpy).not.toHaveBeenCalled();
+      expect(component.users[1].lockedUntil).toBeNull();
+      expect(toast.ok).toHaveBeenCalledWith('Cuenta desbloqueada · Valen Técnico');
+    });
+
+    it('unlock con error muestra toast de error con el mensaje del backend', () => {
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'error');
+      usersServiceSpy.unlock.and.returnValue(throwError(() => ({ error: { message: 'Usuario no encontrado' } })));
+
+      component.unlock({ ...techUser, lockedUntil });
+
+      expect(toast.error).toHaveBeenCalledWith('Usuario no encontrado');
+    });
   });
 
   describe('toggleStatus()', () => {
