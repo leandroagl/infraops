@@ -1,13 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { NotificationsService } from './notifications.service';
 import { ExpirationTicket } from './expiration-ticket.entity';
-import {
-  ExpirationItemDto, ExpirationDetailDto,
-  UrgentBacklogPreviewDto, UrgentBacklogPreviewItemDto, UrgentBacklogResultDto,
-} from './dto/expiration-item.dto';
+import { ExpirationItemDto, ExpirationDetailDto } from './dto/expiration-item.dto';
 import { OdooService } from '../integrations/odoo/odoo.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
@@ -26,7 +22,6 @@ type TypeConfigEntry = {
   ticketDescription?: string | null;
   timesheetDescription?: string | null;
 };
-type TypeConfigs = Record<string, TypeConfigEntry>;
 
 @Injectable()
 export class ExpirationTicketsService {
@@ -111,72 +106,6 @@ export class ExpirationTicketsService {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return Math.round((target.getTime() - today.getTime()) / 86_400_000);
-  }
-
-  @Cron('0 8 * * *')
-  async createPendingExpirationTickets(): Promise<void> {
-    try {
-      const config = await this.integrationConfigService.getOdooConfigDecrypted();
-      const typeConfigs = (config.expirationsTypeConfigs ?? {}) as TypeConfigs;
-      const enabledEntries = Object.entries(typeConfigs).filter(
-        ([, c]) => c.enabled && c.helpdeskTeamId,
-      );
-
-      if (enabledEntries.length === 0) {
-        this.logger.warn('createPendingExpirationTickets: ningún tipo habilitado con equipo configurado, omitiendo');
-        return;
-      }
-
-      const configByType = new Map(enabledEntries);
-      const maxDaysAhead = Math.max(...enabledEntries.map(([, c]) => c.daysAhead));
-      const items = await this.notificationsService.getExpirations(maxDaysAhead);
-      if (items.length === 0) {
-        this.logger.log('createPendingExpirationTickets: 0 creados, 0 errores');
-        return;
-      }
-
-      const existingRows = await this.ticketRepo.find();
-      const existingKeys = new Set(
-        existingRows.map((r) => this.key(r.type, r.sourceId, r.expireDate)),
-      );
-
-      const pending = items.filter((item) => {
-        const cfg = configByType.get(item.type);
-        if (!cfg) return false;
-        if (item.daysUntil > cfg.daysAhead) return false;
-        return !existingKeys.has(this.key(item.type, item.sourceId, item.expireDate));
-      });
-
-      let created = 0;
-      let errors = 0;
-
-      for (const item of pending) {
-        const cfg = configByType.get(item.type)!;
-
-        const client = await this.clientRepo.findOne({
-          where: { infradocId: item.clientId, isActive: true },
-        });
-        if (!client) {
-          this.logger.warn(`Cliente InfraDoc ${item.clientId} no encontrado (o inactivo) en InfraOps — omitiendo`);
-          errors++;
-          continue;
-        }
-
-        try {
-          await this.createTicketWithTask(item, client.id, cfg);
-          created++;
-        } catch (err: unknown) {
-          this.logger.error(
-            `Error creando ticket para ${item.type} ${item.sourceId}: ${(err as Error).message}`,
-          );
-          errors++;
-        }
-      }
-
-      this.logger.log(`createPendingExpirationTickets: ${created} creados, ${errors} errores`);
-    } catch (err: unknown) {
-      this.logger.error(`createPendingExpirationTickets falló: ${(err as Error).message}`, err as Error);
-    }
   }
 
   private warnDuplicate(item: ExpirationItemDto, odooTicketId: number): void {
@@ -280,85 +209,6 @@ export class ExpirationTicketsService {
     }
 
     return odooTicketId;
-  }
-
-  // "Tickets urgentes" — catch-up manual, acotado por [minDays, maxDays], para vencimientos
-  // de tipos habilitados que todavía no tienen ticket real. A diferencia del cron diario
-  // (que respeta el daysAhead propio de cada tipo), compara siempre en vivo contra InfraDoc,
-  // así detecta tanto backlog pre-sembrado (fila con odooTicketId null) como vencimientos
-  // que nunca llegaron a tener fila de tracking.
-  async getUrgentBacklogPreview(minDays: number, maxDays: number): Promise<UrgentBacklogPreviewDto> {
-    const candidates = await this.getUrgentCandidates(minDays, maxDays);
-    if (candidates.length === 0) return { count: 0, items: [] };
-
-    const items: UrgentBacklogPreviewItemDto[] = candidates.map(({ item }) => ({
-      type: item.type,
-      sourceId: item.sourceId,
-      expireDate: item.expireDate,
-      clientName: item.clientName,
-      itemName: item.itemName,
-      daysUntil: item.daysUntil,
-    }));
-
-    return { count: items.length, items };
-  }
-
-  async createUrgentBacklogTickets(minDays: number, maxDays: number): Promise<UrgentBacklogResultDto> {
-    const candidates = await this.getUrgentCandidates(minDays, maxDays);
-    if (candidates.length === 0) return { created: 0, errors: 0 };
-
-    let created = 0;
-    let errors = 0;
-
-    for (const { item, cfg, existingRow } of candidates) {
-      const client = await this.clientRepo.findOne({
-        where: { infradocId: item.clientId, isActive: true },
-      });
-      if (!client) {
-        this.logger.warn(`Cliente InfraDoc ${item.clientId} no encontrado (o inactivo) en InfraOps — omitiendo`);
-        errors++;
-        continue;
-      }
-
-      try {
-        await this.createTicketWithTask(item, client.id, cfg, existingRow?.id);
-        created++;
-      } catch (err: unknown) {
-        this.logger.error(`Error en ticket urgente ${item.type}/${item.sourceId}: ${(err as Error).message}`);
-        errors++;
-      }
-    }
-
-    this.logger.log(`createUrgentBacklogTickets: ${created} creados, ${errors} errores`);
-    return { created, errors };
-  }
-
-  private async getUrgentCandidates(
-    minDays: number,
-    maxDays: number,
-  ): Promise<{ item: ExpirationItemDto; cfg: TypeConfigEntry; existingRow: ExpirationTicket | null }[]> {
-    const config = await this.integrationConfigService.getOdooConfigDecrypted();
-    const typeConfigs = (config.expirationsTypeConfigs ?? {}) as TypeConfigs;
-    const enabledEntries = Object.entries(typeConfigs).filter(([, c]) => c.enabled && c.helpdeskTeamId);
-    if (enabledEntries.length === 0) return [];
-    const configByType = new Map(enabledEntries);
-
-    const items = await this.notificationsService.getExpirations(maxDays);
-    const inRange = items.filter(
-      (i) => configByType.has(i.type) && i.daysUntil >= minDays && i.daysUntil <= maxDays,
-    );
-    if (inRange.length === 0) return [];
-
-    const existingRows = await this.ticketRepo.find();
-    const rowByKey = new Map(existingRows.map((r) => [this.key(r.type, r.sourceId, r.expireDate), r]));
-
-    return inRange
-      .map((item) => ({
-        item,
-        cfg: configByType.get(item.type)!,
-        existingRow: rowByKey.get(this.key(item.type, item.sourceId, item.expireDate)) ?? null,
-      }))
-      .filter(({ existingRow }) => existingRow?.odooTicketId == null);
   }
 
   private key(type: string, sourceId: string, expireDate: string): string {

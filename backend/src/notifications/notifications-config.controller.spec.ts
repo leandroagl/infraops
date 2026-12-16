@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotificationsConfigController } from './notifications-config.controller';
-import { ExpirationTicketsService } from './expiration-tickets.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
@@ -11,11 +10,6 @@ const mockSettings = {
   save: jest.fn(),
 };
 
-const mockService = {
-  getUrgentBacklogPreview: jest.fn(),
-  createUrgentBacklogTickets: jest.fn(),
-};
-
 describe('NotificationsConfigController', () => {
   let controller: NotificationsConfigController;
 
@@ -24,7 +18,6 @@ describe('NotificationsConfigController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [NotificationsConfigController],
       providers: [
-        { provide: ExpirationTicketsService, useValue: mockService },
         { provide: ExpirationSettingsService, useValue: mockSettings },
       ],
     })
@@ -63,30 +56,10 @@ describe('NotificationsConfigController', () => {
     });
   });
 
-  it('GET /urgent-preview llama getUrgentBacklogPreview con minDays y maxDays parseados', async () => {
-    mockService.getUrgentBacklogPreview.mockResolvedValue({ count: 2, items: [] });
-    const result = await controller.urgentPreview('6', '17');
-    expect(mockService.getUrgentBacklogPreview).toHaveBeenCalledWith(6, 17);
-    expect(result).toEqual({ count: 2, items: [] });
-  });
-
-  it('GET /urgent-preview usa defaults (0, 17) si no se pasan los días', async () => {
-    mockService.getUrgentBacklogPreview.mockResolvedValue({ count: 0, items: [] });
-    await controller.urgentPreview(undefined, undefined);
-    expect(mockService.getUrgentBacklogPreview).toHaveBeenCalledWith(0, 17);
-  });
-
-  it('POST /urgent-tickets llama createUrgentBacklogTickets con minDays y maxDays parseados', async () => {
-    mockService.createUrgentBacklogTickets.mockResolvedValue({ created: 3, errors: 0 });
-    const result = await controller.createUrgentTickets('6', '17');
-    expect(mockService.createUrgentBacklogTickets).toHaveBeenCalledWith(6, 17);
-    expect(result).toEqual({ created: 3, errors: 0 });
-  });
-
-  it('POST /urgent-tickets usa defaults (0, 17) si no se pasan los días', async () => {
-    mockService.createUrgentBacklogTickets.mockResolvedValue({ created: 0, errors: 0 });
-    await controller.createUrgentTickets(undefined, undefined);
-    expect(mockService.createUrgentBacklogTickets).toHaveBeenCalledWith(0, 17);
+  it('ya no expone urgentPreview ni createUrgentTickets', () => {
+    const api = controller as unknown as Record<string, unknown>;
+    expect(api['urgentPreview']).toBeUndefined();
+    expect(api['createUrgentTickets']).toBeUndefined();
   });
 
   it('tiene JwtAuthGuard y RolesGuard aplicados', () => {

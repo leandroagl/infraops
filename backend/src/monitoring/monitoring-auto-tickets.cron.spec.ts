@@ -19,7 +19,9 @@ describe('MonitoringAutoTicketsCron', () => {
 
   let unreadableClientIds: string[] = [];
   const setup = (items: MonitoringItemDto[], seen: MonitoringItemFirstSeen[]) => {
-    monitoring.readActiveItems.mockResolvedValue({ items, rules: { rule }, unreadableClientIds });
+    monitoring.readActiveItems.mockResolvedValue({
+      items, rules: {}, unreadableClientIds, ticketRuleFor: (i: MonitoringItemDto) => rule(i.signalKey),
+    });
     firstSeen.sync.mockResolvedValue(new Map(seen.map((s) => [s.itemId, s])));
   };
 
@@ -112,6 +114,42 @@ describe('MonitoringAutoTicketsCron', () => {
     expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(2);
     expect(firstSeen.markTicketed).toHaveBeenCalledTimes(1);
     expect(firstSeen.markTicketed).toHaveBeenCalledWith('BACKUP:2', expect.any(Date));
+  });
+
+  describe('EXPIRATION', () => {
+    const exp = (id: string) => item(id, { source: 'EXPIRATION', signalKey: 'expiration.expired' });
+
+    it('runExpirations lee EXPIRATION y abre ticket de un ítem elegible', async () => {
+      rule.mockReturnValue({ autoTicket: true, autoTicketSince: since });
+      setup([exp('EXPIRATION:domain:d1:2026-12-20')], [fs('EXPIRATION:domain:d1:2026-12-20', after)]);
+      await cron.runExpirations();
+      expect(monitoring.readActiveItems).toHaveBeenCalledWith('EXPIRATION');
+      expect(firstSeen.sync).toHaveBeenCalledWith(
+        'EXPIRATION', ['EXPIRATION:domain:d1:2026-12-20'], expect.any(Date), [],
+      );
+      expect(monitoring.openTicketForItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('primera corrida (windowStartAt null) no abre tickets', async () => {
+      rule.mockReturnValue({ autoTicket: true, autoTicketSince: since });
+      setup([exp('EXPIRATION:domain:d1:2026-12-20')], [fs('EXPIRATION:domain:d1:2026-12-20', null)]);
+      await cron.runExpirations();
+      expect(monitoring.openTicketForItem).not.toHaveBeenCalled();
+    });
+
+    it('no abre ticket si ticketRuleFor da autoTicket false (tipo apagado o sin equipo)', async () => {
+      rule.mockReturnValue({ autoTicket: false, autoTicketSince: null });
+      setup([exp('EXPIRATION:domain:d1:2026-12-20')], [fs('EXPIRATION:domain:d1:2026-12-20', after)]);
+      await cron.runExpirations();
+      expect(monitoring.openTicketForItem).not.toHaveBeenCalled();
+    });
+
+    it('ítem que entró antes de autoTicketSince no se ticketea', async () => {
+      rule.mockReturnValue({ autoTicket: true, autoTicketSince: since });
+      setup([exp('EXPIRATION:domain:d1:2026-12-20')], [fs('EXPIRATION:domain:d1:2026-12-20', before)]);
+      await cron.runExpirations();
+      expect(monitoring.openTicketForItem).not.toHaveBeenCalled();
+    });
   });
 
   it('si falla la lectura no llama a sync ni propaga', async () => {

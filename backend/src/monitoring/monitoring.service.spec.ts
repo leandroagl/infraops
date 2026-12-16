@@ -302,6 +302,50 @@ describe('MonitoringService', () => {
       alerts.getAlerts.mockRejectedValue(new Error('boom'));
       await expect(service.readActiveItems('NETWORK')).rejects.toThrow('boom');
     });
+
+    it('ticketRuleFor de BACKUP/NETWORK resuelve por signalKey contra las reglas', async () => {
+      const since = new Date('2026-12-01T00:00:00Z');
+      signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
+        [textRule('backup.failed', { autoTicket: true, autoTicketSince: since })], [],
+      ));
+      jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue([]);
+      const res = await service.readActiveItems('BACKUP');
+      const backupItem = { ...item('BACKUP:c1:backup.failed', 'BACKUP'), signalKey: 'backup.failed' };
+      expect(res.ticketRuleFor(backupItem)).toMatchObject({ autoTicket: true, autoTicketSince: since });
+    });
+
+    describe('ticketRuleFor de EXPIRATION', () => {
+      const domainSince = new Date('2026-12-10T00:00:00Z');
+      const expItem = (type: string, signalKey = 'expiration.expired'): MonitoringItemDto => ({
+        ...item(`EXPIRATION:${type}:x:2026-12-20`, 'EXPIRATION'), signalKey,
+        detail: { kind: 'EXPIRATION', type, itemName: 'x', expireDate: '2026-12-20', daysUntil: -1, thresholdDays: 15 },
+      } as MonitoringItemDto);
+
+      beforeEach(async () => {
+        const all = await expirationSettings.getAll();
+        expirationSettings.getAll.mockResolvedValue(all.map((s: { type: string }) => {
+          if (s.type === 'domain') return { ...s, enabled: true, helpdeskTeamId: 9, autoTicketSince: domainSince };
+          if (s.type === 'certificate') return { ...s, enabled: true, helpdeskTeamId: null, autoTicketSince: domainSince };
+          return s;
+        }));
+        jest.spyOn(expirationBuilder, 'buildExpirationItems').mockReturnValue([]);
+      });
+
+      it('resuelve por detail.type: un vencido de domain usa la config de domain', async () => {
+        const res = await service.readActiveItems('EXPIRATION');
+        expect(res.ticketRuleFor(expItem('domain'))).toEqual({ autoTicket: true, autoTicketSince: domainSince });
+      });
+
+      it('tipo enabled sin equipo → autoTicket false', async () => {
+        const res = await service.readActiveItems('EXPIRATION');
+        expect(res.ticketRuleFor(expItem('certificate')).autoTicket).toBe(false);
+      });
+
+      it('vencido de tipo apagado → autoTicket false aunque otro tipo esté activo', async () => {
+        const res = await service.readActiveItems('EXPIRATION');
+        expect(res.ticketRuleFor(expItem('software')).autoTicket).toBe(false);
+      });
+    });
   });
 
   describe('createTicket', () => {

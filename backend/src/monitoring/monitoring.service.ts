@@ -41,6 +41,19 @@ const SOURCE_LABELS: Record<MonitoringSource, string> = {
   EXPIRATION: 'Vencimientos',
 };
 
+export interface AutoTicketRule {
+  autoTicket: boolean;
+  autoTicketSince: Date | null;
+}
+
+/** Lectura en vivo para el cron: ítems de clientes activos + cómo decidir el ticket automático de cada uno. */
+export interface ActiveItemsRead {
+  items: MonitoringItemDto[];
+  rules: EffectiveMonitoringRules;
+  unreadableClientIds: string[];
+  ticketRuleFor: (item: MonitoringItemDto) => AutoTicketRule;
+}
+
 @Injectable()
 export class MonitoringService {
   private readonly logger = new Logger(MonitoringService.name);
@@ -78,13 +91,27 @@ export class MonitoringService {
    * Lectura en vivo de una fuente con catálogo (solo clientes activos) + las reglas usadas para leerla.
    * Rechaza si la lectura falla: quien la usa (cron) necesita distinguir "sin ítems" de "no se pudo leer".
    */
-  async readActiveItems(
-    source: MonitoringSource,
-  ): Promise<{ items: MonitoringItemDto[]; rules: EffectiveMonitoringRules; unreadableClientIds: string[] }> {
+  async readActiveItems(source: MonitoringSource): Promise<ActiveItemsRead> {
     const rules = await this.signalRules.getEffective();
     const read = await this.readItems(source, rules);
     const items = await this.onlyActiveClients(read.items);
-    return { items, rules, unreadableClientIds: read.unreadableClientIds };
+    const ticketRuleFor = source === 'EXPIRATION'
+      ? await this.expirationTicketRules()
+      : (item: MonitoringItemDto): AutoTicketRule => rules.rule(item.signalKey);
+    return { items, rules, unreadableClientIds: read.unreadableClientIds, ticketRuleFor };
+  }
+
+  /**
+   * Vencimientos: el ticket automático se decide por tipo (detail.type), no por señal, para que un
+   * vencido vaya al equipo de su tipo. Solo tipos activos y con equipo.
+   */
+  private async expirationTicketRules(): Promise<(item: MonitoringItemDto) => AutoTicketRule> {
+    const byType = new Map((await this.expirationSettings.getAll()).map((s) => [s.type as string, s]));
+    return (item) => {
+      const s = byType.get((item.detail as ExpirationItemDetail).type);
+      if (!s) return { autoTicket: false, autoTicketSince: null };
+      return { autoTicket: s.enabled && s.helpdeskTeamId != null, autoTicketSince: s.autoTicketSince };
+    };
   }
 
   /**
