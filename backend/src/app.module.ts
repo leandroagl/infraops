@@ -6,6 +6,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { TechniciansModule } from './technicians/technicians.module';
@@ -56,6 +57,7 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
       ],
       errorMessage: 'Demasiadas solicitudes. Intentá de nuevo en unos minutos.',
     }),
+    AuditModule,
     AuthModule,
     UsersModule,
     OdooIntegrationModule,
