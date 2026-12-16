@@ -54,6 +54,9 @@ describe('UsersService', () => {
     odooSyncedAt: null,
     odooEmployeeId: null,
     avatarPath: null,
+    failedAttempts: 0,
+    lockedUntil: null,
+    lockCount: 0,
     createdAt: new Date('2026-01-01'),
   };
 
@@ -554,6 +557,9 @@ function buildMockUser(overrides: Partial<User> = {}): User {
     isActive: true,
     technicianId: null,
     avatarPath: null,
+    failedAttempts: 0,
+    lockedUntil: null,
+    lockCount: 0,
     lastLogoutAt: null,
     odooUserId: null,
     odooSyncedAt: null,

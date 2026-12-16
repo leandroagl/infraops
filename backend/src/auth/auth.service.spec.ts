@@ -32,6 +32,9 @@ describe('AuthService', () => {
     odooEmployeeId: null,
     technician: null,
     avatarPath: null,
+    failedAttempts: 0,
+    lockedUntil: null,
+    lockCount: 0,
   };
 
   beforeEach(async () => {
@@ -155,6 +158,9 @@ describe('AuthService', () => {
       userRepository.findOne.mockResolvedValue({
         ...mockUser,
         avatarPath: null,
+        failedAttempts: 0,
+        lockedUntil: null,
+        lockCount: 0,
       });
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
       jwtService.sign.mockReturnValue('jwt-token');
