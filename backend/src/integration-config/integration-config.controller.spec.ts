@@ -4,6 +4,8 @@ import { IntegrationConfigService } from './integration-config.service';
 import { MASK } from './crypto.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { AuditService } from '../audit/audit.service';
+import { AuditConfigChangeInterceptor } from '../audit/audit-config-change.interceptor';
 
 const mockUser = { sub: 'uid-1', email: 'admin@ondra.com.ar', role: 'ADMIN', mustChangePassword: false };
 const mockOdooResp = { url: 'u', db: 'd', username: 'u', apiKey: MASK, helpdeskTeamId: 7, updatedAt: null, updatedBy: null };
@@ -23,12 +25,20 @@ describe('IntegrationConfigController', () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [IntegrationConfigController],
-      providers: [{ provide: IntegrationConfigService, useValue: mockService }],
+      providers: [
+        { provide: IntegrationConfigService, useValue: mockService },
+        { provide: AuditService, useValue: { log: jest.fn() } },
+      ],
     })
       .overrideGuard(JwtAuthGuard).useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard).useValue({ canActivate: () => true })
       .compile();
     controller = module.get<IntegrationConfigController>(IntegrationConfigController);
+  });
+
+  it('audita los cambios de config con AuditConfigChangeInterceptor', () => {
+    const interceptors = Reflect.getMetadata('__interceptors__', IntegrationConfigController) as unknown[];
+    expect(interceptors).toContain(AuditConfigChangeInterceptor);
   });
 
   it('GET /odoo/public delega en service.getOdooPublic', async () => {
