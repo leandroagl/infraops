@@ -8,6 +8,8 @@ Ingresar con el email y contraseña provisto por el administrador.
 
 Además, desde una misma conexión se permiten como máximo 10 intentos de login cada 10 minutos.
 
+**Duración de la sesión:** la sesión dura hasta 7 días y se renueva sola mientras uses InfraOps, aunque cierres el navegador. **Cerrar sesión** cierra solo el dispositivo donde lo hacés. Cambiar tu contraseña cierra la sesión en todos tus otros dispositivos.
+
 ## 2. Cambio de contraseña obligatorio
 
 En el primer ingreso el sistema pide cambiar la contraseña. La nueva contraseña queda guardada y es la que se usa de ahí en adelante.

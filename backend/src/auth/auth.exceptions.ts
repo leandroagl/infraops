@@ -31,3 +31,13 @@ export class AccountLockedException extends HttpException {
     );
   }
 }
+
+/** Se presentó un refresh revocado fuera de la gracia: posible robo. Ya se revocaron todas sus sesiones. */
+export class RefreshReuseException extends UnauthorizedException {
+  constructor(
+    readonly auditUserId: string,
+    readonly auditEmail: string | null,
+  ) {
+    super('Sesión expirada');
+  }
+}

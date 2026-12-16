@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuditModule } from '../audit/audit.module';
+import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -12,6 +13,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 @Module({
   imports: [
     AuditModule,
+    SessionsModule,
     UsersModule,
     PassportModule,
     JwtModule.registerAsync({
@@ -20,7 +22,9 @@ import { JwtStrategy } from './strategies/jwt.strategy';
         if (!secret) {
           throw new Error('JWT_SECRET environment variable is not set');
         }
-        return { secret, signOptions: { expiresIn: '24h' } };
+        // Access corto: la sesión larga la sostiene el refresh (cookie). Ver sessions/.
+        const expiresIn = (process.env.JWT_ACCESS_EXPIRES_IN ?? '15m') as JwtSignOptions['expiresIn'];
+        return { secret, signOptions: { expiresIn } };
       },
     }),
   ],

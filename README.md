@@ -82,6 +82,10 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 | `DB_PASSWORD` | Debe coincidir con el `.env` raíz |
 | `JWT_SECRET` | Secreto del access token. Mínimo 32 caracteres; el backend **no arranca** si es corto o el valor de ejemplo |
 | `JWT_REFRESH_SECRET` | Secreto del refresh token. Mismas reglas y **distinto** de `JWT_SECRET`. Generar: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `JWT_ACCESS_EXPIRES_IN` | *Opcional.* Duración del access token (default `15m`). Vive en memoria del front y se renueva solo |
+| `JWT_REFRESH_EXPIRES_IN` | *Opcional.* Duración del refresh token (default `7d`; rota cuando le quedan < 24 h). La tele (DISPLAY) no vence |
+| `COOKIE_SECURE` | `true` en prod (HTTPS): la cookie del refresh solo viaja por HTTPS |
+| `COOKIE_PATH` | Path de la cookie del refresh. Prod: `/api/auth` (nginx sirve la API bajo `/api`). Dev: `/auth` (default) |
 | `CORS_ORIGIN` | *Opcional.* Origen permitido del front (default `http://localhost:4200`). En prod: la URL pública |
 | `THROTTLE_GLOBAL_LIMIT` | *Opcional.* Requests por IP cada 15 min (default `1000`). Login: 10 cada 10 min, fijo |
 | `PORT` | Puerto del backend (`3000`) |

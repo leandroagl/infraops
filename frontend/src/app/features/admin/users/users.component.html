@@ -83,6 +83,10 @@
                 <mat-icon>lock_open</mat-icon>
                 Desbloquear
               </button>
+              <button mat-menu-item *ngIf="user.isActive" (click)="revokeSessions(user)">
+                <mat-icon>logout</mat-icon>
+                Cerrar sesiones
+              </button>
               <button mat-menu-item (click)="resetPassword(user)">
                 <mat-icon>lock_reset</mat-icon>
                 Resetear contraseña

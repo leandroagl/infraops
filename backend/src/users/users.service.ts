@@ -12,6 +12,7 @@ import * as fs from 'fs/promises';
 import { join } from 'path';
 import { Not, QueryFailedError, Repository } from 'typeorm';
 import { generateRandomPassword } from '../common/utils/password.util';
+import { RefreshTokensService } from '../auth/sessions/refresh-tokens.service';
 import { Technician } from '../technicians/technician.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -44,6 +45,7 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Technician)
     private readonly technicianRepository: Repository<Technician>,
+    private readonly refreshTokens: RefreshTokensService,
   ) {}
 
   async findAll(): Promise<UserResponse[]> {
@@ -111,6 +113,11 @@ export class UsersService {
     await this.userRepository.update(id, dto);
     const updated: User = { ...user, ...dto };
 
+    // El rol viaja en el JWT: cambiarlo obliga a re-loguear para que tome efecto.
+    if (dto.role && dto.role !== user.role) {
+      await this.endSessions(id);
+    }
+
     // Al dejar de ser TECHNICIAN el perfil técnico se conserva vinculado: tiene
     // historial (schedules, tareas, logs) y se reutiliza si el rol vuelve.
     if (
@@ -143,6 +150,9 @@ export class UsersService {
     }
 
     await this.userRepository.update(id, { isActive });
+    if (!isActive) {
+      await this.endSessions(id);
+    }
     return this.toResponse({ ...user, isActive });
   }
 
@@ -178,7 +188,26 @@ export class UsersService {
       passwordHash,
       mustChangePassword: true,
     });
+    await this.endSessions(id);
     return { plainPassword };
+  }
+
+  /** "Cerrar sesiones" desde Admin: corta todos los dispositivos del usuario (ej. una tele). */
+  async revokeSessions(id: string): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    await this.endSessions(id);
+  }
+
+  /**
+   * Corta todas las sesiones del usuario: revoca sus refresh (no puede renovar) y setea
+   * lastLogoutAt (los access ya emitidos dejan de valer, ver JwtStrategy).
+   */
+  private async endSessions(id: string): Promise<void> {
+    await this.refreshTokens.revokeAllForUser(id);
+    await this.userRepository.update(id, { lastLogoutAt: new Date() });
   }
 
   async remove(id: string, currentUserId: string): Promise<void> {

@@ -102,6 +102,15 @@ describe('UsersService', () => {
     });
   });
 
+  describe('revokeSessions()', () => {
+    it('makes POST /users/:id/revoke-sessions', () => {
+      service.revokeSessions('uuid-1').subscribe();
+      const req = http.expectOne(`${BASE}/uuid-1/revoke-sessions`);
+      expect(req.request.method).toBe('POST');
+      req.flush(null);
+    });
+  });
+
   describe('getMe()', () => {
     it('makes GET /users/me', () => {
       const mockAuthUser: AuthUser = {

@@ -99,10 +99,18 @@ technicianId?: FK, isActive: boolean, createdAt
 ADMIN | TL | TECHNICIAN | COORDINATOR | DISPLAY
 ```
 
-**`DISPLAY` (pantallas/teles):** token de 365 días (el resto 24 h), revocable desactivando el usuario.
+**Sesión (todos los roles):** access JWT de 15 min **solo en memoria** del front + refresh en cookie HttpOnly
+`refresh_token` (`backend/src/auth/sessions`, tabla `refresh_tokens`, solo hash). `POST /auth/refresh` rota el refresh
+cuando le quedan < 24 h; reusar uno ya rotado (pasados 30 s de gracia) revoca todas las sesiones del usuario y audita
+`TOKEN_REUSE`. El `JwtInterceptor` renueva ante un 401 (un único refresh en vuelo, reintenta una vez) y `initAuth`
+(APP_INITIALIZER) pide un access al recargar. Logout = solo ese dispositivo; desactivar, cambiar rol, resetear o cambiar
+contraseña y "Cerrar sesiones" (`POST /users/:id/revoke-sessions`) cortan todos. Login con bloqueo (10 fallos → 5/15/60 min)
+y rate limit; todo queda en `audit_logs` (Admin → Auditoría).
+
+**`DISPLAY` (pantallas/teles):** mismo esquema, pero su refresh no vence; revocable desactivando el usuario o con "Cerrar sesiones".
 Acceso **cerrado por defecto**: `JwtAuthGuard` responde 403 a DISPLAY salvo en endpoints marcados con
-`@DisplayAllowed()` (hoy `GET /dashboard/stats`, `POST /auth/logout`, `POST /auth/change-password`).
-En el frontend solo ve `/dashboard`, sin sidenav ni polling de notificaciones, y un 401 no lo expulsa
+`@DisplayAllowed()` (hoy `GET /dashboard/stats`, `POST /auth/change-password`; `/auth/refresh` y `/auth/logout` no usan guard).
+En el frontend solo ve `/dashboard`, sin sidenav ni polling de notificaciones, y si el refresh es rechazado no lo expulsa
 al login (el dashboard muestra "Sesión expirada" sobre los últimos datos).
 
 ### Client

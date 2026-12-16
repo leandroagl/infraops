@@ -16,6 +16,7 @@ import { UserRole } from './user-role.enum';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
+import { RefreshTokensService } from '../auth/sessions/refresh-tokens.service';
 
 jest.mock('bcrypt');
 jest.mock('file-type');
@@ -36,6 +37,7 @@ describe('UsersService', () => {
     save: jest.Mock;
     delete: jest.Mock;
   };
+  let refreshTokens: { revokeAllForUser: jest.Mock };
   // keep alias for backward compat with existing tests
   let userRepository: typeof repo;
 
@@ -92,11 +94,13 @@ describe('UsersService', () => {
     };
     userRepository = repo;
 
+    refreshTokens = { revokeAllForUser: jest.fn().mockResolvedValue(undefined) };
     const module = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getRepositoryToken(User), useValue: repo },
         { provide: getRepositoryToken(Technician), useValue: techRepo },
+        { provide: RefreshTokensService, useValue: refreshTokens },
       ],
     }).compile();
 
@@ -284,8 +288,11 @@ describe('UsersService', () => {
       const result = await service.update('user-1', 'admin-id', { role: UserRole.TL });
 
       expect(techRepo.delete).not.toHaveBeenCalled();
-      expect(userRepository.update).toHaveBeenCalledTimes(1);
       expect(userRepository.update).toHaveBeenCalledWith('user-1', { role: UserRole.TL });
+      // ninguna actualización desvincula el perfil técnico (la otra es el cierre de sesiones por cambio de rol)
+      for (const [, patch] of userRepository.update.mock.calls) {
+        expect(patch).not.toHaveProperty('technicianId');
+      }
       expect(result.technicianId).toBe('tech-1');
     });
 
@@ -310,6 +317,73 @@ describe('UsersService', () => {
 
       expect(techRepo.create).not.toHaveBeenCalled();
       expect(techRepo.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cierre de sesiones', () => {
+    const endedSessions = (): void => {
+      expect(refreshTokens.revokeAllForUser).toHaveBeenCalledWith('user-1');
+      expect(userRepository.update).toHaveBeenCalledWith('user-1', { lastLogoutAt: expect.any(Date) });
+    };
+
+    beforeEach(() => {
+      userRepository.update.mockResolvedValue({ affected: 1 });
+    });
+
+    it('desactivar cierra todas sus sesiones', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+
+      await service.updateStatus('user-1', 'admin-id', false);
+
+      endedSessions();
+    });
+
+    it('activar no cierra sesiones', async () => {
+      userRepository.findOne.mockResolvedValue({ ...mockUser, isActive: false });
+
+      await service.updateStatus('user-1', 'admin-id', true);
+
+      expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
+    });
+
+    it('cambiar el rol cierra todas sus sesiones (el JWT lleva el rol)', async () => {
+      userRepository.findOne.mockResolvedValueOnce(mockUser).mockResolvedValueOnce(null);
+
+      await service.update('user-1', 'admin-id', { role: UserRole.ADMIN });
+
+      endedSessions();
+    });
+
+    it('editar sin cambiar el rol no cierra sesiones', async () => {
+      userRepository.findOne.mockResolvedValueOnce(mockUser).mockResolvedValueOnce(null);
+
+      await service.update('user-1', 'admin-id', { name: 'Otro', role: UserRole.TL });
+
+      expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
+    });
+
+    it('resetear la contraseña cierra todas sus sesiones', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      (passwordUtil.generateRandomPassword as jest.Mock).mockReturnValue('Tmp123!');
+
+      await service.resetPassword('user-1', 'admin-id');
+
+      endedSessions();
+    });
+
+    it('revokeSessions cierra todas sus sesiones', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+
+      await service.revokeSessions('user-1');
+
+      endedSessions();
+    });
+
+    it('revokeSessions de un usuario inexistente → NotFoundException', async () => {
+      userRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.revokeSessions('nope')).rejects.toThrow(NotFoundException);
+      expect(refreshTokens.revokeAllForUser).not.toHaveBeenCalled();
     });
   });
 
