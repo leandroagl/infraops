@@ -90,6 +90,11 @@ export class UsersController {
     return this.usersService.updateStatus(id, currentUser.sub, dto.isActive);
   }
 
+  @Post(':id/unlock')
+  unlock(@Param('id', ParseUUIDPipe) id: string): Promise<UserResponse> {
+    return this.usersService.unlock(id);
+  }
+
   @Post(':id/reset-password')
   resetPassword(
     @Param('id', ParseUUIDPipe) id: string,

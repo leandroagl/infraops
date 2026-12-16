@@ -72,6 +72,7 @@ describe('UsersService', () => {
     odooSyncedAt: null,
     odooEmployeeId: null,
     avatarUrl: null,
+    lockedUntil: null,
     createdAt: mockUser.createdAt,
   };
 
@@ -309,6 +310,50 @@ describe('UsersService', () => {
 
       expect(techRepo.create).not.toHaveBeenCalled();
       expect(techRepo.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('unlock', () => {
+    it('resetea failed_attempts, locked_until y lock_count y devuelve el usuario', async () => {
+      const locked = { ...mockUser, failedAttempts: 4, lockedUntil: new Date(Date.now() + 60_000), lockCount: 2 };
+      userRepository.findOne.mockResolvedValue(locked);
+      userRepository.update.mockResolvedValue({ affected: 1 });
+
+      const result = await service.unlock('user-1');
+
+      expect(userRepository.update).toHaveBeenCalledWith('user-1', {
+        failedAttempts: 0,
+        lockedUntil: null,
+        lockCount: 0,
+      });
+      expect(result.lockedUntil).toBeNull();
+    });
+
+    it('lanza NotFoundException si el usuario no existe', async () => {
+      userRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.unlock('nope')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('lockedUntil en la respuesta', () => {
+    it('expone lockedUntil (ISO) si el bloqueo está vigente', async () => {
+      const until = new Date(Date.now() + 60_000);
+      userRepository.find.mockResolvedValue([{ ...mockUser, lockedUntil: until }]);
+
+      const [result] = await service.findAll();
+
+      expect(result.lockedUntil).toBe(until.toISOString());
+    });
+
+    it('devuelve lockedUntil null si el bloqueo ya venció', async () => {
+      userRepository.find.mockResolvedValue([
+        { ...mockUser, lockedUntil: new Date(Date.now() - 1000) },
+      ]);
+
+      const [result] = await service.findAll();
+
+      expect(result.lockedUntil).toBeNull();
     });
   });
 
