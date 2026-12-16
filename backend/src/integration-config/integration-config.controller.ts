@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import { AuditConfigChangeInterceptor } from '../audit/audit-config-change.interceptor';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -18,6 +19,7 @@ import { PatchUnifiLocalIntegrationConfigDto, UnifiLocalIntegrationConfigRespons
 @Controller('integration-config')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@UseInterceptors(AuditConfigChangeInterceptor)
 export class IntegrationConfigController {
   constructor(private readonly svc: IntegrationConfigService) {}
 

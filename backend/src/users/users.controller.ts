@@ -9,12 +9,17 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request } from 'express';
 import { memoryStorage } from 'multer';
+import { AuditAction, AuditResult } from '../audit/audit-action.enum';
+import { AuditService } from '../audit/audit.service';
+import { getClientIp } from '../audit/client-ip';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -34,7 +39,10 @@ import {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get('me')
   @Roles(UserRole.ADMIN, UserRole.TL, UserRole.COORDINATOR, UserRole.TECHNICIAN)
@@ -68,39 +76,75 @@ export class UsersController {
   }
 
   @Post()
-  create(@Body() dto: CreateUserDto): Promise<CreateUserResponse> {
-    return this.usersService.create(dto);
+  async create(
+    @Body() dto: CreateUserDto,
+    @CurrentUser() currentUser: JwtPayload,
+    @Req() req: Request,
+  ): Promise<CreateUserResponse> {
+    const created = await this.usersService.create(dto);
+    this.logAudit(currentUser, req, AuditAction.USER_CREATED, {
+      targetUserId: created.id,
+      targetEmail: created.email,
+    });
+    return created;
   }
 
   @Patch(':id')
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: UpdateUserDto,
+    @Req() req: Request,
   ): Promise<UserResponse> {
-    return this.usersService.update(id, currentUser.sub, dto);
+    const updated = await this.usersService.update(id, currentUser.sub, dto);
+    // Solo nombres de campo: nunca valores (puede venir una contraseña).
+    this.logAudit(currentUser, req, AuditAction.USER_UPDATED, {
+      targetUserId: id,
+      targetEmail: updated.email,
+      changes: Object.keys(dto),
+    });
+    return updated;
   }
 
   @Patch(':id/status')
-  updateStatus(
+  async updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: UpdateUserStatusDto,
+    @Req() req: Request,
   ): Promise<UserResponse> {
-    return this.usersService.updateStatus(id, currentUser.sub, dto.isActive);
+    const updated = await this.usersService.updateStatus(id, currentUser.sub, dto.isActive);
+    this.logAudit(currentUser, req, AuditAction.USER_UPDATED, {
+      targetUserId: id,
+      targetEmail: updated.email,
+      changes: ['isActive'],
+    });
+    return updated;
   }
 
   @Post(':id/unlock')
-  unlock(@Param('id', ParseUUIDPipe) id: string): Promise<UserResponse> {
-    return this.usersService.unlock(id);
+  async unlock(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() currentUser: JwtPayload,
+    @Req() req: Request,
+  ): Promise<UserResponse> {
+    const updated = await this.usersService.unlock(id);
+    this.logAudit(currentUser, req, AuditAction.USER_UNLOCKED, {
+      targetUserId: id,
+      targetEmail: updated.email,
+    });
+    return updated;
   }
 
   @Post(':id/reset-password')
-  resetPassword(
+  async resetPassword(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
+    @Req() req: Request,
   ): Promise<{ plainPassword: string }> {
-    return this.usersService.resetPassword(id, currentUser.sub);
+    const res = await this.usersService.resetPassword(id, currentUser.sub);
+    this.logAudit(currentUser, req, AuditAction.PASSWORD_CHANGED, { targetUserId: id, byAdmin: true });
+    return res;
   }
 
   @Delete(':id')
@@ -108,9 +152,27 @@ export class UsersController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
+    @Req() req: Request,
   ): Promise<{ ok: true }> {
     await this.usersService.remove(id, currentUser.sub);
+    this.logAudit(currentUser, req, AuditAction.USER_DELETED, { targetUserId: id });
     return { ok: true };
+  }
+
+  private logAudit(
+    actor: JwtPayload,
+    req: Request,
+    action: AuditAction,
+    detail: Record<string, unknown>,
+  ): void {
+    this.audit.log({
+      userId: actor.sub,
+      email: actor.email,
+      action,
+      result: AuditResult.OK,
+      ip: getClientIp(req),
+      detail,
+    });
   }
 
 }

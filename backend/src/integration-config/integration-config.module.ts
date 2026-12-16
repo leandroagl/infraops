@@ -1,3 +1,4 @@
+import { AuditModule } from '../audit/audit.module';
 import * as https from 'https';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -15,6 +16,7 @@ import { IntegrationConfigController } from './integration-config.controller';
 
 @Module({
   imports: [
+    AuditModule,
     TypeOrmModule.forFeature([OdooConfig, InfraDocConfig, VmwareConfig, VeeamConfig, JetbackupConfig, AcronisConfig, UnifiConfig, UnifiLocalConfig]),
     HttpModule.register({ httpsAgent: new https.Agent({ rejectUnauthorized: false }) }),
   ],
