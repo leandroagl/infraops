@@ -98,6 +98,7 @@ export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
     certificate:    'Certificado',
     domain:         'Dominio',
     software:       'Licencia',
+    service_review: 'Revisión de servicio',
   };
 
   private static readonly ITEM_PLACEHOLDERS: Record<ExpirationType, string> = {
@@ -105,6 +106,7 @@ export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
     certificate:    'cert.empresa.com',
     domain:         'empresa.com',
     software:       'Microsoft 365',
+    service_review: 'Backup NAS',
   };
 
   get ticketTitlePreview(): string {

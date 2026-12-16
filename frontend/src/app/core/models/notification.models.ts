@@ -1,4 +1,4 @@
-export type ExpirationType = 'asset_warranty' | 'certificate' | 'domain' | 'software';
+export type ExpirationType = 'asset_warranty' | 'certificate' | 'domain' | 'software' | 'service_review';
 
 /** Detalle de un vencimiento resuelto por taskId, para el drawer de una tarea EXPIRATION_CONTROL. */
 export interface ExpirationDetail {

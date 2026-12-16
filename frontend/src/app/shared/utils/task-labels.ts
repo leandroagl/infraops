@@ -68,6 +68,7 @@ export function expirationTypeLabel(expirationType: string | null | undefined): 
     certificate:    'Certificado',
     domain:         'Dominio',
     software:       'Licencia',
+    service_review: 'Revisión de servicio',
   };
   return (expirationType && map[expirationType]) ? map[expirationType] : 'Vencimiento';
 }

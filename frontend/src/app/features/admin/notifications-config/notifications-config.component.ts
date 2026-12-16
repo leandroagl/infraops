@@ -25,6 +25,7 @@ const TYPE_COLOR: Record<ExpirationType, string> = {
   certificate:    'var(--bkp)',
   domain:         'var(--accent)',
   software:       'var(--win)',
+  service_review: 'var(--purple)',
 };
 
 /**
