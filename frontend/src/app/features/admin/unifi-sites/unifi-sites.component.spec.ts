@@ -23,6 +23,12 @@ const site = (id: string, siteId: string, over: Partial<UnifiSiteConfig> = {}): 
 
 describe('UnifiSitesComponent', () => {
   let fixture: ComponentFixture<UnifiSitesComponent>;
+
+  /** Las filas que salen (`@listItem` / `@expandCollapse` :leave) se quitan del DOM al terminar la animación. */
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
   let comp: UnifiSitesComponent;
   let svc: jasmine.SpyObj<AlertsService>;
   let dialog: MatDialog;
@@ -102,9 +108,10 @@ describe('UnifiSitesComponent', () => {
       expect(JSON.parse(localStorage.getItem(UNIFI_PREFS_KEY)!).sortDir).toBe('desc');
     });
 
-    it('click en el header colapsa la card y lo recuerda; con búsqueda se muestra igual', () => {
+    it('click en el header colapsa la card y lo recuerda; con búsqueda se muestra igual', async () => {
       (el().querySelector('.dr-group-hd') as HTMLElement).click();
       fixture.detectChanges();
+      await settle();
       expect(el().querySelectorAll('.us-row').length).toBe(0);
       expect(JSON.parse(localStorage.getItem(UNIFI_PREFS_KEY)!).collapsed).toEqual(['UNIFI']);
 

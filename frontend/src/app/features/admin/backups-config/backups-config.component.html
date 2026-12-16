@@ -38,7 +38,7 @@
       </mat-form-field>
     </div>
 
-    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group">
+    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group" @listHost>
       <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen(g)"
            role="button" tabindex="0" [attr.aria-expanded]="isOpen(g)"
            (click)="toggleGroup(g)" (keydown.enter)="toggleGroup(g)" (keydown.space)="$event.preventDefault(); toggleGroup(g)">
@@ -49,8 +49,8 @@
         <span class="adm-note">{{ g.note }}</span>
       </div>
 
-      <ng-container *ngIf="isOpen(g)">
-      <div *ngFor="let c of g.rows; trackBy: trackRow" class="adm-row bc-row" [class.bc-row--off]="!c.isEnabled">
+      <div *ngIf="isOpen(g)" @expandCollapse>
+      <div *ngFor="let c of g.rows; trackBy: trackRow" @listItem class="adm-row bc-row" [class.bc-row--off]="!c.isEnabled">
         <mat-slide-toggle
           [checked]="c.isEnabled"
           (change)="toggleEnabled(c, $event.checked)"
@@ -72,7 +72,7 @@
           </button>
         </span>
       </div>
-      </ng-container>
+      </div>
     </section>
 
     <div *ngIf="groups.length === 0" class="dr-group adm-empty">

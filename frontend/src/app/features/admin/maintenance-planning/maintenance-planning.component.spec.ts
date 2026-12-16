@@ -38,6 +38,12 @@ function preview(month: number, over: Partial<MonthlyPreview> = {}): MonthlyPrev
 
 describe('MaintenancePlanningComponent', () => {
   let fixture: ComponentFixture<MaintenancePlanningComponent>;
+
+  /** Las filas que salen (`@listItem` / `@expandCollapse` :leave) se quitan del DOM al terminar la animación. */
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
   let comp: MaintenancePlanningComponent;
   let svc: jasmine.SpyObj<SchedulesService>;
   let toast: jasmine.SpyObj<ToastService>;
@@ -178,36 +184,41 @@ describe('MaintenancePlanningComponent', () => {
   describe('orden por nombre y cards colapsables', () => {
     const names = () => Array.from(el().querySelectorAll('.adm-name')).map(n => n.textContent?.trim());
 
-    beforeEach(() => {
+    beforeEach(async () => {
       comp.rows = comp.rows.map(r => ({ ...r, scheduleGroup: 'BIMONTHLY_EVEN' as const }));
       fixture.detectChanges();
+      await settle();
     });
     afterEach(() => localStorage.removeItem(PLANNING_PREFS_KEY));
 
-    it('ordena A→Z por defecto y pasa a Z→A recordándolo', () => {
+    it('ordena A→Z por defecto y pasa a Z→A recordándolo', async () => {
       expect(names()).toEqual(['ACME', 'Atalaya', 'Cliente Nuevo']);
       comp.onSortChange('desc');
       fixture.detectChanges();
+      await settle();
       expect(names()).toEqual(['Cliente Nuevo', 'Atalaya', 'ACME']);
       expect(JSON.parse(localStorage.getItem(PLANNING_PREFS_KEY)!).sortDir).toBe('desc');
     });
 
-    it('click en el header colapsa la card y lo recuerda', () => {
+    it('click en el header colapsa la card y lo recuerda', async () => {
       (el().querySelector('.dr-group-hd') as HTMLElement).click();
       fixture.detectChanges();
+      await settle();
       expect(el().querySelectorAll('.mp-row').length).toBe(0);
       expect(JSON.parse(localStorage.getItem(PLANNING_PREFS_KEY)!).collapsed).toEqual(['BIMONTHLY_EVEN']);
     });
 
-    it('con búsqueda o filtro de técnico activo la card se muestra abierta', () => {
+    it('con búsqueda o filtro de técnico activo la card se muestra abierta', async () => {
       comp.toggleGroup(comp.groups[0]);
       comp.search = 'acme';
       fixture.detectChanges();
+      await settle();
       expect(el().querySelectorAll('.mp-row').length).toBe(1);
 
       comp.search = '';
       comp.technicianFilter = 't-1';
       fixture.detectChanges();
+      await settle();
       expect(names()).toEqual(['ACME']);
     });
   });

@@ -36,7 +36,7 @@
       </mat-form-field>
     </div>
 
-    <section class="dr-group">
+    <section class="dr-group" @listHost>
       <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen"
            role="button" tabindex="0" [attr.aria-expanded]="isOpen"
            (click)="toggleGroup()" (keydown.enter)="toggleGroup()" (keydown.space)="$event.preventDefault(); toggleGroup()">
@@ -46,8 +46,8 @@
         <span class="dr-group-count">{{ enabledCount }} de {{ sites.length }} habilitados</span>
       </div>
 
-      <ng-container *ngIf="isOpen">
-      <div *ngFor="let s of filtered; trackBy: trackSite" class="adm-row us-row" [class.us-row--off]="!s.isEnabled">
+      <div *ngIf="isOpen" @expandCollapse>
+      <div *ngFor="let s of filtered; trackBy: trackSite" @listItem class="adm-row us-row" [class.us-row--off]="!s.isEnabled">
         <mat-slide-toggle
           [checked]="s.isEnabled"
           (change)="toggleEnabled(s, $event.checked)"
@@ -71,7 +71,7 @@
       <div *ngIf="filtered.length === 0" class="adm-empty">
         {{ sites.length === 0 ? 'No hay sites configurados. Agregá un site para comenzar.' : 'Ningún site coincide con la búsqueda.' }}
       </div>
-      </ng-container>
+      </div>
     </section>
   </ng-container>
 

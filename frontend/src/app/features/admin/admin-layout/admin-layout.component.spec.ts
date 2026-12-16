@@ -1,3 +1,4 @@
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Location } from '@angular/common';
@@ -29,7 +30,7 @@ describe('AdminLayoutComponent', () => {
     role = 'ADMIN';
     await TestBed.configureTestingModule({
       declarations: [AdminLayoutComponent, StubPageComponent],
-      imports: [RouterTestingModule.withRoutes(testRoutes())],
+      imports: [RouterTestingModule.withRoutes(testRoutes()), NoopAnimationsModule],
       providers: [{ provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } }],
     }).compileComponents();
     router = TestBed.inject(Router);

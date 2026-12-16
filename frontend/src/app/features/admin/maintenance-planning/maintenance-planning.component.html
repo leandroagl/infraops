@@ -72,7 +72,7 @@
       </mat-form-field>
     </div>
 
-    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group" [ngClass]="'mp-g--' + g.key">
+    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group" [ngClass]="'mp-g--' + g.key" @listHost>
       <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen(g)"
            role="button" tabindex="0" [attr.aria-expanded]="isOpen(g)"
            (click)="toggleGroup(g)" (keydown.enter)="toggleGroup(g)" (keydown.space)="$event.preventDefault(); toggleGroup(g)">
@@ -83,8 +83,8 @@
         <span class="adm-note mp-mono">{{ g.months }}</span>
       </div>
 
-      <ng-container *ngIf="isOpen(g)">
-      <div *ngFor="let r of g.rows; trackBy: trackRow" class="adm-row mp-row">
+      <div *ngIf="isOpen(g)" @expandCollapse>
+      <div *ngFor="let r of g.rows; trackBy: trackRow" @listItem class="adm-row mp-row">
         <span class="adm-name">{{ r.client.name }}</span>
         <mat-button-toggle-group class="mp-grp" [value]="r.scheduleGroup" (change)="onGroupChange(r, $event.value)"
                                  [attr.aria-label]="'Grupo de ' + r.client.name">
@@ -116,7 +116,7 @@
       </div>
 
       <div *ngIf="g.rows.length === 0" class="adm-empty">Ningún cliente coincide con el filtro.</div>
-      </ng-container>
+      </div>
     </section>
   </ng-container>
 

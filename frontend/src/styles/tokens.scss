@@ -55,6 +55,12 @@
   // Transición estándar
   --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
 
+  // Motion — sutil y amigable (Admin: secciones, tabs, cards, filtros).
+  // Mismos valores en shared/animations/motion.ts (Angular animations no lee CSS vars).
+  --dur-fast: 140ms;
+  --dur:      200ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   // Radios
   --radius:    8px;
   --radius-lg: 12px;

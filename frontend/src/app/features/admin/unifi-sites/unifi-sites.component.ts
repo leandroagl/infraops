@@ -9,6 +9,7 @@ import type { UnifiSiteDialogData } from './unifi-site-dialog/unifi-site-dialog.
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
 import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
+import { expandCollapse, listHost, listItem } from '../../../shared/animations/motion';
 
 export const UNIFI_PREFS_KEY = 'infraops.admin.unifi-sites';
 const GROUP_KEY = 'UNIFI';
@@ -18,6 +19,7 @@ const GROUP_KEY = 'UNIFI';
   selector: 'app-unifi-sites',
   templateUrl: './unifi-sites.component.html',
   styleUrl: './unifi-sites.component.scss',
+  animations: [expandCollapse, listHost, listItem],
 })
 export class UnifiSitesComponent implements OnInit {
   sites: UnifiSiteConfig[] = [];

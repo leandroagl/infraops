@@ -90,7 +90,7 @@ svg {
 
 .dr-chevron {
   color: var(--tx-lo);
-  transition: transform .15s ease;
+  transition: transform var(--dur) var(--ease-out);
 }
 .dr-group-hd--open .dr-chevron { transform: rotate(90deg); }
 

@@ -35,6 +35,12 @@ const acronisRow: BackupConfig = {
 
 describe('BackupsConfigComponent', () => {
   let fixture: ComponentFixture<BackupsConfigComponent>;
+
+  /** Las filas que salen (`@listItem` / `@expandCollapse` :leave) se quitan del DOM al terminar la animación. */
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
   let comp: BackupsConfigComponent;
   let mockSvc: jasmine.SpyObj<BackupsService>;
   let dialog: MatDialog;
@@ -143,16 +149,17 @@ describe('BackupsConfigComponent', () => {
       expect(JSON.parse(localStorage.getItem(BACKUPS_PREFS_KEY)!).sortDir).toBe('desc');
     });
 
-    it('click en el header colapsa la card, oculta sus filas y lo recuerda', () => {
+    it('click en el header colapsa la card, oculta sus filas y lo recuerda', async () => {
       init([veeamRow, jetRow]);
       fixture.detectChanges();
       (el().querySelector('.dr-group-hd') as HTMLElement).click();
       fixture.detectChanges();
+      await settle();
       expect(names()).toEqual(['PSQ Hosting']);
       expect(JSON.parse(localStorage.getItem(BACKUPS_PREFS_KEY)!).collapsed).toEqual(['VEEAM']);
     });
 
-    it('con búsqueda activa muestra las filas aunque la card esté colapsada', () => {
+    it('con búsqueda activa muestra las filas aunque la card esté colapsada', async () => {
       localStorage.setItem(BACKUPS_PREFS_KEY, JSON.stringify({ sortDir: 'asc', collapsed: ['VEEAM'] }));
       fixture = TestBed.createComponent(BackupsConfigComponent);
       comp = fixture.componentInstance;
@@ -162,6 +169,7 @@ describe('BackupsConfigComponent', () => {
 
       comp.search = 'acme';
       fixture.detectChanges();
+      await settle();
       expect(names()).toEqual(['ACME']);
     });
   });

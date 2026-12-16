@@ -9,6 +9,7 @@ import type { BackupConfig, VeeamClientConfig } from '../../../core/models/backu
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
 import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
+import { expandCollapse, listHost, listItem } from '../../../shared/animations/motion';
 
 export const BACKUPS_PREFS_KEY = 'infraops.admin.backups';
 
@@ -35,6 +36,7 @@ export interface BackupGroup {
   selector: 'app-backups-config',
   templateUrl: './backups-config.component.html',
   styleUrl: './backups-config.component.scss',
+  animations: [expandCollapse, listHost, listItem],
 })
 export class BackupsConfigComponent implements OnInit {
   configs: BackupConfig[] = [];
