@@ -80,7 +80,10 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 | `DB_NAME` | Nombre de la base (`infraops`) |
 | `DB_USER` | Usuario PostgreSQL (`infraops`) |
 | `DB_PASSWORD` | Debe coincidir con el `.env` raíz |
-| `JWT_SECRET` | Secreto para tokens JWT |
+| `JWT_SECRET` | Secreto del access token. Mínimo 32 caracteres; el backend **no arranca** si es corto o el valor de ejemplo |
+| `JWT_REFRESH_SECRET` | Secreto del refresh token. Mismas reglas y **distinto** de `JWT_SECRET`. Generar: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `CORS_ORIGIN` | *Opcional.* Origen permitido del front (default `http://localhost:4200`). En prod: la URL pública |
+| `THROTTLE_GLOBAL_LIMIT` | *Opcional.* Requests por IP cada 15 min (default `1000`). Login: 10 cada 10 min, fijo |
 | `PORT` | Puerto del backend (`3000`) |
 | `INFRADOC_URL` | *Opcional.* Solo valor inicial: se usa hasta que se guarde la config en **Admin → Integraciones → InfraDoc** |
 | `INFRADOC_API_KEY` | *Opcional.* Ídem. La URL y la API key se administran desde la UI (la key se guarda cifrada); cambiarlas **no** requiere tocar el `.env` ni redeployar |
