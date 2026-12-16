@@ -136,6 +136,17 @@ export class UsersController {
     return updated;
   }
 
+  @Post(':id/revoke-sessions')
+  @HttpCode(204)
+  async revokeSessions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() currentUser: JwtPayload,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.usersService.revokeSessions(id);
+    this.logAudit(currentUser, req, AuditAction.SESSION_REVOKED, { targetUserId: id });
+  }
+
   @Post(':id/reset-password')
   async resetPassword(
     @Param('id', ParseUUIDPipe) id: string,

@@ -22,6 +22,7 @@ describe('UsersController', () => {
     resetPassword: jest.Mock;
     remove: jest.Mock;
     unlock: jest.Mock;
+    revokeSessions: jest.Mock;
   };
 
   const currentUser: JwtPayload = {
@@ -41,6 +42,7 @@ describe('UsersController', () => {
       resetPassword: jest.fn(),
       remove: jest.fn(),
       unlock: jest.fn(),
+      revokeSessions: jest.fn(),
       getMe: jest.fn(),
       uploadAvatar: jest.fn(),
     };
@@ -294,6 +296,19 @@ describe('UsersController', () => {
         ...base,
         action: AuditAction.USER_UNLOCKED,
         detail: { targetUserId: 'user-1', targetEmail: 'valen@ondra.com' },
+      });
+    });
+
+    it('revokeSessions → SESSION_REVOKED', async () => {
+      usersService.revokeSessions.mockResolvedValue(undefined);
+
+      await controller.revokeSessions('user-1', currentUser, req);
+
+      expect(usersService.revokeSessions).toHaveBeenCalledWith('user-1');
+      expect(audit.log).toHaveBeenCalledWith({
+        ...base,
+        action: AuditAction.SESSION_REVOKED,
+        detail: { targetUserId: 'user-1' },
       });
     });
 
