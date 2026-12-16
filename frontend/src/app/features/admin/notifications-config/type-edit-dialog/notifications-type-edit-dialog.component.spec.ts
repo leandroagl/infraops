@@ -14,7 +14,7 @@ import { DialogShellComponent } from '../../../../shared/components/dialog-shell
 import { NotificationsTypeEditDialogComponent } from './notifications-type-edit-dialog.component';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { IntegrationConfigService, HelpdeskTeamDto, HelpdeskTagDto } from '../../../../core/services/integration-config.service';
-import { ExpirationTypeConfigEntry } from '../../../../core/models/notification.models';
+import { ExpirationTypeConfigEntry, ExpirationTypeConfigRow } from '../../../../core/models/notification.models';
 
 function makeEntry(overrides: Partial<ExpirationTypeConfigEntry> = {}): ExpirationTypeConfigEntry {
   return {
@@ -29,6 +29,9 @@ function makeEntry(overrides: Partial<ExpirationTypeConfigEntry> = {}): Expirati
     ...overrides,
   };
 }
+
+/** Respuesta del PATCH: la fila guardada (el popup no la usa, cierra con la entrada que armó). */
+const SAVED_ROW = { type: 'domain', autoTicketSince: null } as unknown as ExpirationTypeConfigRow;
 
 const TEAMS: HelpdeskTeamDto[] = [{ id: 9, name: 'Vencimientos' }, { id: 7, name: 'Mantenimientos' }];
 const TAGS: HelpdeskTagDto[] = [{ id: 3, name: 'Urgente' }, { id: 5, name: 'Garantía' }];
@@ -118,7 +121,7 @@ describe('NotificationsTypeEditDialogComponent', () => {
     });
 
     it('convierte el tiempo a minutos y arma la entrada completa', () => {
-      notificationsSvc.patchTypeConfig.and.returnValue(of({}));
+      notificationsSvc.patchTypeConfig.and.returnValue(of(SAVED_ROW));
       component.form.patchValue({ time: '00:45', taskName: 'Dominio renovado' });
 
       component.save();
@@ -130,7 +133,7 @@ describe('NotificationsTypeEditDialogComponent', () => {
     });
 
     it('manda ticketDescription/timesheetDescription null cuando quedan vacíos', () => {
-      notificationsSvc.patchTypeConfig.and.returnValue(of({}));
+      notificationsSvc.patchTypeConfig.and.returnValue(of(SAVED_ROW));
       component.form.patchValue({ ticketDescription: '', timesheetDescription: '' });
 
       component.save();
@@ -141,7 +144,7 @@ describe('NotificationsTypeEditDialogComponent', () => {
     });
 
     it('cierra el diálogo con la entrada guardada cuando el guardado es exitoso', () => {
-      notificationsSvc.patchTypeConfig.and.returnValue(of({}));
+      notificationsSvc.patchTypeConfig.and.returnValue(of(SAVED_ROW));
 
       component.save();
 
@@ -159,7 +162,7 @@ describe('NotificationsTypeEditDialogComponent', () => {
     });
 
     it('no exige equipo cuando enabled es false', () => {
-      notificationsSvc.patchTypeConfig.and.returnValue(of({}));
+      notificationsSvc.patchTypeConfig.and.returnValue(of(SAVED_ROW));
       component.form.patchValue({ enabled: false, helpdeskTeamId: null });
 
       component.save();

@@ -10,7 +10,7 @@ import { AppNotificationsService } from '../services/app-notifications.service';
 interface NavItem {
   route: string;
   label: string;
-  icon: 'dashboard' | 'clients' | 'tasks' | 'monitoring' | 'notifications' | 'backups' | 'alerts' | 'admin' | 'docs';
+  icon: 'dashboard' | 'clients' | 'tasks' | 'monitoring' | 'admin' | 'docs';
 }
 
 interface NavGroup {
@@ -38,7 +38,6 @@ export class ShellComponent implements OnInit {
         { route: '/dashboard',     label: 'Dashboard',     icon: 'dashboard'     },
         { route: '/tasks',         label: 'Mis tareas',    icon: 'tasks'         },
         { route: '/monitoreo',     label: 'Monitoreo',     icon: 'monitoring'    },
-        { route: '/notifications', label: 'Vencimientos',  icon: 'notifications' },
       ],
     },
     {

@@ -25,6 +25,7 @@ import { TaskConfigService } from '../../task-config/task-config.service';
 import { TICKET_DESCRIPTION_DEFAULTS, TIMESHEET_DESCRIPTION_DEFAULT } from '../../task-config/task-description-defaults';
 import { plainTextToHtml } from '../../task-config/plain-text-to-html';
 import { ExpirationItemDto, ExpirationType } from '../../notifications/dto/expiration-item.dto';
+import { ExpirationSettingsService } from '../../expiration-settings/expiration-settings.service';
 
 const DEFAULT_EXPIRATION_TYPE_LABELS: Record<ExpirationType, string> = {
   asset_warranty: 'Garantía',
@@ -63,6 +64,7 @@ export class OdooService {
     private readonly technicianRepo: Repository<Technician>,
     @InjectRepository(ClientSubscriptionHourSnapshot)
     private readonly snapshotRepo: Repository<ClientSubscriptionHourSnapshot>,
+    private readonly expirationSettings: ExpirationSettingsService,
   ) {}
 
   async syncPartners(): Promise<OdooSyncResult> {
@@ -727,9 +729,8 @@ export class OdooService {
     expirationType?: string | null,
   ): Promise<string> {
     if (taskType === TaskType.EXPIRATION_CONTROL && expirationType) {
-      const config = await this.integrationConfigService.getOdoo();
-      const typeConfigs = (config.expirationsTypeConfigs ?? {}) as Record<string, { timesheetDescription?: string | null }>;
-      return typeConfigs[expirationType]?.timesheetDescription?.trim() || TIMESHEET_DESCRIPTION_DEFAULT;
+      const typeSettings = await this.expirationSettings.get(expirationType as ExpirationType);
+      return typeSettings.timesheetDescription?.trim() || TIMESHEET_DESCRIPTION_DEFAULT;
     }
     const config = await this.taskConfigService.findOne(taskType);
     return config?.timesheetDescription ?? TIMESHEET_DESCRIPTION_DEFAULT;

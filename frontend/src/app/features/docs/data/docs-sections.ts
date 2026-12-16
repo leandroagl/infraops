@@ -28,7 +28,6 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'tipo-av',             title: 'Antivirus',              file: '25-tipo-antivirus.md',      group: 'Tipos de tarea', roles: ['*'] },
   { id: 'tipo-ups',            title: 'UPS',                    file: '26-tipo-ups.md',            group: 'Tipos de tarea', roles: ['*'] },
   { id: 'monitoreo',           title: 'Monitoreo',              file: '30-monitoreo.md',           group: 'Módulos',       roles: ['*'] },
-  { id: 'vencimientos',        title: 'Vencimientos',           file: '31-vencimientos.md',        group: 'Módulos',       roles: ['*'] },
   { id: 'clientes',            title: 'Clientes',               file: '32-clientes.md',            group: 'Módulos',       roles: ['*'] },
   { id: 'asignacion',          title: 'Asignación de técnicos', file: '40-asignacion-tecnicos.md', group: 'Coordinación',  roles: ['TL', 'ADMIN'] },
   { id: 'usuarios',            title: 'Usuarios y pantallas',   file: '50-admin-usuarios.md',      group: 'Administración', roles: ['ADMIN'] },

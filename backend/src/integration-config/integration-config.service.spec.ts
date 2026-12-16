@@ -57,7 +57,6 @@ describe('IntegrationConfigService', () => {
               ({
                 INTEGRATIONS_ENCRYPT_KEY: KEY,
                 ODOO_API_KEY:    'env-odoo-key',
-                ODOO_EXPIRATIONS_HELPDESK_TEAM_ID: '12',
                 INFRADOC_API_KEY: 'env-infradoc-key',
                 VMWARE_PASS:     'env-vmware-pass',
                 VEEAM_USER:      'env-veeam-user',
@@ -77,22 +76,6 @@ describe('IntegrationConfigService', () => {
       const result = await service.getOdoo();
       expect(result.apiKey).toBe(MASK);
       expect(result.updatedAt).toBeNull();
-    });
-
-    it('devuelve expirationsHelpdeskTeamId desde la fila', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        url: 'https://odoo.test', db: 'testdb', username: 'u', apiKey: 'enc',
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        updatedAt: new Date(), updatedBy: 'admin',
-      });
-      const result = await service.getOdoo();
-      expect(result.expirationsHelpdeskTeamId).toBe(9);
-    });
-
-    it('cae al env ODOO_EXPIRATIONS_HELPDESK_TEAM_ID cuando no hay fila en DB', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      const result = await service.getOdoo();
-      expect(result.expirationsHelpdeskTeamId).toBe(12);
     });
 
     it('devuelve config de DB con apiKey enmascarada', async () => {
@@ -131,85 +114,35 @@ describe('IntegrationConfigService', () => {
       expect(result.stageDoneName).toBe('');
     });
 
-    it('devuelve expirationsTicketDaysAhead desde la fila', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: null,
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: 14, expirationsTagIds: [3, 5],
-        stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
-        updatedAt: new Date(), updatedBy: null,
-      });
-      const result = await service.getOdoo();
-      expect(result.expirationsTicketDaysAhead).toBe(14);
-      expect(result.expirationsTagIds).toEqual([3, 5]);
+  });
+
+  describe('config de vencimientos fuera de odoo_config', () => {
+    const legacyKeys = [
+      'expirationsTypeConfigs', 'expirationsHelpdeskTeamId', 'expirationsTicketDaysAhead', 'expirationsTagIds',
+    ];
+
+    it('getOdoo no devuelve ninguna de las claves de vencimientos (con y sin fila)', async () => {
+      const fallbackKeys = Object.keys(await service.getOdoo());
+      for (const k of legacyKeys) expect(fallbackKeys).not.toContain(k);
+      odooRepo.findOne.mockResolvedValue({ id: 1, url: 'u', db: 'd', username: 'x', apiKey: null, helpdeskTeamId: 7 });
+      const keys = Object.keys(await service.getOdoo());
+      for (const k of legacyKeys) expect(keys).not.toContain(k);
     });
 
-    it('devuelve defaults cuando los nuevos campos son null en la fila', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: null,
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: null, expirationsTagIds: null,
-        stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
-        updatedAt: null, updatedBy: null,
-      });
-      const result = await service.getOdoo();
-      expect(result.expirationsTicketDaysAhead).toBe(30);
-      expect(result.expirationsTagIds).toEqual([]);
+    it('getOdooConfigDecrypted no devuelve ninguna de las claves de vencimientos', async () => {
+      odooRepo.findOne.mockResolvedValue({ id: 1, url: 'u', db: 'd', username: 'x', apiKey: null, helpdeskTeamId: 7 });
+      const keys = Object.keys(await service.getOdooConfigDecrypted());
+      for (const k of legacyKeys) expect(keys).not.toContain(k);
     });
 
-    it('retorna expirationsTypeConfigs desde la fila cuando está configurado', async () => {
-      const typeConfigs = {
-        domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 14, tagIds: [3] },
-      };
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: null,
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: typeConfigs,
-        stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
-        updatedAt: null, updatedBy: null,
-      });
-      const result = await service.getOdoo();
-      expect(result.expirationsTypeConfigs).toEqual(typeConfigs);
-    });
-
-    it('incluye taskName/defaultTimeMinutes/descripciones en expirationsTypeConfigs cuando están configurados', async () => {
-      const typeConfigs = {
-        domain: {
-          enabled: true, helpdeskTeamId: 9, daysAhead: 14, tagIds: [3],
-          taskName: 'Dominio', defaultTimeMinutes: 20,
-          ticketDescription: 'Verificar renovación', timesheetDescription: 'Renovación de dominio',
-        },
-      };
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: null,
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: typeConfigs,
-        stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
-        updatedAt: null, updatedBy: null,
-      });
-      const result = await service.getOdoo();
-      expect(result.expirationsTypeConfigs).toEqual(typeConfigs);
-    });
-
-    it('retorna null para expirationsTypeConfigs cuando la fila no tiene datos', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: null,
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: null,
-        stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
-        updatedAt: null, updatedBy: null,
-      });
-      const result = await service.getOdoo();
-      expect(result.expirationsTypeConfigs).toBeNull();
-    });
-
-    it('retorna null para expirationsTypeConfigs cuando no hay fila en DB', async () => {
+    it('patchOdoo ignora expirationsTypeConfigs si llega en el body', async () => {
       odooRepo.findOne.mockResolvedValue(null);
-      const result = await service.getOdoo();
-      expect(result.expirationsTypeConfigs).toBeNull();
+      await service.patchOdoo(
+        { expirationsTypeConfigs: { domain: { enabled: true } } } as unknown as Parameters<typeof service.patchOdoo>[0],
+        'admin@test.com',
+      );
+      const saved = odooRepo.save.mock.calls[0][0];
+      expect(saved.expirationsTypeConfigs).toBeUndefined();
     });
   });
 
@@ -263,150 +196,12 @@ describe('IntegrationConfigService', () => {
       expect(saved.supportStageDoneName).toBe('Resuelto');
     });
 
-    it('persiste expirationsHelpdeskTeamId cuando se provee en el DTO', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-
-      await service.patchOdoo({ expirationsHelpdeskTeamId: 9 }, 'admin@test.com');
-
-      const saved = odooRepo.save.mock.calls[0][0];
-      expect(saved.expirationsHelpdeskTeamId).toBe(9);
-    });
-
-    it('no pisa expirationsHelpdeskTeamId existente cuando el DTO no lo incluye', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'https://old.com', db: 'db', username: 'u',
-        apiKey: 'enc', helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        updatedAt: new Date(), updatedBy: 'x',
-      });
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-
-      await service.patchOdoo({ url: 'https://new.com' }, 'admin@test.com');
-
-      const saved = odooRepo.save.mock.calls[0][0];
-      expect(saved.expirationsHelpdeskTeamId).toBe(9);
-    });
-
-    it('actualiza expirationsTicketDaysAhead y expirationsTagIds', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      odooRepo.save.mockImplementation(async (e) => e);
-      await service.patchOdoo({ expirationsTicketDaysAhead: 14, expirationsTagIds: [3, 5] }, 'admin');
-      expect(odooRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ expirationsTicketDaysAhead: 14, expirationsTagIds: [3, 5] }),
-      );
-    });
-
     it('incrementa versión de config al guardar', async () => {
       odooRepo.findOne.mockResolvedValue(null);
       odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
       const vBefore = service.getOdooVersion();
       await service.patchOdoo({ url: 'https://x.com' }, 'admin@test.com');
       expect(service.getOdooVersion()).toBe(vBefore + 1);
-    });
-
-    it('persiste expirationsTypeConfigs cuando se provee en el DTO', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-      const configs = {
-        domain:   { enabled: true,  helpdeskTeamId: 9, daysAhead: 14, tagIds: [3] },
-        software: { enabled: false, helpdeskTeamId: null, daysAhead: 30, tagIds: [] },
-      };
-      await service.patchOdoo({ expirationsTypeConfigs: configs }, 'admin@test.com');
-      const saved = odooRepo.save.mock.calls[0][0];
-      expect(saved.expirationsTypeConfigs).toEqual(configs);
-    });
-
-    it('persiste taskName/defaultTimeMinutes/descripciones cuando se proveen en una entrada', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-      const configs = {
-        domain: {
-          enabled: true, helpdeskTeamId: 9, daysAhead: 14, tagIds: [3],
-          taskName: 'Dominio', defaultTimeMinutes: 20,
-          ticketDescription: 'Verificar renovación', timesheetDescription: 'Renovación de dominio',
-        },
-      };
-      await service.patchOdoo({ expirationsTypeConfigs: configs }, 'admin@test.com');
-      const saved = odooRepo.save.mock.calls[0][0];
-      expect(saved.expirationsTypeConfigs).toEqual(configs);
-    });
-
-    it('lanza BadRequestException si defaultTimeMinutes no es null ni un entero >= 1', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      await expect(service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: null, daysAhead: 30, tagIds: [], defaultTimeMinutes: 0 } } },
-        'admin@test.com',
-      )).rejects.toThrow(BadRequestException);
-      expect(odooRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('acepta defaultTimeMinutes null en una entrada de expirationsTypeConfigs', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-      await service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: null, daysAhead: 30, tagIds: [], defaultTimeMinutes: null } } },
-        'admin@test.com',
-      );
-      expect(odooRepo.save).toHaveBeenCalled();
-    });
-
-    it('no pisa expirationsTypeConfigs existente cuando el DTO no lo incluye', async () => {
-      const existing = {
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: 'enc',
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 14, tagIds: [] } },
-        stageInProgressName: '', stageNotDoneName: '', stageDoneName: '',
-        updatedAt: new Date(), updatedBy: 'x',
-      };
-      odooRepo.findOne.mockResolvedValue(existing);
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-      await service.patchOdoo({ url: 'https://new.com' }, 'admin@test.com');
-      const saved = odooRepo.save.mock.calls[0][0];
-      expect(saved.expirationsTypeConfigs).toEqual(existing.expirationsTypeConfigs);
-    });
-
-    it('lanza BadRequestException si una entrada de expirationsTypeConfigs tiene enabled no booleano', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      await expect(service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: 'si' as unknown as boolean, helpdeskTeamId: null, daysAhead: 30, tagIds: [] } } },
-        'admin@test.com',
-      )).rejects.toThrow(BadRequestException);
-      expect(odooRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('lanza BadRequestException si daysAhead no es un entero >= 1', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      await expect(service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: null, daysAhead: 0, tagIds: [] } } },
-        'admin@test.com',
-      )).rejects.toThrow(BadRequestException);
-    });
-
-    it('lanza BadRequestException si helpdeskTeamId no es null ni un entero >= 1', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      await expect(service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: 0, daysAhead: 30, tagIds: [] } } },
-        'admin@test.com',
-      )).rejects.toThrow(BadRequestException);
-    });
-
-    it('lanza BadRequestException si tagIds no es un array de enteros', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      await expect(service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: null, daysAhead: 30, tagIds: ['x'] as unknown as number[] } } },
-        'admin@test.com',
-      )).rejects.toThrow(BadRequestException);
-    });
-
-    it('acepta helpdeskTeamId null en una entrada de expirationsTypeConfigs', async () => {
-      odooRepo.findOne.mockResolvedValue(null);
-      odooRepo.save.mockImplementation(async (e: OdooConfig) => e);
-      await service.patchOdoo(
-        { expirationsTypeConfigs: { domain: { enabled: true, helpdeskTeamId: null, daysAhead: 30, tagIds: [] } } },
-        'admin@test.com',
-      );
-      expect(odooRepo.save).toHaveBeenCalled();
     });
 
     it('siembra apiKey desde .env al crear primera fila con masked apiKey', async () => {
@@ -484,28 +279,6 @@ describe('IntegrationConfigService', () => {
       expect(cfg.supportStageDoneName).toBe('Solved');
     });
 
-    it('incluye expirationsHelpdeskTeamId en el resultado', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        url: 'https://odoo.test', db: 'testdb', username: 'u',
-        apiKey: null, helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        updatedAt: new Date(), updatedBy: 'admin',
-      });
-      const cfg = await service.getOdooConfigDecrypted();
-      expect(cfg.expirationsHelpdeskTeamId).toBe(9);
-    });
-
-    it('retorna expirationsTicketDaysAhead y expirationsTagIds', async () => {
-      odooRepo.findOne.mockResolvedValue({
-        id: 1, url: 'u', db: 'd', username: 'u', apiKey: null,
-        helpdeskTeamId: 7, expirationsHelpdeskTeamId: 9,
-        expirationsTicketDaysAhead: 20, expirationsTagIds: [1, 2],
-        stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
-        updatedAt: null, updatedBy: null,
-      });
-      const result = await service.getOdooConfigDecrypted();
-      expect(result.expirationsTicketDaysAhead).toBe(20);
-      expect(result.expirationsTagIds).toEqual([1, 2]);
-    });
   });
 
   describe('patchInfraDoc', () => {

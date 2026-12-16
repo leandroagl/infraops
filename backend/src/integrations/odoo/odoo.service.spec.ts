@@ -16,6 +16,7 @@ import { OdooUser } from './dto/odoo-user.dto';
 import { TaskType } from '../../tasks/task-type.enum';
 import { TaskConfigService } from '../../task-config/task-config.service';
 import { ExpirationItemDto } from '../../notifications/dto/expiration-item.dto';
+import { ExpirationSettingsService } from '../../expiration-settings/expiration-settings.service';
 
 describe('OdooService', () => {
   let service: OdooService;
@@ -36,6 +37,7 @@ describe('OdooService', () => {
   let snapshotRepo: { find: jest.Mock; upsert: jest.Mock };
   let integrationConfigServiceMock: { getOdooConfigDecrypted: jest.Mock; getOdoo: jest.Mock };
   let taskConfigServiceMock: { findOne: jest.Mock };
+  let expirationSettingsMock: { get: jest.Mock };
 
   const makeClient = (override: Partial<Client> = {}): Client =>
     ({
@@ -103,17 +105,17 @@ describe('OdooService', () => {
     integrationConfigServiceMock = {
       getOdooConfigDecrypted: jest.fn().mockResolvedValue({
         url: 'u', db: 'd', username: 'u', apiKey: 'k', helpdeskTeamId: 7,
-        expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [],
+       
         stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
       }),
       getOdoo: jest.fn().mockResolvedValue({
         url: 'u', db: 'd', username: 'u', apiKey: 'k', helpdeskTeamId: 7,
-        expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: null,
+       
         stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
       }),
     };
     taskConfigServiceMock = { findOne: jest.fn().mockResolvedValue(null) };
+    expirationSettingsMock = { get: jest.fn().mockResolvedValue({ timesheetDescription: null }) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -124,6 +126,7 @@ describe('OdooService', () => {
         { provide: IntegrationConfigService, useValue: integrationConfigServiceMock },
         { provide: getRepositoryToken(Technician), useValue: technicianRepo },
         { provide: TaskConfigService, useValue: taskConfigServiceMock },
+        { provide: ExpirationSettingsService, useValue: expirationSettingsMock },
         { provide: getRepositoryToken(ClientSubscriptionHourSnapshot), useValue: snapshotRepo },
       ],
     }).compile();
@@ -947,12 +950,8 @@ describe('OdooService', () => {
       ).rejects.toThrow(ServiceUnavailableException);
     });
 
-    it('para EXPIRATION_CONTROL con expirationType, usa timesheetDescription de expirationsTypeConfigs', async () => {
-      integrationConfigServiceMock.getOdoo.mockResolvedValue({
-        expirationsTypeConfigs: {
-          domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [], timesheetDescription: 'Renovación de dominio' },
-        },
-      });
+    it('para EXPIRATION_CONTROL con expirationType, usa timesheetDescription del tipo desde ExpirationSettingsService', async () => {
+      expirationSettingsMock.get.mockResolvedValue({ timesheetDescription: 'Renovación de dominio' });
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
         .mockResolvedValueOnce(88)
@@ -961,16 +960,13 @@ describe('OdooService', () => {
       await service.closeTicket(42, 22, 1.5, TaskType.EXPIRATION_CONTROL, 'domain');
 
       expect(taskConfigServiceMock.findOne).not.toHaveBeenCalled();
+      expect(expirationSettingsMock.get).toHaveBeenCalledWith('domain');
       const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line');
       expect(timesheetCall![2][0].name).toBe('Renovación de dominio');
     });
 
-    it('para EXPIRATION_CONTROL sin timesheetDescription configurado, cae al default', async () => {
-      integrationConfigServiceMock.getOdoo.mockResolvedValue({
-        expirationsTypeConfigs: {
-          domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [] },
-        },
-      });
+    it('para EXPIRATION_CONTROL con timesheetDescription vacío, cae al default', async () => {
+      expirationSettingsMock.get.mockResolvedValue({ timesheetDescription: '   ' });
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
         .mockResolvedValueOnce(88)

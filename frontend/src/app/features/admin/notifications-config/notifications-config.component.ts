@@ -6,20 +6,19 @@ import { NotificationsService } from '../../../core/services/notifications.servi
 import { ExpirationType, ExpirationTypeConfigEntry } from '../../../core/models/notification.models';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { NotificationsTypeEditDialogComponent } from './type-edit-dialog/notifications-type-edit-dialog.component';
-import { UrgentTicketsDialogComponent } from './urgent-tickets-dialog/urgent-tickets-dialog.component';
 import { formatMinutes } from '../../../shared/utils/time-format';
 import { expirationTypeLabel } from '../../../shared/utils/task-labels';
 
-export const EXPIRATION_TYPES: ExpirationType[] = [
-  'asset_warranty', 'certificate', 'domain', 'software',
-];
-
 type ConfigRow = ExpirationTypeConfigEntry & { type: ExpirationType };
 
-const DEFAULT_ENTRY: ExpirationTypeConfigEntry = {
-  enabled: false, helpdeskTeamId: null, daysAhead: 30, tagIds: [],
-  taskName: null, defaultTimeMinutes: null, ticketDescription: null, timesheetDescription: null,
-};
+/** Solo los campos que acepta el PATCH (la fila trae además type y autoTicketSince). */
+function toEntry(row: ExpirationTypeConfigEntry): ExpirationTypeConfigEntry {
+  return {
+    enabled: row.enabled, helpdeskTeamId: row.helpdeskTeamId, daysAhead: row.daysAhead, tagIds: row.tagIds,
+    taskName: row.taskName ?? null, defaultTimeMinutes: row.defaultTimeMinutes ?? null,
+    ticketDescription: row.ticketDescription ?? null, timesheetDescription: row.timesheetDescription ?? null,
+  };
+}
 
 const TYPE_COLOR: Record<ExpirationType, string> = {
   asset_warranty: 'var(--srv)',
@@ -63,16 +62,12 @@ export class NotificationsConfigComponent implements OnInit, OnDestroy {
     this.loadError = false;
     this.loadSub?.unsubscribe();
     this.loadSub = forkJoin({
-      config: this.svc.getOdoo(),
+      configs: this.notifications.getTypeConfigs(),
       teams: this.svc.getHelpdeskTeams(),
     }).subscribe({
-      next: ({ config, teams }) => {
+      next: ({ configs, teams }) => {
         this.teams = teams;
-        const typeConfigs = (config.expirationsTypeConfigs ?? {}) as Record<string, ExpirationTypeConfigEntry>;
-        this.configs = EXPIRATION_TYPES.map(type => ({
-          type,
-          ...(typeConfigs[type] ?? DEFAULT_ENTRY),
-        }));
+        this.configs = configs;
         this.loading = false;
       },
       error: () => {
@@ -123,13 +118,6 @@ export class NotificationsConfigComponent implements OnInit, OnDestroy {
       });
   }
 
-  openUrgentTickets(): void {
-    this.dialog.open(UrgentTicketsDialogComponent, {
-      data: { minDays: 6, maxDays: 17 },
-      panelClass: 'dlg-lg', maxWidth: '92vw',
-    });
-  }
-
   hasCustomText(row: ExpirationTypeConfigEntry): boolean {
     return !!(row.taskName || row.ticketDescription || row.timesheetDescription);
   }
@@ -148,8 +136,8 @@ export class NotificationsConfigComponent implements OnInit, OnDestroy {
 
   /** Actualización optimista de la fila; si falla, vuelve a la anterior. */
   private persist(row: ConfigRow, change: Partial<ExpirationTypeConfigEntry>): void {
-    const { type, ...entry } = row;
-    const next: ExpirationTypeConfigEntry = { ...entry, ...change };
+    const type = row.type;
+    const next: ExpirationTypeConfigEntry = { ...toEntry(row), ...change };
     this.replaceRow({ type, ...next });
     this.notifications.patchTypeConfig(type, next).subscribe({
       next: () => { this.saved = true; },

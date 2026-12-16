@@ -15,25 +15,26 @@ describe('NotificationsService', () => {
   });
   afterEach(() => http.verify());
 
-  it('getExpirations hace GET a /notifications/expirations con days', () => {
-    service.getExpirations(30).subscribe();
-    const req = http.expectOne(`${base}/expirations?days=30`);
-    expect(req.request.method).toBe('GET');
-    req.flush([]);
-  });
-
-  it('getExpirations hace GET a /notifications/expirations sin days cuando no se provee', () => {
-    service.getExpirations().subscribe();
-    const req = http.expectOne(`${base}/expirations`);
-    expect(req.request.method).toBe('GET');
-    req.flush([]);
-  });
-
   it('getExpirationByTaskId hace GET a /notifications/expiration-tickets/by-task/:taskId', () => {
     service.getExpirationByTaskId('task-1').subscribe();
     const req = http.expectOne(`${base}/expiration-tickets/by-task/task-1`);
     expect(req.request.method).toBe('GET');
     req.flush(null);
+  });
+
+  it('getTypeConfigs hace GET a /notifications/config', () => {
+    let rows: unknown;
+    service.getTypeConfigs().subscribe(r => (rows = r));
+    const req = http.expectOne(`${base}/config`);
+    expect(req.request.method).toBe('GET');
+    req.flush([{ type: 'domain' }]);
+    expect(rows).toEqual([{ type: 'domain' }]);
+  });
+
+  it('ya no expone los métodos de Tickets urgentes', () => {
+    const api = service as unknown as Record<string, unknown>;
+    expect(api['getUrgentBacklogPreview']).toBeUndefined();
+    expect(api['createUrgentBacklogTickets']).toBeUndefined();
   });
 
   it('patchTypeConfig hace PATCH a /notifications/config/:type con la entrada completa', () => {

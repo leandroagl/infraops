@@ -1,10 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { MonitoringService } from './monitoring.service';
+import { ActiveItemsRead, MonitoringService } from './monitoring.service';
 import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
 import type { MonitoringSource } from './dto/monitoring-item.dto';
 
-/** Abre tickets automáticos por señal solo para ítems nuevos (first-seen posterior a autoTicketSince). */
+/**
+ * Abre tickets automáticos solo para ítems nuevos (first-seen posterior a autoTicketSince).
+ * Backups y Red deciden por señal; Vencimientos por tipo (ver MonitoringService.readActiveItems).
+ */
 @Injectable()
 export class MonitoringAutoTicketsCron {
   private readonly logger = new Logger(MonitoringAutoTicketsCron.name);
@@ -24,8 +27,13 @@ export class MonitoringAutoTicketsCron {
     await this.run('NETWORK');
   }
 
+  @Cron('0 8 * * *')
+  async runExpirations(): Promise<void> {
+    await this.run('EXPIRATION');
+  }
+
   private async run(source: MonitoringSource): Promise<void> {
-    let read: Awaited<ReturnType<MonitoringService['readActiveItems']>>;
+    let read: ActiveItemsRead;
     try {
       read = await this.monitoring.readActiveItems(source);
     } catch (err) {
@@ -34,17 +42,18 @@ export class MonitoringAutoTicketsCron {
       return;
     }
 
-    const { items, rules, unreadableClientIds } = read;
+    const { items, rules, unreadableClientIds, ticketRuleFor } = read;
     const now = new Date();
     const active = items.filter((i) => i.severity === 'CRIT' || i.severity === 'WARN');
     // Clientes ilegibles en esta corrida: se conservan sus filas para no perder la protección de backlog.
+    // Vencimientos: la lectura de InfraDoc es todo o nada (si falla, no se llega acá), siempre [].
     const keepPrefixes = unreadableClientIds.map((id) => `BACKUP:${id}:`);
     const seen = await this.firstSeen.sync(source, active.map((i) => i.id), now, keepPrefixes);
 
     let opened = 0;
     for (const item of active) {
       const fs = seen.get(item.id);
-      const rule = rules.rule(item.signalKey);
+      const rule = ticketRuleFor(item);
       const eligible = item.odooTicketId == null
         && !!fs && fs.autoTicketedAt === null
         && rule.autoTicket

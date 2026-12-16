@@ -69,10 +69,6 @@ export class IntegrationConfigService {
         apiKey: MASK,
         helpdeskTeamId: parseInt(this.configService.get('ODOO_HELPDESK_TEAM_ID', '0'), 10),
         supportHelpdeskTeamId: null,
-        expirationsHelpdeskTeamId: parseInt(this.configService.get('ODOO_EXPIRATIONS_HELPDESK_TEAM_ID', '0'), 10),
-        expirationsTicketDaysAhead: 30,
-        expirationsTagIds: [],
-        expirationsTypeConfigs: null,
         stageInProgressName: '',
         stageNotDoneName: '',
         stageDoneName: '',
@@ -85,10 +81,6 @@ export class IntegrationConfigService {
       url: row.url ?? '', db: row.db ?? '', username: row.username ?? '',
       apiKey: MASK, helpdeskTeamId: row.helpdeskTeamId ?? 0,
       supportHelpdeskTeamId: row.supportHelpdeskTeamId ?? null,
-      expirationsHelpdeskTeamId: row.expirationsHelpdeskTeamId ?? 0,
-      expirationsTicketDaysAhead: row.expirationsTicketDaysAhead ?? 30,
-      expirationsTagIds: row.expirationsTagIds ?? [],
-      expirationsTypeConfigs: row.expirationsTypeConfigs ?? null,
       stageInProgressName: row.stageInProgressName ?? '',
       stageNotDoneName: row.stageNotDoneName ?? '',
       stageDoneName: row.stageDoneName ?? '',
@@ -110,17 +102,6 @@ export class IntegrationConfigService {
     if (dto.username !== undefined)       existing.username       = dto.username.trim();
     if (dto.helpdeskTeamId !== undefined)         existing.helpdeskTeamId         = dto.helpdeskTeamId;
     if (dto.supportHelpdeskTeamId !== undefined)  existing.supportHelpdeskTeamId  = dto.supportHelpdeskTeamId;
-    if (dto.expirationsHelpdeskTeamId !== undefined) existing.expirationsHelpdeskTeamId = dto.expirationsHelpdeskTeamId;
-    if (dto.expirationsTicketDaysAhead !== undefined) existing.expirationsTicketDaysAhead = dto.expirationsTicketDaysAhead;
-    if (dto.expirationsTagIds !== undefined) existing.expirationsTagIds = dto.expirationsTagIds;
-    if (dto.expirationsTypeConfigs !== undefined) {
-      this.validateExpirationTypeConfigs(dto.expirationsTypeConfigs);
-      existing.expirationsTypeConfigs = dto.expirationsTypeConfigs as Record<string, {
-        enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
-        taskName?: string | null; defaultTimeMinutes?: number | null;
-        ticketDescription?: string | null; timesheetDescription?: string | null;
-      }>;
-    }
     if (dto.stageInProgressName !== undefined) existing.stageInProgressName = dto.stageInProgressName;
     if (dto.stageNotDoneName !== undefined)    existing.stageNotDoneName    = dto.stageNotDoneName;
     if (dto.stageDoneName !== undefined)       existing.stageDoneName       = dto.stageDoneName;
@@ -138,43 +119,9 @@ export class IntegrationConfigService {
     return this.getOdoo();
   }
 
-  // class-validator no valida cada valor de un Record<string, T> de forma nativa
-  // (ver comentario en el DTO) — se valida la forma acá antes de persistir.
-  private validateExpirationTypeConfigs(
-    configs: Record<string, {
-      enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
-      taskName?: string | null; defaultTimeMinutes?: number | null;
-      ticketDescription?: string | null; timesheetDescription?: string | null;
-    }>,
-  ): void {
-    for (const [key, entry] of Object.entries(configs)) {
-      if (typeof entry.enabled !== 'boolean') {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.enabled debe ser un valor booleano`);
-      }
-      if (!Number.isInteger(entry.daysAhead) || entry.daysAhead < 1) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.daysAhead debe ser un entero mayor o igual a 1`);
-      }
-      if (entry.helpdeskTeamId !== null && (!Number.isInteger(entry.helpdeskTeamId) || entry.helpdeskTeamId < 1)) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.helpdeskTeamId debe ser null o un entero mayor o igual a 1`);
-      }
-      if (!Array.isArray(entry.tagIds) || !entry.tagIds.every((t) => Number.isInteger(t))) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.tagIds debe ser un array de enteros`);
-      }
-      if (entry.defaultTimeMinutes != null && (!Number.isInteger(entry.defaultTimeMinutes) || entry.defaultTimeMinutes < 1)) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.defaultTimeMinutes debe ser null o un entero mayor o igual a 1`);
-      }
-    }
-  }
-
   async getOdooConfigDecrypted(): Promise<{
     url: string; db: string; username: string; apiKey: string; helpdeskTeamId: number;
     supportHelpdeskTeamId: number | null;
-    expirationsHelpdeskTeamId: number; expirationsTicketDaysAhead: number; expirationsTagIds: number[];
-    expirationsTypeConfigs: Record<string, {
-      enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
-      taskName?: string | null; defaultTimeMinutes?: number | null;
-      ticketDescription?: string | null; timesheetDescription?: string | null;
-    }> | null;
     stageInProgressName: string; stageNotDoneName: string; stageDoneName: string;
     supportStageDoneName: string;
   }> {
@@ -187,10 +134,6 @@ export class IntegrationConfigService {
         apiKey:         this.configService.get('ODOO_API_KEY', ''),
         helpdeskTeamId: parseInt(this.configService.get('ODOO_HELPDESK_TEAM_ID', '0'), 10),
         supportHelpdeskTeamId: null,
-        expirationsHelpdeskTeamId: parseInt(this.configService.get('ODOO_EXPIRATIONS_HELPDESK_TEAM_ID', '0'), 10),
-        expirationsTicketDaysAhead: 30,
-        expirationsTagIds: [],
-        expirationsTypeConfigs: null,
         stageInProgressName: 'En curso',
         stageNotDoneName:    'No realizadas',
         stageDoneName:       'Hecho',
@@ -204,10 +147,6 @@ export class IntegrationConfigService {
       apiKey:         row.apiKey   ? decrypt(row.apiKey, this.encryptKey) : '',
       helpdeskTeamId: row.helpdeskTeamId ?? 0,
       supportHelpdeskTeamId: row.supportHelpdeskTeamId ?? null,
-      expirationsHelpdeskTeamId: row.expirationsHelpdeskTeamId ?? 0,
-      expirationsTicketDaysAhead: row.expirationsTicketDaysAhead ?? 30,
-      expirationsTagIds: row.expirationsTagIds ?? [],
-      expirationsTypeConfigs: row.expirationsTypeConfigs ?? null,
       stageInProgressName: row.stageInProgressName || 'En curso',
       stageNotDoneName:    row.stageNotDoneName    || 'No realizadas',
       stageDoneName:       row.stageDoneName        || 'Hecho',

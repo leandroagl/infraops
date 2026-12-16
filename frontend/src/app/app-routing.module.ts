@@ -36,11 +36,8 @@ const routes: Routes = [
         loadChildren: () =>
           import('./features/monitoring/monitoring.module').then(m => m.MonitoringModule),
       },
-      {
-        path: 'notifications',
-        loadChildren: () =>
-          import('./features/notifications/notifications.module').then(m => m.NotificationsModule),
-      },
+      // Vencimientos se ve en Monitoreo (fuente EXPIRATION); /notifications queda solo como redirect.
+      { path: 'notifications', redirectTo: '/monitoreo?source=EXPIRATION', pathMatch: 'full' },
       {
         path: 'admin',
         canActivate: [AdminGuard],

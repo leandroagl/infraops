@@ -32,7 +32,6 @@ import { TaskConfigComponent } from './task-config/task-config.component';
 import { TaskEditDialogComponent } from './task-config/task-edit-dialog/task-edit-dialog.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
 import { NotificationsTypeEditDialogComponent } from './notifications-config/type-edit-dialog/notifications-type-edit-dialog.component';
-import { UrgentTicketsDialogComponent } from './notifications-config/urgent-tickets-dialog/urgent-tickets-dialog.component';
 import { DeviationRulesComponent } from './deviation-rules/deviation-rules.component';
 import { SignalOverridesPanelComponent } from './signal-rules/signal-overrides-panel/signal-overrides-panel.component';
 import { SignalTextsDialogComponent } from './signal-rules/signal-texts-dialog/signal-texts-dialog.component';
@@ -61,7 +60,6 @@ import { RotationModalComponent } from './maintenance-planning/rotation-modal/ro
     TaskEditDialogComponent,
     NotificationsConfigComponent,
     NotificationsTypeEditDialogComponent,
-    UrgentTicketsDialogComponent,
     DeviationRulesComponent,
     SignalOverridesPanelComponent,
     SignalTextsDialogComponent,

@@ -182,7 +182,7 @@ export class AvControlFormComponent implements OnChanges {
     return this.countPill(this.totalOutdated(), 'p-warn', 'desactualizados');
   }
 
-  // ── Vencimiento (dato; alertas y tickets van por /notifications) ───────────────
+  // ── Vencimiento (dato; alertas y tickets van por Monitoreo → Vencimientos) ───────────────
 
   expiryLabel(license: SecurityLicense): string {
     if (!license.expiresAt) return 'sin vencimiento';

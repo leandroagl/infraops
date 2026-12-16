@@ -20,6 +20,7 @@ import { MonitoringSettingsController } from './monitoring-settings.controller';
 import { MonitoringSignalRulesController } from './monitoring-signal-rules.controller';
 import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
 import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
+import { ExpirationSettingsModule } from '../expiration-settings/expiration-settings.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
     NotificationsModule,
     IntegrationConfigModule,
     OdooIntegrationModule,
+    ExpirationSettingsModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
   providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,

@@ -4,7 +4,7 @@ No hay barra superior: todo vive en el panel de la izquierda.
 
 - **Arriba:** logo e InfraOps, la campana de notificaciones y el botón para **contraer el panel**.
 - **Card de usuario:** tu nombre y rol; al hacer click se abre **Mi perfil** / **Cerrar sesión**.
-- **Operación** (con el mes en curso): Dashboard, Mis tareas, Monitoreo y Vencimientos.
+- **Operación** (con el mes en curso): Dashboard, Mis tareas y Monitoreo (los vencimientos se ven dentro de Monitoreo).
 - **Clientes.**
 - **Abajo:** Documentación y Admin.
 

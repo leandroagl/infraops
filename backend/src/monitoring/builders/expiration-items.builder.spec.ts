@@ -51,6 +51,15 @@ describe('buildExpirationItems', () => {
     expect(items[0].signalKey).toBe('expiration.domain');
   });
 
+  it('un tipo con más de 45 días de anticipación incluye sus ítems hasta su umbral, como WARN', () => {
+    const wide = { ...thresholds, software: 90 };
+    const items = buildExpirationItems(
+      [exp({ type: 'software', daysUntil: 60 }), exp({ type: 'domain', daysUntil: 60 })], wide, clients,
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ signalKey: 'expiration.software', severity: 'WARN' });
+  });
+
   it('threshold boundary is WARN; missing threshold defaults to 15', () => {
     const [a] = buildExpirationItems([exp({ daysUntil: 15 })], thresholds, clients);
     expect(a.severity).toBe('WARN');

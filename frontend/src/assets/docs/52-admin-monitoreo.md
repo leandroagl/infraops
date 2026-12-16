@@ -26,7 +26,7 @@ Una señal sin configuración está activa y sin ticket automático.
 
 **Cómo corren los tickets automáticos:**
 
-- Cron diario: **7:30 para Backups** (lectura en vivo) y **8:00 para Red**. El de Red reemplaza al formulario anterior (habilitar / severidades / equipo), que se eliminó; la configuración previa se migró por señal.
+- Cron diario: **7:30 para Backups** (lectura en vivo), **8:00 para Red** y **8:00 para Vencimientos** (ver más abajo). El de Red reemplaza al formulario anterior (habilitar / severidades / equipo), que se eliminó; la configuración previa se migró por señal.
 - Sin alud: al activar "Ticket automático" solo se abren tickets para problemas que aparezcan después, nunca para lo que ya estaba activo.
 - Un ticket por incidente: si alguien cierra el ticket y el problema sigue, no se abre otro. Si el problema se resuelve y vuelve, sí se puede abrir uno nuevo.
 - Si Odoo falla, se reintenta en la próxima corrida.
@@ -42,7 +42,7 @@ Una señal sin configuración está activa y sin ticket automático.
 
 ## Configuración de Vencimientos (Admin → Monitoreo → **Vencimientos**, solo ADMIN)
 
-Controla la creación automática de tickets en Odoo para vencimientos próximos. Un cron corre todos los días a las 8am y revisa, **por tipo de vencimiento**, si hay algo dentro de la ventana configurada sin ticket creado todavía.
+Controla la creación automática de tickets en Odoo para vencimientos próximos. Corre en el mismo cron de Monitoreo que Backups y Red, todos los días a las **8:00**, y decide **por tipo de vencimiento**: un vencimiento abre ticket si entró a la ventana configurada desde la corrida anterior, no tiene ticket y su tipo está habilitado y con equipo.
 
 Mismo formato que las tabs Backups y Red: una fila por tipo (Garantía, Certificado, Dominio, Licencia). El toggle, los días ("Abrir ticket N días antes") y el equipo se guardan al cambiarlos ("Cambios guardados" arriba a la derecha); el lápiz abre el popup con el resto (nombre de la tarea, tiempo, tags y textos). La fila muestra chips con la cantidad de tags, el tiempo y "texto propio" si hay nombre o textos personalizados.
 
@@ -50,11 +50,9 @@ Mismo formato que las tabs Backups y Red: una fila por tipo (Garantía, Certific
 |---|---|
 | Habilitado | Si está apagado, ese tipo nunca genera ticket automático, sin importar el resto de la config |
 | Equipo Odoo | A qué equipo (`team_id`) va el ticket. Obligatorio si el tipo está habilitado: no se puede activar un tipo sin equipo ni quitarle el equipo a uno activo |
-| Días | Con cuántos días de anticipación al vencimiento se crea el ticket |
+| Días | Con cuántos días de anticipación al vencimiento se crea el ticket. Es también desde cuándo Monitoreo lo muestra como advertencia |
 | Tags Odoo | Tags que se aplican al ticket (opcional, desde el lápiz) |
 
-**Tickets urgentes** (botón arriba a la derecha) crea tickets para los vencimientos que están entre 6 y 17 días sin ticket.
-
-> **Al activar un tipo por primera vez**, el sistema no crea tickets para todo lo que ya estaba vencido o próximo a vencer en ese momento — esos ítems quedan marcados internamente como "ya vistos" sin ticket real, y solo se crea ticket automático para lo que aparezca de ahí en adelante. Esto evita un alud de tickets el día que se activa un tipo.
+> **Al activar un tipo** (por primera vez o después de haberlo apagado), el sistema no crea tickets para lo que ya estaba vencido o dentro de la ventana en ese momento: solo para lo que entre a la ventana de ahí en adelante. Esto evita un alud de tickets el día que se activa un tipo. Lo que haya quedado sin ticket se ve en Monitoreo → Vencimientos con el filtro "Sin ticket" y se abre a mano.
 
 Los tickets se crean sin técnico asignado (quedan en la cola del equipo configurado, a triagear manualmente) y sin línea de venta asociada.

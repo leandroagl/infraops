@@ -69,7 +69,8 @@ backend/src/
 ├── maintenance-logs/  # MaintenanceLog + payload jsonb por tipo
 ├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
 ├── task-config/       # Configuración por TaskType: tags Odoo, tiempos, descripciones
-├── notifications/     # Alertas de vencimiento (licencias, dominios, baterías)
+├── notifications/     # Vencimientos (lectura InfraDoc + apertura de tickets); la vista es la fuente EXPIRATION de Monitoreo
+├── expiration-settings/ # Config por tipo de vencimiento (tabla expiration_type_settings)
 ├── integration-config/# Credenciales Odoo/InfraDoc/VMware cifradas en DB (AES-256-GCM)
 ├── integrations/
 │   ├── infradoc/      # Lectura de inventario de infraestructura
@@ -154,21 +155,23 @@ registeredAt, notes?
    (`PATCH /tasks/:id/technician`; `PATCH /tasks/:id` sigue siendo solo ADMIN/TL).
 
 5. **Alertas de vencimiento:** InfraOps muestra visualmente los vencimientos próximos o
-   ya vencidos de licencias, garantías, dominios y certificados (módulo Vencimientos,
-   `/notifications`). Se lee en vivo desde InfraDoc, sin cachear.
+   ya vencidos de licencias, garantías, dominios y certificados (fuente Vencimientos de
+   `/monitoreo`). Se lee en vivo desde InfraDoc, sin cachear.
 
-6. **Creación automática de tickets por vencimiento:** un cron diario (8am) revisa, por
-   tipo de vencimiento, si hay ítems dentro de la ventana configurada sin ticket creado
-   todavía, y abre un ticket en Odoo (sin técnico asignado) en el equipo configurado
-   para ese tipo. Se controla desde Admin → Automatización → Monitoreo → **Vencimientos**, con
-   habilitado/equipo/días/tags configurables por tipo — un tipo apagado nunca genera
-   ticket, sin importar el resto de la config. Al activar un tipo por primera vez no se
-   generan tickets para el backlog ya existente en ese momento, solo para lo que
-   aparezca de ahí en adelante — evita un alud de tickets el día que se activa.
-   Se deduplica por (tipo, id de origen InfraDoc, fecha de vencimiento) en la tabla
-   `expiration_tickets`, que es una **excepción acotada** a la regla 3: no guarda
-   inventario de InfraDoc, solo registra qué ticket propio ya se creó para cada
-   vencimiento.
+6. **Creación automática de tickets por vencimiento:** corre en el cron común de Monitoreo
+   (`MonitoringAutoTicketsCron.runExpirations`, 8am), con la misma mecánica que Backups y Red:
+   un ítem CRIT/WARN abre ticket en Odoo (sin técnico asignado) si no tiene ticket, entró a la
+   ventana después de la corrida anterior (`monitoring_item_first_seen`) y después de que se
+   activó su tipo (`auto_ticket_since`). La elegibilidad se resuelve **por tipo** (`detail.type`),
+   no por señal: un vencido va al equipo de su tipo. Config por tipo (habilitado/equipo/días/tags/
+   textos/tiempo) en la tabla `expiration_type_settings` (no en las credenciales de Odoo), editable
+   desde Admin → Automatización → Monitoreo → **Vencimientos** (`GET/PATCH /notifications/config`).
+   Un tipo apagado o sin equipo nunca genera ticket; activar o reactivar un tipo resetea
+   `auto_ticket_since`, así que no se ticketea el backlog de ese momento. Los días del tipo marcan a
+   la vez cuándo se abre el ticket y desde cuándo Monitoreo lo muestra como warning. Cada ticket
+   crea también la tarea `EXPIRATION_CONTROL` y la notificación de la campana, y queda registrado
+   en `expiration_tickets` (tipo, id de origen InfraDoc, fecha de vencimiento → ticket y tarea),
+   que es una **excepción acotada** a la regla 3: no guarda inventario de InfraDoc.
 
 7. **Ficha InfraDoc en mantenimiento de servidores:** el drawer de `SERVER_HOST_MAINTENANCE` muestra
    en vivo qué le falta a la ficha de cada servidor en InfraDoc (mínimo fijo: marca, modelo, SO, serie,
@@ -256,7 +259,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 ## UI — Patrones aprobados
 
 - **Shell sin toolbar:** el sidenav (`core/shell`, 212px) lleva logo + campana, card de usuario (menú perfil/logout) y la nav en
-  cards: Operación (Dashboard, Mis tareas, Monitoreo, Vencimientos) · Clientes · Documentación + Admin abajo
+  cards: Operación (Dashboard, Mis tareas, Monitoreo) · Clientes · Documentación + Admin abajo
   (`navGroups` en `ShellComponent`, mockup `docs/mockups/sidebar-v2.html`). DISPLAY: sin panel, solo el dashboard.
   **Contraíble a íconos (60px)** con el botón `.sb-collapse` del header o la tecla `[` (fuera de inputs); estado en
   `localStorage` (`SIDEBAR_COLLAPSED_KEY`); contraído, cada ítem muestra `matTooltip` a la derecha (`[matTooltipDisabled]="!collapsed"`).
@@ -452,17 +455,16 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
   — ADMIN/TL ven un banner para generar el ciclo del mes si falta (`<app-cycle-generation variant="banner">`, mismo
   componente compartido que la card del ciclo en Planificación): el TL genera sin entrar a Admin
-- `/notifications` — Vencimientos: licencias, garantías, dominios y certificados próximos a
-  vencer, con indicador de ticket automático ya creado en Odoo
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
   Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista/tarjetas, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
-  Reemplazó a `/backups` y `/alertas` (retiradas: sin ruta ni endpoints de estado; `BackupsService`/`UnifiAlertsService` del backend
-  siguen como services internos de Monitoreo). **`/notifications` convive hasta su retiro.**
+  Reemplazó a `/backups`, `/alertas` y `/notifications` (retiradas: sin pantalla ni endpoints de estado; `BackupsService`/`UnifiAlertsService`
+  y `NotificationsService` del backend siguen como services internos de Monitoreo). `/notifications` redirige a
+  `/monitoreo?source=EXPIRATION` (Monitoreo escucha `?source=`; la campana usa el mismo link).
   Backend `backend/src/monitoring`. Tablas `monitoring_tickets` (tickets propios de backups),
   `monitoring_source_settings` (equipo/tags por fuente, incl. NETWORK, + `last_synced_at`), `monitoring_signal_rules` y
   `monitoring_signal_client_overrides` (catálogo de señales Backups/Red) y `monitoring_item_first_seen` (solo ids de ítems InfraOps + fechas,
   para no ticketear backlog): `monitoring_tickets` y `monitoring_item_first_seen` son otras **excepciones acotadas** a la regla 3.
-  Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red.
+  Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red / 8:00 vencimientos (por tipo, config en `expiration_type_settings`).
   `unifi_auto_config` quedó sin uso.
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
