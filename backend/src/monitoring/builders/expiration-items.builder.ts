@@ -26,9 +26,10 @@ export function buildExpirationItems(
   const result: MonitoringItemDto[] = [];
 
   for (const item of items) {
-    if (item.daysUntil > EXPIRATION_HORIZON_DAYS) continue;
-
     const threshold = thresholdsByType[item.type] ?? EXPIRATION_DEFAULT_THRESHOLD_DAYS;
+    // Horizonte por tipo: 45 días, o el umbral del tipo si es mayor (su ticket se abre antes).
+    if (item.daysUntil > Math.max(EXPIRATION_HORIZON_DAYS, threshold)) continue;
+
     const label = TYPE_LABEL[item.type];
     const expired = item.daysUntil < 0;
     const signal = getMonitoringSignal(expired ? 'expiration.expired' : `expiration.${item.type}`);

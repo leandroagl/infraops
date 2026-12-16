@@ -11,7 +11,7 @@ import { ExpirationTicketsService } from '../notifications/expiration-tickets.se
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { Client } from '../clients/client.entity';
 import type { ExpirationItemDto, ExpirationType } from '../notifications/dto/expiration-item.dto';
-import { ExpirationSettingsService } from '../expiration-settings/expiration-settings.service';
+import { ExpirationSettingsService, ExpirationTypeSettingsView } from '../expiration-settings/expiration-settings.service';
 import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { EffectiveMonitoringRules, MonitoringSignalRulesService } from './monitoring-signal-rules.service';
@@ -40,6 +40,11 @@ const SOURCE_LABELS: Record<MonitoringSource, string> = {
   NETWORK: 'Red',
   EXPIRATION: 'Vencimientos',
 };
+
+/** Días hacia adelante a leer de InfraDoc: 45, o el mayor umbral por tipo si alguno lo supera. */
+function expirationHorizon(settings: ExpirationTypeSettingsView[]): number {
+  return Math.max(EXPIRATION_HORIZON_DAYS, ...settings.map((s) => s.daysAhead));
+}
 
 export interface AutoTicketRule {
   autoTicket: boolean;
@@ -314,7 +319,9 @@ export class MonitoringService {
     item: MonitoringItemDto, expiration?: ExpirationItemDto,
   ): Promise<{ odooTicketId: number }> {
     const live = expiration
-      ?? this.matchExpiration(await this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS), item);
+      ?? this.matchExpiration(
+        await this.expirations.getExpirationsWithTickets(expirationHorizon(await this.expirationSettings.getAll())), item,
+      );
     if (!live) throw new NotFoundException(`Ítem ${item.id} no encontrado`);
     return { odooTicketId: await this.expirations.createTicketForItem(live) };
   }
@@ -326,9 +333,9 @@ export class MonitoringService {
   }
 
   private async readExpirations(): Promise<{ items: MonitoringItemDto[]; raw: ExpirationItemDto[] }> {
-    const [raw, typeSettings, clients] = await Promise.all([
-      this.expirations.getExpirationsWithTickets(EXPIRATION_HORIZON_DAYS),
-      this.expirationSettings.getAll(),
+    const typeSettings = await this.expirationSettings.getAll();
+    const [raw, clients] = await Promise.all([
+      this.expirations.getExpirationsWithTickets(expirationHorizon(typeSettings)),
       this.clientRepo.find({ where: { infradocId: Not(IsNull()), isActive: true } }),
     ]);
     const thresholds = Object.fromEntries(

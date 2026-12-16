@@ -160,6 +160,16 @@ describe('MonitoringService', () => {
     expect(map.get(7)).toBe('c1');
   });
 
+  it('readExpirations lee InfraDoc hasta el mayor umbral configurado si supera los 45 días', async () => {
+    const all = await expirationSettings.getAll();
+    expirationSettings.getAll.mockResolvedValue(
+      all.map((s: { type: string }) => (s.type === 'software' ? { ...s, daysAhead: 90 } : s)),
+    );
+    jest.spyOn(expirationBuilder, 'buildExpirationItems').mockReturnValue([]);
+    await service.getSource('EXPIRATION');
+    expect(expirations.getExpirationsWithTickets).toHaveBeenCalledWith(90);
+  });
+
   describe('clientes archivados o no vinculados', () => {
     const withClient = (id: string, source: MonitoringItemDto['source'], clientId: string | null) =>
       ({ ...item(id, source), clientId });
