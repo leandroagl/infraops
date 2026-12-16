@@ -461,6 +461,8 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
 ### Vistas definidas
 - `/tasks` — Vista unificada de tareas por ciclo (todos los roles, comportamiento varía por rol)
   — filtro de Estado incluye "Doc incompleta" (`docIncomplete=true`)
+  — clientes ordenados A→Z/Z→A y colapsables (`ListPrefs` en `cycle-table`, key `infraops.tasks`); filtros recordados en
+  localStorage (`TASKS_FILTERS_KEY`, el mes no)
   — ADMIN/TL ven un banner para generar el ciclo del mes si falta (`<app-cycle-generation variant="banner">`, mismo
   componente compartido que la card del ciclo en Planificación): el TL genera sin entrar a Admin
 - `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
@@ -489,6 +491,11 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   **Formato único de Admin:** header `dr-*` (`_rules-layout.scss`, ancho completo) + banda resumen + cards `.dr-group`;
   las listas (Backups, Sites UniFi, Usuarios) suman `_admin-list.scss` (filas `.adm-row`, buscador con `matchesSearch`
   de `shared/utils/search.ts`, toggles inline con guardado optimista). Sin `mat-table` en las pantallas de Admin (sí en popups)
+  **Orden y colapso** (Backups, Sites UniFi, Planificación): `<app-sort-toggle>` (`shared/components/sort-toggle`, inputs
+  `sort`/`sortChange` —no `dir`, choca con CDK Bidi—, `compact` para headers de tabla) a la izquierda del buscador (`.adm-sort`)
+  y header `.dr-group-hd--toggle` + `.dr-chevron` que colapsa la card; con búsqueda/filtro activo se muestran abiertas.
+  Estado en `ListPrefs` (`shared/utils/list-prefs.ts`, `sortByName` + grupos colapsados en localStorage, una key por vista).
+  Lista agrupada nueva → mismo patrón
 - `/clients` — Lista de clientes con horas de suscripción y detalle por cliente
 - `/docs` — Manual de usuario integrado (`frontend/src/assets/docs/*.md` + `docs-sections.ts`), filtrado por rol; grupo
   "Integraciones y conectividad" (todos los roles): qué tiene que existir de cada sistema (usuarios, NAT, servicios), sin datos sensibles

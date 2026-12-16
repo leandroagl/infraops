@@ -41,6 +41,8 @@ Primera tab de Mantenimientos (`?tab=planificacion`; la ruta vieja `/schedules` 
 
 Los cambios se guardan al instante ("Cambios guardados" arriba a la derecha) y se reflejan en la card del ciclo sin recargar. Si el guardado falla, la fila vuelve a su valor anterior.
 
+**Orden y cards colapsables:** el botón **Nombre A→Z / Z→A** junto al buscador ordena los clientes de todas las cards. Un click en el header de una card la colapsa o expande. Con texto en el buscador o un técnico filtrado las cards se muestran abiertas para ver los resultados. El orden y las cards colapsadas se recuerdan en ese navegador.
+
 **Rotación** (botón del header, muestra si está activa): abre el popup para activar la rotación automática de técnicos. Cuando está activa, cada generación (o cada dos, según la frecuencia) redistribuye los clientes en round-robin equilibrado entre los técnicos; el popup muestra la distribución propuesta antes de guardar.
 
 > El **TL** no entra a Admin: genera el ciclo desde el banner de `/tasks` (ver Vista de Tareas). Las asignaciones y la rotación son solo ADMIN.

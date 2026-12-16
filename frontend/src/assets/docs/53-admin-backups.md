@@ -10,6 +10,8 @@ Define qué backups monitorea `/monitoreo` para cada cliente. Hay tres proveedor
 
 Las configuraciones se ven en una card por proveedor (Veeam, JetBackup, Acronis), con cuántas están habilitadas. Una fila de Veeam representa un servidor del cliente (host:puerto; un cliente con dos servidores aparece en dos filas); una de JetBackup representa un job (si un cliente tiene tres jobs, aparece en tres filas); una de Acronis, un plan con su tenant. Arriba hay un resumen por proveedor y un buscador por cliente, host, job o plan. El toggle de cada fila habilita o deshabilita la configuración al instante, sin abrir el popup.
 
+**Orden y cards colapsables:** el botón **Nombre A→Z / Z→A** junto al buscador ordena los clientes de todas las cards. Un click en el header de una card la colapsa o expande. Con texto en el buscador las cards se muestran abiertas para ver los resultados. El orden y las cards colapsadas se recuerdan en ese navegador.
+
 ## Agregar una configuración
 
 1. Presionar **Agregar cliente** y elegir el **Tipo de backup**.

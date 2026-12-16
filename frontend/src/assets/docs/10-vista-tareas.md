@@ -36,13 +36,18 @@ Los filtros están integrados en la misma barra:
 
 Los filtros se combinan. El botón **"Limpiar"** (aparece cuando hay al menos un filtro activo) restablece todos a la vez.
 
+Los filtros **se recuerdan**: al salir de `/tasks` y volver (o recargar la página) siguen aplicados, en ese navegador. "Limpiar" también borra lo recordado. El mes no se recuerda: la vista siempre abre en el mes en curso.
+
 ## Tabla de tareas
 
 Las tareas están **agrupadas por cliente**. Cada grupo muestra:
 
-- **Header de grupo:** nombre del cliente · conteo de tareas · barra de progreso `completadas/total`
+- **Header de grupo:** nombre del cliente · conteo de tareas · barra de progreso `completadas/total`. Un click en el header **colapsa o expande** las tareas de ese cliente
 - **Filas de tarea** con columnas: Tipo · Técnico · Estado · Ticket Odoo · Notas
+- Los clientes se ordenan por nombre. El botón **A→Z / Z→A** del encabezado de la tabla (junto al filtro de cliente) invierte el orden
 - Una tarea de servidores cerrada (Hecho o Escalado) con faltantes de documentación muestra junto al estado el chip **doc incompleta · N**, donde N es la cantidad de faltantes
+
+El orden y los clientes colapsados también se recuerdan en ese navegador.
 
 Hacer clic en una fila abre el **drawer de detalle** desde la derecha.
 
