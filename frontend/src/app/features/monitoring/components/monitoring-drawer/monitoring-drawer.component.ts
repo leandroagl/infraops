@@ -21,7 +21,7 @@ const CARD_STATE: Record<MonitoringSeverity, CardState> = {
 const RESOLVES_WHEN: Record<MonitoringSource, string> = {
   BACKUP: 'la próxima ejecución termine OK',
   NETWORK: 'el equipo vuelva a estar online',
-  EXPIRATION: 'InfraDoc registre la renovación',
+  EXPIRATION: 'InfraDoc registre la renovación o la revisión',
 };
 const ICON_TOKEN: Record<MonitoringSource, string> = {
   BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'purple',

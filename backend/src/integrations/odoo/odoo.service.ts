@@ -32,6 +32,7 @@ const DEFAULT_EXPIRATION_TYPE_LABELS: Record<ExpirationType, string> = {
   certificate:    'Certificado',
   domain:         'Dominio',
   software:       'Licencia',
+  service_review: 'Revisión de servicio',
 };
 
 const TICKET_META: Record<TaskType, { name: string }> = {

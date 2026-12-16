@@ -86,6 +86,10 @@ describe('NotificationBellComponent', () => {
     it('para vencimiento pasado incluye "vencido hace N días"', () => {
       expect(component.itemText(makeNotif('n-1', -3))).toContain('vencido hace 3 días');
     });
+    it('typeLabel de service_review es "Revisión de servicio"', () => {
+      expect(component.typeLabel('service_review')).toBe('Revisión de servicio');
+    });
+
     it('typeLabel para tipo desconocido devuelve el tipo sin transformar', () => {
       expect(component.typeLabel('custom_type')).toBe('custom_type');
     });

@@ -16,7 +16,7 @@ export class NotificationsService {
     return this.http.get<ExpirationDetail | null>(`${this.base}/expiration-tickets/by-task/${taskId}`);
   }
 
-  /** Config de tickets automáticos de Vencimientos: siempre los 4 tipos (defaults si no hay fila). */
+  /** Config de tickets automáticos de Vencimientos: siempre todos los tipos (defaults si no hay fila). */
   getTypeConfigs(): Observable<ExpirationTypeConfigRow[]> {
     return this.http.get<ExpirationTypeConfigRow[]>(`${this.base}/config`);
   }

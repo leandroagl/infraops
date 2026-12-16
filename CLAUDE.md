@@ -155,8 +155,8 @@ registeredAt, notes?
    (`PATCH /tasks/:id/technician`; `PATCH /tasks/:id` sigue siendo solo ADMIN/TL).
 
 5. **Alertas de vencimiento:** InfraOps muestra visualmente los vencimientos próximos o
-   ya vencidos de licencias, garantías, dominios y certificados (fuente Vencimientos de
-   `/monitoreo`). Se lee en vivo desde InfraDoc, sin cachear.
+   ya vencidos de licencias, garantías, dominios, certificados y revisiones de Services de
+   InfraDoc (`service_review`, campo `service_review_due`) (fuente Vencimientos de `/monitoreo`). Se lee en vivo desde InfraDoc, sin cachear.
 
 6. **Creación automática de tickets por vencimiento:** corre en el cron común de Monitoreo
    (`MonitoringAutoTicketsCron.runExpirations`, 8am), con la misma mecánica que Backups y Red:

@@ -68,9 +68,9 @@ describe('ExpirationSettingsService', () => {
   });
 
   describe('getAll', () => {
-    it('sin filas devuelve los 4 tipos con defaults', async () => {
+    it('sin filas devuelve los 5 tipos con defaults', async () => {
       const all = await service.getAll();
-      expect(all.map((s) => s.type)).toEqual(['asset_warranty', 'certificate', 'domain', 'software']);
+      expect(all.map((s) => s.type)).toEqual(['asset_warranty', 'certificate', 'domain', 'software', 'service_review']);
       for (const s of all) {
         expect(s.daysAhead).toBe(15);
         expect(s.enabled).toBe(false);
@@ -128,6 +128,10 @@ describe('ExpirationSettingsService', () => {
       await service.save('domain', entry({ enabled: false }), new Date('2026-12-14T00:00:00Z'));
       const saved = await service.save('domain', entry({ enabled: true }), now);
       expect(saved.autoTicketSince).toEqual(now);
+    });
+
+    it('acepta el tipo service_review', async () => {
+      await expect(service.save('service_review', entry(), now)).resolves.toMatchObject({ type: 'service_review' });
     });
 
     it('con tipo inválido lanza BadRequestException', async () => {

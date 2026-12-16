@@ -50,6 +50,7 @@ export class NotificationBellComponent {
       software:       'Licencia',
       asset_warranty: 'Garantía',
       certificate:    'Certificado',
+      service_review: 'Revisión de servicio',
     };
     return expirationType ? (map[expirationType] ?? expirationType) : 'Vencimiento';
   }

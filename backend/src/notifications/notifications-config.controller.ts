@@ -20,7 +20,7 @@ export class NotificationsConfigController {
     return this.expirationSettings.getAll();
   }
 
-  /** El service valida el tipo (400 si no es uno de los 4). */
+  /** El service valida el tipo (400 si no es uno de EXPIRATION_TYPES). */
   @Patch(':type')
   patch(
     @Param('type') type: string,

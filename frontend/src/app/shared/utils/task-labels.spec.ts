@@ -1,4 +1,4 @@
-import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge, typeIntent, typeColor } from './task-labels';
+import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge, typeIntent, typeColor, expirationTypeLabel } from './task-labels';
 import { TaskStatus, TaskType } from '../../core/models/task.models';
 
 describe('task-labels utils', () => {
@@ -151,6 +151,12 @@ describe('task-labels utils', () => {
       it(`${type} → "${expected}"`, () => {
         expect(typeColor(type)).toBe(expected);
       });
+    });
+  });
+
+  describe('expirationTypeLabel()', () => {
+    it('service_review → "Revisión de servicio"', () => {
+      expect(expirationTypeLabel('service_review')).toBe('Revisión de servicio');
     });
   });
 });

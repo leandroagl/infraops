@@ -301,7 +301,7 @@ describe('MonitoringDrawerComponent', () => {
     }));
     const text = el().textContent!;
     for (const t of ['acme.com', '20/12/2026', '12', '15 días']) expect(text).toContain(t);
-    expect(text).toContain('InfraDoc registre la renovación');
+    expect(text).toContain('InfraDoc registre la renovación o la revisión');
   });
 
   it('"Se resuelve solo cuando" solo aparece en ítems activos', () => {

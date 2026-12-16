@@ -31,6 +31,7 @@ export const MONITORING_SIGNALS: MonitoringSignal[] = [
   { key: 'expiration.certificate', source: 'EXPIRATION', label: 'Certificado próximo a vencer', defaultSeverity: 'WARN', valueType: 'boolean' },
   { key: 'expiration.domain', source: 'EXPIRATION', label: 'Dominio próximo a vencer', defaultSeverity: 'WARN', valueType: 'boolean' },
   { key: 'expiration.software', source: 'EXPIRATION', label: 'Licencia próxima a vencer', defaultSeverity: 'WARN', valueType: 'boolean' },
+  { key: 'expiration.service_review', source: 'EXPIRATION', label: 'Revisión de servicio próxima', defaultSeverity: 'WARN', valueType: 'boolean' },
 ];
 
 export type CatalogSource = 'BACKUP' | 'NETWORK';

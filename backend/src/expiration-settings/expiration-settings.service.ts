@@ -5,7 +5,7 @@ import { ExpirationType } from '../notifications/dto/expiration-item.dto';
 import { EXPIRATION_DEFAULT_THRESHOLD_DAYS } from '../monitoring/monitoring-signals.registry';
 import { ExpirationTypeSetting } from './expiration-type-setting.entity';
 
-export const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software'];
+export const EXPIRATION_TYPES: ExpirationType[] = ['asset_warranty', 'certificate', 'domain', 'software', 'service_review'];
 
 export interface ExpirationTypeSettingsEntry {
   enabled: boolean;
