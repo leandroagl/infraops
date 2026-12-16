@@ -51,7 +51,7 @@ describe('UsersComponent', () => {
 
   beforeEach(async () => {
     usersServiceSpy = jasmine.createSpyObj('UsersService', [
-      'getAll', 'updateStatus', 'resetPassword', 'remove', 'unlock',
+      'getAll', 'updateStatus', 'resetPassword', 'remove', 'unlock', 'revokeSessions',
     ]);
     authServiceSpy = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
     usersServiceSpy.getAll.and.returnValue(of([seedAdmin, techUser]));
@@ -329,6 +329,40 @@ describe('UsersComponent', () => {
       expect(openSpy).toHaveBeenCalled();
       const call = openSpy.calls.mostRecent();
       expect(call.args[1]!.data).toEqual({ name: techUser.name, plainPassword: 'Test123!' });
+    });
+  });
+
+  describe('revokeSessions()', () => {
+    it('pide confirmación con intent warn y no hace nada si se cancela', () => {
+      const open = spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(false) } as any);
+
+      component.revokeSessions(techUser);
+
+      expect((open.calls.mostRecent().args[1] as any).data.intent).toBe('warn');
+      expect(usersServiceSpy.revokeSessions).not.toHaveBeenCalled();
+    });
+
+    it('confirmado: llama al servicio y avisa con toast ok', () => {
+      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'ok');
+      usersServiceSpy.revokeSessions.and.returnValue(of(undefined));
+
+      component.revokeSessions(techUser);
+
+      expect(usersServiceSpy.revokeSessions).toHaveBeenCalledWith(techUser.id);
+      expect(toast.ok).toHaveBeenCalledWith('Sesiones cerradas · Valen Técnico');
+    });
+
+    it('error: toast con el mensaje del backend', () => {
+      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'error');
+      usersServiceSpy.revokeSessions.and.returnValue(throwError(() => ({ error: { message: 'Usuario no encontrado' } })));
+
+      component.revokeSessions(techUser);
+
+      expect(toast.error).toHaveBeenCalledWith('Usuario no encontrado');
     });
   });
 

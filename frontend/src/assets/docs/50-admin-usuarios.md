@@ -18,7 +18,8 @@ La gestión de tareas se hace desde `/tasks` y los vencimientos desde `/monitore
 Gestión de los usuarios del sistema (solo **ADMIN**).
 
 - **Ver lista:** una card con todos los usuarios (activos e inactivos, estos atenuados): rol, si tienen perfil técnico y estado. Arriba, el resumen (total · activos · inactivos) y un buscador por nombre, email o rol. Tu propio usuario aparece marcado "vos" y sin menú.
-- **Menú ⋮ de cada fila:** Editar · Activar/Desactivar · Desbloquear (solo si está bloqueado) · Resetear contraseña · Eliminar
+- **Menú ⋮ de cada fila:** Editar · Activar/Desactivar · Desbloquear (solo si está bloqueado) · Cerrar sesiones (solo activos) · Resetear contraseña · Eliminar
+- **Cerrar sesiones:** obliga al usuario a volver a iniciar sesión en todos sus dispositivos (por ejemplo, si perdió la notebook o dejó la sesión abierta en otra PC). También se cierran solas al desactivarlo, cambiarle el rol o resetearle la contraseña.
 - **Cuenta bloqueada:** si un usuario falló 10 veces el login, su fila muestra el chip rojo **Bloqueado hasta HH:mm**. **Desbloquear** lo habilita en el momento y reinicia el escalado (el próximo bloqueo vuelve a ser de 5 minutos).
 - **Nuevo usuario:** genera el usuario con contraseña temporal automática (se muestra una sola vez)
 - **Editar:** cambiar nombre, rol, estado activo
@@ -27,7 +28,7 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 
 Registro de eventos de seguridad (solo **ADMIN**): Admin → Acceso → **Auditoría**.
 
-- **Qué se registra:** logins (correctos, fallidos y cuentas bloqueadas), logout, cambios y reseteos de contraseña, alta/edición/baja/desbloqueo de usuarios y cambios en Integraciones. De cada evento: fecha, quién, IP y resultado. Nunca se guardan contraseñas ni credenciales; en las ediciones solo qué campos cambiaron.
+- **Qué se registra:** logins (correctos, fallidos y cuentas bloqueadas), logout, cambios y reseteos de contraseña, alta/edición/baja/desbloqueo de usuarios, cierres de sesión forzados, reuso de una sesión ya renovada (posible robo) y cambios en Integraciones. De cada evento: fecha, quién, IP y resultado. Nunca se guardan contraseñas ni credenciales; en las ediciones solo qué campos cambiaron.
 - **Resumen:** total de eventos, logins, fallidos y usuarios distintos que entraron, según los filtros.
 - **IPs sospechosas:** aparece una card roja cuando una IP tuvo 3 o más logins fallidos en los últimos 10 minutos.
 - **Filtros:** usuario, acción, resultado y rango de fechas. Lista paginada de a 50.
@@ -38,11 +39,11 @@ Registro de eventos de seguridad (solo **ADMIN**): Admin → Acceso → **Audito
 
 Para mostrar el dashboard en una tele se usa un usuario con rol **Pantalla (solo dashboard)**, un usuario dedicado para la tele.
 
-- **Sesión de 365 días:** a diferencia del resto (24 h), la tele no se desloguea sola. El rol nuevo aplica desde el próximo login: después de cambiarle el rol, cerrá sesión en la tele y volvé a entrar.
+- **Sesión sin vencimiento:** a diferencia del resto (hasta 7 días, renovables con el uso), la tele no se desloguea sola, ni aunque se reinicie el navegador. Cambiarle el rol cierra su sesión: hay que volver a entrar en la tele.
 - **Solo dashboard:** no ve el menú lateral, la campana ni otras pantallas; cualquier otra dirección lo devuelve al dashboard.
 - **Si la sesión vence o se revoca:** la tele no salta al login. Sigue mostrando los últimos datos con una franja roja "Sesión expirada" y un botón **Iniciar sesión**. Si se corta la red o el servidor, muestra "reconectando…" y se recupera sola.
-- **Revocar el acceso:** desactivar el usuario en Admin → Usuarios corta la sesión de inmediato.
-- **Ojo con "Cerrar sesión":** cierra la sesión del usuario en **todos** los dispositivos. Si el mismo usuario está en dos teles, cerrar sesión en una deja la otra con "Sesión expirada".
+- **Revocar el acceso:** desactivar el usuario o usar **Cerrar sesiones** en Admin → Usuarios corta la sesión en todas sus teles.
+- **"Cerrar sesión" en una tele** cierra solo esa tele: si el mismo usuario está en otra, sigue funcionando.
 
 ## Técnicos
 

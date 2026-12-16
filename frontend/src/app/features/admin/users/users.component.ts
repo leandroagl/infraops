@@ -170,6 +170,25 @@ export class UsersComponent implements OnInit {
     });
   }
 
+  revokeSessions(user: User): void {
+    const ref = this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: 'Cerrar sesiones',
+        message: `${user.name} va a tener que volver a iniciar sesión en todos sus dispositivos (incluida una tele, si es una pantalla).`,
+        confirmLabel: 'Cerrar sesiones',
+        intent: 'warn',
+      },
+      panelClass: 'dlg-sm', maxWidth: '92vw',
+    });
+    ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed) return;
+      this.usersService.revokeSessions(user.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => this.toast.ok(`Sesiones cerradas · ${user.name}`),
+        error: err => this.toast.error(err.error?.message ?? 'No se pudieron cerrar las sesiones.'),
+      });
+    });
+  }
+
   lockedUntilLabel(iso: string): string {
     const d = new Date(iso);
     const pad = (n: number): string => String(n).padStart(2, '0');
