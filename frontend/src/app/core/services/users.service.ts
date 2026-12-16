@@ -32,6 +32,10 @@ export class UsersService {
     return this.http.patch<User>(`${this.url}/${id}/status`, { isActive });
   }
 
+  unlock(id: string): Observable<User> {
+    return this.http.post<User>(`${this.url}/${id}/unlock`, {});
+  }
+
   resetPassword(id: string): Observable<{ plainPassword: string }> {
     return this.http.post<{ plainPassword: string }>(
       `${this.url}/${id}/reset-password`,

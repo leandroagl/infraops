@@ -16,6 +16,7 @@ describe('UsersController', () => {
     updateStatus: jest.Mock;
     resetPassword: jest.Mock;
     remove: jest.Mock;
+    unlock: jest.Mock;
   };
 
   const currentUser: JwtPayload = {
@@ -33,6 +34,7 @@ describe('UsersController', () => {
       updateStatus: jest.fn(),
       resetPassword: jest.fn(),
       remove: jest.fn(),
+      unlock: jest.fn(),
       getMe: jest.fn(),
       uploadAvatar: jest.fn(),
     };
@@ -105,6 +107,27 @@ describe('UsersController', () => {
         false,
       );
       expect(result).toEqual(mockResult);
+    });
+  });
+
+  describe('unlock', () => {
+    it('llama a usersService.unlock con el id y devuelve el usuario', async () => {
+      const mockResult = { id: 'user-1', lockedUntil: null };
+      usersService.unlock.mockResolvedValue(mockResult);
+
+      const result = await controller.unlock('user-1');
+
+      expect(usersService.unlock).toHaveBeenCalledWith('user-1');
+      expect(result).toEqual(mockResult);
+    });
+
+    it('requiere rol ADMIN (hereda @Roles de la clase)', () => {
+      const roles = Reflect.getMetadata('roles', UsersController) as UserRole[];
+      const handlerRoles = Reflect.getMetadata('roles', UsersController.prototype.unlock) as
+        | UserRole[]
+        | undefined;
+      expect(handlerRoles).toBeUndefined();
+      expect(roles).toEqual([UserRole.ADMIN]);
     });
   });
 

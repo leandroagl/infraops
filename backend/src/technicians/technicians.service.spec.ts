@@ -97,6 +97,9 @@ describe('TechniciansService', () => {
         technicianId: 'tech-1',
         technician: mockTechnician,
         avatarPath: null,
+        failedAttempts: 0,
+        lockedUntil: null,
+        lockCount: 0,
       };
       userRepository.find.mockResolvedValue([mockUserNoAvatar]);
 

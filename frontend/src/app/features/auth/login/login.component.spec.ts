@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 
 import { LoginComponent } from './login.component';
@@ -109,4 +110,60 @@ describe('LoginComponent', () => {
     tick();
     expect(component.loading).toBeFalse();
   }));
+
+  describe('mensajes de error del login', () => {
+    const httpError = (status: number, error: object): HttpErrorResponse =>
+      new HttpErrorResponse({ status, error });
+
+    beforeEach(() => {
+      component.form.setValue({ email: 'a@b.com', password: 'x' });
+    });
+
+    it('423 muestra "Cuenta bloqueada hasta HH:mm" con la hora local', () => {
+      const until = new Date(2026, 11, 16, 14, 5);
+      authService.login.and.returnValue(
+        throwError(() => httpError(423, { lockedUntil: until.toISOString() })),
+      );
+
+      component.submit();
+
+      expect(component.errorMessage).toBe('Cuenta bloqueada hasta las 14:05 por demasiados intentos fallidos.');
+    });
+
+    it('401 con remainingAttempts muestra cuántos intentos quedan', () => {
+      authService.login.and.returnValue(
+        throwError(() => httpError(401, { message: 'Credenciales inválidas', remainingAttempts: 3 })),
+      );
+
+      component.submit();
+
+      expect(component.errorMessage).toBe('Email o contraseña incorrectos. Te quedan 3 intentos antes del bloqueo.');
+    });
+
+    it('401 con 1 intento restante usa singular', () => {
+      authService.login.and.returnValue(
+        throwError(() => httpError(401, { remainingAttempts: 1 })),
+      );
+
+      component.submit();
+
+      expect(component.errorMessage).toBe('Email o contraseña incorrectos. Te queda 1 intento antes del bloqueo.');
+    });
+
+    it('401 sin remainingAttempts muestra el mensaje genérico', () => {
+      authService.login.and.returnValue(throwError(() => httpError(401, { message: 'Credenciales inválidas' })));
+
+      component.submit();
+
+      expect(component.errorMessage).toBe('Email o contraseña incorrectos. Intentá de nuevo.');
+    });
+
+    it('429 muestra el aviso de demasiadas solicitudes', () => {
+      authService.login.and.returnValue(throwError(() => httpError(429, { message: 'Demasiadas solicitudes.' })));
+
+      component.submit();
+
+      expect(component.errorMessage).toBe('Demasiados intentos desde esta conexión. Esperá unos minutos y probá de nuevo.');
+    });
+  });
 });

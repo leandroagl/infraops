@@ -58,6 +58,10 @@
           <span class="badge" [ngClass]="user.isActive ? 'badge--ok' : 'badge--neutral'">
             <span class="usr-dot"></span>{{ user.isActive ? 'Activo' : 'Inactivo' }}
           </span>
+          <span *ngIf="user.lockedUntil" class="badge badge--crit usr-locked"
+                matTooltip="Demasiados intentos fallidos de login">
+            Bloqueado hasta {{ lockedUntilLabel(user.lockedUntil) }}
+          </span>
         </span>
 
         <span class="adm-actions">
@@ -74,6 +78,10 @@
               <button mat-menu-item *ngIf="!isSeedAdmin(user)" (click)="toggleStatus(user)">
                 <mat-icon>{{ user.isActive ? 'block' : 'check_circle' }}</mat-icon>
                 {{ user.isActive ? 'Desactivar' : 'Activar' }}
+              </button>
+              <button mat-menu-item *ngIf="user.lockedUntil" (click)="unlock(user)">
+                <mat-icon>lock_open</mat-icon>
+                Desbloquear
               </button>
               <button mat-menu-item (click)="resetPassword(user)">
                 <mat-icon>lock_reset</mat-icon>

@@ -9,6 +9,8 @@ export interface User {
   isActive: boolean;
   technicianId: string | null;
   avatarUrl: string | null;
+  /** ISO; solo si el bloqueo de login está vigente. */
+  lockedUntil?: string | null;
   createdAt: string;
 }
 

@@ -91,6 +91,17 @@ describe('UsersService', () => {
     });
   });
 
+  describe('unlock()', () => {
+    it('makes POST /users/:id/unlock y devuelve el usuario', () => {
+      service.unlock('uuid-1').subscribe(res => {
+        expect(res.lockedUntil).toBeNull();
+      });
+      const req = http.expectOne(`${BASE}/uuid-1/unlock`);
+      expect(req.request.method).toBe('POST');
+      req.flush({ id: 'uuid-1', lockedUntil: null });
+    });
+  });
+
   describe('getMe()', () => {
     it('makes GET /users/me', () => {
       const mockAuthUser: AuthUser = {

@@ -30,6 +30,8 @@ export type UserResponse = {
   odooSyncedAt: Date | null;
   odooEmployeeId: number | null;
   avatarUrl: string | null;
+  /** ISO; solo si el bloqueo de login sigue vigente, si no null. */
+  lockedUntil: string | null;
   createdAt: Date;
 };
 
@@ -144,6 +146,18 @@ export class UsersService {
     return this.toResponse({ ...user, isActive });
   }
 
+  /** Desbloqueo manual: también resetea lock_count, así el próximo bloqueo vuelve a ser de 5 min. */
+  async unlock(id: string): Promise<UserResponse> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const reset = { failedAttempts: 0, lockedUntil: null, lockCount: 0 };
+    await this.userRepository.update(id, reset);
+    return this.toResponse({ ...user, ...reset });
+  }
+
   async resetPassword(
     id: string,
     currentUserId: string,
@@ -253,6 +267,10 @@ export class UsersService {
       odooSyncedAt: user.odooSyncedAt,
       odooEmployeeId: user.odooEmployeeId,
       avatarUrl: user.avatarPath ? `/avatars/${user.avatarPath}` : null,
+      lockedUntil:
+        user.lockedUntil && user.lockedUntil.getTime() > Date.now()
+          ? user.lockedUntil.toISOString()
+          : null,
       createdAt: user.createdAt,
     };
   }

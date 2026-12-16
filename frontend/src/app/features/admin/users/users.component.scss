@@ -44,3 +44,12 @@
   .usr-name, .usr-email, .usr-tech { color: var(--tx-lo); }
   app-user-avatar { opacity: .5; }
 }
+
+// Chip de cuenta bloqueada por intentos fallidos de login
+.usr-locked {
+  margin-left: 6px;
+  background: var(--crit-bg);
+  color: var(--crit);
+  border: 1px solid var(--crit-bd);
+  font-family: var(--font-mono);
+}

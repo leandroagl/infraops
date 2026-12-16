@@ -18,7 +18,8 @@ La gestión de tareas se hace desde `/tasks` y los vencimientos desde `/monitore
 Gestión de los usuarios del sistema (solo **ADMIN**).
 
 - **Ver lista:** una card con todos los usuarios (activos e inactivos, estos atenuados): rol, si tienen perfil técnico y estado. Arriba, el resumen (total · activos · inactivos) y un buscador por nombre, email o rol. Tu propio usuario aparece marcado "vos" y sin menú.
-- **Menú ⋮ de cada fila:** Editar · Activar/Desactivar · Resetear contraseña · Eliminar
+- **Menú ⋮ de cada fila:** Editar · Activar/Desactivar · Desbloquear (solo si está bloqueado) · Resetear contraseña · Eliminar
+- **Cuenta bloqueada:** si un usuario falló 10 veces el login, su fila muestra el chip rojo **Bloqueado hasta HH:mm**. **Desbloquear** lo habilita en el momento y reinicia el escalado (el próximo bloqueo vuelve a ser de 5 minutos).
 - **Nuevo usuario:** genera el usuario con contraseña temporal automática (se muestra una sola vez)
 - **Editar:** cambiar nombre, rol, estado activo
 
