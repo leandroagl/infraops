@@ -48,7 +48,7 @@ export function buildExpirationItems(
       severity,
       clientId: clientIdByInfradocId.get(item.clientId) ?? null,
       clientName: item.clientName,
-      title: expired ? `${label} vencido` : dueTitle(item.daysUntil),
+      title: expired ? `${label} ${item.type === 'service_review' ? 'vencida' : 'vencido'}` : dueTitle(item.daysUntil),
       subtitle: item.itemName,
       count: 1,
       since: item.expireDate,

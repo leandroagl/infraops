@@ -32,9 +32,9 @@ describe('buildExpirationItems', () => {
     expect(item.provider).toBe('Dominio');
   });
 
-  it('service_review: vencido "Revisión de servicio vencido", dentro de umbral su propia señal', () => {
+  it('service_review: vencida "Revisión de servicio vencida", dentro de umbral su propia señal', () => {
     const [expired] = buildExpirationItems([exp({ type: 'service_review', daysUntil: -2 })], thresholds, clients);
-    expect(expired.title).toBe('Revisión de servicio vencido');
+    expect(expired.title).toBe('Revisión de servicio vencida');
     expect(expired.provider).toBe('Revisión de servicio');
     const [due] = buildExpirationItems([exp({ type: 'service_review', daysUntil: 5 })], thresholds, clients);
     expect(due.signalKey).toBe('expiration.service_review');

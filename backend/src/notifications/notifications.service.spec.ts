@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { AxiosHeaders, AxiosResponse } from 'axios';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { NotificationsService } from './notifications.service';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
 
@@ -226,6 +226,32 @@ describe('NotificationsService', () => {
     httpService.get.mockImplementation((url: string) => {
       if (url.includes('/clients/'))  return of(axiosRes(CLIENTS_OK));
       if (url.includes('/services/')) return of(axiosRes({ success: 'False', message: 'No resource (for this client and company) with the specified parameter(s).' }));
+      if (url.includes('/software/')) return of(axiosRes({ success: 'True', data: [{
+        software_id: '1', software_name: 'Kaspersky', software_expire: '2026-07-15', software_client_id: '1',
+      }] }));
+      return of(axiosRes({ success: 'True', data: [] }));
+    });
+    const result = await service.getExpirations(90);
+    expect(result.map(r => r.type)).toEqual(['software']);
+  });
+
+  it('un error de /services (ej. 403) no tira abajo los demás tipos', async () => {
+    httpService.get.mockImplementation((url: string) => {
+      if (url.includes('/clients/'))  return of(axiosRes(CLIENTS_OK));
+      if (url.includes('/services/')) return throwError(() => new Error('Request failed with status code 403'));
+      if (url.includes('/software/')) return of(axiosRes({ success: 'True', data: [{
+        software_id: '1', software_name: 'Kaspersky', software_expire: '2026-07-15', software_client_id: '1',
+      }] }));
+      return of(axiosRes({ success: 'True', data: [] }));
+    });
+    const result = await service.getExpirations(90);
+    expect(result.map(r => r.type)).toEqual(['software']);
+  });
+
+  it('services con success False (no "No resource") se ignora sin romper los demás', async () => {
+    httpService.get.mockImplementation((url: string) => {
+      if (url.includes('/clients/'))  return of(axiosRes(CLIENTS_OK));
+      if (url.includes('/services/')) return of(axiosRes({ success: 'False', message: 'Permission denied' }));
       if (url.includes('/software/')) return of(axiosRes({ success: 'True', data: [{
         software_id: '1', software_name: 'Kaspersky', software_expire: '2026-07-15', software_client_id: '1',
       }] }));

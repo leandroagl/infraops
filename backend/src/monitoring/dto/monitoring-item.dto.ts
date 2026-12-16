@@ -37,7 +37,7 @@ export interface MonitoringItemDto {
   id: string;
   source: MonitoringSource;
   signalKey: string;
-  /** 'Veeam' | 'JetBackup' | 'Acronis' | 'UniFi' | 'Garantía' | 'Certificado' | 'Dominio' | 'Licencia' */
+  /** 'Veeam' | 'JetBackup' | 'Acronis' | 'UniFi' | 'Garantía' | 'Certificado' | 'Dominio' | 'Licencia' | 'Revisión de servicio' */
   provider: string;
   severity: MonitoringSeverity;
   clientId: string | null;
