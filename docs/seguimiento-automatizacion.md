@@ -127,3 +127,25 @@ dispositivos de un usuario con un clic.
 **Métrica de impacto:** pendiente; todavía no hay un número medido.
 
 **Estado:** implementado, pendiente de prueba y puesta en producción.
+
+---
+
+## 2026-12-16 — Registro de tickets abiertos por InfraOps
+
+**Proceso:** seguimiento de los tickets que InfraOps abre en Odoo (tareas del ciclo, desvíos en mantenimientos,
+alertas de backups y red, vencimientos).
+
+**Antes:** cada ticket quedaba registrado solo dentro de su tarea o alerta; para saber qué se había abierto en un
+período, desde dónde y quién lo había abierto, había que recorrer tarea por tarea. En Odoo todos figuran creados por el
+mismo usuario de integración, sin origen.
+
+**Ahora:** todos los tickets que abre InfraOps quedan en un único registro (Admin → Auditoría → Tickets Odoo) con fecha,
+cliente, origen y si los abrió una persona o la creación automática. Se filtra por período, cliente, origen o persona y
+se exporta a CSV. Lo consultan administración, el Team Leader y Coordinación.
+
+**Herramienta:** InfraOps (Admin → Auditoría) + Odoo.
+
+**Métrica de impacto:** pendiente; el registro empieza a dar números de tickets automáticos vs. manuales por mes desde
+su puesta en producción.
+
+**Estado:** implementado, pendiente de prueba y puesta en producción.

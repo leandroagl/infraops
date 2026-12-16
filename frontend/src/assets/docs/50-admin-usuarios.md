@@ -26,7 +26,7 @@ Gestión de los usuarios del sistema (solo **ADMIN**).
 
 ## Auditoría
 
-Registro de eventos de seguridad (solo **ADMIN**): Admin → Acceso → **Auditoría**.
+Admin → Acceso → **Auditoría** tiene dos tabs: **Accesos** (eventos de seguridad, solo **ADMIN**, lo que sigue) y **Tickets Odoo** (registro de los tickets que abrió InfraOps, también para TL y Coordinación: ver *Registro de tickets Odoo*).
 
 - **Qué se registra:** logins (correctos, fallidos y cuentas bloqueadas), logout, cambios y reseteos de contraseña, alta/edición/baja/desbloqueo de usuarios, cierres de sesión forzados, reuso de una sesión ya renovada (posible robo) y cambios en Integraciones. De cada evento: fecha, quién, IP y resultado. Nunca se guardan contraseñas ni credenciales; en las ediciones solo qué campos cambiaron.
 - **Resumen:** total de eventos, logins, fallidos y usuarios distintos que entraron, según los filtros.

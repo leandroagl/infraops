@@ -485,7 +485,12 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
     elegidos del WHM, los ya asignados se muestran como "ya configurado"; Acronis = plan), Sites UniFi (`/admin/sites-unifi`)
   - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN; chip "Bloqueado hasta" + Desbloquear),
     Auditoría (`/admin/auditoria`, backend `backend/src/audit`: tabla `audit_logs`, `AuditService.log` fire-and-forget,
-    filtros + resumen + IPs sospechosas ≥3 fallos/10 min + CSV + purga; integraciones auditadas con `AuditConfigChangeInterceptor`)
+    filtros + resumen + IPs sospechosas ≥3 fallos/10 min + CSV + purga; integraciones auditadas con `AuditConfigChangeInterceptor`).
+    Auditoría tiene tabs (`?tab=accesos|tickets`): **Accesos** (lo anterior, solo ADMIN) y **Tickets Odoo** (ADMIN/TL/COORDINATOR):
+    registro de todo ticket que InfraOps abre en Odoo (backend `backend/src/ticket-log`, tabla `odoo_ticket_log`,
+    `TicketLogService.record()` fire-and-forget en cada punto de creación: TASK, CYCLE, DEVIATION, BACKUP, NETWORK, EXPIRATION;
+    `trigger` MANUAL (con usuario) | AUTO | null = historial migrado). Sin estado de Odoo ni purga; solo el nº abre Odoo.
+    `AdminGuard` (+ `canActivateChild`): TL/COORDINATOR solo entran a `/admin/auditoria` y el sub-nav les muestra solo eso
   Mapeos por cliente se centralizan en Admin, no en `/clients`. Sección nueva → ubicarla en el grupo que corresponda.
   **Formato único de Admin:** header `dr-*` (`_rules-layout.scss`, ancho completo) + banda resumen + cards `.dr-group`;
   las listas (Backups, Sites UniFi, Usuarios) suman `_admin-list.scss` (filas `.adm-row`, buscador con `matchesSearch`

@@ -30,6 +30,7 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'monitoreo',           title: 'Monitoreo',              file: '30-monitoreo.md',           group: 'Módulos',       roles: ['*'] },
   { id: 'clientes',            title: 'Clientes',               file: '32-clientes.md',            group: 'Módulos',       roles: ['*'] },
   { id: 'asignacion',          title: 'Asignación de técnicos', file: '40-asignacion-tecnicos.md', group: 'Coordinación',  roles: ['TL', 'ADMIN'] },
+  { id: 'tickets-odoo',        title: 'Registro de tickets Odoo', file: '41-tickets-odoo.md',     group: 'Coordinación',  roles: ['TL', 'COORDINATOR', 'ADMIN'] },
   { id: 'usuarios',            title: 'Usuarios y pantallas',   file: '50-admin-usuarios.md',      group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-mantenimientos',title: 'Mantenimientos',         file: '51-admin-mantenimientos.md', group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-monitoreo',     title: 'Monitoreo (config)',     file: '52-admin-monitoreo.md',     group: 'Administración', roles: ['ADMIN'] },
