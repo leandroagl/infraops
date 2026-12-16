@@ -52,12 +52,16 @@ export class OdooTicketLog1794400000000 implements MigrationInterface {
 
     // Desvíos confirmados: título provisorio = clave de la señal; abajo se reemplaza por "[Tipo] Etiqueta"
     // (la plantilla guardada tiene variables sin resolver y el valor detectado ya no importa).
+    // Confirmar es siempre manual y quien confirma (resolved_by_user_id) es quien abrió el ticket;
+    // el JOIN a users descarta usuarios ya borrados.
     await queryRunner.query(`
-      INSERT INTO "odoo_ticket_log" ("odoo_ticket_id", "source", "client_id", "title", "source_ref", "created_at")
-      SELECT d."odoo_ticket_id", 'DEVIATION', t."client_id", d."signal_key", d."task_id"::text,
+      INSERT INTO "odoo_ticket_log"
+        ("odoo_ticket_id", "source", "trigger", "user_id", "client_id", "title", "source_ref", "created_at")
+      SELECT d."odoo_ticket_id", 'DEVIATION', 'MANUAL', u."id", t."client_id", d."signal_key", d."task_id"::text,
         COALESCE(d."resolved_at", d."detected_at")
       FROM "maintenance_deviations" d
       JOIN "tasks" t ON t."id" = d."task_id"
+      LEFT JOIN "users" u ON u."id" = d."resolved_by_user_id"
       WHERE d."odoo_ticket_id" IS NOT NULL`);
 
     const signals = (await queryRunner.query(

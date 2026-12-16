@@ -1,0 +1,108 @@
+<!-- Tab Tickets Odoo de Admin → Auditoría (mockup docs/mockups/ticket-log-v3-auditoria.html). -->
+<div class="dr-page">
+  <div class="dr-route adm-summary tl-summary" *ngIf="summary">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z" /><path d="M14 7v12" /></svg>
+    <span><b>{{ summary.total }}</b> tickets</span>
+    <span class="adm-sep">·</span><span class="tl-auto"><b>{{ summary.auto }}</b> automáticos</span>
+    <span class="adm-sep">·</span><span><b>{{ summary.manual }}</b> manuales</span>
+    <ng-container *ngIf="summary.unknown">
+      <span class="adm-sep">·</span><span class="adm-mute"><b>{{ summary.unknown }}</b> historial</span>
+    </ng-container>
+    <span class="tl-origins">
+      <button *ngFor="let s of sources" mat-stroked-button class="tl-origin" [ngClass]="'tl-o-' + s"
+              [class.tl-origin--on]="filters.source === s"
+              [matTooltip]="filters.source === s ? 'Quitar filtro' : 'Filtrar por ' + sourceLabel(s)"
+              (click)="toggleSource(s)">
+        {{ sourceLabel(s) }} <b>{{ summary.bySource[s] }}</b>
+      </button>
+    </span>
+    <button mat-stroked-button class="tl-export" (click)="exportCsv()">
+      <mat-icon>download</mat-icon>
+      Exportar CSV
+    </button>
+  </div>
+
+  <section class="dr-group">
+    <div class="dr-group-hd tl-filters">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tl-f-source">
+        <mat-label>Origen</mat-label>
+        <mat-select [(ngModel)]="filters.source" (selectionChange)="applyFilters()">
+          <mat-option [value]="undefined">Todos</mat-option>
+          <mat-option *ngFor="let s of sources" [value]="s">{{ sourceLabel(s) }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tl-f-client">
+        <mat-label>Cliente</mat-label>
+        <mat-select [(ngModel)]="filters.clientId" (selectionChange)="applyFilters()">
+          <mat-option [value]="undefined">Todos</mat-option>
+          <mat-option *ngFor="let c of clients" [value]="c.id">{{ c.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tl-f-trigger">
+        <mat-label>Apertura</mat-label>
+        <mat-select [(ngModel)]="filters.trigger" (selectionChange)="applyFilters()">
+          <mat-option [value]="undefined">Todas</mat-option>
+          <mat-option *ngFor="let t of triggers" [value]="t.value">{{ t.label }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tl-f-user">
+        <mat-label>Abierto por</mat-label>
+        <mat-select [(ngModel)]="filters.userId" (selectionChange)="applyFilters()">
+          <mat-option [value]="undefined">Todos</mat-option>
+          <mat-option *ngFor="let o of openers" [value]="o.id">{{ o.name }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tl-f-dates">
+        <mat-label>Fechas</mat-label>
+        <mat-date-range-input [rangePicker]="range">
+          <input matStartDate [(ngModel)]="fromDate" placeholder="Desde" />
+          <input matEndDate [(ngModel)]="toDate" placeholder="Hasta" (dateChange)="applyFilters()" />
+        </mat-date-range-input>
+        <mat-datepicker-toggle matIconSuffix [for]="range"></mat-datepicker-toggle>
+        <mat-date-range-picker #range></mat-date-range-picker>
+      </mat-form-field>
+      <button mat-icon-button (click)="clearFilters()" matTooltip="Limpiar filtros" aria-label="Limpiar filtros">
+        <mat-icon>filter_alt_off</mat-icon>
+      </button>
+    </div>
+
+    <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+
+    <div class="adm-row tl-row tl-head" *ngIf="days.length">
+      <span>Hora</span><span>Ticket</span><span>Origen</span><span>Cliente</span><span>Abierto por</span>
+    </div>
+
+    <ng-container *ngFor="let day of days; trackBy: trackDay">
+      <div class="tl-day">
+        <span class="tl-day-label">{{ day.label }}</span>
+        <span class="adm-mute" *ngIf="day.date">{{ day.date }}</span>
+        <span class="tl-day-count">{{ day.items.length }}</span>
+      </div>
+      <div *ngFor="let it of day.items; trackBy: trackItem" class="adm-row tl-row">
+        <span class="adm-mono adm-mute">{{ it.createdAt | date: 'HH:mm' }}</span>
+        <a class="adm-mono tl-ticket" [href]="odooUrl.ticketUrl(it.odooTicketId)" target="_blank" rel="noopener"
+           matTooltip="Abrir en Odoo">{{ ticketId(it.odooTicketId) }}</a>
+        <span><span class="tl-badge" [ngClass]="'tl-o-' + it.source">{{ sourceLabel(it.source) }}</span></span>
+        <span class="tl-what">
+          <span class="adm-name">{{ it.clientName ?? '—' }}</span>
+          <span class="tl-title" *ngIf="it.title">{{ it.title }}</span>
+        </span>
+        <span class="tl-who" [class.tl-who--auto]="it.trigger === 'AUTO'" [class.adm-mute]="!it.trigger">
+          {{ openerLabel(it) }}
+        </span>
+      </div>
+    </ng-container>
+
+    <div class="adm-empty" *ngIf="!loading && !days.length">Sin tickets para estos filtros.</div>
+
+    <div class="tl-pager">
+      <span class="adm-mute">{{ rangeLabel }}</span>
+      <button mat-icon-button [disabled]="!canPrev" (click)="prevPage()" aria-label="Página anterior">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <button mat-icon-button [disabled]="!canNext" (click)="nextPage()" aria-label="Página siguiente">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+  </section>
+</div>

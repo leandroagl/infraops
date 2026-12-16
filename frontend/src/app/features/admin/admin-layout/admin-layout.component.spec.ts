@@ -5,6 +5,8 @@ import { Router, Routes } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { AdminLayoutComponent } from './admin-layout.component';
 import { adminRoutes } from '../admin-routing.module';
+import { AuthService } from '../../../core/services/auth.service';
+import { UserRole } from '../../../core/models/auth.models';
 
 @Component({ template: '' })
 class StubPageComponent {}
@@ -21,11 +23,14 @@ describe('AdminLayoutComponent', () => {
   let fixture: ComponentFixture<AdminLayoutComponent>;
   let router: Router;
   let location: Location;
+  let role: UserRole;
 
   beforeEach(async () => {
+    role = 'ADMIN';
     await TestBed.configureTestingModule({
       declarations: [AdminLayoutComponent, StubPageComponent],
       imports: [RouterTestingModule.withRoutes(testRoutes())],
+      providers: [{ provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } }],
     }).compileComponents();
     router = TestBed.inject(Router);
     location = TestBed.inject(Location);
@@ -78,6 +83,16 @@ describe('AdminLayoutComponent', () => {
     const auto = fixture.componentInstance.groups.find(g => g.label === 'Automatización')!;
     expect(auto.items.map(i => i.label)).toEqual(['Mantenimientos', 'Monitoreo']);
   });
+
+  for (const r of ['TL', 'COORDINATOR'] as UserRole[]) {
+    it(`${r} solo ve Auditoría en el sub-nav`, () => {
+      role = r;
+      const f = TestBed.createComponent(AdminLayoutComponent);
+      f.detectChanges();
+      expect(f.componentInstance.groups.map(g => g.label)).toEqual(['Acceso']);
+      expect(f.componentInstance.groups[0].items.map(i => i.path)).toEqual(['/admin/auditoria']);
+    });
+  }
 
   it('marca activo el ítem de la ruta actual', fakeAsync(() => {
     router.navigateByUrl('/admin/sites-unifi');
