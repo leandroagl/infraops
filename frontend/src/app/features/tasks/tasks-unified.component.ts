@@ -19,6 +19,20 @@ import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation
 import { DeviationBadge, computeDeviationBadge } from '../../shared/utils/deviation-badge';
 import { ToastService } from '../../shared/components/toast/toast.service';
 
+/** Filtros de /tasks recordados en localStorage (mismo criterio que el orden y los clientes colapsados). */
+export const TASKS_FILTERS_KEY = 'infraops.tasks.filters';
+
+interface StoredTaskFilters {
+  techFilter: string | null;
+  clientFilter: string | null;
+  typeFilter: TaskType | null;
+  statusFilter: TaskStatus | null;
+  docIncompleteFilter: boolean;
+  unassignedFilter: boolean;
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
 @Component({
   selector: 'app-tasks-unified',
   templateUrl: './tasks-unified.component.html',
@@ -167,6 +181,8 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.restoreFilters();
+
     this.clientsService.getAll().pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(clients => { this.clients = clients; });
@@ -202,7 +218,39 @@ export class TasksUnifiedComponent implements OnInit {
 
   /** Dispara una recarga del ciclo seleccionado con los filtros activos */
   load(): void {
+    this.persistFilters();
     this.load$.next();
+  }
+
+  private persistFilters(): void {
+    const value: StoredTaskFilters = {
+      techFilter: this.techFilter,
+      clientFilter: this.clientFilter,
+      typeFilter: this.typeFilter,
+      statusFilter: this.statusFilter,
+      docIncompleteFilter: this.docIncompleteFilter,
+      unassignedFilter: this.unassignedFilter,
+    };
+    localStorage.setItem(TASKS_FILTERS_KEY, JSON.stringify(value));
+  }
+
+  private restoreFilters(): void {
+    let stored: Partial<Record<keyof StoredTaskFilters, unknown>> | null = null;
+    try {
+      stored = JSON.parse(localStorage.getItem(TASKS_FILTERS_KEY) ?? 'null');
+    } catch {
+      return;
+    }
+    if (!stored || typeof stored !== 'object') return;
+    this.techFilter   = str(stored.techFilter);
+    this.clientFilter = str(stored.clientFilter);
+    const type = str(stored.typeFilter);
+    this.typeFilter   = this.taskTypes.some(t => t.value === type) ? type as TaskType : null;
+    const status = str(stored.statusFilter);
+    this.statusFilter = this.taskStatuses.some(t => t.value === status) ? status as TaskStatus : null;
+    this.docIncompleteFilter = stored.docIncompleteFilter === true;
+    this.unassignedFilter    = stored.unassignedFilter === true;
+    if (this.unassignedFilter) this.techFilter = null;
   }
 
   onTaskDeviationsChanged(deviations: MaintenanceDeviationDto[]): void {

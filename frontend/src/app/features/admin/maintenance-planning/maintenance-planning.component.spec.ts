@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { of, throwError } from 'rxjs';
-import { MaintenancePlanningComponent } from './maintenance-planning.component';
+import { MaintenancePlanningComponent, PLANNING_PREFS_KEY } from './maintenance-planning.component';
 import { SchedulesService } from '../../../core/services/schedules.service';
 import { ClientSchedule, MonthlyPreview } from '../../../core/models/schedule.models';
 import { ToastService } from '../../../shared/components/toast/toast.service';
@@ -45,6 +45,7 @@ describe('MaintenancePlanningComponent', () => {
   const el = (): HTMLElement => fixture.nativeElement;
 
   beforeEach(async () => {
+    localStorage.removeItem(PLANNING_PREFS_KEY);
     svc = jasmine.createSpyObj('SchedulesService', [
       'findAll', 'getClients', 'getTechnicians', 'getRotationConfig', 'getMonthlyPreview', 'upsert',
     ]);
@@ -171,6 +172,43 @@ describe('MaintenancePlanningComponent', () => {
       comp.onTechnicianChange(row, 't-2');
       expect(comp.rows.find(r => r.clientId === 'c1')!.technicianId).toBe('t-1');
       expect(toast.error).toHaveBeenCalledWith('nope');
+    });
+  });
+
+  describe('orden por nombre y cards colapsables', () => {
+    const names = () => Array.from(el().querySelectorAll('.adm-name')).map(n => n.textContent?.trim());
+
+    beforeEach(() => {
+      comp.rows = comp.rows.map(r => ({ ...r, scheduleGroup: 'BIMONTHLY_EVEN' as const }));
+      fixture.detectChanges();
+    });
+    afterEach(() => localStorage.removeItem(PLANNING_PREFS_KEY));
+
+    it('ordena A→Z por defecto y pasa a Z→A recordándolo', () => {
+      expect(names()).toEqual(['ACME', 'Atalaya', 'Cliente Nuevo']);
+      comp.onSortChange('desc');
+      fixture.detectChanges();
+      expect(names()).toEqual(['Cliente Nuevo', 'Atalaya', 'ACME']);
+      expect(JSON.parse(localStorage.getItem(PLANNING_PREFS_KEY)!).sortDir).toBe('desc');
+    });
+
+    it('click en el header colapsa la card y lo recuerda', () => {
+      (el().querySelector('.dr-group-hd') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(el().querySelectorAll('.mp-row').length).toBe(0);
+      expect(JSON.parse(localStorage.getItem(PLANNING_PREFS_KEY)!).collapsed).toEqual(['BIMONTHLY_EVEN']);
+    });
+
+    it('con búsqueda o filtro de técnico activo la card se muestra abierta', () => {
+      comp.toggleGroup(comp.groups[0]);
+      comp.search = 'acme';
+      fixture.detectChanges();
+      expect(el().querySelectorAll('.mp-row').length).toBe(1);
+
+      comp.search = '';
+      comp.technicianFilter = 't-1';
+      fixture.detectChanges();
+      expect(names()).toEqual(['ACME']);
     });
   });
 

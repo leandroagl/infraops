@@ -1,0 +1,38 @@
+// En headers de tabla (flex angosto) no se achica ni parte el contenido en dos líneas.
+:host { display: inline-flex; flex-shrink: 0; }
+
+.sort-toggle {
+  height: var(--field-h);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--tx-md);
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  // Ícono y texto siempre en la misma línea
+  .sort-toggle__body { display: inline-flex; align-items: center; white-space: nowrap; }
+
+  svg {
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  &.sort-toggle--compact {
+    height: 28px;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 11px;
+
+    svg { margin-right: 4px; }
+  }
+
+  // Z→A: la flecha apunta hacia arriba
+  .sort-toggle__icon--desc { transform: scaleY(-1); }
+}

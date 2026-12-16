@@ -8,7 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
-import { TasksUnifiedComponent } from './tasks-unified.component';
+import { TasksUnifiedComponent, TASKS_FILTERS_KEY } from './tasks-unified.component';
 import { TasksService } from '../../core/services/tasks.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ClientsService } from '../../core/services/clients.service';
@@ -53,6 +53,7 @@ describe('TasksUnifiedComponent', () => {
   const now = new Date();
 
   beforeEach(async () => {
+    localStorage.removeItem(TASKS_FILTERS_KEY);
     tasksServiceSpy      = jasmine.createSpyObj('TasksService', ['getAll']);
     authServiceSpy       = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
     clientsServiceSpy    = jasmine.createSpyObj('ClientsService', ['getAll']);
@@ -238,6 +239,53 @@ describe('TasksUnifiedComponent', () => {
     expect(component.statusFilter).toBeNull();
     expect(component.techFilter).toBeNull();
     expect(tasksServiceSpy.getAll).toHaveBeenCalled();
+  });
+
+  describe('filtros persistentes', () => {
+    afterEach(() => localStorage.removeItem(TASKS_FILTERS_KEY));
+
+    function recreate(): void {
+      fixture = TestBed.createComponent(TasksUnifiedComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('al cambiar filtros los guarda y al volver a la vista los restaura y los aplica en la carga', () => {
+      component.onClientFilterChange('c1');
+      component.onTypeFilterChange('VEEAM_BACKUP');
+      component.onTechFilterChange('tech-1');
+      component.onStatusFilterChange('DOC_INCOMPLETE');
+
+      tasksServiceSpy.getAll.calls.reset();
+      recreate();
+
+      expect(component.clientFilter).toBe('c1');
+      expect(component.typeFilter).toBe('VEEAM_BACKUP');
+      expect(component.techFilter).toBe('tech-1');
+      expect(component.docIncompleteFilter).toBe(true);
+      expect(tasksServiceSpy.getAll).toHaveBeenCalledWith(jasmine.objectContaining({
+        clientId: 'c1', type: 'VEEAM_BACKUP', technicianId: 'tech-1', docIncomplete: true,
+      }));
+    });
+
+    it('restaura el filtro Sin asignar', () => {
+      component.onUnassignedFilterChange(true);
+      recreate();
+      expect(component.unassignedFilter).toBe(true);
+    });
+
+    it('clearFilters también limpia lo guardado', () => {
+      component.onClientFilterChange('c1');
+      component.clearFilters();
+      recreate();
+      expect(component.clientFilter).toBeNull();
+    });
+
+    it('ignora un valor guardado inválido', () => {
+      localStorage.setItem(TASKS_FILTERS_KEY, '{no json');
+      recreate();
+      expect(component.hasActiveFilters).toBe(false);
+    });
   });
 
   it('hasActiveFilters es true cuando hay algún filtro activo', () => {

@@ -6,7 +6,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CycleTableComponent } from './cycle-table.component';
+import { CycleTableComponent, TASKS_PREFS_KEY } from './cycle-table.component';
 import { Task, TaskGroup } from '../../../core/models/task.models';
 import { Technician } from '../../../core/models/technician.models';
 import { Client } from '../../../core/models/client.models';
@@ -59,6 +59,7 @@ describe('CycleTableComponent', () => {
   let fixture: ComponentFixture<CycleTableComponent>;
 
   beforeEach(async () => {
+    localStorage.removeItem(TASKS_PREFS_KEY);
     await TestBed.configureTestingModule({
       declarations: [CycleTableComponent],
       imports: [NoopAnimationsModule, CommonModule, SharedModule, MatFormFieldModule, MatSelectModule, MatMenuModule, MatButtonModule, MatTooltipModule],
@@ -119,6 +120,38 @@ describe('CycleTableComponent', () => {
   it('muestra el número de ticket Odoo', () => {
     const firstRow: HTMLElement = fixture.nativeElement.querySelector('.task-row');
     expect(firstRow.textContent).toContain('3810');
+  });
+
+  describe('orden por cliente y grupos colapsables', () => {
+    const clients = () => Array.from(fixture.nativeElement.querySelectorAll('.group-label__client'))
+      .map(n => (n as HTMLElement).textContent?.trim());
+
+    afterEach(() => localStorage.removeItem(TASKS_PREFS_KEY));
+
+    it('ordena los clientes A→Z por defecto aunque el padre los pase en otro orden', () => {
+      component.groups = [GROUPS[1], GROUPS[0]];
+      fixture.detectChanges();
+      expect(clients()).toEqual(['ACME S.A.', 'Distribuidora Norte']);
+    });
+
+    it('el toggle de orden pasa a Z→A y lo recuerda', () => {
+      component.onSortChange('desc');
+      fixture.detectChanges();
+      expect(clients()).toEqual(['Distribuidora Norte', 'ACME S.A.']);
+      expect(JSON.parse(localStorage.getItem(TASKS_PREFS_KEY)!).sortDir).toBe('desc');
+    });
+
+    it('click en el header del cliente oculta sus tareas y lo recuerda', () => {
+      (fixture.nativeElement.querySelector('.group-header') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('.task-row').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('.group-header').length).toBe(2);
+      expect(JSON.parse(localStorage.getItem(TASKS_PREFS_KEY)!).collapsed).toEqual(['c1']);
+    });
+
+    it('sortedGroups devuelve la misma referencia si nada cambió (evita recrear filas)', () => {
+      expect(component.sortedGroups).toBe(component.sortedGroups);
+    });
   });
 
   describe('typeLabel', () => {

@@ -6,7 +6,10 @@ import { SchedulesService } from '../../../core/services/schedules.service';
 import { ClientSchedule, MonthlyPreview, RotationConfig, ScheduleGroup } from '../../../core/models/schedule.models';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
+import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
 import { RotationModalComponent } from './rotation-modal/rotation-modal.component';
+
+export const PLANNING_PREFS_KEY = 'infraops.admin.planning';
 
 type GroupKey = 'NONE' | 'BIMONTHLY_EVEN' | 'BIMONTHLY_ODD';
 
@@ -63,6 +66,8 @@ export class MaintenancePlanningComponent implements OnInit {
   saved = false;
   search = '';
   technicianFilter: string | null = null;
+  /** Orden por nombre y cards colapsadas, recordados en localStorage. */
+  readonly prefs = new ListPrefs(PLANNING_PREFS_KEY);
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -97,8 +102,7 @@ export class MaintenancePlanningComponent implements OnInit {
           .map(c => byClient.get(c.id) ?? {
             id: '', clientId: c.id, client: { id: c.id, name: c.name },
             scheduleGroup: null, technicianId: null, technician: null, isActive: true,
-          })
-          .sort((a, b) => a.client.name.localeCompare(b.client.name));
+          });
         this.technicians = technicians.map(t => ({ id: t.id, name: t.user?.name ?? t.id, avatarUrl: t.user?.avatarUrl ?? null }));
         this.loading = false;
       },
@@ -108,15 +112,24 @@ export class MaintenancePlanningComponent implements OnInit {
 
   // groups/summary memoizados: una referencia nueva en cada change detection recrea todas las filas del
   // *ngFor (mat-select, toggles, avatares) y dispara otro ciclo → loop que cuelga el navegador.
-  private groupsCache: { rows: ClientSchedule[]; search: string; tech: string | null; value: PlanningGroup[] } | null = null;
+  private groupsCache: {
+    rows: ClientSchedule[]; search: string; tech: string | null; sort: SortDir; value: PlanningGroup[];
+  } | null = null;
   private summaryCache: { rows: ClientSchedule[]; value: PlanningSummary } | null = null;
 
   get groups(): PlanningGroup[] {
     const c = this.groupsCache;
-    if (c && c.rows === this.rows && c.search === this.search && c.tech === this.technicianFilter) return c.value;
-    const visible = this.rows.filter(r =>
-      matchesSearch(this.search, r.client.name)
-      && (!this.technicianFilter || r.technicianId === this.technicianFilter));
+    const sort = this.prefs.sortDir;
+    if (c && c.rows === this.rows && c.search === this.search && c.tech === this.technicianFilter && c.sort === sort) {
+      return c.value;
+    }
+    const visible = sortByName(
+      this.rows.filter(r =>
+        matchesSearch(this.search, r.client.name)
+        && (!this.technicianFilter || r.technicianId === this.technicianFilter)),
+      r => r.client.name,
+      sort,
+    );
     const value = (['NONE', 'BIMONTHLY_EVEN', 'BIMONTHLY_ODD'] as GroupKey[])
       .map(key => ({
         key,
@@ -124,8 +137,21 @@ export class MaintenancePlanningComponent implements OnInit {
         rows: visible.filter(r => (r.scheduleGroup ?? 'NONE') === key),
       }))
       .filter(g => g.key !== 'NONE' || g.rows.length > 0);
-    this.groupsCache = { rows: this.rows, search: this.search, tech: this.technicianFilter, value };
+    this.groupsCache = { rows: this.rows, search: this.search, tech: this.technicianFilter, sort, value };
     return value;
+  }
+
+  /** Con búsqueda o filtro de técnico activo todas las cards se muestran abiertas, para ver los resultados. */
+  isOpen(g: PlanningGroup): boolean {
+    return !!this.search.trim() || !!this.technicianFilter || !this.prefs.isCollapsed(g.key);
+  }
+
+  toggleGroup(g: PlanningGroup): void {
+    this.prefs.toggleCollapsed(g.key);
+  }
+
+  onSortChange(dir: SortDir): void {
+    this.prefs.setSort(dir);
   }
 
   get summary(): PlanningSummary {

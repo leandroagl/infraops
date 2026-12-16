@@ -11,7 +11,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FormsModule } from '@angular/forms';
 import { ToastService } from '../../../shared/components/toast/toast.service';
-import { BackupsConfigComponent } from './backups-config.component';
+import { BackupsConfigComponent, BACKUPS_PREFS_KEY } from './backups-config.component';
 import { BackupsService } from '../../../core/services/backups.service';
 import { SharedModule } from '../../../shared/shared.module';
 import type { BackupConfig } from '../../../core/models/backup.models';
@@ -48,6 +48,7 @@ describe('BackupsConfigComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.removeItem(BACKUPS_PREFS_KEY);
     mockSvc = jasmine.createSpyObj('BackupsService', [
       'listConfigs', 'deleteConfig', 'testConnection', 'deleteJetbackupConfig', 'deleteAcronisConfig',
       'updateConfig', 'updateJetbackupConfig', 'updateAcronisConfig',
@@ -119,6 +120,49 @@ describe('BackupsConfigComponent', () => {
 
     it('solo las filas de Veeam tienen botón de probar conexión', () => {
       expect(el().querySelectorAll('button[aria-label="Probar conexión"]').length).toBe(2);
+    });
+  });
+
+  describe('orden por nombre y cards colapsables', () => {
+    const veeamZ: BackupConfig = { ...veeamRow, id: 'v3', clientId: 'c5', clientName: 'Zeta' };
+    const names = () => Array.from(el().querySelectorAll('.adm-name')).map(n => n.textContent?.trim());
+
+    afterEach(() => localStorage.removeItem(BACKUPS_PREFS_KEY));
+
+    it('ordena los clientes de cada card A→Z por defecto', () => {
+      init([veeamZ, veeamOff, veeamRow]);
+      fixture.detectChanges();
+      expect(names()).toEqual(['ACME', 'Sarkany', 'Zeta']);
+    });
+
+    it('el toggle de orden pasa a Z→A y lo recuerda', () => {
+      init([veeamZ, veeamOff, veeamRow]);
+      comp.onSortChange('desc');
+      fixture.detectChanges();
+      expect(names()).toEqual(['Zeta', 'Sarkany', 'ACME']);
+      expect(JSON.parse(localStorage.getItem(BACKUPS_PREFS_KEY)!).sortDir).toBe('desc');
+    });
+
+    it('click en el header colapsa la card, oculta sus filas y lo recuerda', () => {
+      init([veeamRow, jetRow]);
+      fixture.detectChanges();
+      (el().querySelector('.dr-group-hd') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(names()).toEqual(['PSQ Hosting']);
+      expect(JSON.parse(localStorage.getItem(BACKUPS_PREFS_KEY)!).collapsed).toEqual(['VEEAM']);
+    });
+
+    it('con búsqueda activa muestra las filas aunque la card esté colapsada', () => {
+      localStorage.setItem(BACKUPS_PREFS_KEY, JSON.stringify({ sortDir: 'asc', collapsed: ['VEEAM'] }));
+      fixture = TestBed.createComponent(BackupsConfigComponent);
+      comp = fixture.componentInstance;
+      init([veeamRow, jetRow]);
+      fixture.detectChanges();
+      expect(names()).toEqual(['PSQ Hosting']);
+
+      comp.search = 'acme';
+      fixture.detectChanges();
+      expect(names()).toEqual(['ACME']);
     });
   });
 

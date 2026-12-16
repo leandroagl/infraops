@@ -79,6 +79,21 @@ svg {
   &:last-child { border-bottom: none; }
 }
 
+// Card colapsable: todo el header togglea; el chevron gira cuando está abierta.
+.dr-group-hd--toggle {
+  cursor: pointer;
+  user-select: none;
+
+  &:hover { background: var(--hover); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+
+.dr-chevron {
+  color: var(--tx-lo);
+  transition: transform .15s ease;
+}
+.dr-group-hd--open .dr-chevron { transform: rotate(90deg); }
+
 .dr-dot   { width: 8px; height: 8px; border-radius: 50%; }
 .dr-group-title { font-size: 14px; font-weight: 600; color: var(--tx-hi); }
 .dr-group-count { font-size: 11px; color: var(--tx-lo); }
