@@ -23,6 +23,12 @@ interface TicketRow {
   sla_deadline: string;
 }
 
+interface UserRow {
+  id: number;
+  partner_id: [number, string] | false;
+  notification_type: string; // 'email' | 'inbox'
+}
+
 interface SlaStatusRow {
   ticket_id: [number, string] | false;
   sla_id: [number, string] | false;
@@ -33,6 +39,7 @@ interface SlaStatusRow {
  * Resumen diario de vencimientos SLA: cada técnico recibe, en su chat directo con el usuario
  * de sistema de Odoo (ondrabot), sus tickets vencidos y los que vencen hoy. Se usa chat y no
  * notificación porque aparece sin importar la preferencia del usuario y queda el historial.
+ * A quien tiene la preferencia "por mail" además se le manda el mail.
  * Se apaga con SLA_DIGEST_ENABLED=false.
  */
 @Injectable()
@@ -55,7 +62,8 @@ export class SlaDigestService {
     }
   }
 
-  async sendDigests(now: Date = new Date()): Promise<{ sent: number; failed: number }> {
+  /** sent/failed = chats; mailed = mails a quienes tienen la preferencia de notificaciones por mail. */
+  async sendDigests(now: Date = new Date()): Promise<{ sent: number; failed: number; mailed: number }> {
     const scope = await this.dashboard.resolveTicketScope();
     const { endStr } = slaDayWindow(now);
 
@@ -70,7 +78,7 @@ export class SlaDigestService {
       ]],
       { fields: ['id', 'display_name', 'user_id', 'sla_deadline'], order: 'sla_deadline asc' },
     );
-    if (rows.length === 0) return { sent: 0, failed: 0 };
+    if (rows.length === 0) return { sent: 0, failed: 0, mailed: 0 };
 
     const kinds = await this.resolveSlaKinds(rows, scope);
     const tickets: DigestTicket[] = rows.map(r => ({
@@ -82,40 +90,65 @@ export class SlaDigestService {
     }));
     const digests = groupDigests(tickets, now);
 
-    const users = await this.systemRpc.callKw<Array<{ id: number; partner_id: [number, string] | false }>>(
-      'res.users', 'read', [digests.map(d => d.userId)], { fields: ['partner_id'] },
+    const users = await this.systemRpc.callKw<UserRow[]>(
+      'res.users', 'read', [digests.map(d => d.userId)], { fields: ['partner_id', 'notification_type'] },
     );
-    const partnerByUser = new Map(
-      users.filter(u => Array.isArray(u.partner_id)).map(u => [u.id, (u.partner_id as [number, string])[0]]),
-    );
+    const userById = new Map(users.filter(u => Array.isArray(u.partner_id)).map(u => [u.id, u]));
     const { url, username } = await this.integrationConfigService.getOdooConfigDecrypted();
     const botPartnerId = await this.resolveSystemPartnerId(username);
 
     let sent = 0;
     let failed = 0;
+    let mailed = 0;
     for (const digest of digests) {
-      const partnerId = partnerByUser.get(digest.userId);
-      if (partnerId === undefined) {
+      const user = userById.get(digest.userId);
+      if (!user) {
         this.logger.warn(`Resumen SLA: usuario Odoo ${digest.userId} sin partner, se saltea`);
         failed++;
         continue;
       }
+      const partnerId = (user.partner_id as [number, string])[0];
+      const html = buildDigestHtml(digest, url);
       try {
         const channelId = await this.getOrCreateChat(botPartnerId, partnerId);
         await this.systemRpc.callKw('discuss.channel', 'message_post', [[channelId]], {
-          body: `<p><b>${DIGEST_SUBJECT}</b></p>${buildDigestHtml(digest, url)}`,
+          body: `<p><b>${DIGEST_SUBJECT}</b></p>${html}`,
           body_is_html: true,
           message_type: 'comment',
           subtype_xmlid: 'mail.mt_comment',
         });
         sent++;
       } catch (err) {
-        this.logger.error(`Resumen SLA: falló el aviso al usuario Odoo ${digest.userId} — ${(err as Error).message}`);
+        this.logger.error(`Resumen SLA: falló el chat al usuario Odoo ${digest.userId} — ${(err as Error).message}`);
         failed++;
       }
+      if (user.notification_type === 'email') {
+        try {
+          await this.postMail(partnerId, html);
+          mailed++;
+        } catch (err) {
+          this.logger.error(`Resumen SLA: falló el mail al usuario Odoo ${digest.userId} — ${(err as Error).message}`);
+        }
+      }
     }
-    this.logger.log(`Resumen SLA: ${sent} enviados, ${failed} con error`);
-    return { sent, failed };
+    this.logger.log(`Resumen SLA: ${sent} chats enviados, ${failed} con error, ${mailed} mails`);
+    return { sent, failed, mailed };
+  }
+
+  /**
+   * Nota dirigida al técnico en su res.partner: con la preferencia "por mail" Odoo la envía como mail
+   * (no hay parámetro para forzar el canal: lo decide la preferencia del destinatario).
+   */
+  private async postMail(partnerId: number, html: string): Promise<void> {
+    await this.systemRpc.callKw('res.partner', 'message_post', [[partnerId]], {
+      subject: DIGEST_SUBJECT,
+      body: html,
+      body_is_html: true,
+      partner_ids: [partnerId],
+      message_type: 'comment',
+      subtype_xmlid: 'mail.mt_note',
+      context: { lang: 'es_AR', mail_notify_author_mention: true },
+    });
   }
 
   /** Partner del usuario de sistema (el de las credenciales de Odoo): autor de los chats. */

@@ -30,6 +30,7 @@ interface DispatchOverrides {
   /** Chats existentes del bot por partner del técnico; por defecto Enzo (50) ya tiene el 500. */
   chats?: Record<number, Array<{ id: number; channel_member_ids: number[] }>>;
   postError?: (channelId: number) => Error | null;
+  mailError?: (partnerId: number) => Error | null;
 }
 
 /** Partner del técnico buscado en el dominio de discuss.channel (el que no es el bot). */
@@ -52,9 +53,15 @@ function dispatcher(o: DispatchOverrides = {}) {
     }
     if (model === 'res.users' && method === 'read') {
       return o.users ?? [
-        { id: 5, partner_id: [50, 'Enzo'] },
-        { id: 6, partner_id: [60, 'Valen'] },
+        { id: 5, partner_id: [50, 'Enzo'], notification_type: 'inbox' },
+        { id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' },
       ];
+    }
+    if (model === 'res.partner' && method === 'message_post') {
+      const partnerId = (args as number[][])[0][0];
+      const err = o.mailError?.(partnerId);
+      if (err) throw err;
+      return [998];
     }
     if (model === 'discuss.channel' && method === 'search_read') return chats[techPartnerOf(args)] ?? [];
     if (model === 'discuss.channel' && method === 'create') {
@@ -148,7 +155,7 @@ describe('SlaDigestService', () => {
   it('usa el chat existente y crea el que falta', async () => {
     const result = await svc.sendDigests(NOW);
 
-    expect(result).toEqual({ sent: 2, failed: 0 });
+    expect(result).toEqual({ sent: 2, failed: 0, mailed: 0 });
     const creates = calls('discuss.channel', 'create');
     expect(creates).toHaveLength(1);
     expect(creates[0][2]).toEqual([{
@@ -172,7 +179,7 @@ describe('SlaDigestService', () => {
 
   it('si el técnico es el propio usuario de sistema, usa su chat consigo mismo', async () => {
     rpc.callKw.mockImplementation(dispatcher({
-      users: [{ id: 5, partner_id: [BOT_PARTNER, 'ondrabot'] }, { id: 6, partner_id: [60, 'Valen'] }],
+      users: [{ id: 5, partner_id: [BOT_PARTNER, 'ondrabot'], notification_type: 'inbox' }, { id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' }],
       chats: { [BOT_PARTNER]: [{ id: 800, channel_member_ids: [901] }] },
     }) as never);
 
@@ -203,7 +210,7 @@ describe('SlaDigestService', () => {
     const reads = calls('res.users', 'read');
     expect(reads).toHaveLength(1);
     expect(reads[0][2]).toEqual([[5, 6]]);
-    expect(reads[0][3]).toEqual({ fields: ['partner_id'] });
+    expect(reads[0][3]).toEqual({ fields: ['partner_id', 'notification_type'] });
   });
 
   it('sin tickets no lee usuarios ni toca chats', async () => {
@@ -211,7 +218,7 @@ describe('SlaDigestService', () => {
 
     const result = await svc.sendDigests(NOW);
 
-    expect(result).toEqual({ sent: 0, failed: 0 });
+    expect(result).toEqual({ sent: 0, failed: 0, mailed: 0 });
     expect(rpc.callKw.mock.calls.some(([m]) => m === 'res.users' || m === 'discuss.channel')).toBe(false);
   });
 
@@ -222,17 +229,76 @@ describe('SlaDigestService', () => {
 
     const result = await svc.sendDigests(NOW);
 
-    expect(result).toEqual({ sent: 1, failed: 1 });
+    expect(result).toEqual({ sent: 1, failed: 1, mailed: 0 });
     expect(posts().map(c => c[2])).toEqual([[[500]], [[600]]]);
   });
 
   it('técnico sin partner se saltea y los demás reciben', async () => {
-    rpc.callKw.mockImplementation(dispatcher({ users: [{ id: 6, partner_id: [60, 'Valen'] }] }) as never);
+    rpc.callKw.mockImplementation(dispatcher({ users: [{ id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' }] }) as never);
 
     const result = await svc.sendDigests(NOW);
 
-    expect(result).toEqual({ sent: 1, failed: 1 });
+    expect(result).toEqual({ sent: 1, failed: 1, mailed: 0 });
     expect(posts().map(c => c[2])).toEqual([[[600]]]);
+  });
+
+  describe('mail para quien tiene la preferencia de notificaciones por mail', () => {
+    const emailUsers = [
+      { id: 5, partner_id: [50, 'Enzo'], notification_type: 'email' },
+      { id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' },
+    ];
+    const mails = () => calls('res.partner', 'message_post');
+
+    it('además del chat, postea en su res.partner dirigido a él (Odoo lo manda por mail)', async () => {
+      rpc.callKw.mockImplementation(dispatcher({ users: emailUsers }) as never);
+
+      const result = await svc.sendDigests(NOW);
+
+      expect(result).toEqual({ sent: 2, failed: 0, mailed: 1 });
+      expect(posts()).toHaveLength(2);
+      expect(mails()).toHaveLength(1);
+      expect(mails()[0][2]).toEqual([[50]]);
+      const kwargs = mails()[0][3] as Record<string, unknown>;
+      expect(kwargs).toMatchObject({
+        subject: 'Tus vencimientos SLA de hoy',
+        partner_ids: [50],
+        body_is_html: true,
+        message_type: 'comment',
+        subtype_xmlid: 'mail.mt_note',
+        context: { lang: 'es_AR', mail_notify_author_mention: true },
+      });
+      expect(kwargs).not.toHaveProperty('author_id');
+      expect(kwargs.body).toContain('Caída VPN');
+    });
+
+    it('a quien tiene notificaciones en Odoo no le manda mail', async () => {
+      await svc.sendDigests(NOW);
+      expect(mails()).toHaveLength(0);
+    });
+
+    it('si falla el mail, el chat cuenta como enviado y sigue con los demás', async () => {
+      rpc.callKw.mockImplementation(dispatcher({
+        users: emailUsers.map(u => ({ ...u, notification_type: 'email' })),
+        mailError: (p) => (p === 50 ? new Error('smtp') : null),
+      }) as never);
+
+      const result = await svc.sendDigests(NOW);
+
+      expect(result).toEqual({ sent: 2, failed: 0, mailed: 1 });
+      expect(mails().map(c => c[2])).toEqual([[[50]], [[60]]]);
+    });
+
+    it('si falla el chat, igual le manda el mail', async () => {
+      rpc.callKw.mockImplementation(dispatcher({
+        users: emailUsers,
+        postError: (channelId) => (channelId === 500 ? new Error('boom') : null),
+      }) as never);
+
+      const result = await svc.sendDigests(NOW);
+
+      expect(result).toEqual({ sent: 1, failed: 1, mailed: 1 });
+      expect(mails()[0][2]).toEqual([[50]]);
+    });
   });
 
   it('sin usuario de sistema en Odoo falla la corrida sin postear', async () => {
@@ -247,7 +313,7 @@ describe('SlaDigestService', () => {
 
     const result = await svc.sendDigests(NOW);
 
-    expect(result).toEqual({ sent: 2, failed: 0 });
+    expect(result).toEqual({ sent: 2, failed: 0, mailed: 0 });
     for (const c of posts()) expect(bodyOf(c)).not.toContain('·');
   });
 
@@ -278,7 +344,7 @@ describe('SlaDigestService', () => {
 
     const result = await svc.sendDigests(NOW);
 
-    expect(result).toEqual({ sent: 2, failed: 0 });
+    expect(result).toEqual({ sent: 2, failed: 0, mailed: 0 });
     expect(rpc.callKw.mock.calls.some(([m]) => m === 'helpdesk.sla.status')).toBe(false);
   });
 
