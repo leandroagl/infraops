@@ -6,6 +6,7 @@ import { OdooDashboardService, OdooTicketScope } from './odoo-dashboard.service'
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 
 const NOW = new Date('2026-12-21T12:00:00Z'); // 09:00 AR
+const BOT_PARTNER = 1;
 
 const SCOPE: OdooTicketScope = {
   teamIds: [7],
@@ -25,15 +26,29 @@ interface DispatchOverrides {
   tickets?: unknown[];
   slaStatus?: unknown[] | Error;
   users?: unknown[];
-  postError?: (partnerId: number) => Error | null;
+  systemUser?: unknown[];
+  /** Chats existentes del bot por partner del técnico; por defecto Enzo (50) ya tiene el 500. */
+  chats?: Record<number, Array<{ id: number; channel_member_ids: number[] }>>;
+  postError?: (channelId: number) => Error | null;
+}
+
+/** Partner del técnico buscado en el dominio de discuss.channel (el que no es el bot). */
+function techPartnerOf(args: unknown[]): number {
+  const domain = (args as unknown[][][])[0];
+  const partners = domain.filter(c => c[0] === 'channel_member_ids.partner_id').map(c => c[2] as number);
+  return partners.find(p => p !== BOT_PARTNER) ?? BOT_PARTNER;
 }
 
 function dispatcher(o: DispatchOverrides = {}) {
+  const chats = o.chats ?? { 50: [{ id: 500, channel_member_ids: [901, 902] }] };
   return async (model: string, method: string, args: unknown[]): Promise<unknown> => {
     if (model === 'helpdesk.ticket' && method === 'search_read') return o.tickets ?? TICKETS;
     if (model === 'helpdesk.sla.status') {
       if (o.slaStatus instanceof Error) throw o.slaStatus;
       return o.slaStatus ?? [];
+    }
+    if (model === 'res.users' && method === 'search_read') {
+      return o.systemUser ?? [{ id: 2, partner_id: [BOT_PARTNER, 'ondrabot'] }];
     }
     if (model === 'res.users' && method === 'read') {
       return o.users ?? [
@@ -41,11 +56,17 @@ function dispatcher(o: DispatchOverrides = {}) {
         { id: 6, partner_id: [60, 'Valen'] },
       ];
     }
-    if (model === 'res.partner' && method === 'message_post') {
-      const partnerId = (args as number[][])[0][0];
-      const err = o.postError?.(partnerId);
+    if (model === 'discuss.channel' && method === 'search_read') return chats[techPartnerOf(args)] ?? [];
+    if (model === 'discuss.channel' && method === 'create') {
+      const members = (args as Array<{ channel_member_ids: Array<[number, number, { partner_id: number }]> }>)[0]
+        .channel_member_ids.map(m => m[2].partner_id);
+      return members.find(p => p !== BOT_PARTNER) === 60 ? 600 : 700;
+    }
+    if (model === 'discuss.channel' && method === 'message_post') {
+      const channelId = (args as number[][])[0][0];
+      const err = o.postError?.(channelId);
       if (err) throw err;
-      return 999;
+      return [999];
     }
     throw new Error(`llamada inesperada ${model}.${method}`);
   };
@@ -58,13 +79,16 @@ describe('SlaDigestService', () => {
   let cfgSvc: jest.Mocked<IntegrationConfigService>;
   const originalEnv = process.env.SLA_DIGEST_ENABLED;
 
-  const posts = () => rpc.callKw.mock.calls.filter(([m, meth]) => m === 'res.partner' && meth === 'message_post');
+  const calls = (model: string, method: string) =>
+    rpc.callKw.mock.calls.filter(([m, meth]) => m === model && meth === method);
+  const posts = () => calls('discuss.channel', 'message_post');
+  const bodyOf = (c: unknown[]) => (c[3] as Record<string, unknown>).body as string;
 
   beforeEach(async () => {
     rpc = { callKw: jest.fn() } as unknown as jest.Mocked<OdooSystemRpcService>;
     dashboard = { resolveTicketScope: jest.fn().mockResolvedValue(SCOPE) } as unknown as jest.Mocked<OdooDashboardService>;
     cfgSvc = {
-      getOdooConfigDecrypted: jest.fn().mockResolvedValue({ url: 'https://o.test' }),
+      getOdooConfigDecrypted: jest.fn().mockResolvedValue({ url: 'https://o.test', username: 'ondrabot@ondra.com.ar' }),
     } as unknown as jest.Mocked<IntegrationConfigService>;
     rpc.callKw.mockImplementation(dispatcher() as never);
 
@@ -87,68 +111,119 @@ describe('SlaDigestService', () => {
   it('consulta tickets con equipos, etapas abiertas, usuario, SLA y fin del día local', async () => {
     await svc.sendDigests(NOW);
 
-    const call = rpc.callKw.mock.calls.find(([m, meth]) => m === 'helpdesk.ticket' && meth === 'search_read');
-    expect(call).toBeDefined();
-    expect(call![2]).toEqual([[
+    const [call] = calls('helpdesk.ticket', 'search_read');
+    expect(call[2]).toEqual([[
       ['team_id', 'in', [7]],
       ['stage_id', 'not in', [100, 200]],
       ['user_id', '!=', false],
       ['sla_deadline', '!=', false],
       ['sla_deadline', '<', '2026-12-22 03:00:00'],
     ]]);
-    expect(call![3]).toEqual({
+    expect(call[3]).toEqual({
       fields: ['id', 'display_name', 'user_id', 'sla_deadline'],
       order: 'sla_deadline asc',
     });
   });
 
-  it('un message_post por técnico en su res.partner, con partner_ids y kwargs fijos', async () => {
+  it('resuelve el partner del usuario de sistema por el login de la config', async () => {
+    await svc.sendDigests(NOW);
+
+    const [call] = calls('res.users', 'search_read');
+    expect(call[2]).toEqual([[['login', '=', 'ondrabot@ondra.com.ar']]]);
+    expect(call[3]).toEqual({ fields: ['partner_id'] });
+  });
+
+  it('busca el chat entre el bot y cada técnico', async () => {
+    await svc.sendDigests(NOW);
+
+    const searches = calls('discuss.channel', 'search_read');
+    expect(searches[0][2]).toEqual([[
+      ['channel_type', '=', 'chat'],
+      ['channel_member_ids.partner_id', '=', BOT_PARTNER],
+      ['channel_member_ids.partner_id', '=', 50],
+    ]]);
+    expect(searches[0][3]).toEqual({ fields: ['channel_member_ids'] });
+  });
+
+  it('usa el chat existente y crea el que falta', async () => {
     const result = await svc.sendDigests(NOW);
 
     expect(result).toEqual({ sent: 2, failed: 0 });
-    const calls = posts();
-    expect(calls.map(c => c[2])).toEqual([[[50]], [[60]]]);
-    const kwargs = calls[0][3] as Record<string, unknown>;
+    const creates = calls('discuss.channel', 'create');
+    expect(creates).toHaveLength(1);
+    expect(creates[0][2]).toEqual([{
+      name: 'InfraOps · SLA',
+      channel_type: 'chat',
+      channel_member_ids: [[0, 0, { partner_id: BOT_PARTNER }], [0, 0, { partner_id: 60 }]],
+    }]);
+    expect(posts().map(c => c[2])).toEqual([[[500]], [[600]]]);
+  });
+
+  it('ignora chats encontrados que no son 1 a 1 con el técnico', async () => {
+    rpc.callKw.mockImplementation(dispatcher({
+      chats: { 50: [{ id: 501, channel_member_ids: [901] }] }, // solo el bot: no es el chat con Enzo
+    }) as never);
+
+    await svc.sendDigests(NOW);
+
+    expect(calls('discuss.channel', 'create')).toHaveLength(2);
+    expect(posts()[0][2]).toEqual([[700]]);
+  });
+
+  it('si el técnico es el propio usuario de sistema, usa su chat consigo mismo', async () => {
+    rpc.callKw.mockImplementation(dispatcher({
+      users: [{ id: 5, partner_id: [BOT_PARTNER, 'ondrabot'] }, { id: 6, partner_id: [60, 'Valen'] }],
+      chats: { [BOT_PARTNER]: [{ id: 800, channel_member_ids: [901] }] },
+    }) as never);
+
+    await svc.sendDigests(NOW);
+
+    expect(posts()[0][2]).toEqual([[800]]);
+  });
+
+  it('publica el resumen en el chat como comentario HTML con el título', async () => {
+    await svc.sendDigests(NOW);
+
+    const kwargs = posts()[0][3] as Record<string, unknown>;
     expect(kwargs).toMatchObject({
-      subject: 'Tus vencimientos SLA de hoy',
-      partner_ids: [50],
-      message_type: 'comment',
-      subtype_xmlid: 'mail.mt_note',
       body_is_html: true,
-      context: { lang: 'es_AR', mail_notify_author_mention: true },
+      message_type: 'comment',
+      subtype_xmlid: 'mail.mt_comment',
     });
     expect(kwargs).not.toHaveProperty('author_id');
-    expect(kwargs.body).toContain('Vencidos (1)');
-    expect(kwargs.body).toContain('Caída VPN');
-    expect((calls[1][3] as Record<string, unknown>).body).toContain('Vencen hoy (1)');
+    const body = bodyOf(posts()[0]);
+    expect(body.startsWith('<p><b>Tus vencimientos SLA de hoy</b></p>')).toBe(true);
+    expect(body).toContain('Vencidos (1)');
+    expect(body).toContain('Caída VPN');
+    expect(bodyOf(posts()[1])).toContain('Vencen hoy (1)');
   });
 
   it('lee los partners de todos los técnicos en una sola llamada', async () => {
     await svc.sendDigests(NOW);
-    const reads = rpc.callKw.mock.calls.filter(([m, meth]) => m === 'res.users' && meth === 'read');
+    const reads = calls('res.users', 'read');
     expect(reads).toHaveLength(1);
     expect(reads[0][2]).toEqual([[5, 6]]);
     expect(reads[0][3]).toEqual({ fields: ['partner_id'] });
   });
 
-  it('sin tickets no lee usuarios ni postea', async () => {
+  it('sin tickets no lee usuarios ni toca chats', async () => {
     rpc.callKw.mockImplementation(dispatcher({ tickets: [] }) as never);
 
     const result = await svc.sendDigests(NOW);
 
     expect(result).toEqual({ sent: 0, failed: 0 });
-    expect(rpc.callKw.mock.calls.some(([m]) => m === 'res.users' || m === 'res.partner')).toBe(false);
+    expect(rpc.callKw.mock.calls.some(([m]) => m === 'res.users' || m === 'discuss.channel')).toBe(false);
   });
 
   it('si falla el post de un técnico, el otro igual recibe el suyo', async () => {
     rpc.callKw.mockImplementation(dispatcher({
-      postError: (p) => (p === 50 ? new Error('boom') : null),
+      postError: (channelId) => (channelId === 500 ? new Error('boom') : null),
     }) as never);
 
     const result = await svc.sendDigests(NOW);
 
     expect(result).toEqual({ sent: 1, failed: 1 });
-    expect(posts().map(c => c[2])).toEqual([[[50]], [[60]]]);
+    expect(posts().map(c => c[2])).toEqual([[[500]], [[600]]]);
   });
 
   it('técnico sin partner se saltea y los demás reciben', async () => {
@@ -157,7 +232,14 @@ describe('SlaDigestService', () => {
     const result = await svc.sendDigests(NOW);
 
     expect(result).toEqual({ sent: 1, failed: 1 });
-    expect(posts().map(c => c[2])).toEqual([[[60]]]);
+    expect(posts().map(c => c[2])).toEqual([[[600]]]);
+  });
+
+  it('sin usuario de sistema en Odoo falla la corrida sin postear', async () => {
+    rpc.callKw.mockImplementation(dispatcher({ systemUser: [] }) as never);
+
+    await expect(svc.sendDigests(NOW)).rejects.toThrow();
+    expect(posts()).toHaveLength(0);
   });
 
   it('si falla helpdesk.sla.status, envía igual sin etiqueta de tipo', async () => {
@@ -166,7 +248,7 @@ describe('SlaDigestService', () => {
     const result = await svc.sendDigests(NOW);
 
     expect(result).toEqual({ sent: 2, failed: 0 });
-    for (const c of posts()) expect((c[3] as Record<string, unknown>).body).not.toContain('·');
+    for (const c of posts()) expect(bodyOf(c)).not.toContain('·');
   });
 
   it('etiqueta 1ª respuesta según el status con el mismo deadline', async () => {
@@ -180,13 +262,13 @@ describe('SlaDigestService', () => {
 
     await svc.sendDigests(NOW);
 
-    const statusCall = rpc.callKw.mock.calls.find(([m]) => m === 'helpdesk.sla.status');
-    expect(statusCall![2]).toEqual([[
+    const [statusCall] = calls('helpdesk.sla.status', 'search_read');
+    expect(statusCall[2]).toEqual([[
       ['ticket_id', 'in', [1, 2]],
       ['reached_datetime', '=', false],
       ['sla_id', 'in', [11, 22]],
     ]]);
-    const [enzo, valen] = posts().map(c => (c[3] as Record<string, unknown>).body as string);
+    const [enzo, valen] = posts().map(bodyOf);
     expect(enzo).toContain('Caída VPN</a> · 1ª respuesta');
     expect(valen).toContain('Impresora</a> · resolución');
   });

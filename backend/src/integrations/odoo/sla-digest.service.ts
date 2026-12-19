@@ -13,6 +13,9 @@ import {
   slaDayWindow,
 } from './sla-digest.format';
 
+/** Nombre interno del chat al crearlo (Odoo muestra el de los miembros). */
+const DIGEST_CHAT_NAME = 'InfraOps · SLA';
+
 interface TicketRow {
   id: number;
   display_name: string;
@@ -27,9 +30,10 @@ interface SlaStatusRow {
 }
 
 /**
- * Resumen diario de vencimientos SLA: cada técnico recibe una notificación de Odoo
- * (message_post en su res.partner, a nombre del usuario de sistema) con sus tickets
- * vencidos y los que vencen hoy. Se apaga con SLA_DIGEST_ENABLED=false.
+ * Resumen diario de vencimientos SLA: cada técnico recibe, en su chat directo con el usuario
+ * de sistema de Odoo (ondrabot), sus tickets vencidos y los que vencen hoy. Se usa chat y no
+ * notificación porque aparece sin importar la preferencia del usuario y queda el historial.
+ * Se apaga con SLA_DIGEST_ENABLED=false.
  */
 @Injectable()
 export class SlaDigestService {
@@ -84,7 +88,8 @@ export class SlaDigestService {
     const partnerByUser = new Map(
       users.filter(u => Array.isArray(u.partner_id)).map(u => [u.id, (u.partner_id as [number, string])[0]]),
     );
-    const { url } = await this.integrationConfigService.getOdooConfigDecrypted();
+    const { url, username } = await this.integrationConfigService.getOdooConfigDecrypted();
+    const botPartnerId = await this.resolveSystemPartnerId(username);
 
     let sent = 0;
     let failed = 0;
@@ -96,14 +101,12 @@ export class SlaDigestService {
         continue;
       }
       try {
-        await this.systemRpc.callKw('res.partner', 'message_post', [[partnerId]], {
-          subject: DIGEST_SUBJECT,
-          body: buildDigestHtml(digest, url),
+        const channelId = await this.getOrCreateChat(botPartnerId, partnerId);
+        await this.systemRpc.callKw('discuss.channel', 'message_post', [[channelId]], {
+          body: `<p><b>${DIGEST_SUBJECT}</b></p>${buildDigestHtml(digest, url)}`,
           body_is_html: true,
-          partner_ids: [partnerId],
           message_type: 'comment',
-          subtype_xmlid: 'mail.mt_note',
-          context: { lang: 'es_AR', mail_notify_author_mention: true },
+          subtype_xmlid: 'mail.mt_comment',
         });
         sent++;
       } catch (err) {
@@ -113,6 +116,33 @@ export class SlaDigestService {
     }
     this.logger.log(`Resumen SLA: ${sent} enviados, ${failed} con error`);
     return { sent, failed };
+  }
+
+  /** Partner del usuario de sistema (el de las credenciales de Odoo): autor de los chats. */
+  private async resolveSystemPartnerId(login: string): Promise<number> {
+    const rows = await this.systemRpc.callKw<Array<{ id: number; partner_id: [number, string] | false }>>(
+      'res.users', 'search_read', [[['login', '=', login]]], { fields: ['partner_id'] },
+    );
+    const partner = rows[0]?.partner_id;
+    if (!Array.isArray(partner)) throw new Error(`usuario de sistema ${login} no encontrado en Odoo`);
+    return partner[0];
+  }
+
+  /** Chat 1 a 1 entre el bot y el técnico (o del bot consigo mismo); lo crea si no existe. */
+  private async getOrCreateChat(botPartnerId: number, partnerId: number): Promise<number> {
+    const members = [...new Set([botPartnerId, partnerId])];
+    const chats = await this.systemRpc.callKw<Array<{ id: number; channel_member_ids: number[] }>>(
+      'discuss.channel', 'search_read',
+      [[['channel_type', '=', 'chat'], ...members.map(p => ['channel_member_ids.partner_id', '=', p])]],
+      { fields: ['channel_member_ids'] },
+    );
+    const existing = chats.find(c => c.channel_member_ids.length === members.length);
+    if (existing) return existing.id;
+    return this.systemRpc.callKw<number>('discuss.channel', 'create', [{
+      name: DIGEST_CHAT_NAME,
+      channel_type: 'chat',
+      channel_member_ids: members.map(p => [0, 0, { partner_id: p }]),
+    }], {});
   }
 
   /** Tipo de SLA de cada ticket: el status pendiente cuyo deadline coincide con sla_deadline. */
