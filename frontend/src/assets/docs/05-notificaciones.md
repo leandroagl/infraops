@@ -27,3 +27,17 @@ El panel se actualiza solo cada **60 segundos** mientras la aplicación está ab
 ## Qué genera notificaciones
 
 Hoy las notificaciones se crean cuando el cron diario genera un **ticket de vencimiento** en Odoo (licencia, garantía, dominio o certificado dentro de la ventana configurada).
+
+## Resumen diario de vencimientos SLA (en Odoo)
+
+De lunes a viernes a las **9:00**, cada técnico recibe en **Odoo** un resumen de sus tickets con SLA:
+
+- **Vencidos:** tickets abiertos asignados a vos cuyo SLA ya venció, con la fecha y hora en que venció.
+- **Vencen hoy:** los que vencen antes de la medianoche, con la hora.
+
+Cada fila abre el ticket en Odoo e indica si el SLA es de **1ª respuesta** o de **resolución**. Si un bloque tiene más
+de 20 tickets, muestra los primeros 20 y cuántos más hay.
+
+Llega como **mensaje de chat** del usuario de InfraOps en Odoo (ícono de mensajes), así que queda el historial día a
+día. Si en Odoo tenés configurado recibir las notificaciones **por mail**, además te llega por mail. Si no tenés
+tickets vencidos ni que venzan ese día, no te llega nada.

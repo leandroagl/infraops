@@ -1,6 +1,6 @@
 # Resumen diario de vencimientos SLA por técnico — diseño v1
 
-> Documento de traspaso entre sesiones. Estado: **diseño acordado, sin implementar.**
+> Documento de traspaso entre sesiones. Estado: **implementado en `feature/sla-daily-digest` (2026-12-19)**; entrega por chat + mail (ver Canal).
 > Branch propuesto: `feature/sla-daily-digest` (crear desde `develop`).
 > Próximo paso: invocar `superpowers:writing-plans` sobre este doc y arrancar con TDD.
 
@@ -18,7 +18,7 @@ Odoo no cobra nada.
 | Tema | Decisión |
 |---|---|
 | Frecuencia | **Un único aviso diario a las 9:00** (arranque del horario laboral), lunes a viernes |
-| Canal | **Notificación de Odoo** (`message_post` con `partner_ids`). Llega según la preferencia de cada técnico en Odoo (campanita o mail). Se descartó forzar el mail (`mail.mail`): con notificación les resulta más cómodo |
+| Canal | **Chat directo de Odoo** entre el usuario de sistema y cada técnico (`discuss.channel` tipo `chat`, se crea si no existe) + **mail** a quien tiene la preferencia "por mail" (nota dirigida en su `res.partner`, que Odoo envía como mail). *Cambio respecto del diseño original (notificación): la notificación desaparece de la campana al abrirla y no aparece si la preferencia es mail; el chat siempre aparece y conserva el historial. Probado contra la base de prueba 2026-12-19.* |
 | Remitente | El usuario de sistema de InfraOps en Odoo (ondrabot), no OdooBot |
 | Configuración en Admin | **Deseable, pero no entra en v1.** La v1 es para probar con notificaciones |
 | Avisos durante el día | Fuera de v1 |

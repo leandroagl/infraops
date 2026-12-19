@@ -570,4 +570,42 @@ describe('OdooDashboardService', () => {
       expect(domainStr).toContain('true');
     }
   });
+
+  describe('resolveTicketScope', () => {
+    it('devuelve equipos, etapas excluidas y SLA clasificadas', async () => {
+      cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+      rpc.callKw.mockImplementation(async (model, method, args) => baseMockDispatch(model, method, args));
+
+      const scope = await svc.resolveTicketScope();
+
+      expect(scope.teamIds).toEqual([7]);
+      expect(scope.doneStageIds).toEqual([100]);
+      expect([...scope.excludedFromOpen].sort((a, b) => a - b)).toEqual([100, 200]);
+      expect(scope.firstResponseSlaIds).toEqual([11]);
+      expect(scope.resolutionSlaIds).toEqual([22]);
+    });
+
+    it('usa el equipo de Soporte y su etapa hecho si está configurado', async () => {
+      cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), supportHelpdeskTeamId: 9 });
+      rpc.callKw.mockImplementation(async (model, method, args) => {
+        if (model === 'helpdesk.stage') {
+          return [
+            { id: 5, name: 'En curso', sequence: 5, fold: false },
+            { id: 101, name: 'Solved', sequence: 20, fold: false },
+          ];
+        }
+        return baseMockDispatch(model, method, args);
+      });
+
+      const scope = await svc.resolveTicketScope();
+
+      expect(scope.teamIds).toEqual([9]);
+      expect(scope.doneStageIds).toEqual([101]);
+    });
+
+    it('lanza ServiceUnavailableException sin equipo configurado', async () => {
+      cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), helpdeskTeamId: 0 });
+      await expect(svc.resolveTicketScope()).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
 });

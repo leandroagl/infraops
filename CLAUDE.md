@@ -258,7 +258,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 | Sistema | Dirección | Uso |
 |---|---|---|
 | InfraDoc | Lectura (API) | Inventario de infraestructura por cliente |
-| Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes |
+| Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes. **Resumen diario de SLA** (`SlaDigestService`, `integrations/odoo/sla-digest.*`): L-V 9:00, chat directo usuario de sistema ↔ técnico con sus tickets vencidos / que vencen hoy (abiertos = mismo criterio que el dashboard, `resolveTicketScope`) + mail a quien tiene la preferencia "por mail"; sin tablas; `SLA_DIGEST_ENABLED=false` lo apaga (config en Admin pendiente) |
 | Veeam | Lectura (API) | Estado de jobs de backup (Monitoreo) y fulls/último punto por VM (control mensual); un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones). Ver `docs/veeam/api.md` |
 | JetBackup | Lectura (API) | Estado de jobs de backup de hosting; un único WHM global (URL/usuario/token en Integraciones), los jobs se asignan a cada cliente en Admin → Backups. Ver `docs/jetbackup/api.md` |
 
