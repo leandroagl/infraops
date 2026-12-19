@@ -149,3 +149,27 @@ se exporta a CSV. Lo consultan administración, el Team Leader y Coordinación.
 su puesta en producción.
 
 **Estado:** implementado, pendiente de prueba y puesta en producción.
+
+---
+
+## 2026-12-19 — Resumen diario de vencimientos SLA por técnico
+
+**Proceso:** seguimiento de los tickets de Odoo con SLA vencido o por vencer de cada técnico.
+
+**Antes:** cada técnico tenía que entrar a Odoo y buscar por su cuenta qué tickets suyos tenían el SLA vencido o por
+vencer ese día; no había un aviso que se lo trajera.
+
+**Ahora:** de lunes a viernes a las 9:00, cada técnico recibe en Odoo un chat con sus tickets vencidos (con fecha y hora
+de vencimiento) y los que vencen ese día (con la hora), cada uno con su link al ticket y el tipo de SLA (1ª respuesta o
+resolución). Quien tiene configurado Odoo para recibir notificaciones por mail lo recibe también por mail. El chat
+conserva el historial día a día. Corre desde InfraOps contra la API de Odoo, sin automatizaciones dentro de Odoo (que
+Odoo cobra aparte).
+
+**Herramienta:** InfraOps + Odoo (chat y mail).
+
+**Métrica de impacto:** pendiente; todavía no hay un número medido.
+
+**Estado:** implementado y probado contra la base de prueba de Odoo, pendiente de puesta en producción.
+
+**Crédito:** la idea, la prueba y el prototipo (un script contra la API de Odoo) fueron de Cristian Fernandez; InfraOps
+toma su lógica como base y la integra con el mismo criterio de tickets abiertos que el dashboard.
