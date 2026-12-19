@@ -55,6 +55,15 @@ export interface OdooTicketStats {
   }>;
 }
 
+export interface OdooTicketScope {
+  teamIds: number[];
+  doneStageIds: number[];
+  excludedFromOpen: number[]; // hecho ∪ plegadas, sin duplicados
+  stageSequences: Map<number, number>;
+  firstResponseSlaIds: number[];
+  resolutionSlaIds: number[];
+}
+
 @Injectable()
 export class OdooDashboardService {
   private readonly logger = new Logger(OdooDashboardService.name);
@@ -64,7 +73,11 @@ export class OdooDashboardService {
     private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
-  async getTicketStats(): Promise<OdooTicketStats> {
+  /**
+   * Equipos, etapas y políticas SLA que definen "tickets abiertos" para el dashboard y el
+   * resumen diario de SLA (abiertos = fuera de las etapas hecho y plegadas).
+   */
+  async resolveTicketScope(): Promise<OdooTicketScope> {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
     // El nombre del stage "resuelto" depende del equipo que estemos consultando: el de
@@ -72,15 +85,23 @@ export class OdooDashboardService {
     // en el fallback. Debe seguir la misma precedencia que resolveTeamIds.
     const doneStageName = cfg.supportHelpdeskTeamId ? cfg.supportStageDoneName : cfg.stageDoneName;
 
-    // Round 1: stages (una sola query en vez de 3) + SLA policies en paralelo
+    // stages (una sola query en vez de 3) + SLA policies en paralelo
     const [{ doneStageIds, foldedStageIds, stageSequences }, slaPolicies] = await Promise.all([
       this.resolveAllStageData(teamIds, doneStageName),
       this.resolveSlaPoliciesSafe(teamIds),
     ]);
 
     const { firstResponseSlaIds, resolutionSlaIds } = this.classifySlaIds(slaPolicies, stageSequences);
-    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
+    return { teamIds, doneStageIds, excludedFromOpen, stageSequences, firstResponseSlaIds, resolutionSlaIds };
+  }
+
+  async getTicketStats(): Promise<OdooTicketStats> {
+    // Round 1: alcance (stages + SLA policies)
+    const {
+      teamIds, doneStageIds, excludedFromOpen, stageSequences, firstResponseSlaIds, resolutionSlaIds,
+    } = await this.resolveTicketScope();
+    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const openStageIds = [...stageSequences.keys()].filter(id => !excludedFromOpen.includes(id));
 
     const { start, end } = this.todayRange();
