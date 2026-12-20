@@ -173,3 +173,29 @@ Odoo cobra aparte).
 
 **Crédito:** la idea, la prueba y el prototipo (un script contra la API de Odoo) fueron de Cristian Fernandez; InfraOps
 toma su lógica como base y la integra con el mismo criterio de tickets abiertos que el dashboard.
+
+---
+
+## 2026-12-20 — Alarmas de PRTG en Monitoreo con ticket automático
+
+**Proceso:** seguimiento de las alarmas de PRTG de cada cliente (sensores caídos o en advertencia, equipos caídos,
+probes sin conexión) y apertura de su ticket en Odoo.
+
+**Antes:** las alarmas se miraban en la consola de PRTG y el ticket en Odoo se abría a mano. No quedaba claro qué alarma
+ya tenía ticket, una caída de un equipo generaba muchas alarmas sueltas y, al recuperarse, había que acordarse de
+registrarlo en el ticket.
+
+**Ahora:** InfraOps lee PRTG cada minuto y muestra las alarmas en Monitoreo, junto con backups, red y vencimientos. Si
+una alarma dura más que el filtro de picos configurado, abre sola el ticket en Odoo para el equipo elegido. Un equipo
+caído o un probe sin conexión se agrupan en una sola alarma, y si un cliente suma varias alertas en pocos minutos van a
+un único ticket. Las recuperaciones, rebotes y empeoramientos quedan como notas en el mismo ticket, que siempre cierra
+el técnico. Las alarmas que se decide no atender se pueden silenciar, y si PRTG deja de responder llega un aviso en la
+campana.
+
+**Herramienta:** InfraOps (Monitoreo → PRTG) + PRTG + Odoo.
+
+**Métrica de impacto:** pendiente; el registro de Tickets Odoo de Auditoría va a dar los tickets abiertos por PRTG por
+mes.
+
+**Estado:** implementado y en uso, con el ticket automático activo; pendiente de pasar a la versión principal en el
+merge de fin de mes.
