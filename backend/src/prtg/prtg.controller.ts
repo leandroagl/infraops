@@ -17,6 +17,12 @@ export class PrtgController {
     private readonly mutes: PrtgMutesService,
   ) {}
 
+  @Get('probes/available')
+  @Roles(UserRole.ADMIN)
+  availableProbes() {
+    return this.probes.getAvailableProbes();
+  }
+
   @Get('probes')
   @Roles(UserRole.ADMIN, UserRole.TL)
   findProbes() {

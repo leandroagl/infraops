@@ -7,7 +7,7 @@ import { PrtgMutesService } from './prtg-mutes.service';
 
 describe('PrtgController', () => {
   let controller: PrtgController;
-  const probes = { findAll: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn() };
+  const probes = { getAvailableProbes: jest.fn(), findAll: jest.fn(), create: jest.fn(), update: jest.fn(), remove: jest.fn() };
   const mutes = { findAll: jest.fn(), mute: jest.fn(), unmute: jest.fn() };
 
   beforeEach(async () => {
@@ -26,6 +26,7 @@ describe('PrtgController', () => {
     Reflect.getMetadata('roles', PrtgController.prototype[method]);
 
   it('role matrix', () => {
+    expect(rolesOf('availableProbes')).toEqual([UserRole.ADMIN]);
     expect(rolesOf('findProbes')).toEqual([UserRole.ADMIN, UserRole.TL]);
     expect(rolesOf('createProbe')).toEqual([UserRole.ADMIN]);
     expect(rolesOf('updateProbe')).toEqual([UserRole.ADMIN]);
@@ -45,6 +46,13 @@ describe('PrtgController', () => {
     expect(probes.update).toHaveBeenCalledWith('a', { autoTicket: true });
     await controller.removeProbe('a');
     expect(probes.remove).toHaveBeenCalledWith('a');
+  });
+
+  it('availableProbes is declared before the :id routes', async () => {
+    probes.getAvailableProbes.mockResolvedValue([{ objid: 1 }]);
+    expect(await controller.availableProbes()).toEqual([{ objid: 1 }]);
+    const names = Object.getOwnPropertyNames(PrtgController.prototype);
+    expect(names.indexOf('availableProbes')).toBeLessThan(names.indexOf('updateProbe'));
   });
 
   it('mute passes current user id', async () => {

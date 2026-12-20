@@ -3,9 +3,11 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { PrtgProbesService } from './prtg-probes.service';
 import { PrtgProbeClient } from './entities/prtg-probe-client.entity';
+import { PrtgApiService } from '../integrations/prtg/prtg-api.service';
 
 describe('PrtgProbesService', () => {
   let service: PrtgProbesService;
+  const api = { getProbes: jest.fn() };
   let repo: { find: jest.Mock; findOne: jest.Mock; save: jest.Mock; delete: jest.Mock; create: jest.Mock };
 
   beforeEach(async () => {
@@ -17,9 +19,25 @@ describe('PrtgProbesService', () => {
       create: jest.fn((e) => e),
     };
     const module = await Test.createTestingModule({
-      providers: [PrtgProbesService, { provide: getRepositoryToken(PrtgProbeClient), useValue: repo }],
+      providers: [
+        PrtgProbesService,
+        { provide: getRepositoryToken(PrtgProbeClient), useValue: repo },
+        { provide: PrtgApiService, useValue: api },
+      ],
     }).compile();
     service = module.get(PrtgProbesService);
+  });
+
+  it('getAvailableProbes joins live probes with their mapped client', async () => {
+    api.getProbes.mockResolvedValue([
+      { objid: 1, name: 'A', connected: true },
+      { objid: 2, name: 'B', connected: false },
+    ]);
+    repo.find.mockResolvedValue([{ probeObjid: 2, clientId: 'c9' }]);
+    expect(await service.getAvailableProbes()).toEqual([
+      { objid: 1, name: 'A', connected: true, clientId: null },
+      { objid: 2, name: 'B', connected: false, clientId: 'c9' },
+    ]);
   });
 
   it('create rejects a probe that is already mapped', async () => {

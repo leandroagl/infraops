@@ -2,6 +2,8 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PrtgProbeClient } from './entities/prtg-probe-client.entity';
+import { PrtgApiService } from '../integrations/prtg/prtg-api.service';
+import { PrtgProbe } from '../integrations/prtg/prtg.types';
 
 export interface PrtgProbeClientInfo {
   clientId: string;
@@ -14,7 +16,15 @@ export class PrtgProbesService {
   constructor(
     @InjectRepository(PrtgProbeClient)
     private readonly repo: Repository<PrtgProbeClient>,
+    private readonly api: PrtgApiService,
   ) {}
+
+  /** Probes en vivo de PRTG con el cliente al que están asignadas (null = libre). */
+  async getAvailableProbes(): Promise<(PrtgProbe & { clientId: string | null })[]> {
+    const [live, mapped] = await Promise.all([this.api.getProbes(), this.repo.find()]);
+    const byObjid = new Map(mapped.map((m) => [m.probeObjid, m.clientId]));
+    return live.map((p) => ({ ...p, clientId: byObjid.get(p.objid) ?? null }));
+  }
 
   findAll(): Promise<PrtgProbeClient[]> {
     return this.repo.find();

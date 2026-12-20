@@ -15,6 +15,7 @@ import { PatchJetbackupIntegrationConfigDto, JetbackupIntegrationConfigResponseD
 import { PatchAcronisIntegrationConfigDto, AcronisIntegrationConfigResponseDto } from './dto/acronis-integration-config.dto';
 import { PatchUnifiIntegrationConfigDto, UnifiIntegrationConfigResponseDto } from './dto/unifi-integration-config.dto';
 import { PatchUnifiLocalIntegrationConfigDto, UnifiLocalIntegrationConfigResponseDto } from './dto/unifi-local-integration-config.dto';
+import { PrtgApiService } from '../integrations/prtg/prtg-api.service';
 import { PatchPrtgIntegrationConfigDto, PrtgIntegrationConfigResponseDto } from './dto/prtg-integration-config.dto';
 
 @Controller('integration-config')
@@ -22,7 +23,10 @@ import { PatchPrtgIntegrationConfigDto, PrtgIntegrationConfigResponseDto } from 
 @Roles(UserRole.ADMIN)
 @UseInterceptors(AuditConfigChangeInterceptor)
 export class IntegrationConfigController {
-  constructor(private readonly svc: IntegrationConfigService) {}
+  constructor(
+    private readonly svc: IntegrationConfigService,
+    private readonly prtgApi: PrtgApiService,
+  ) {}
 
   @Get('odoo/public')
   @Roles()
@@ -95,6 +99,10 @@ export class IntegrationConfigController {
   patchPrtg(@Body() dto: PatchPrtgIntegrationConfigDto, @CurrentUser() u: JwtPayload): Promise<PrtgIntegrationConfigResponseDto> {
     return this.svc.patchPrtg(dto, u.email);
   }
+
+  @Post('prtg/test')
+  @HttpCode(200)
+  testPrtg(): Promise<{ ok: boolean; message: string }> { return this.prtgApi.testConnection(); }
 
   @Get('acronis')
   getAcronis(): Promise<AcronisIntegrationConfigResponseDto> { return this.svc.getAcronis(); }
