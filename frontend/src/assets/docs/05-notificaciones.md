@@ -30,7 +30,9 @@ Hoy las notificaciones se crean cuando el cron diario genera un **ticket de venc
 
 ## Resumen diario de vencimientos SLA (en Odoo)
 
-De lunes a viernes a las **9:00**, cada técnico recibe en **Odoo** un resumen de sus tickets con SLA:
+Todos los días hábiles (por defecto, lunes a viernes a las **9:00**; un ADMIN puede cambiar la hora y los días), cada
+técnico recibe en **Odoo** un resumen de sus tickets con SLA de las ticketeras de **Soporte técnico, Mantenimientos y
+Laboratorio**:
 
 - **Vencidos:** tickets abiertos asignados a vos cuyo SLA ya venció, con la fecha y hora en que venció.
 - **Vencen hoy:** los que vencen antes de la medianoche, con la hora.

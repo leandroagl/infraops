@@ -37,6 +37,7 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'admin-backups',       title: 'Backups por cliente',    file: '53-admin-backups.md',       group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-unifi',         title: 'Sites UniFi',            file: '54-admin-sites-unifi.md',   group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-integraciones', title: 'Integraciones',          file: '55-admin-integraciones.md', group: 'Administración', roles: ['ADMIN'] },
+  { id: 'admin-resumen-sla',   title: 'Resumen SLA',            file: '56-admin-resumen-sla.md',   group: 'Administración', roles: ['ADMIN'] },
   { id: 'int-intro',           title: 'Cómo leer esta guía',   file: '60-conectividad-intro.md',   group: 'Integraciones y conectividad', roles: ['*'] },
   { id: 'int-veeam',           title: 'Veeam',                 file: '61-int-veeam.md',            group: 'Integraciones y conectividad', roles: ['*'] },
   { id: 'int-vmware',          title: 'VMware ESXi',           file: '62-int-vmware.md',           group: 'Integraciones y conectividad', roles: ['*'] },

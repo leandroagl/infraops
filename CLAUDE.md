@@ -258,7 +258,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 | Sistema | Dirección | Uso |
 |---|---|---|
 | InfraDoc | Lectura (API) | Inventario de infraestructura por cliente |
-| Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes. **Resumen diario de SLA** (`SlaDigestService`, `integrations/odoo/sla-digest.*`): L-V 9:00, chat directo usuario de sistema ↔ técnico con sus tickets vencidos / que vencen hoy (abiertos = mismo criterio que el dashboard, `resolveTicketScope`) + mail a quien tiene la preferencia "por mail"; sin tablas; `SLA_DIGEST_ENABLED=false` lo apaga (config en Admin pendiente) |
+| Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes. **Resumen diario de SLA** (`backend/src/sla-digest`): chat directo usuario de sistema ↔ técnico con sus tickets vencidos / que vencen hoy + mail a quien tiene la preferencia "por mail". Config en Admin → Automatización → **Resumen SLA** (tabla `sla_digest_settings`, una fila: on/off, hora en pasos de 30 min, días, equipos; default L-V 9:00 con Soporte/Mantenimientos/Laboratorio). Cron cada 15 min (`shouldSendNow`: día habilitado, pasada la hora, no enviado hoy; marca `last_sent_on` antes de enviar). Alcance con `resolveTicketScopeFor(teamIds, doneStageNames)` (el dashboard sigue con sus equipos). "Enviar ahora" solo con `NODE_ENV=development` |
 | Veeam | Lectura (API) | Estado de jobs de backup (Monitoreo) y fulls/último punto por VM (control mensual); un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones). Ver `docs/veeam/api.md` |
 | JetBackup | Lectura (API) | Estado de jobs de backup de hosting; un único WHM global (URL/usuario/token en Integraciones), los jobs se asignan a cada cliente en Admin → Backups. Ver `docs/jetbackup/api.md` |
 
@@ -490,7 +490,8 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
   - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=planificacion` (default) = grupo bimestral + técnico por cliente, tira del año, ciclo del mes y rotación (ex `/schedules`, que redirige), `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
     Monitoreo (`/admin/monitoreo`, tabs Backups y Red = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
-    automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`)
+    automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`),
+    Resumen SLA (`/admin/resumen-sla`: on/off, hora, días y equipos del resumen diario de SLA por chat de Odoo)
   - **Por cliente:** Backups (una card por proveedor: Veeam = host + puerto; JetBackup = uno o más jobs
     elegidos del WHM, los ya asignados se muestran como "ya configurado"; Acronis = plan), Sites UniFi (`/admin/sites-unifi`)
   - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN; chip "Bloqueado hasta" + Desbloquear),
