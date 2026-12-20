@@ -25,15 +25,19 @@ Todos `GET <url>/api/table.json` con `apitoken`, `count=*` (PRTG corta en 500 fi
 | Uso | content | columns | Filtros |
 |---|---|---|---|
 | Sensores en alarma | `sensors` | `objid,name,device,parentid,group,probe,status,status_raw,message,lastvalue,downtimesince,tags` | `filter_status=4&filter_status=5&filter_status=13&filter_status=14` (repetido) |
-| Probes | `probes` | `objid,name,status,status_raw` | - |
+| Probes | `probes` | `objid,name,condition` | se filtra en el backend: solo filas con `condition` |
 
 Link a un sensor: `<url>/sensor.htm?id=<objid>`. El cliente es `backend/src/integrations/prtg/prtg-api.service.ts`.
 
-## Mapeo (supuestos, ver pendientes)
+## Mapeo (verificado con explore 2026-12-20)
 
 - `deviceObjid` = `parentid`; `deviceName` = `device`.
-- `probeObjid`: los sensores solo traen el **nombre** de la probe (`probe`), se resuelve cruzando contra los nombres de `getProbes()`. Sin coincidencia: `0`.
-- `connected` de una probe = `status_raw !== 5` (Down).
+- **`content=probes` NO filtra probes:** devuelve todo el árbol (nodos internos con objid negativo, grupos, devices,
+  sensores; ~550 filas). Las probes reales son las **únicas filas con `condition`** (`Connected` / `Disconnected`);
+  hay grupos con el mismo nombre que una probe (ej. grupo `ONDRA` dentro de la probe `ONDRA`), por eso el filtro es obligatorio.
+- `probeObjid`: los sensores solo traen el **nombre** de la probe (`probe`), se resuelve contra `getProbes()` ya filtrado
+  (nombres únicos). Sin coincidencia: `0` + warn en el log. Los sensores del Core Server traen `probe = "None (autonomous)"` → Sin cliente.
+- `connected` de una probe = `condition` sin "disconnect". (`status_raw` de una probe no indica conexión.)
 - `message` viene con HTML (`<div class="status">...</div>`): se quitan los tags y se colapsan espacios.
 - `downtimesince` vacío, `-` o ausente = `null`. `tags` se separa por espacios, sin vacíos.
 - Se descartan filas con `status_raw` fuera de 4, 5, 13, 14.
@@ -43,11 +47,11 @@ Link a un sensor: `<url>/sensor.htm?id=<objid>`. El cliente es `backend/src/inte
 
 - `PrtgPollCron` (`backend/src/monitoring/prtg`) lee sensores en alarma + probes cada 1 min y guarda la foto en memoria; `/monitoreo` nunca le pega a PRTG directo.
 - Una lectura fallida nunca recupera ni anota: tras 3 fallos seguidos avisa en la campana "PRTG no responde".
-- Device caído = sensor con tag `pingsensor` en Down; probe sin conexión = probe con `status_raw = 5`.
+- Device caído = sensor con tag `pingsensor` en Down; probe sin conexión = probe con `condition` Disconnected.
 
 ## Pendiente de verificar con explore
 
-- [ ] Filtro multi-estado: `filter_status=4&filter_status=5&filter_status=13&filter_status=14` en un solo request vs un request por estado.
-- [ ] Resolución del objid de la probe por **nombre** (supuesto); alternativa: `content=devices` / `probenodes`. Verificar que los nombres de probe sean únicos.
-- [ ] Campo que representa una probe desconectada: se asume `status_raw = 5` (Down) en `content=probes`; verificar y qué devuelven sus sensores.
-- [ ] Que el tag `pingsensor` existe en los sensores ping (`filter_tags=@tag(pingsensor)`).
+- [x] Filtro multi-estado: el repetido devuelve lo mismo que un request por estado (54 = 22 + 31 + 1 + 0).
+- [x] Resolución del objid por nombre: únicos entre las probes reales (filtradas por `condition`).
+- [ ] Probe desconectada: `condition` = "Connected" verificado; el texto exacto de desconectada y qué devuelven sus sensores no se vio (todas conectadas al correr el explore).
+- [x] Que el tag `pingsensor` existe en los sensores ping (`filter_tags=@tag(pingsensor)`).

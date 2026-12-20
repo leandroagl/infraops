@@ -5,7 +5,6 @@ import { IntegrationConfigService } from '../../integration-config/integration-c
 import { PrtgAlarmSensor, PrtgProbe } from './prtg.types';
 
 const ALARM_STATUSES = [4, 5, 13, 14];
-const PROBE_DOWN = 5;
 const TIMEOUT_MS = 15000;
 const SENSOR_COLUMNS = 'objid,name,device,parentid,group,probe,status,status_raw,message,lastvalue,downtimesince,tags';
 
@@ -23,7 +22,7 @@ interface RawSensor {
   tags?: string | null;
 }
 
-interface RawProbe { objid: number; name: string; status_raw: number }
+interface RawProbe { objid: number; name: string; condition?: string | null }
 
 /** Solo lectura (GET) contra la API de PRTG. Ver docs/prtg/api.md. */
 @Injectable()
@@ -62,8 +61,12 @@ export class PrtgApiService {
   }
 
   async getProbes(): Promise<PrtgProbe[]> {
-    const raw = await this.table<RawProbe>('probes', 'objid,name,status,status_raw');
-    return raw.map((p) => ({ objid: p.objid, name: p.name, connected: Number(p.status_raw) !== PROBE_DOWN }));
+    // content=probes devuelve todo el árbol (grupos, devices, sensores, nodos internos):
+    // las probes reales son las únicas filas con "condition" (Connected / Disconnected).
+    const raw = await this.table<RawProbe>('probes', 'objid,name,condition');
+    return raw
+      .filter((p) => (p.condition ?? '').trim() !== '')
+      .map((p) => ({ objid: p.objid, name: p.name, connected: !/disconnect/i.test(p.condition ?? '') }));
   }
 
   async testConnection(): Promise<{ ok: boolean; message: string }> {

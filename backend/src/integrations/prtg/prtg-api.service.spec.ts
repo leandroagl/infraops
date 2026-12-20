@@ -37,7 +37,10 @@ describe('PrtgApiService', () => {
 
   describe('getAlarmSensors', () => {
     it('maps rows, resolves probe objid by name, strips html and splits tags', async () => {
-      route([{ objid: 7, name: 'Probe A', status_raw: 3 }], [row()]);
+      route([
+        { objid: 7, name: 'Probe A', status_raw: 3, condition: 'Connected' },
+        { objid: 3130, name: 'Probe A', status_raw: '', condition: '' },
+      ], [row()]);
       const [s] = await service.getAlarmSensors();
       expect(s).toEqual({
         objid: 100, name: 'Ping', deviceObjid: 50, deviceName: 'SRV01', group: 'Servers',
@@ -77,7 +80,7 @@ describe('PrtgApiService', () => {
 
     it('warns once per read listing the unknown probe names', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-      route([{ objid: 1, name: 'Probe A', status_raw: 3 }], [
+      route([{ objid: 1, name: 'Probe A', status_raw: 3, condition: 'Connected' }], [
         row({ objid: 1, probe: 'Probe X' }), row({ objid: 2, probe: 'Probe X' }), row({ objid: 3, probe: 'Probe Y' }),
         row({ objid: 4, probe: 'Probe A' }),
       ]);
@@ -89,7 +92,7 @@ describe('PrtgApiService', () => {
 
     it('does not warn when every probe name matches', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-      route([{ objid: 1, name: 'Probe A', status_raw: 3 }], [row()]);
+      route([{ objid: 1, name: 'Probe A', status_raw: 3, condition: 'Connected' }], [row()]);
       await service.getAlarmSensors();
       expect(warn).not.toHaveBeenCalled();
       warn.mockRestore();
@@ -103,12 +106,27 @@ describe('PrtgApiService', () => {
   });
 
   describe('getProbes', () => {
-    it('maps connected as status_raw !== 5', async () => {
-      route([{ objid: 1, name: 'A', status_raw: 3 }, { objid: 2, name: 'B', status_raw: 5 }], []);
+    // content=probes devuelve TODO el árbol (grupos, devices, sensores, nodos internos);
+    // las probes reales son las únicas filas con "condition" (verificado con prtg:explore).
+    it('keeps only rows with condition and maps connected from it', async () => {
+      route([
+        { objid: -10, name: 'momoroot', status_raw: '', condition: '' },
+        { objid: 1, name: 'ONDRA', status_raw: 3, condition: 'Connected' },
+        { objid: 2398, name: 'ONDRA', status_raw: '', condition: '' },
+        { objid: 2380, name: 'Uptime', status_raw: 5, condition: '' },
+        { objid: 2857, name: 'Atalaya', status_raw: 5, condition: 'Disconnected' },
+      ], []);
       expect(await service.getProbes()).toEqual([
-        { objid: 1, name: 'A', connected: true },
-        { objid: 2, name: 'B', connected: false },
+        { objid: 1, name: 'ONDRA', connected: true },
+        { objid: 2857, name: 'Atalaya', connected: false },
       ]);
+    });
+
+    it('requests the condition column', async () => {
+      route([], []);
+      await service.getProbes();
+      const [, cfg] = mockedGet.mock.calls.find(([, c]) => c.params.get('content') === 'probes');
+      expect(cfg.params.get('columns')).toContain('condition');
     });
   });
 
@@ -133,7 +151,7 @@ describe('PrtgApiService', () => {
 
   describe('testConnection', () => {
     it('returns ok when probes are readable', async () => {
-      route([{ objid: 1, name: 'A', status_raw: 3 }], []);
+      route([{ objid: 1, name: 'A', status_raw: 3, condition: 'Connected' }], []);
       const r = await service.testConnection();
       expect(r.ok).toBe(true);
     });
