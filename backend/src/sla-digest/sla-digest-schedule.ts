@@ -31,3 +31,8 @@ export function shouldSendNow(cfg: SlaDigestConfig, now: Date): boolean {
   if (`${pad(l.getUTCHours())}:${pad(l.getUTCMinutes())}` < cfg.sendTime) return false;
   return cfg.lastSentOn !== localDateKey(now);
 }
+
+/** "Enviar ahora" solo existe en desarrollo: sin NODE_ENV queda bloqueado. */
+export function isSendNowAvailable(): boolean {
+  return process.env.NODE_ENV === 'development';
+}
