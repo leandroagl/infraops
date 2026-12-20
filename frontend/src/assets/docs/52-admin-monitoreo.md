@@ -45,7 +45,7 @@ Una señal sin configuración está activa y sin ticket automático.
 
 Mismo formato que Backups y Red (banner de equipo y tags, toggle, textos del ticket, ticket automático apagado por defecto), con dos diferencias:
 
-- **No hay umbral de sensor:** los umbrales (cuándo un sensor pasa a Down o Warning) se definen en PRTG. El número de cada señal son los **minutos de filtro de picos**: el ítem tiene que llevar ese tiempo en alarma antes de abrir ticket (3 por defecto).
+- **No hay umbral de sensor:** los umbrales (cuándo un sensor pasa a Down o Warning) se definen en PRTG. El número de cada señal son los **minutos de filtro de picos** ("Sensor en Down por más de 3 min"): el ítem tiene que llevar ese tiempo en alarma antes de abrir ticket (3 por defecto).
 - **Múltiples alertas:** "Agrupar en un ticket si un cliente suma más de N alertas en 10 min" (5 por defecto): en lugar de N tickets, se abre uno solo que las cubre y las nuevas de esa ventana se suman con una nota.
 - **Sin excepciones por cliente:** en su lugar se silencian sensores puntuales (Admin → PRTG).
 

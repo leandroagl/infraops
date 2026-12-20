@@ -41,7 +41,7 @@ export const MONITORING_SIGNALS: MonitoringSignal[] = [
     ] as const
   ).map(([key, label, defaultSeverity]): MonitoringSignal => ({
     key, source: 'PRTG', label, defaultSeverity, valueType: 'number',
-    phrase: { before: 'Abrir ticket si sigue en alarma más de', after: 'min' }, defaultThreshold: 3,
+    phrase: { before: `${label} por más de`, after: 'min' }, defaultThreshold: 3,
   })),
   {
     key: 'prtg.multiple_alerts', source: 'PRTG', label: 'Múltiples alertas de un cliente', defaultSeverity: 'CRIT',
