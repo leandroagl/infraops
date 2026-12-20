@@ -49,6 +49,7 @@ describe('AdminLayoutComponent', () => {
       '/admin/integraciones',
       '/admin/mantenimientos',
       '/admin/monitoreo',
+      '/admin/resumen-sla',
       '/admin/backups',
       '/admin/sites-unifi',
       '/admin/users',
@@ -80,9 +81,9 @@ describe('AdminLayoutComponent', () => {
     expect(location.path()).toBe('/admin/mantenimientos?tab=desvio');
   }));
 
-  it('Automatización lista Mantenimientos y Monitoreo (Reglas de desvío vive como tab)', () => {
+  it('Automatización lista Mantenimientos, Monitoreo y Resumen SLA (Reglas de desvío vive como tab)', () => {
     const auto = fixture.componentInstance.groups.find(g => g.label === 'Automatización')!;
-    expect(auto.items.map(i => i.label)).toEqual(['Mantenimientos', 'Monitoreo']);
+    expect(auto.items.map(i => i.label)).toEqual(['Mantenimientos', 'Monitoreo', 'Resumen SLA']);
   });
 
   for (const r of ['TL', 'COORDINATOR'] as UserRole[]) {

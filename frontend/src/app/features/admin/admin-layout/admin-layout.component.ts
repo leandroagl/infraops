@@ -34,6 +34,7 @@ export class AdminLayoutComponent {
       items: [
         { path: '/admin/mantenimientos', label: 'Mantenimientos'   },
         { path: '/admin/monitoreo',      label: 'Monitoreo'        },
+        { path: '/admin/resumen-sla',    label: 'Resumen SLA'      },
       ],
     },
     {
