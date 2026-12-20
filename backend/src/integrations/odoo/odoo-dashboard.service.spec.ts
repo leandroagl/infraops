@@ -608,4 +608,29 @@ describe('OdooDashboardService', () => {
       await expect(svc.resolveTicketScope()).rejects.toThrow(ServiceUnavailableException);
     });
   });
+
+  describe('resolveTicketScopeFor', () => {
+    it('usa los equipos recibidos y excluye las etapas hecho de todos los nombres', async () => {
+      rpc.callKw.mockImplementation(async (model) => {
+        if (model === 'helpdesk.stage') {
+          return [
+            { id: 10, name: 'Solved', sequence: 30, fold: false },
+            { id: 11, name: 'Hecho', sequence: 30, fold: false },
+            { id: 12, name: 'Nuevo', sequence: 1, fold: false },
+          ];
+        }
+        return [];
+      });
+
+      const scope = await svc.resolveTicketScopeFor([1, 2, 3], ['Solved', 'Hecho']);
+
+      const stageCall = rpc.callKw.mock.calls.find(([model]) => model === 'helpdesk.stage');
+      expect(stageCall?.[2]).toEqual([[['team_ids', 'in', [1, 2, 3]]]]);
+      expect(scope.teamIds).toEqual([1, 2, 3]);
+      expect(scope.doneStageIds).toEqual([10, 11]);
+      expect(scope.excludedFromOpen).toEqual(expect.arrayContaining([10, 11]));
+      expect(scope.excludedFromOpen).not.toContain(12);
+      expect(cfgSvc.getOdooConfigDecrypted).not.toHaveBeenCalled();
+    });
+  });
 });

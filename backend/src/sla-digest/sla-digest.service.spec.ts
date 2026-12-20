@@ -1,9 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { SlaDigestService } from './sla-digest.service';
-import { OdooSystemRpcService } from './odoo-system-rpc.service';
-import { OdooDashboardService, OdooTicketScope } from './odoo-dashboard.service';
-import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { OdooSystemRpcService } from '../integrations/odoo/odoo-system-rpc.service';
+import { OdooDashboardService, OdooTicketScope } from '../integrations/odoo/odoo-dashboard.service';
+import { IntegrationConfigService } from '../integration-config/integration-config.service';
+import { SlaDigestSettingsService } from './sla-digest-settings.service';
+import { SlaDigestConfig } from './sla-digest-schedule';
 
 const NOW = new Date('2026-12-21T12:00:00Z'); // 09:00 AR
 const BOT_PARTNER = 1;
@@ -84,7 +86,10 @@ describe('SlaDigestService', () => {
   let rpc: jest.Mocked<OdooSystemRpcService>;
   let dashboard: jest.Mocked<OdooDashboardService>;
   let cfgSvc: jest.Mocked<IntegrationConfigService>;
-  const originalEnv = process.env.SLA_DIGEST_ENABLED;
+  let settings: { get: jest.Mock; markSent: jest.Mock };
+  const digestCfg = (over: Partial<SlaDigestConfig> = {}): SlaDigestConfig => ({
+    enabled: true, sendTime: '09:00', weekdays: [1, 2, 3, 4, 5], teamIds: [7], lastSentOn: null, ...over,
+  });
 
   const calls = (model: string, method: string) =>
     rpc.callKw.mock.calls.filter(([m, meth]) => m === model && meth === method);
@@ -93,10 +98,13 @@ describe('SlaDigestService', () => {
 
   beforeEach(async () => {
     rpc = { callKw: jest.fn() } as unknown as jest.Mocked<OdooSystemRpcService>;
-    dashboard = { resolveTicketScope: jest.fn().mockResolvedValue(SCOPE) } as unknown as jest.Mocked<OdooDashboardService>;
+    dashboard = { resolveTicketScopeFor: jest.fn().mockResolvedValue(SCOPE) } as unknown as jest.Mocked<OdooDashboardService>;
     cfgSvc = {
-      getOdooConfigDecrypted: jest.fn().mockResolvedValue({ url: 'https://o.test', username: 'ondrabot@ondra.com.ar' }),
+      getOdooConfigDecrypted: jest.fn().mockResolvedValue({
+        url: 'https://o.test', username: 'ondrabot@ondra.com.ar', stageDoneName: 'Hecho', supportStageDoneName: 'Solved',
+      }),
     } as unknown as jest.Mocked<IntegrationConfigService>;
+    settings = { get: jest.fn().mockResolvedValue(digestCfg()), markSent: jest.fn().mockResolvedValue(undefined) };
     rpc.callKw.mockImplementation(dispatcher() as never);
 
     const module = await Test.createTestingModule({
@@ -105,14 +113,10 @@ describe('SlaDigestService', () => {
         { provide: OdooSystemRpcService, useValue: rpc },
         { provide: OdooDashboardService, useValue: dashboard },
         { provide: IntegrationConfigService, useValue: cfgSvc },
+        { provide: SlaDigestSettingsService, useValue: settings },
       ],
     }).compile();
     svc = module.get(SlaDigestService);
-  });
-
-  afterEach(() => {
-    if (originalEnv === undefined) delete process.env.SLA_DIGEST_ENABLED;
-    else process.env.SLA_DIGEST_ENABLED = originalEnv;
   });
 
   it('consulta tickets con equipos, etapas abiertas, usuario, SLA y fin del día local', async () => {
@@ -340,7 +344,7 @@ describe('SlaDigestService', () => {
   });
 
   it('sin políticas SLA no consulta helpdesk.sla.status', async () => {
-    dashboard.resolveTicketScope.mockResolvedValue({ ...SCOPE, firstResponseSlaIds: [], resolutionSlaIds: [] });
+    dashboard.resolveTicketScopeFor.mockResolvedValue({ ...SCOPE, firstResponseSlaIds: [], resolutionSlaIds: [] });
 
     const result = await svc.sendDigests(NOW);
 
@@ -348,27 +352,58 @@ describe('SlaDigestService', () => {
     expect(rpc.callKw.mock.calls.some(([m]) => m === 'helpdesk.sla.status')).toBe(false);
   });
 
-  it('runDaily no hace nada si SLA_DIGEST_ENABLED es "false"', async () => {
-    process.env.SLA_DIGEST_ENABLED = 'false';
+  it('usa los equipos de la config y las etapas hecho de Mantenimientos y Soporte', async () => {
+    settings.get.mockResolvedValue(digestCfg({ teamIds: [1, 2, 3] }));
+    dashboard.resolveTicketScopeFor.mockResolvedValue({ ...SCOPE, teamIds: [1, 2, 3] });
 
-    await svc.runDaily();
+    await svc.sendDigests(NOW);
 
-    expect(dashboard.resolveTicketScope).not.toHaveBeenCalled();
-    expect(rpc.callKw).not.toHaveBeenCalled();
+    expect(dashboard.resolveTicketScopeFor).toHaveBeenCalledWith([1, 2, 3], ['Hecho', 'Solved']);
+    const [call] = calls('helpdesk.ticket', 'search_read');
+    expect((call[2] as unknown[][])[0][0]).toEqual(['team_id', 'in', [1, 2, 3]]);
   });
 
-  it('runDaily envía si SLA_DIGEST_ENABLED no está definida', async () => {
-    delete process.env.SLA_DIGEST_ENABLED;
+  describe('runScheduled', () => {
+    it('cuando toca, marca el día como enviado antes de buscar tickets', async () => {
+      await svc.runScheduled(NOW);
 
-    await svc.runDaily();
+      expect(settings.markSent).toHaveBeenCalledWith('2026-12-21');
+      const [ticketCallOrder] = rpc.callKw.mock.invocationCallOrder;
+      expect(settings.markSent.mock.invocationCallOrder[0]).toBeLessThan(ticketCallOrder);
+      expect(posts()).toHaveLength(2);
+    });
 
-    expect(posts()).toHaveLength(2);
-  });
+    it('apagado no busca tickets ni marca envío', async () => {
+      settings.get.mockResolvedValue(digestCfg({ enabled: false }));
 
-  it('runDaily no lanza si resolveTicketScope falla', async () => {
-    dashboard.resolveTicketScope.mockRejectedValue(new ServiceUnavailableException('sin equipo'));
+      await svc.runScheduled(NOW);
 
-    await expect(svc.runDaily()).resolves.toBeUndefined();
-    expect(rpc.callKw).not.toHaveBeenCalled();
+      expect(settings.markSent).not.toHaveBeenCalled();
+      expect(rpc.callKw).not.toHaveBeenCalled();
+    });
+
+    it('ya enviado hoy no vuelve a enviar', async () => {
+      settings.get.mockResolvedValue(digestCfg({ lastSentOn: '2026-12-21' }));
+
+      await svc.runScheduled(NOW);
+
+      expect(rpc.callKw).not.toHaveBeenCalled();
+    });
+
+    it('sin equipos no envía', async () => {
+      settings.get.mockResolvedValue(digestCfg({ teamIds: [] }));
+
+      await svc.runScheduled(NOW);
+
+      expect(settings.markSent).not.toHaveBeenCalled();
+      expect(rpc.callKw).not.toHaveBeenCalled();
+    });
+
+    it('no lanza si falla la lectura de Odoo (y no reintenta: el día queda marcado)', async () => {
+      dashboard.resolveTicketScopeFor.mockRejectedValue(new ServiceUnavailableException('caído'));
+
+      await expect(svc.runScheduled(NOW)).resolves.toBeUndefined();
+      expect(settings.markSent).toHaveBeenCalledWith('2026-12-21');
+    });
   });
 });

@@ -31,6 +31,7 @@ import { IntegrationPanelComponent } from './integraciones/integration-panel/int
 import { TaskConfigComponent } from './task-config/task-config.component';
 import { TaskEditDialogComponent } from './task-config/task-edit-dialog/task-edit-dialog.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
+import { SlaDigestConfigComponent } from './sla-digest-config/sla-digest-config.component';
 import { NotificationsTypeEditDialogComponent } from './notifications-config/type-edit-dialog/notifications-type-edit-dialog.component';
 import { DeviationRulesComponent } from './deviation-rules/deviation-rules.component';
 import { SignalOverridesPanelComponent } from './signal-rules/signal-overrides-panel/signal-overrides-panel.component';
@@ -62,6 +63,7 @@ import { RotationModalComponent } from './maintenance-planning/rotation-modal/ro
     TaskConfigComponent,
     TaskEditDialogComponent,
     NotificationsConfigComponent,
+    SlaDigestConfigComponent,
     NotificationsTypeEditDialogComponent,
     DeviationRulesComponent,
     SignalOverridesPanelComponent,

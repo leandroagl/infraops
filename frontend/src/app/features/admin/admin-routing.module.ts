@@ -8,6 +8,7 @@ import { BackupsConfigComponent } from './backups-config/backups-config.componen
 import { MaintenanceConfigComponent } from './maintenance-config/maintenance-config.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
 import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
+import { SlaDigestConfigComponent } from './sla-digest-config/sla-digest-config.component';
 
 export const adminRoutes: Routes = [
   {
@@ -19,6 +20,7 @@ export const adminRoutes: Routes = [
       { path: 'integraciones',    component: IntegracionesComponent       },
       { path: 'mantenimientos',   component: MaintenanceConfigComponent   },
       { path: 'monitoreo',        component: MonitoringConfigComponent    },
+      { path: 'resumen-sla',      component: SlaDigestConfigComponent     },
       { path: 'backups',          component: BackupsConfigComponent       },
       { path: 'sites-unifi',      component: UnifiSitesComponent          },
       // Rutas viejas (antes de los tabs de Monitoreo y Mantenimientos): llevan al tab correspondiente.

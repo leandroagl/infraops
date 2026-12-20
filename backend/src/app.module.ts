@@ -15,6 +15,7 @@ import { TasksModule } from './tasks/tasks.module';
 import { MaintenanceLogsModule } from './maintenance-logs/maintenance-logs.module';
 import { InfradocIntegrationModule } from './integrations/infradoc/infradoc-integration.module';
 import { OdooIntegrationModule } from './integrations/odoo/odoo-integration.module';
+import { SlaDigestModule } from './sla-digest/sla-digest.module';
 import { ClientsModule } from './clients/clients.module';
 import { VmwareIntegrationModule } from './integrations/vmware/vmware-integration.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -63,6 +64,7 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
     AuthModule,
     UsersModule,
     OdooIntegrationModule,
+    SlaDigestModule,
     ClientsModule,
     TechniciansModule,
     TasksModule,

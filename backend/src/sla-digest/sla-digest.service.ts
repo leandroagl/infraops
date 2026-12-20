@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { OdooSystemRpcService } from './odoo-system-rpc.service';
-import { OdooDashboardService, OdooTicketScope } from './odoo-dashboard.service';
-import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { OdooSystemRpcService } from '../integrations/odoo/odoo-system-rpc.service';
+import { OdooDashboardService, OdooTicketScope } from '../integrations/odoo/odoo-dashboard.service';
+import { IntegrationConfigService } from '../integration-config/integration-config.service';
+import { SlaDigestSettingsService } from './sla-digest-settings.service';
+import { localDateKey, shouldSendNow } from './sla-digest-schedule';
 import {
   DIGEST_SUBJECT,
   DigestTicket,
@@ -40,7 +42,7 @@ interface SlaStatusRow {
  * de sistema de Odoo (ondrabot), sus tickets vencidos y los que vencen hoy. Se usa chat y no
  * notificación porque aparece sin importar la preferencia del usuario y queda el historial.
  * A quien tiene la preferencia "por mail" además se le manda el mail.
- * Se apaga con SLA_DIGEST_ENABLED=false.
+ * Encendido, hora, días y equipos: Admin → Automatización → Resumen SLA (sla_digest_settings).
  */
 @Injectable()
 export class SlaDigestService {
@@ -50,21 +52,31 @@ export class SlaDigestService {
     private readonly systemRpc: OdooSystemRpcService,
     private readonly dashboard: OdooDashboardService,
     private readonly integrationConfigService: IntegrationConfigService,
+    private readonly settings: SlaDigestSettingsService,
   ) {}
 
-  @Cron('0 9 * * 1-5', { timeZone: 'America/Argentina/Buenos_Aires' })
-  async runDaily(): Promise<void> {
-    if (process.env.SLA_DIGEST_ENABLED === 'false') return;
+  /**
+   * Corre cada 15 min y envía si toca según la config. Marca el día antes de enviar: una corrida
+   * lenta no se duplica y, si Odoo falla, no reintenta ese día.
+   */
+  @Cron('*/15 * * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
+  async runScheduled(now: Date = new Date()): Promise<void> {
     try {
-      await this.sendDigests();
+      const cfg = await this.settings.get();
+      if (!shouldSendNow(cfg, now)) return;
+      await this.settings.markSent(localDateKey(now));
+      await this.sendDigests(now, cfg.teamIds);
     } catch (err) {
-      this.logger.error(`Resumen SLA: no se pudo leer Odoo — ${(err as Error).message}`);
+      this.logger.error(`Resumen SLA: no se pudo enviar — ${(err as Error).message}`);
     }
   }
 
   /** sent/failed = chats; mailed = mails a quienes tienen la preferencia de notificaciones por mail. */
-  async sendDigests(now: Date = new Date()): Promise<{ sent: number; failed: number; mailed: number }> {
-    const scope = await this.dashboard.resolveTicketScope();
+  async sendDigests(now: Date = new Date(), teamIds?: number[]): Promise<{ sent: number; failed: number; mailed: number }> {
+    const odooCfg = await this.integrationConfigService.getOdooConfigDecrypted();
+    const teams = teamIds ?? (await this.settings.get()).teamIds;
+    const doneStageNames = [...new Set([odooCfg.stageDoneName, odooCfg.supportStageDoneName].filter(Boolean))];
+    const scope = await this.dashboard.resolveTicketScopeFor(teams, doneStageNames);
     const { endStr } = slaDayWindow(now);
 
     const rows = await this.systemRpc.callKw<TicketRow[]>(
@@ -94,7 +106,7 @@ export class SlaDigestService {
       'res.users', 'read', [digests.map(d => d.userId)], { fields: ['partner_id', 'notification_type'] },
     );
     const userById = new Map(users.filter(u => Array.isArray(u.partner_id)).map(u => [u.id, u]));
-    const { url, username } = await this.integrationConfigService.getOdooConfigDecrypted();
+    const { url, username } = odooCfg;
     const botPartnerId = await this.resolveSystemPartnerId(username);
 
     let sent = 0;

@@ -2,7 +2,7 @@
 
 > Documento de traspaso entre sesiones. Estado: **implementado en `feature/sla-daily-digest` (2026-12-19)**; entrega por chat + mail (ver Canal).
 > Branch propuesto: `feature/sla-daily-digest` (crear desde `develop`).
-> Próximo paso: invocar `superpowers:writing-plans` sobre este doc y arrancar con TDD.
+> Config en Admin (v2): ver `2026-12-19-sla-digest-admin-design.md`.
 
 ## Intención
 
