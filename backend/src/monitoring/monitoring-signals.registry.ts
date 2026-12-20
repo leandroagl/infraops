@@ -13,7 +13,7 @@ export interface MonitoringSignal {
 
 import { BACKUP_STALE_HOURS } from '../backups/backup-provider';
 export { BACKUP_STALE_HOURS };
-export const MONITORING_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
+export const MONITORING_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'];
 export const EXPIRATION_DEFAULT_THRESHOLD_DAYS = 15;
 export const EXPIRATION_HORIZON_DAYS = 45;
 
@@ -32,9 +32,25 @@ export const MONITORING_SIGNALS: MonitoringSignal[] = [
   { key: 'expiration.domain', source: 'EXPIRATION', label: 'Dominio próximo a vencer', defaultSeverity: 'WARN', valueType: 'boolean' },
   { key: 'expiration.software', source: 'EXPIRATION', label: 'Licencia próxima a vencer', defaultSeverity: 'WARN', valueType: 'boolean' },
   { key: 'expiration.service_review', source: 'EXPIRATION', label: 'Revisión de servicio próxima', defaultSeverity: 'WARN', valueType: 'boolean' },
+  ...(
+    [
+      ['prtg.sensor_down', 'Sensor en Down', 'CRIT'],
+      ['prtg.sensor_warning', 'Sensor en Warning', 'WARN'],
+      ['prtg.device_down', 'Device caído', 'CRIT'],
+      ['prtg.probe_disconnected', 'Probe sin conexión', 'CRIT'],
+    ] as const
+  ).map(([key, label, defaultSeverity]): MonitoringSignal => ({
+    key, source: 'PRTG', label, defaultSeverity, valueType: 'number',
+    phrase: { before: 'Abrir ticket si sigue en alarma más de', after: 'min' }, defaultThreshold: 3,
+  })),
+  {
+    key: 'prtg.multiple_alerts', source: 'PRTG', label: 'Múltiples alertas de un cliente', defaultSeverity: 'CRIT',
+    valueType: 'number', phrase: { before: 'Agrupar en un ticket si un cliente suma más de', after: 'alertas en 10 min' },
+    defaultThreshold: 5,
+  },
 ];
 
-export type CatalogSource = 'BACKUP' | 'NETWORK';
+export type CatalogSource = 'BACKUP' | 'NETWORK' | 'PRTG';
 
 /** Señales editables desde el catálogo de Admin (Vencimientos no entra: tiene su propia config). */
 export function getCatalogSignals(source: CatalogSource): MonitoringSignal[] {

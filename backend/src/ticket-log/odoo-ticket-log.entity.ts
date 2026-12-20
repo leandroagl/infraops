@@ -11,7 +11,7 @@ import { Client } from '../clients/client.entity';
 import { User } from '../users/user.entity';
 
 /** Desde dónde InfraOps abrió el ticket. CYCLE = generación del ciclo mensual (un ticket por tarea). */
-export type TicketLogSource = 'TASK' | 'CYCLE' | 'DEVIATION' | 'BACKUP' | 'NETWORK' | 'EXPIRATION';
+export type TicketLogSource = 'TASK' | 'CYCLE' | 'DEVIATION' | 'BACKUP' | 'NETWORK' | 'EXPIRATION' | 'PRTG';
 
 /** Quién lo disparó: una persona (MANUAL) o un cron (AUTO). */
 export type TicketLogTrigger = 'MANUAL' | 'AUTO';

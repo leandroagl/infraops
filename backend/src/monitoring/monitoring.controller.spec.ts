@@ -17,6 +17,11 @@ describe('MonitoringController', () => {
     expect(svc.getSource).toHaveBeenCalledWith('BACKUP');
   });
 
+  it('GET sources/prtg llega al service con PRTG', async () => {
+    await controller.getSource('prtg');
+    expect(svc.getSource).toHaveBeenCalledWith('PRTG');
+  });
+
   it('invalid source -> 400', () => {
     expect(() => controller.getSource('foo')).toThrow(BadRequestException);
     expect(svc.getSource).not.toHaveBeenCalled();

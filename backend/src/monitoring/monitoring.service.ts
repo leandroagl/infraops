@@ -40,6 +40,7 @@ const SOURCE_LABELS: Record<MonitoringSource, string> = {
   BACKUP: 'Backups',
   NETWORK: 'Red',
   EXPIRATION: 'Vencimientos',
+  PRTG: 'PRTG',
 };
 
 /** Días hacia adelante a leer de InfraDoc: 45, o el mayor umbral por tipo si alguno lo supera. */
@@ -208,6 +209,8 @@ export class MonitoringService {
         if (!item) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
         return { item, expiration: this.matchExpiration(read.raw, item) };
       }
+      case 'PRTG':
+        throw new BadRequestException('Tickets PRTG todavía no disponibles');
     }
   }
 
@@ -249,6 +252,8 @@ export class MonitoringService {
         return this.createNetworkTicket(item, item.clientId, rules, actor);
       case 'EXPIRATION':
         return this.createExpirationTicket(item, actor, expiration);
+      case 'PRTG':
+        throw new BadRequestException('Tickets PRTG todavía no disponibles');
     }
   }
 
@@ -257,7 +262,7 @@ export class MonitoringService {
   ): void {
     this.ticketLog.record({
       odooTicketId,
-      source: item.source === 'NETWORK' ? 'NETWORK' : 'BACKUP',
+      source: item.source === 'NETWORK' || item.source === 'PRTG' ? item.source : 'BACKUP',
       trigger: actor.trigger,
       userId: actor.trigger === 'MANUAL' ? actor.userId : null,
       clientId,
@@ -394,6 +399,8 @@ export class MonitoringService {
       }
       case 'EXPIRATION':
         return { items: (await this.readExpirations()).items, unreadableClientIds: [] };
+      case 'PRTG':
+        throw new BadRequestException('PRTG se lee desde su foto en memoria');
     }
   }
 }

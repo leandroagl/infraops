@@ -27,7 +27,12 @@ describe('MonitoringTicketsService', () => {
   let service: MonitoringTicketsService;
   const repo = {
     // Emula el filtro `resolvedAt: IsNull()`: solo devuelve filas abiertas.
-    find: jest.fn(async () => rows.filter((r) => r.resolvedAt === null)),
+    // Emula también `itemId: Like('PREFIX%')`.
+    find: jest.fn(async (opts?: { where?: { itemId?: { value: string } } }) => {
+      const like = opts?.where?.itemId?.value;
+      const prefix = like?.replace(/%$/, '');
+      return rows.filter((r) => r.resolvedAt === null && (prefix === undefined || r.itemId.startsWith(prefix)));
+    }),
     findOne: jest.fn(async ({ where }: { where: { itemId: string } }) =>
       rows.find((r) => r.itemId === where.itemId && r.resolvedAt === null) ?? null),
     update: jest.fn(async () => undefined),
@@ -121,5 +126,52 @@ describe('MonitoringTicketsService', () => {
     const saved = await service.save('BACKUP:c1:jobFailed', 'c1', 42);
     expect(repo.save).toHaveBeenCalledWith({ itemId: 'BACKUP:c1:jobFailed', clientId: 'c1', odooTicketId: 42 });
     expect(saved.odooTicketId).toBe(42);
+  });
+
+  it('attachOpenTickets no resuelve filas abiertas PRTG: solo considera las BACKUP:', async () => {
+    rows = [makeRow('PRTG:c1:sensor:10', 55), makeRow('PRTG:c1:group:1760000000000', 56)];
+
+    const result = await service.attachOpenTickets([makeItem('BACKUP:c1:backup.failed')], true);
+
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(result[0].odooTicketId).toBeNull();
+  });
+
+  it('findOpenByPrefix devuelve solo las filas abiertas con ese prefijo', async () => {
+    rows = [makeRow('PRTG:c1:sensor:10', 1), makeRow('BACKUP:c1:backup.failed', 2), makeRow('PRTG:c1:sensor:11', 3, new Date())];
+    const found = await service.findOpenByPrefix('PRTG:');
+    expect(found.map((r) => r.odooTicketId)).toEqual([1]);
+  });
+
+  it('saveCovering persiste con la etiqueta', async () => {
+    const label = { clientName: 'ACME' } as never;
+    await service.saveCovering('PRTG:c1:sensor:10', 'c1', 9, label);
+    expect(repo.save).toHaveBeenCalledWith({ itemId: 'PRTG:c1:sensor:10', clientId: 'c1', odooTicketId: 9, label });
+  });
+
+  it('setRecovered marca recoveredAt de las filas', async () => {
+    const at = new Date();
+    await service.setRecovered(['a', 'b'], at);
+    expect(repo.update).toHaveBeenCalledTimes(1);
+    expect((repo.update.mock.calls[0] as unknown as [unknown, unknown])[1]).toEqual({ recoveredAt: at });
+    repo.update.mockClear();
+    await service.setRecovered([], at);
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('updateLabel actualiza la etiqueta de la fila', async () => {
+    const label = { clientName: 'ACME' } as never;
+    await service.updateLabel('row-1', label);
+    expect(repo.update).toHaveBeenCalledWith({ id: 'row-1' }, { label });
+  });
+
+  it('resolveByOdooTicket resuelve las filas abiertas de esos tickets', async () => {
+    const at = new Date();
+    await service.resolveByOdooTicket([5, 6], at);
+    expect(repo.update).toHaveBeenCalledTimes(1);
+    expect((repo.update.mock.calls[0] as unknown as [unknown, unknown])[1]).toEqual({ resolvedAt: at });
+    repo.update.mockClear();
+    await service.resolveByOdooTicket([], at);
+    expect(repo.update).not.toHaveBeenCalled();
   });
 });

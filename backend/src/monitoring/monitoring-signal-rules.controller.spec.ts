@@ -21,6 +21,11 @@ describe('MonitoringSignalRulesController', () => {
     expect(svc.getCatalog).toHaveBeenNthCalledWith(2, 'NETWORK');
   });
 
+  it('getCatalog accepts prtg', async () => {
+    await controller.getCatalog('prtg');
+    expect(svc.getCatalog).toHaveBeenCalledWith('PRTG');
+  });
+
   it('getCatalog expiration or unknown -> 400', () => {
     expect(() => controller.getCatalog('expiration')).toThrow(BadRequestException);
     expect(() => controller.getCatalog('foo')).toThrow(BadRequestException);

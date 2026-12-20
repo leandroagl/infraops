@@ -32,7 +32,7 @@ export class MonitoringController {
   getSource(@Param('source') source: string): Promise<MonitoringSourceResultDto> {
     const normalized = source.toUpperCase() as MonitoringSource;
     if (!MONITORING_SOURCES.includes(normalized)) {
-      throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
+      throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network, expiration o prtg`);
     }
     return this.svc.getSource(normalized);
   }
