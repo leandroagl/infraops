@@ -59,7 +59,7 @@ export class PrtgPollCron {
     }
   }
 
-  @Cron('*/15 * * * *')
+  @Cron('*/5 * * * *')
   async releaseClosed(): Promise<void> {
     if (this.releasing) return;
     this.releasing = true;
