@@ -489,7 +489,7 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   **Fuente PRTG** (`backend/src/monitoring/prtg`, `backend/src/prtg`): poll cada 1 min (`PrtgPollCron`) a una foto en memoria que
   lee la vista; un device con ping Down o un probe sin conexión agrupan lo que cuelga de ellos. Señales `prtg.*` sin umbral de
   sensor (los define PRTG; el número = minutos de filtro de picos, y `prtg.multiple_alerts` agrupa N alertas de un cliente en 10 min
-  en un ticket). Ticket automático apagado por señal **y** por probe (`prtg_probe_clients.auto_ticket`); el probe sin conexión
+  en un ticket). Ticket automático opt-in en dos niveles (señal y probe `prtg_probe_clients.auto_ticket`), ambos apagados por defecto; el probe sin conexión
   respeta solo la señal. **Nunca cierra tickets desde InfraOps:** al recuperarse deja nota ("Recuperado"), un rebote o paso a Down
   suma nota, y la fila de `monitoring_tickets` se libera cuando el ticket se cierra en Odoo (chequeo cada 15 min). "PRTG no
   responde" = aviso en la vista + campana, nunca ticket. Silenciar sensor (ADMIN/TL) → `prtg_muted_sensors`. Tablas
