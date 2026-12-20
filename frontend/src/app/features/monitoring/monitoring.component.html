@@ -23,7 +23,7 @@
     <div class="source-error source-error--crit" data-testid="prtg-down">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
       <span>PRTG no responde desde {{ prtgFailingSince | date:'HH:mm' }}</span>
-      <span class="source-error__detail">se muestra lo último leído</span>
+      <span class="source-error__detail" data-testid="prtg-down-note">{{ prtgHasData ? 'se muestra lo último leído' : 'sin datos de PRTG todavía' }}</span>
     </div>
   </div>
 

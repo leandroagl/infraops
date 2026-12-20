@@ -24,6 +24,8 @@ export interface MonitoringState {
   backupSavedAt: string | null;
   /** PRTG: desde cuándo no responde (null si la última lectura salió bien). */
   prtgFailingSince: string | null;
+  /** PRTG se leyó bien al menos una vez: hay "último leído" para mostrar. */
+  prtgHasData: boolean;
 }
 
 type BackupLoadEvent =
@@ -44,6 +46,7 @@ export class MonitoringStore {
     backupProgress: null,
     backupSavedAt: null,
     prtgFailingSince: null,
+    prtgHasData: false,
   });
   readonly state$: Observable<MonitoringState> = this.subject.asObservable();
 
@@ -98,7 +101,7 @@ export class MonitoringStore {
     this.subscriptions.get(source)?.unsubscribe();
     this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
       next: result => this.applyResult(source, result),
-      error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
+      error: () => (source === 'PRTG' ? this.applyPrtgDown(null) : this.applyFailure(source, 'No se pudo leer la fuente')),
     }));
   }
 
@@ -191,12 +194,16 @@ export class MonitoringStore {
 
   private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
     if (source === 'PRTG') {
-      // PRTG caído no es "sin lectura": se avisa con banner propio y se conserva lo último leído.
+      if (!result.ok) {
+        this.applyPrtgDown(result.failingSince ?? result.readAt);
+        return;
+      }
       this.patch({
         loading: { ...this.state.loading, PRTG: false },
         sourceErrors: this.withoutError('PRTG'),
-        prtgFailingSince: result.ok ? null : (result.failingSince ?? result.readAt),
-        ...(result.ok ? { items: this.replaceSource('PRTG', result.items) } : {}),
+        prtgFailingSince: null,
+        prtgHasData: true,
+        items: this.replaceSource('PRTG', result.items),
       });
       return;
     }
@@ -209,6 +216,18 @@ export class MonitoringStore {
       loading: { ...this.state.loading, [source]: false },
       sourceErrors: this.withoutError(source),
       items: this.replaceSource(source, result.items),
+    });
+  }
+
+  /**
+   * PRTG caído (ok:false o error HTTP): no es "sin lectura", se avisa con banner propio y se
+   * conserva lo último leído. Sin hora del backend se usa la de la primera falla de la racha.
+   */
+  private applyPrtgDown(failingSince: string | null): void {
+    this.patch({
+      loading: { ...this.state.loading, PRTG: false },
+      sourceErrors: this.withoutError('PRTG'),
+      prtgFailingSince: failingSince ?? this.state.prtgFailingSince ?? new Date().toISOString(),
     });
   }
 

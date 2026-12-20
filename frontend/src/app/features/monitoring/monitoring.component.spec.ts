@@ -524,6 +524,28 @@ describe('MonitoringComponent', () => {
       expect(el().textContent).not.toContain('Sin lectura de PRTG');
     });
 
+    it('error HTTP de PRTG también muestra el banner y no "Sin lectura de PRTG"', async () => {
+      responses['prtg'] = throwError(() => new Error('500'));
+      await setup();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="prtg-down"]')).not.toBeNull();
+      expect(el().textContent).not.toContain('Sin lectura de PRTG');
+    });
+
+    it('sin lectura previa el banner no dice "último leído"; con datos previos sí', async () => {
+      responses['prtg'] = of({ ...result('PRTG', [], false), failingSince: '2026-12-08T07:41:00' });
+      await setup();
+      fixture.detectChanges();
+      const note = (): string => el().querySelector('[data-testid="prtg-down-note"]')!.textContent!;
+      expect(note()).not.toContain('último leído');
+      responses['prtg'] = of(result('PRTG', [prtgItem]));
+      component.refresh();
+      responses['prtg'] = of({ ...result('PRTG', [], false), failingSince: '2026-12-08T07:41:00' });
+      component.refresh();
+      fixture.detectChanges();
+      expect(note()).toContain('último leído');
+    });
+
     it('sin fallo no hay aviso de PRTG', async () => {
       await setup();
       fixture.detectChanges();

@@ -13,6 +13,7 @@ import { MonitoringService } from '../../../../core/services/monitoring.service'
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
 import { MonitoringItem } from '../../../../core/models/monitoring.models';
 import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 
 function makeItem(overrides: Partial<MonitoringItem> = {}): MonitoringItem {
@@ -31,6 +32,7 @@ describe('MonitoringDrawerComponent', () => {
   let service: jasmine.SpyObj<MonitoringService>;
   let toast: jasmine.SpyObj<ToastService>;
   let store: jasmine.SpyObj<MonitoringStore>;
+  let role = 'ADMIN';
   const el = (): HTMLElement => fixture.nativeElement;
   const ticketBtn = (): HTMLButtonElement | null => el().querySelector('[data-testid="open-ticket"]');
 
@@ -54,6 +56,7 @@ describe('MonitoringDrawerComponent', () => {
         { provide: OdooUrlService, useValue: { ticketUrl: (id: number) => `https://odoo/t/${id}` } },
         { provide: ToastService, useValue: toast },
         { provide: MonitoringStore, useValue: store },
+        { provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -349,6 +352,24 @@ describe('MonitoringDrawerComponent', () => {
       expect(el().querySelector('[data-testid="meta-severity"]')?.textContent?.trim()).toBe('Recuperado');
       expect(el().querySelector('[data-testid="ticket-section"]')).not.toBeNull();
       expect(component.cardState).toBe('ok');
+    });
+
+    it('PRTG sin cliente: sin "Abrir ticket" y con aviso (link a /admin/prtg solo ADMIN)', () => {
+      role = 'ADMIN';
+      render(prtgItem('CRIT', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' }));
+      expect(ticketBtn()).toBeNull();
+      expect(el().querySelector('[data-testid="no-client-note"]')?.textContent).toContain('Probe sin cliente asignado — mapealo en');
+      expect(el().querySelector('[data-testid="no-client-link"]')).not.toBeNull();
+      role = 'TL';
+      render(prtgItem('CRIT', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' }));
+      expect(el().querySelector('[data-testid="no-client-link"]')).toBeNull();
+      expect(el().querySelector('[data-testid="no-client-note"]')).not.toBeNull();
+    });
+
+    it('PRTG con cliente sigue ofreciendo "Abrir ticket"', () => {
+      render(prtgItem('CRIT', 'ACTIVE'));
+      expect(ticketBtn()).not.toBeNull();
+      expect(el().querySelector('[data-testid="no-client-note"]')).toBeNull();
     });
 
     it('recuperado no ofrece "Abrir ticket"', () => {

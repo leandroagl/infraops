@@ -202,6 +202,39 @@ describe('MonitoringStore', () => {
       expect(store.state.prtgFailingSince).toBeNull();
     });
 
+    it('error HTTP de PRTG: conserva ítems, muestra banner (hora del error) y no "Sin lectura"', () => {
+      store.open();
+      service.getSource.and.callFake((s: string) => (s === 'prtg'
+        ? throwError(() => new Error('500')) as Observable<MonitoringSourceResult>
+        : of(result(SOURCE_OF[s], []))));
+      store.refreshSource('PRTG');
+      expect(ids()).toContain(prtg.id);
+      expect(store.state.sourceErrors.PRTG).toBeUndefined();
+      expect(store.state.prtgFailingSince).toBe('2026-12-09T12:00:00.000Z');
+      expect(store.state.loading.PRTG).toBeFalse();
+      expect(store.state.prtgHasData).toBeTrue();
+    });
+
+    it('error HTTP repetido no corre la hora de inicio de la caída', () => {
+      store.open();
+      service.getSource.and.callFake((s: string) => (s === 'prtg'
+        ? throwError(() => new Error('500')) as Observable<MonitoringSourceResult>
+        : of(result(SOURCE_OF[s], []))));
+      store.refreshSource('PRTG');
+      jasmine.clock().tick(60_000);
+      store.refreshSource('PRTG');
+      expect(store.state.prtgFailingSince).toBe('2026-12-09T12:00:00.000Z');
+    });
+
+    it('sin ninguna lectura buena, prtgHasData es false', () => {
+      service.getSource.and.callFake((s: string) => (s === 'prtg'
+        ? throwError(() => new Error('500')) as Observable<MonitoringSourceResult>
+        : of(result(SOURCE_OF[s], []))));
+      store.open();
+      expect(store.state.prtgFailingSince).not.toBeNull();
+      expect(store.state.prtgHasData).toBeFalse();
+    });
+
     it('setMuted marca el ítem silenciado en memoria sin releer', () => {
       store.open();
       service.getSource.calls.reset();

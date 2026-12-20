@@ -47,6 +47,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   backupSavedAt: string | null = null;
   /** PRTG: desde cuándo no responde (banner CRIT); null si responde. */
   prtgFailingSince: string | null = null;
+  prtgHasData = false;
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: MonitoringView = 'client';
   selectedId: string | null = null;
@@ -244,6 +245,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.backupProgress = state.backupProgress;
     this.backupSavedAt = state.backupSavedAt;
     this.prtgFailingSince = state.prtgFailingSince;
+    this.prtgHasData = state.prtgHasData;
     this.recompute();
   }
 
