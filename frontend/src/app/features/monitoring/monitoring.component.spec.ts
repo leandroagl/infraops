@@ -491,7 +491,7 @@ describe('MonitoringComponent', () => {
       muted: false, absorbed: [], absorbedItemIds: [], state: 'ACTIVE', recoveredAt: null,
     };
     const prtgItem = makeItem({
-      id: 'PRTG:none:sensor:3', source: 'PRTG', provider: 'PRTG', clientId: null, clientName: 'Sin cliente',
+      id: 'PRTG:c8:sensor:3', source: 'PRTG', provider: 'PRTG', clientId: 'c8', clientName: 'Ypsilon',
       title: 'Ping caído', detail: prtgDetail,
     });
     const recovered = makeItem({
@@ -499,13 +499,13 @@ describe('MonitoringComponent', () => {
       title: 'Ping recuperado', odooTicketId: 55, detail: { ...prtgDetail, state: 'RECOVERED' },
     });
 
-    it('renderiza ítems PRTG sin cliente bajo "Sin cliente" y no cuenta los recuperados en KPIs', async () => {
+    it('renderiza ítems PRTG y no cuenta los recuperados en KPIs', async () => {
       responses['prtg'] = of(result('PRTG', [prtgItem, recovered]));
       await setup();
       fixture.detectChanges();
-      expect(el().textContent).toContain('Sin cliente');
+      expect(el().textContent).toContain('Ypsilon');
       expect(el().textContent).toContain('Ping recuperado');
-      expect(component.kpis.crit).toBe(2); // backup + PRTG sin cliente; el recuperado no suma
+      expect(component.kpis.crit).toBe(2); // backup + PRTG activo; el recuperado no suma
     });
 
     it('?source=PRTG filtra en la fuente PRTG', async () => {

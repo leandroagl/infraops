@@ -36,7 +36,7 @@ Link a un sensor: `<url>/sensor.htm?id=<objid>`. El cliente es `backend/src/inte
   sensores; ~550 filas). Las probes reales son las **únicas filas con `condition`** (`Connected` / `Disconnected`);
   hay grupos con el mismo nombre que una probe (ej. grupo `ONDRA` dentro de la probe `ONDRA`), por eso el filtro es obligatorio.
 - `probeObjid`: los sensores solo traen el **nombre** de la probe (`probe`), se resuelve contra `getProbes()` ya filtrado
-  (nombres únicos). Sin coincidencia: `0` + warn en el log. Los sensores del Core Server traen `probe = "None (autonomous)"` → Sin cliente.
+  (nombres únicos). Sin coincidencia: `0` + warn en el log. Los sensores del Core Server traen `probe = "None (autonomous)"` → sin cliente (no se muestran en Monitoreo).
 - `connected` de una probe = `condition` sin "disconnect". (`status_raw` de una probe no indica conexión.)
 - `message` viene con HTML (`<div class="status">...</div>`): se quitan los tags y se colapsan espacios.
 - `downSince` = ahora − `downtimesince_raw` (segundos, ISO); `downtimesince` es solo texto ("76 d"). Vacío (ej. Warning, que no está en Down) = `null`. `tags` se separa por espacios, sin vacíos.

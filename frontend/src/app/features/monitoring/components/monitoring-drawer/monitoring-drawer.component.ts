@@ -1,7 +1,6 @@
 import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../../../core/models/monitoring.models';
-import { AuthService } from '../../../../core/services/auth.service';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
 import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
@@ -50,7 +49,6 @@ export class MonitoringDrawerComponent implements OnChanges {
     private readonly odooUrl: OdooUrlService,
     private readonly store: MonitoringStore,
     private readonly toast: ToastService,
-    private readonly auth: AuthService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -74,10 +72,7 @@ export class MonitoringDrawerComponent implements OnChanges {
   }
   get cardState(): CardState { return CARD_STATE[this.item.severity]; }
   /** Recuperado en PRTG pero con el ticket todavía abierto: sigue mostrando su ticket. */
-  /** Ticket manual: no aplica a PRTG sin cliente (el backend lo rechaza). */
-  get canOpenTicket(): boolean { return this.isActive && !this.ticketLabel && !this.noClientNote; }
-  get noClientNote(): boolean { return this.item.source === 'PRTG' && this.item.clientId === null && this.isActive && !this.ticketLabel; }
-  get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }
+  get canOpenTicket(): boolean { return this.isActive && !this.ticketLabel; }
   get showTicket(): boolean { return this.isActive || isRecovered(this.item); }
   get resolvesWhen(): string { return RESOLVES_WHEN[this.item.source]; }
   get sinceLabel(): string { return this.item.since ? `hace ${formatAge(this.item.since)}` : '—'; }

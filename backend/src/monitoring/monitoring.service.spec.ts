@@ -653,9 +653,9 @@ describe('MonitoringService', () => {
       expect(res).toMatchObject({
         source: 'PRTG', status: 'ok', ok: true, error: null, readAt: READ_AT.toISOString(), failingSince: null,
       });
-      expect(res.items.map((i) => i.id)).toEqual(['PRTG:c1:sensor:1', 'PRTG:none:sensor:3', 'PRTG:c1:sensor:2']);
+      expect(res.items.map((i) => i.id)).toEqual(['PRTG:c1:sensor:1', 'PRTG:c1:sensor:2']);
       expect(res.items[0].odooTicketId).toBe(70);
-      expect(res.items[2]).toMatchObject({
+      expect(res.items[1]).toMatchObject({
         severity: 'OK', clientId: 'c1', clientName: 'C', odooTicketId: 71, signalKey: 'prtg.sensor_warning',
         title: 'Disco · SRV02', subtitle: 'Lleno',
         detail: { kind: 'PRTG', state: 'RECOVERED', recoveredAt: recoveredAt.toISOString(), sensorObjid: 2, level: 'sensor' },

@@ -22,5 +22,5 @@ Sensores en alarma (Down, Down parcial, Warning) y estado de los probes. Lo usa 
 | Lo que se ve | Qué revisar |
 |---|---|
 | "PRTG no responde" en `/monitoreo` o en la campana | Que PRTG esté arriba, que la VM de InfraOps llegue a su puerto web y que el token siga vigente |
-| Las alarmas de un cliente aparecen como "Sin cliente" | Asignar el probe al cliente en Admin → PRTG |
+| Las alarmas de un cliente no aparecen en `/monitoreo` | Asignar el probe al cliente en Admin → PRTG |
 | Una alarma no abre ticket | Ticket automático apagado (señal o probe), sensor silenciado o reconocido en PRTG, o todavía dentro del filtro de picos |

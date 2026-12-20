@@ -14,12 +14,12 @@ export interface PrtgViewInput {
 }
 
 const isVisible = (clientId: string | null, active: ReadonlySet<string>): boolean =>
-  clientId === null || active.has(clientId);
+  clientId !== null && active.has(clientId);
 
 /**
  * Lo que ve /monitoreo de PRTG: ítems activos con su ticket abierto (o "Ticket cerrado · sigue en alarma" si ya se
  * ticketeó y la fila se soltó al cerrarse en Odoo) + ítems recuperados con ticket abierto, armados desde la etiqueta.
- * Sin clientes inactivos; "Sin cliente" (clientId null) se mantiene solo en PRTG.
+ * Solo clientes activos: ni inactivos ni probes sin asignar (clientId null), que serían ruido.
  */
 export function buildPrtgView({ items, openRows, firstSeen, activeClientIds }: PrtgViewInput): MonitoringItemDto[] {
   const rows = openRows.filter((r) => !isGroupTicket(r));

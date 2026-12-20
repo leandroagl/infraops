@@ -45,7 +45,7 @@ Sensores en alarma de PRTG, asignados a su cliente. Los umbrales se definen **en
 
 - **Device caído:** si el sensor ping de un device está Down, aparece un único ítem "Device X caído" y las demás alarmas de ese device quedan dentro de su detalle.
 - **Probe sin conexión:** un único ítem "Probe X sin conexión" que absorbe lo que cuelga de ese probe.
-- **Sin cliente:** alarmas de un probe que todavía no está asignado a un cliente (Admin → PRTG). Se ven, pero no admiten ticket (ni automático ni manual): primero hay que asignar el probe a un cliente en Admin → PRTG.
+- **Probe sin asignar:** las alarmas de un probe que todavía no está asignado a un cliente (Admin → PRTG) no se muestran ni abren ticket. Para verlas, asignar el probe a un cliente en Admin → PRTG.
 - **Reconocido en PRTG:** se ve como crítico, pero no abre ticket (ya hay alguien encima) ni suma a los KPIs.
 - **Silenciar sensor** (ADMIN / TL, desde el drawer): el sensor sigue visible en Monitoreo, marcado, pero no abre tickets ni suma a los KPIs. Se deshace con **Quitar silencio** desde el mismo drawer o desde Admin → PRTG.
 - El drawer muestra probe, grupo, device, sensor, mensaje, último valor, desde cuándo y un link al sensor en PRTG.

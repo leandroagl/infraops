@@ -172,12 +172,4 @@ describe('PRTG', () => {
     expect(k.oldest?.id).toBe(active.id);
     expect(filterItems(all, { ...base, mode: 'active' }).length).toBe(4);
   });
-  it('un ítem sin cliente (clientId null) se agrupa como "Sin cliente"', () => {
-    const a = prtgItem('CRIT', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' });
-    const b = prtgItem('WARN', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' });
-    const groups = groupByClient([a, b]);
-    expect(groups.length).toBe(1);
-    expect(groups[0].clientName).toBe('Sin cliente');
-    expect(groups[0].sources).toEqual(['PRTG']);
-  });
 });

@@ -21,7 +21,7 @@ const ALARM_STATUSES = [4, 5, 13, 14];
 interface PrtgRead {
   /** Todo lo que está en alarma (incluye clientes inactivos): base del ciclo de vida, evita recuperaciones falsas. */
   all: MonitoringItemDto[];
-  /** Lo que se muestra y se ticketea: sin clientes inactivos (los "Sin cliente" quedan). */
+  /** Lo que se muestra y se ticketea: solo clientes activos (sin inactivos ni probes sin asignar). */
   visible: MonitoringItemDto[];
   rules: EffectiveMonitoringRules;
   raw: PrtgRawAlarms;
@@ -128,7 +128,7 @@ export class PrtgPollCron {
       sensors, probes, clientByProbe, muted, resolve: rules.resolve,
       sensorUrl: (objid) => urlTemplate.replace(/=0$/, `=${objid}`),
     });
-    const visible = all.filter((i) => i.clientId === null || byId.get(i.clientId)?.isActive === true);
+    const visible = all.filter((i) => i.clientId !== null && byId.get(i.clientId)?.isActive === true);
     const alarming = sensors.filter((s) => ALARM_STATUSES.includes(s.statusRaw));
     const raw: PrtgRawAlarms = {
       sensorObjids: new Set(alarming.map((s) => s.objid)),

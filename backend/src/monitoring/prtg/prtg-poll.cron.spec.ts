@@ -59,12 +59,12 @@ describe('PrtgPollCron', () => {
     );
   });
 
-  it('lectura OK: guarda la foto (sin clientes inactivos, con Sin cliente), abre tickets y procesa el ciclo de vida', async () => {
+  it('lectura OK: guarda la foto (sin clientes inactivos ni Sin cliente), abre tickets y procesa el ciclo de vida', async () => {
     await cron.poll();
 
     const snap = store.get();
     expect(snap.ok).toBe(true);
-    expect(snap.items.map((i) => i.id).sort()).toEqual(['PRTG:active:sensor:1', 'PRTG:none:sensor:3']);
+    expect(snap.items.map((i) => i.id).sort()).toEqual(['PRTG:active:sensor:1']);
     expect(snap.items.find((i) => i.id === 'PRTG:active:sensor:1')).toMatchObject({
       clientName: 'Atalaya', detail: { prtgUrl: 'https://prtg.local/sensor.htm?id=1' },
     });
