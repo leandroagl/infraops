@@ -27,12 +27,12 @@ describe('SlaDigestConfigComponent', () => {
   let toast: jasmine.SpyObj<ToastService>;
   const el = () => fixture.nativeElement as HTMLElement;
 
-  async function setup(config: SlaDigestConfigDto): Promise<void> {
+  async function setup(config: SlaDigestConfigDto, teamsError = false): Promise<void> {
     svc = jasmine.createSpyObj('SlaDigestService', ['getConfig', 'updateConfig', 'sendNow']);
     svc.getConfig.and.returnValue(of(config));
     svc.updateConfig.and.callFake(patch => of({ ...config, ...patch }));
     const integ = jasmine.createSpyObj('IntegrationConfigService', ['getHelpdeskTeams']);
-    integ.getHelpdeskTeams.and.returnValue(of(TEAMS));
+    integ.getHelpdeskTeams.and.returnValue(teamsError ? throwError(() => new Error('odoo')) : of(TEAMS));
     toast = jasmine.createSpyObj('ToastService', ['ok', 'warn', 'error', 'info']);
 
     await TestBed.configureTestingModule({
@@ -58,6 +58,15 @@ describe('SlaDigestConfigComponent', () => {
     expect(comp.weekdays).toEqual([1, 2, 3, 4, 5]);
     expect(comp.teamIds).toEqual([1, 2, 3]);
     expect(el().textContent).toContain('18/12/2026');
+  });
+
+  it('si Odoo no devuelve equipos, la pantalla carga igual y se puede apagar', async () => {
+    await setup(cfg(), true);
+    expect(comp.loadError).toBe(false);
+    expect(comp.config).not.toBeNull();
+    expect(comp.teams).toEqual([]);
+    comp.onToggle(false);
+    expect(svc.updateConfig).toHaveBeenCalledWith({ enabled: false });
   });
 
   it('ofrece las 48 horas en punto y media', async () => {

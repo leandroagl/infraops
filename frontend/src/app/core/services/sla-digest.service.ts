@@ -32,11 +32,11 @@ export class SlaDigestService {
   constructor(private http: HttpClient) {}
 
   getConfig(): Observable<SlaDigestConfigDto> {
-    return this.http.get<SlaDigestConfigDto>(`${this.url}/config`);
+    return this.http.get<SlaDigestConfigDto>(this.url);
   }
 
   updateConfig(patch: SlaDigestConfigPatch): Observable<SlaDigestConfigDto> {
-    return this.http.patch<SlaDigestConfigDto>(`${this.url}/config`, patch);
+    return this.http.patch<SlaDigestConfigDto>(this.url, patch);
   }
 
   sendNow(): Observable<SlaDigestSendResult> {

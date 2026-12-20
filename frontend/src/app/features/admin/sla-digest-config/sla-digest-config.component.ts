@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { HelpdeskTeamDto, IntegrationConfigService } from '../../../core/services/integration-config.service';
 import { SlaDigestConfigDto, SlaDigestSendResult, SlaDigestService } from '../../../core/services/sla-digest.service';
@@ -49,9 +49,10 @@ export class SlaDigestConfigComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    // Sin equipos de Odoo (caído) la pantalla carga igual: se puede apagar el resumen.
     this.loading = true;
     this.loadError = false;
-    forkJoin({ config: this.svc.getConfig(), teams: this.integrations.getHelpdeskTeams() }).subscribe({
+    forkJoin({ config: this.svc.getConfig(), teams: this.integrations.getHelpdeskTeams().pipe(catchError(() => of([] as HelpdeskTeamDto[]))) }).subscribe({
       next: ({ config, teams }) => {
         this.teams = teams;
         this.applyConfig(config);

@@ -21,12 +21,12 @@ export class SlaDigestController {
     private readonly digest: SlaDigestService,
   ) {}
 
-  @Get('config')
+  @Get()
   async getConfig(): Promise<SlaDigestConfigResponse> {
     return { ...(await this.settings.get()), sendNowAvailable: isSendNowAvailable() };
   }
 
-  @Patch('config')
+  @Patch()
   async patchConfig(@Body() dto: PatchSlaDigestConfigDto): Promise<SlaDigestConfigResponse> {
     return { ...(await this.settings.update(dto)), sendNowAvailable: isSendNowAvailable() };
   }

@@ -16,16 +16,16 @@ describe('SlaDigestService', () => {
 
   afterEach(() => http.verify());
 
-  it('getConfig hace GET /sla-digest/config', () => {
+  it('getConfig hace GET /sla-digest', () => {
     service.getConfig().subscribe();
-    const req = http.expectOne(`${BASE}/config`);
+    const req = http.expectOne(BASE);
     expect(req.request.method).toBe('GET');
     req.flush({});
   });
 
-  it('updateConfig hace PATCH con el parche', () => {
+  it('updateConfig hace PATCH /sla-digest con el parche', () => {
     service.updateConfig({ enabled: false }).subscribe();
-    const req = http.expectOne(`${BASE}/config`);
+    const req = http.expectOne(BASE);
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ enabled: false });
     req.flush({});
