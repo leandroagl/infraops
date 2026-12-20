@@ -850,6 +850,30 @@ export class OdooService {
     await this.systemRpc.callKw('helpdesk.ticket', 'message_post', [[ticketId]], kwargs);
   }
 
+  /** Nota interna del usuario de sistema (sin author_id). */
+  async postSystemNote(ticketId: number, note: string): Promise<void> {
+    await this.systemRpc.callKw('helpdesk.ticket', 'message_post', [[ticketId]], {
+      body: note,
+      message_type: 'comment',
+      subtype_xmlid: 'mail.mt_note',
+    });
+  }
+
+  /** Cerrado = stage con fold=true. */
+  async getClosedTicketIds(ticketIds: number[]): Promise<number[]> {
+    if (ticketIds.length === 0) return [];
+    const tickets = await this.systemRpc.callKw<Array<{ id: number; stage_id: [number, string] | false }>>(
+      'helpdesk.ticket', 'read', [ticketIds], { fields: ['id', 'stage_id'] },
+    );
+    const stageIds = [...new Set((tickets ?? []).flatMap((t) => (t.stage_id ? [t.stage_id[0]] : [])))];
+    if (stageIds.length === 0) return [];
+    const stages = await this.systemRpc.callKw<Array<{ id: number; fold: boolean }>>(
+      'helpdesk.stage', 'read', [stageIds], { fields: ['id', 'fold'] },
+    );
+    const folded = new Set((stages ?? []).filter((s) => s.fold).map((s) => s.id));
+    return (tickets ?? []).filter((t) => t.stage_id && folded.has(t.stage_id[0])).map((t) => t.id);
+  }
+
   private async resolveUserPartnerId(userId: string): Promise<number | null> {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user?.odooUserId) return null;
