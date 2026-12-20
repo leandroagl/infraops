@@ -51,4 +51,14 @@ describe('MonitoringController', () => {
     const roles = Reflect.getMetadata('roles', MonitoringController);
     expect(roles).toEqual([UserRole.ADMIN, UserRole.TL, UserRole.TECHNICIAN, UserRole.COORDINATOR]);
   });
+
+  it('POST prtg/mutes delega en el service con el usuario actual (solo ADMIN/TL)', async () => {
+    const mutePrtgSensor = jest.fn().mockResolvedValue(undefined);
+    Object.assign(svc, { mutePrtgSensor });
+    const dto = { sensorObjid: 1, sensorName: 'Ping', deviceName: 'SRV01' };
+    await controller.mutePrtgSensor(dto, { sub: 'user-1' } as JwtPayload);
+    expect(mutePrtgSensor).toHaveBeenCalledWith(dto, 'user-1');
+    const roles = Reflect.getMetadata('roles', MonitoringController.prototype.mutePrtgSensor);
+    expect(roles).toEqual([UserRole.ADMIN, UserRole.TL]);
+  });
 });

@@ -26,6 +26,18 @@ export function isGroupRow(row: MonitoringTicket, clientId: string): boolean {
   return row.itemId.startsWith(`PRTG:${clientId}:group:`);
 }
 
+/** Fila sintética de un ticket agrupado (de cualquier cliente): nunca se recupera ni se muestra como ítem. */
+export function isGroupTicket(row: MonitoringTicket): boolean {
+  return row.label?.level === 'group' || row.itemId.includes(':group:');
+}
+
+/** Título del ítem armado desde la etiqueta del ticket (mismo formato que el builder). */
+export function labelTitle(label: PrtgTicketLabel): string {
+  if (label.level === 'probe') return `Probe ${label.probeName} sin conexión`;
+  if (label.level === 'device') return `Device ${label.deviceName ?? ''} caído`;
+  return `${label.sensorName ?? ''} · ${label.deviceName ?? ''}`;
+}
+
 export function joinNote(item: MonitoringItemDto): string {
   return `Se suma: ${item.title} — ${(item.detail as PrtgItemDetail).message}`;
 }

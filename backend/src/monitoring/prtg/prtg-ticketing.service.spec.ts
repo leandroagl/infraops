@@ -123,6 +123,13 @@ describe('PrtgTicketingService', () => {
     }));
   });
 
+  it('ticket cerrado en Odoo con la alarma activa (autoTicketedAt, sin fila abierta) no reabre', async () => {
+    const s = seen(sensor(1), 30, { autoTicketedAt: minAgo(20) });
+    await service.openTickets([s], rulesWith(), NOW);
+    expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
+    expect(tickets.saveCovering).not.toHaveBeenCalled();
+  });
+
   it('(2) señal con ticket automático apagado no abre', async () => {
     const s = seen(sensor(1), 10);
     await service.openTickets([s], rulesWith({ 'prtg.sensor_down': { autoTicket: false } }), NOW);

@@ -100,6 +100,8 @@ export interface MonitoringSourceResultDto {
   error: string | null;
   readAt: string;
   items: MonitoringItemDto[];
+  /** PRTG: primera lectura fallida de la racha actual (banner "PRTG sin conexión desde…"); null si la última salió bien. */
+  failingSince?: string | null;
 }
 
 /** Primera etapa de Backups: lo último guardado + los clientes que el front lee en vivo de a uno. */

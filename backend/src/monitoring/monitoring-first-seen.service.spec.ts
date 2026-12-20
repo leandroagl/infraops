@@ -6,6 +6,7 @@ function fakeRepo(rows: MonitoringItemFirstSeen[]) {
   return {
     rows,
     find: jest.fn(async () => [...rows]),
+    findBy: jest.fn(async (where: { itemId: { value: string[] } }) => rows.filter((r) => where.itemId.value.includes(r.itemId))),
     save: jest.fn(async (r: MonitoringItemFirstSeen[]) => { rows.push(...r); return r; }),
     delete: jest.fn(async (ids: string[]) => {
       for (const id of ids) { const i = rows.findIndex((x) => x.itemId === id); if (i >= 0) rows.splice(i, 1); }
@@ -100,5 +101,13 @@ describe('MonitoringFirstSeenService', () => {
     expect(second.get('BACKUP:a')!.windowStartAt).toBeNull();
     expect(second.get('BACKUP:b')!.windowStartAt).toEqual(now);
     expect(settings.store.row!.lastSyncedAt).toEqual(later);
+  });
+
+  it('findByIds devuelve solo las filas pedidas (sin consultar si no hay ids)', async () => {
+    const repo = fakeRepo([row('PRTG:a#k', old, now), row('PRTG:b#k', old)]);
+    const svc = new MonitoringFirstSeenService(repo as never, fakeSettings() as never);
+    expect((await svc.findByIds(['PRTG:a#k'])).map((r) => r.itemId)).toEqual(['PRTG:a#k']);
+    expect(await svc.findByIds([])).toEqual([]);
+    expect(repo.findBy).toHaveBeenCalledTimes(1);
   });
 });
