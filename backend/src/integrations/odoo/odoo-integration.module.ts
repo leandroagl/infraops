@@ -17,6 +17,6 @@ import { ClientServicesController } from './client-services.controller';
   imports: [ClientsModule, UsersModule, TechniciansModule, TaskConfigModule, IntegrationConfigModule, ExpirationSettingsModule],
   controllers: [OdooController, SubscriptionHoursController, ClientServicesController],
   providers: [OdooSystemRpcService, OdooService, OdooDashboardService, SlaDigestService],
-  exports: [OdooService, OdooDashboardService],
+  exports: [OdooService, OdooDashboardService, OdooSystemRpcService],
 })
 export class OdooIntegrationModule {}

@@ -32,7 +32,7 @@ function toOdooString(d: Date): string {
 }
 
 /** Fecha desplazada a hora local AR: leerla con getUTC*. */
-function toLocal(d: Date): Date {
+export function toLocal(d: Date): Date {
   return new Date(d.getTime() - AR_OFFSET_MS);
 }
 
