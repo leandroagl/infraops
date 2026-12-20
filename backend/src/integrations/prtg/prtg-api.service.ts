@@ -18,11 +18,20 @@ interface RawSensor {
   status_raw: number;
   message?: string | null;
   lastvalue?: string | null;
-  downtimesince?: string | null;
+  /** Segundos en Down (número); `downtimesince` es solo el texto "76 d". */
+  downtimesince_raw?: number | string | null;
   tags?: string | null;
 }
 
 interface RawProbe { objid: number; name: string; condition?: string | null }
+
+/** `downtimesince_raw` (segundos en Down) → fecha ISO de inicio; vacío o no numérico → null. */
+function downSinceIso(raw: number | string | null | undefined, now: number): string | null {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  const seconds = Number(raw);
+  if (!Number.isFinite(seconds) || seconds < 0) return null;
+  return new Date(now - seconds * 1000).toISOString();
+}
 
 /** Solo lectura (GET) contra la API de PRTG. Ver docs/prtg/api.md. */
 @Injectable()
@@ -43,6 +52,7 @@ export class PrtgApiService {
     if (unknown.length) {
       this.logger.warn(`Sensores con probe desconocida (quedan con probeObjid 0): ${unknown.join(', ')}`);
     }
+    const now = Date.now();
     return alarming
       .map((r) => ({
         objid: r.objid,
@@ -55,7 +65,7 @@ export class PrtgApiService {
         statusRaw: Number(r.status_raw),
         message: stripHtml(r.message),
         lastValue: r.lastvalue ?? '',
-        downSince: r.downtimesince && r.downtimesince.trim() !== '-' && r.downtimesince.trim() !== '' ? r.downtimesince : null,
+        downSince: downSinceIso(r.downtimesince_raw, now),
         tags: (r.tags ?? '').split(/\s+/).filter(Boolean),
       }));
   }

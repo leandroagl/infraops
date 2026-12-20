@@ -12,11 +12,14 @@ const CREDS = { url: 'https://prtg.test/', apiToken: 'SECRET-TOKEN', rejectUnaut
 const row = (over: Record<string, unknown> = {}) => ({
   objid: 100, name: 'Ping', device: 'SRV01', parentid: 50, group: 'Servers', probe: 'Probe A',
   status: 'Down', status_raw: 5, message: '<div class="status">Timeout</div>', lastvalue: '-',
-  downtimesince: '5 d', tags: 'pingsensor  snmp ', ...over,
+  downtimesince: '5 d', downtimesince_raw: 432000, tags: 'pingsensor  snmp ', ...over,
 });
 
 describe('PrtgApiService', () => {
   let service: PrtgApiService;
+
+  beforeAll(() => jest.useFakeTimers({ now: new Date('2026-12-20T12:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate'] }));
+  afterAll(() => jest.useRealTimers());
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -45,7 +48,7 @@ describe('PrtgApiService', () => {
       expect(s).toEqual({
         objid: 100, name: 'Ping', deviceObjid: 50, deviceName: 'SRV01', group: 'Servers',
         probeObjid: 7, probeName: 'Probe A', statusRaw: 5, message: 'Timeout', lastValue: '-',
-        downSince: '5 d', tags: ['pingsensor', 'snmp'],
+        downSince: '2026-12-15T12:00:00.000Z', tags: ['pingsensor', 'snmp'],
       });
     });
 
@@ -60,8 +63,13 @@ describe('PrtgApiService', () => {
       expect(cfg.timeout).toBe(15000);
     });
 
-    it('maps empty or dash downtimesince to null', async () => {
-      route([], [row({ downtimesince: '' }), row({ objid: 101, downtimesince: '-' }), row({ objid: 102, downtimesince: null })]);
+    // downtimesince es texto ("5 d"); la fecha sale de downtimesince_raw (segundos) restado a ahora.
+    it('maps empty or non-numeric downtimesince_raw to null', async () => {
+      route([], [
+        row({ downtimesince: '', downtimesince_raw: '' }),
+        row({ objid: 101, downtimesince: '-', downtimesince_raw: '-' }),
+        row({ objid: 102, downtimesince: null, downtimesince_raw: null }),
+      ]);
       const res = await service.getAlarmSensors();
       expect(res.map((s) => s.downSince)).toEqual([null, null, null]);
     });

@@ -39,7 +39,7 @@ Link a un sensor: `<url>/sensor.htm?id=<objid>`. El cliente es `backend/src/inte
   (nombres únicos). Sin coincidencia: `0` + warn en el log. Los sensores del Core Server traen `probe = "None (autonomous)"` → Sin cliente.
 - `connected` de una probe = `condition` sin "disconnect". (`status_raw` de una probe no indica conexión.)
 - `message` viene con HTML (`<div class="status">...</div>`): se quitan los tags y se colapsan espacios.
-- `downtimesince` vacío, `-` o ausente = `null`. `tags` se separa por espacios, sin vacíos.
+- `downSince` = ahora − `downtimesince_raw` (segundos, ISO); `downtimesince` es solo texto ("76 d"). Vacío (ej. Warning, que no está en Down) = `null`. `tags` se separa por espacios, sin vacíos.
 - Se descartan filas con `status_raw` fuera de 4, 5, 13, 14.
 - Errores: mensaje legible (`PRTG respondió HTTP <código>` / `No se pudo conectar con PRTG: ...`), el token siempre se redacta.
 
