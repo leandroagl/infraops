@@ -85,9 +85,14 @@ export class OdooDashboardService {
     // en el fallback. Debe seguir la misma precedencia que resolveTeamIds.
     const doneStageName = cfg.supportHelpdeskTeamId ? cfg.supportStageDoneName : cfg.stageDoneName;
 
+    return this.resolveTicketScopeFor(teamIds, [doneStageName]);
+  }
+
+  /** Mismo alcance para equipos elegidos (resumen SLA): cada nombre de doneStageNames cuenta como etapa hecho. */
+  async resolveTicketScopeFor(teamIds: number[], doneStageNames: string[]): Promise<OdooTicketScope> {
     // stages (una sola query en vez de 3) + SLA policies en paralelo
     const [{ doneStageIds, foldedStageIds, stageSequences }, slaPolicies] = await Promise.all([
-      this.resolveAllStageData(teamIds, doneStageName),
+      this.resolveAllStageData(teamIds, doneStageNames),
       this.resolveSlaPoliciesSafe(teamIds),
     ]);
 
@@ -270,7 +275,7 @@ export class OdooDashboardService {
 
   private async resolveAllStageData(
     teamIds: number[],
-    stageDoneName: string,
+    doneStageNames: string[],
   ): Promise<{ doneStageIds: number[]; foldedStageIds: number[]; stageSequences: Map<number, number> }> {
     const stages = await this.systemRpc.callKw<Array<{ id: number; name: string; sequence: number; fold: boolean }>>(
       'helpdesk.stage', 'search_read',
@@ -278,7 +283,7 @@ export class OdooDashboardService {
       { fields: ['id', 'name', 'sequence', 'fold'] },
     );
     return {
-      doneStageIds: stages.filter(s => s.name === stageDoneName).map(s => s.id),
+      doneStageIds: stages.filter(s => doneStageNames.includes(s.name)).map(s => s.id),
       foldedStageIds: stages.filter(s => s.fold).map(s => s.id),
       stageSequences: new Map(stages.map(s => [s.id, s.sequence])),
     };
