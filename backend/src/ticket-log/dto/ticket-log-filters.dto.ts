@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import type { TicketLogSource, TicketLogTrigger } from '../odoo-ticket-log.entity';
 
-export const TICKET_LOG_SOURCES: TicketLogSource[] = ['TASK', 'CYCLE', 'DEVIATION', 'BACKUP', 'NETWORK', 'EXPIRATION'];
+export const TICKET_LOG_SOURCES: TicketLogSource[] = ['TASK', 'CYCLE', 'DEVIATION', 'BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'];
 export const TICKET_LOG_TRIGGERS: TicketLogTrigger[] = ['MANUAL', 'AUTO'];
 
 export class TicketLogFiltersDto {

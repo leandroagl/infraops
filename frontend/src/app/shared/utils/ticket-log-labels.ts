@@ -7,6 +7,7 @@ const SOURCE_LABELS: Record<TicketLogSource, string> = {
   BACKUP: 'Backups',
   NETWORK: 'Red',
   EXPIRATION: 'Vencimientos',
+  PRTG: 'PRTG',
 };
 
 export function ticketSourceLabel(s: TicketLogSource): string {

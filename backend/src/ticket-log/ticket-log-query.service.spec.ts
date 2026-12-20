@@ -104,7 +104,7 @@ describe('TicketLogQueryService', () => {
         manual: 3,
         auto: 5,
         unknown: 3,
-        bySource: { TASK: 2, CYCLE: 0, DEVIATION: 3, BACKUP: 6, NETWORK: 0, EXPIRATION: 0 },
+        bySource: { TASK: 2, CYCLE: 0, DEVIATION: 3, BACKUP: 6, NETWORK: 0, EXPIRATION: 0, PRTG: 0 },
       });
       expect(res.total).toBe(6);
     });
