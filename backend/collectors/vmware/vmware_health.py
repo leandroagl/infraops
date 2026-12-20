@@ -5,6 +5,7 @@ Outputs a single JSON object to stdout matching VmwareHealthResult.
 """
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -197,9 +198,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host",  required=True)
     parser.add_argument("--port",  type=int, default=443)
-    parser.add_argument("--user",  required=True)
-    parser.add_argument("--pass",  dest="password", required=True)
+    # Credenciales por entorno (VMWARE_USER / VMWARE_PASSWORD): en los argumentos quedarían
+    # visibles para cualquiera que liste procesos. --user/--pass solo para pruebas manuales.
+    parser.add_argument("--user",  default=os.environ.get("VMWARE_USER"))
+    parser.add_argument("--pass",  dest="password", default=os.environ.get("VMWARE_PASSWORD"))
     args = parser.parse_args()
+    if not args.user or not args.password:
+        print("Faltan credenciales: definí VMWARE_USER y VMWARE_PASSWORD", file=sys.stderr)
+        sys.exit(1)
 
     # Strip protocol prefix if present (e.g. "https://host" → "host")
     host = args.host
