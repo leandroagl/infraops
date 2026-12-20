@@ -68,7 +68,8 @@ export interface PrtgTicketLabel {
   sensorName: string | null;
   message: string;
   signalKey: string;
-  level: 'sensor' | 'device' | 'probe';
+  /** 'group': fila sintética del ticket agrupado "Múltiples alertas" (absorbedItemIds = ítems que cubre). */
+  level: 'sensor' | 'device' | 'probe' | 'group';
   absorbedItemIds: string[];
   probeObjid: number;
   deviceObjid: number | null;

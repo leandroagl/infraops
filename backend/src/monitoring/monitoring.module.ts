@@ -23,6 +23,8 @@ import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
 import { ExpirationSettingsModule } from '../expiration-settings/expiration-settings.module';
 
 import { TicketLogModule } from '../ticket-log/ticket-log.module';
+import { PrtgModule } from '../prtg/prtg.module';
+import { PrtgTicketingService } from './prtg/prtg-ticketing.service';
 
 @Module({
   imports: [
@@ -35,10 +37,11 @@ import { TicketLogModule } from '../ticket-log/ticket-log.module';
     OdooIntegrationModule,
     ExpirationSettingsModule,
     TicketLogModule,
+    PrtgModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
   providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,
-    MonitoringFirstSeenService, MonitoringAutoTicketsCron],
+    MonitoringFirstSeenService, MonitoringAutoTicketsCron, PrtgTicketingService],
   exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService, MonitoringSignalRulesService],
 })
 export class MonitoringModule {}

@@ -16,7 +16,7 @@ import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { EffectiveMonitoringRules, MonitoringSignalRulesService } from './monitoring-signal-rules.service';
 import { MONITORING_TICKET_DEFAULTS } from './monitoring-ticket-defaults';
-import { renderTemplate } from '../common/render-template';
+import { buildTicketTexts } from './monitoring-ticket-texts';
 import {
   EXPIRATION_HORIZON_DAYS, MONITORING_SOURCES,
 } from './monitoring-signals.registry';
@@ -281,16 +281,9 @@ export class MonitoringService {
   private ticketTexts(
     item: MonitoringItemDto, source: 'BACKUP' | 'NETWORK', rules: EffectiveMonitoringRules, detalle: string,
   ): { title: string; description: string } {
-    const rule = rules.rule(item.signalKey);
-    const defaults = MONITORING_TICKET_DEFAULTS[source];
-    const vars = { cliente: item.clientName, 'señal': item.title, detalle };
-    const descriptionTemplate = rule.ticketDescription ?? defaults.description;
-    const rendered = renderTemplate(descriptionTemplate, vars);
-    return {
-      title: renderTemplate(rule.ticketTitle ?? defaults.title, vars),
-      // Una plantilla sin {detalle} no debe perder el detalle del ítem.
-      description: descriptionTemplate.includes('{detalle}') ? rendered : `${rendered}\n\n${detalle}`,
-    };
+    return buildTicketTexts(
+      rules.rule(item.signalKey), MONITORING_TICKET_DEFAULTS[source], { cliente: item.clientName, 'señal': item.title, detalle },
+    );
   }
 
   private async createBackupTicket(
