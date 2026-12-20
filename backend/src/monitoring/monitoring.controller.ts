@@ -7,6 +7,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user-role.enum';
 import { MonitoringService } from './monitoring.service';
 import { CreateMonitoringTicketDto } from './dto/create-monitoring-ticket.dto';
+import { MutePrtgSensorDto } from '../prtg/dto/prtg.dto';
 import { MONITORING_SOURCES } from './monitoring-signals.registry';
 import type { BackupSnapshotResultDto, MonitoringSource, MonitoringSourceResultDto } from './dto/monitoring-item.dto';
 
@@ -32,7 +33,7 @@ export class MonitoringController {
   getSource(@Param('source') source: string): Promise<MonitoringSourceResultDto> {
     const normalized = source.toUpperCase() as MonitoringSource;
     if (!MONITORING_SOURCES.includes(normalized)) {
-      throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o expiration`);
+      throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network, expiration o prtg`);
     }
     return this.svc.getSource(normalized);
   }
@@ -43,5 +44,12 @@ export class MonitoringController {
     @Body() dto: CreateMonitoringTicketDto, @CurrentUser() user: JwtPayload,
   ): Promise<{ odooTicketId: number }> {
     return this.svc.createTicket(dto.itemId, user.sub);
+  }
+
+  /** Silenciar un sensor desde el drawer de Monitoreo (mismo permiso que en Admin → PRTG). */
+  @Post('prtg/mutes')
+  @Roles(UserRole.ADMIN, UserRole.TL)
+  mutePrtgSensor(@Body() dto: MutePrtgSensorDto, @CurrentUser() user: JwtPayload): Promise<void> {
+    return this.svc.mutePrtgSensor(dto, user.sub);
   }
 }

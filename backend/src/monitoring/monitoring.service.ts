@@ -16,7 +16,7 @@ import { MonitoringSettingsService } from './monitoring-settings.service';
 import { MonitoringTicketsService } from './monitoring-tickets.service';
 import { EffectiveMonitoringRules, MonitoringSignalRulesService } from './monitoring-signal-rules.service';
 import { MONITORING_TICKET_DEFAULTS } from './monitoring-ticket-defaults';
-import { renderTemplate } from '../common/render-template';
+import { buildTicketTexts } from './monitoring-ticket-texts';
 import {
   EXPIRATION_HORIZON_DAYS, MONITORING_SOURCES,
 } from './monitoring-signals.registry';
@@ -33,6 +33,13 @@ import type {
   BackupSnapshotResultDto,
 } from './dto/monitoring-item.dto';
 import { TicketActor, TicketLogService } from '../ticket-log/ticket-log.service';
+import { PrtgMutesService } from '../prtg/prtg-mutes.service';
+import type { MutePrtgSensorDto } from '../prtg/dto/prtg.dto';
+import { MonitoringFirstSeenService } from './monitoring-first-seen.service';
+import { PrtgSnapshotStore } from './prtg/prtg-snapshot.store';
+import { PrtgTicketingService } from './prtg/prtg-ticketing.service';
+import { firstSeenKey } from './prtg/prtg-ticketing.rules';
+import { buildPrtgView } from './prtg/prtg-view';
 
 /** Validar un ítem de Red contra una lectura de hace menos que esto evita releer toda la cloud de UniFi. */
 const NETWORK_LOOKUP_TTL_MS = 120_000;
@@ -40,6 +47,7 @@ const SOURCE_LABELS: Record<MonitoringSource, string> = {
   BACKUP: 'Backups',
   NETWORK: 'Red',
   EXPIRATION: 'Vencimientos',
+  PRTG: 'PRTG',
 };
 
 /** Días hacia adelante a leer de InfraDoc: 45, o el mayor umbral por tipo si alguno lo supera. */
@@ -80,10 +88,15 @@ export class MonitoringService {
     private readonly signalRules: MonitoringSignalRulesService,
     private readonly expirationSettings: ExpirationSettingsService,
     private readonly ticketLog: TicketLogService,
+    private readonly prtgStore: PrtgSnapshotStore,
+    private readonly prtgTicketing: PrtgTicketingService,
+    private readonly firstSeen: MonitoringFirstSeenService,
+    private readonly prtgMutes: PrtgMutesService,
   ) {}
 
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
   async getSource(source: MonitoringSource): Promise<MonitoringSourceResultDto> {
+    if (source === 'PRTG') return this.getPrtgSource();
     try {
       const { items } = await this.readActiveItems(source);
       if (source === 'NETWORK') this.lastNetworkRead = { at: Date.now(), items };
@@ -92,6 +105,37 @@ export class MonitoringService {
       const error = err instanceof Error ? err.message : String(err);
       return { source, ok: false, error, readAt: new Date().toISOString(), items: [] };
     }
+  }
+
+  /**
+   * PRTG: la foto del poll de 1 min (nunca le pega a PRTG) + recuperados con ticket abierto. Con PRTG caído
+   * devuelve ok:false con la última foto y failingSince para el aviso del front.
+   */
+  private async getPrtgSource(): Promise<MonitoringSourceResultDto> {
+    const snap = this.prtgStore.get();
+    const base = {
+      source: 'PRTG' as const, status: snap.status, ok: snap.ok, error: snap.error,
+      readAt: snap.readAt, failingSince: snap.failingSince,
+    };
+    try {
+      const [openRows, activeClientIds, firstSeen] = await Promise.all([
+        this.tickets.findOpenByPrefix('PRTG:'),
+        this.activeClientIds(),
+        this.firstSeen.findByIds(snap.items.map(firstSeenKey)),
+      ]);
+      const items = buildPrtgView({
+        items: snap.items, openRows, activeClientIds, firstSeen: new Map(firstSeen.map((r) => [r.itemId, r])),
+      });
+      return { ...base, items };
+    } catch (err) {
+      return { ...base, ok: false, error: err instanceof Error ? err.message : String(err), items: [] };
+    }
+  }
+
+  /** Silencia un sensor desde el drawer y lo refleja en la foto sin esperar al próximo poll. */
+  async mutePrtgSensor(dto: MutePrtgSensorDto, userId: string): Promise<void> {
+    await this.prtgMutes.mute(dto.sensorObjid, dto.sensorName, dto.deviceName, dto.reason, userId);
+    this.prtgStore.markMuted(dto.sensorObjid);
   }
 
   /**
@@ -208,6 +252,10 @@ export class MonitoringService {
         if (!item) throw new NotFoundException(`Ítem ${itemId} no encontrado`);
         return { item, expiration: this.matchExpiration(read.raw, item) };
       }
+      case 'PRTG': {
+        const snap = this.prtgStore.get();
+        return { item: this.findIn({ source: 'PRTG', ok: snap.ok, error: snap.error, readAt: '', items: snap.items }, itemId) };
+      }
     }
   }
 
@@ -223,6 +271,9 @@ export class MonitoringService {
   /** Abre el ticket de Odoo de un ítem activo (validaciones de la acción manual). Nunca crea un segundo ticket. */
   async createTicket(itemId: string, userId: string): Promise<{ odooTicketId: number }> {
     const { item, expiration } = await this.lookupItem(itemId);
+    if (item.source === 'PRTG') {
+      return this.prtgTicketing.openManual(item, await this.signalRules.getEffective(), userId);
+    }
     if (item.odooTicketId != null) throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
     if (item.severity !== 'CRIT' && item.severity !== 'WARN') {
       throw new BadRequestException('Solo se abren tickets de ítems activos');
@@ -249,6 +300,10 @@ export class MonitoringService {
         return this.createNetworkTicket(item, item.clientId, rules, actor);
       case 'EXPIRATION':
         return this.createExpirationTicket(item, actor, expiration);
+      case 'PRTG':
+        // Los automáticos los abre el poll de PRTG (agrupación, cobertura padre/hijo); acá solo el manual.
+        if (actor.trigger !== 'MANUAL') throw new BadRequestException('Los tickets automáticos de PRTG los abre su poll');
+        return this.prtgTicketing.openManual(item, rules, actor.userId);
     }
   }
 
@@ -257,7 +312,7 @@ export class MonitoringService {
   ): void {
     this.ticketLog.record({
       odooTicketId,
-      source: item.source === 'NETWORK' ? 'NETWORK' : 'BACKUP',
+      source: item.source === 'NETWORK' || item.source === 'PRTG' ? item.source : 'BACKUP',
       trigger: actor.trigger,
       userId: actor.trigger === 'MANUAL' ? actor.userId : null,
       clientId,
@@ -276,16 +331,9 @@ export class MonitoringService {
   private ticketTexts(
     item: MonitoringItemDto, source: 'BACKUP' | 'NETWORK', rules: EffectiveMonitoringRules, detalle: string,
   ): { title: string; description: string } {
-    const rule = rules.rule(item.signalKey);
-    const defaults = MONITORING_TICKET_DEFAULTS[source];
-    const vars = { cliente: item.clientName, 'señal': item.title, detalle };
-    const descriptionTemplate = rule.ticketDescription ?? defaults.description;
-    const rendered = renderTemplate(descriptionTemplate, vars);
-    return {
-      title: renderTemplate(rule.ticketTitle ?? defaults.title, vars),
-      // Una plantilla sin {detalle} no debe perder el detalle del ítem.
-      description: descriptionTemplate.includes('{detalle}') ? rendered : `${rendered}\n\n${detalle}`,
-    };
+    return buildTicketTexts(
+      rules.rule(item.signalKey), MONITORING_TICKET_DEFAULTS[source], { cliente: item.clientName, 'señal': item.title, detalle },
+    );
   }
 
   private async createBackupTicket(
@@ -394,6 +442,11 @@ export class MonitoringService {
       }
       case 'EXPIRATION':
         return { items: (await this.readExpirations()).items, unreadableClientIds: [] };
+      case 'PRTG': {
+        const snap = this.prtgStore.get();
+        if (!snap.ok) throw new Error(snap.error ?? 'Sin lectura de PRTG');
+        return { items: snap.items, unreadableClientIds: [] };
+      }
     }
   }
 }

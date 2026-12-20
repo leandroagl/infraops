@@ -13,6 +13,7 @@ import { JetbackupConfig } from './entities/jetbackup-config.entity';
 import { AcronisConfig } from './entities/acronis-config.entity';
 import { UnifiConfig } from './entities/unifi-config.entity';
 import { UnifiLocalConfig } from './entities/unifi-local-config.entity';
+import { PrtgConfig } from './entities/prtg-config.entity';
 import { MASK, decrypt, encrypt } from './crypto.util';
 
 const KEY = '8b2202fa0aa8498ca124415c67472e7b479e1eb31a24d948eedeccecc2a5a5c2';
@@ -27,6 +28,7 @@ describe('IntegrationConfigService', () => {
   let acronisRepo: { findOne: jest.Mock; save: jest.Mock };
   let unifiRepo: { findOne: jest.Mock; save: jest.Mock };
   let unifiLocalRepo: { findOne: jest.Mock; save: jest.Mock };
+  let prtgRepo: { findOne: jest.Mock; save: jest.Mock };
   let httpGet: jest.Mock;
   let httpPost: jest.Mock;
 
@@ -39,6 +41,7 @@ describe('IntegrationConfigService', () => {
     acronisRepo   = { findOne: jest.fn(), save: jest.fn() };
     unifiRepo     = { findOne: jest.fn(), save: jest.fn() };
     unifiLocalRepo = { findOne: jest.fn(), save: jest.fn() };
+    prtgRepo = { findOne: jest.fn(), save: jest.fn() };
     httpGet      = jest.fn();
     httpPost      = jest.fn();
 
@@ -52,6 +55,7 @@ describe('IntegrationConfigService', () => {
         { provide: getRepositoryToken(JetbackupConfig), useValue: jetbackupRepo }, { provide: getRepositoryToken(AcronisConfig), useValue: acronisRepo },
         { provide: getRepositoryToken(UnifiConfig),      useValue: unifiRepo      },
         { provide: getRepositoryToken(UnifiLocalConfig), useValue: unifiLocalRepo },
+        { provide: getRepositoryToken(PrtgConfig), useValue: prtgRepo },
         { provide: ConfigService, useValue: {
             get: (key: string, def = '') =>
               ({
@@ -345,6 +349,7 @@ describe('IntegrationConfigService', () => {
           { provide: getRepositoryToken(JetbackupConfig), useValue: jetbackupRepo }, { provide: getRepositoryToken(AcronisConfig), useValue: acronisRepo },
           { provide: getRepositoryToken(UnifiConfig),      useValue: unifiRepo      },
           { provide: getRepositoryToken(UnifiLocalConfig), useValue: unifiLocalRepo },
+          { provide: getRepositoryToken(PrtgConfig), useValue: prtgRepo },
           { provide: ConfigService, useValue: { get: (_key: string, def = '') => def } }, // INTEGRATIONS_ENCRYPT_KEY vacía
           { provide: HttpService, useValue: { get: httpGet } },
         ],
@@ -563,6 +568,7 @@ describe('IntegrationConfigService', () => {
           { provide: getRepositoryToken(JetbackupConfig), useValue: jetbackupRepo }, { provide: getRepositoryToken(AcronisConfig), useValue: acronisRepo },
           { provide: getRepositoryToken(UnifiConfig),      useValue: unifiRepo      },
           { provide: getRepositoryToken(UnifiLocalConfig), useValue: unifiLocalRepo },
+          { provide: getRepositoryToken(PrtgConfig), useValue: prtgRepo },
           { provide: ConfigService, useValue: { get: (_key: string, def = '') => def } },
           { provide: HttpService, useValue: { get: httpGet, post: httpPost } },
         ],
@@ -691,6 +697,7 @@ describe('IntegrationConfigService', () => {
           { provide: getRepositoryToken(AcronisConfig),   useValue: acronisRepo    },
           { provide: getRepositoryToken(UnifiConfig),     useValue: unifiRepo      },
           { provide: getRepositoryToken(UnifiLocalConfig), useValue: unifiLocalRepo },
+          { provide: getRepositoryToken(PrtgConfig), useValue: prtgRepo },
           { provide: ConfigService, useValue: { get: (_key: string, def = '') => def } },
           { provide: HttpService, useValue: { get: httpGet, post: httpPost } },
         ],
@@ -803,6 +810,65 @@ describe('IntegrationConfigService', () => {
       const result = await service.testAcronis();
       expect(result.ok).toBe(false);
       expect(httpPost).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getPrtg', () => {
+    it('devuelve url vacía, token enmascarado y rejectUnauthorized false cuando no hay fila', async () => {
+      prtgRepo.findOne.mockResolvedValue(null);
+      const result = await service.getPrtg();
+      expect(result).toEqual({ url: '', apiToken: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null });
+    });
+
+    it('enmascara el token cuando hay fila', async () => {
+      prtgRepo.findOne.mockResolvedValue({
+        id: 1, url: 'https://prtg.ondra.test', apiToken: 'encrypted', rejectUnauthorized: true,
+        updatedAt: new Date('2026-12-01'), updatedBy: 'pepe@ondra.com.ar',
+      });
+      const result = await service.getPrtg();
+      expect(result.url).toBe('https://prtg.ondra.test');
+      expect(result.apiToken).toBe(MASK);
+      expect(result.rejectUnauthorized).toBe(true);
+      expect(result.updatedBy).toBe('pepe@ondra.com.ar');
+    });
+  });
+
+  describe('patchPrtg', () => {
+    it('cifra el token nuevo y guarda url sin espacios', async () => {
+      prtgRepo.findOne.mockResolvedValue(null);
+      prtgRepo.save.mockImplementation((e: PrtgConfig) => Promise.resolve(e));
+      await service.patchPrtg({ url: ' https://prtg ', apiToken: 'plain-token', rejectUnauthorized: true }, 'u@test.com');
+      const saved = prtgRepo.save.mock.calls[0][0] as PrtgConfig;
+      expect(saved.url).toBe('https://prtg');
+      expect(saved.apiToken).not.toBe('plain-token');
+      expect(decrypt(saved.apiToken as string, KEY)).toBe('plain-token');
+      expect(saved.rejectUnauthorized).toBe(true);
+      expect(saved.updatedBy).toBe('u@test.com');
+    });
+
+    it('no pisa el token si llega el MASK', async () => {
+      prtgRepo.findOne.mockResolvedValue({ id: 1, url: 'https://prtg', apiToken: 'existing-encrypted', rejectUnauthorized: false });
+      prtgRepo.save.mockImplementation((e: PrtgConfig) => Promise.resolve(e));
+      await service.patchPrtg({ apiToken: MASK }, 'u@test.com');
+      const saved = prtgRepo.save.mock.calls[0][0] as PrtgConfig;
+      expect(saved.apiToken).toBe('existing-encrypted');
+    });
+  });
+
+  describe('getPrtgDecrypted', () => {
+    it('devuelve el token descifrado', async () => {
+      prtgRepo.findOne.mockResolvedValue({ id: 1, url: 'https://prtg', apiToken: encrypt('real-token', KEY), rejectUnauthorized: true });
+      expect(await service.getPrtgDecrypted()).toEqual({ url: 'https://prtg', apiToken: 'real-token', rejectUnauthorized: true });
+    });
+
+    it('lanza BadRequestException si no hay configuración', async () => {
+      prtgRepo.findOne.mockResolvedValue(null);
+      await expect(service.getPrtgDecrypted()).rejects.toThrow('PRTG no está configurado');
+    });
+
+    it('lanza si falta el token', async () => {
+      prtgRepo.findOne.mockResolvedValue({ id: 1, url: 'https://prtg', apiToken: null, rejectUnauthorized: false });
+      await expect(service.getPrtgDecrypted()).rejects.toThrow(BadRequestException);
     });
   });
 });

@@ -1,13 +1,13 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, Subscription, catchError, concat, from, map, mergeMap, of, switchMap } from 'rxjs';
 import {
-  BackupSnapshotResult, MonitoringItem, MonitoringSource, MonitoringSourceResult,
+  BackupSnapshotResult, MonitoringItem, MonitoringSource, MonitoringSourcePath, MonitoringSourceResult,
 } from '../models/monitoring.models';
 import { MonitoringService } from './monitoring.service';
 
-const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
-const SERVICE_SOURCE: Record<MonitoringSource, 'backup' | 'network' | 'expiration'> = {
-  BACKUP: 'backup', NETWORK: 'network', EXPIRATION: 'expiration',
+const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'];
+const SERVICE_SOURCE: Record<MonitoringSource, MonitoringSourcePath> = {
+  BACKUP: 'backup', NETWORK: 'network', EXPIRATION: 'expiration', PRTG: 'prtg',
 };
 /** Lecturas en vivo de clientes de Backups en paralelo (cada una pega a un servidor distinto). */
 const BACKUP_CLIENT_CONCURRENCY = 6;
@@ -22,6 +22,10 @@ export interface MonitoringState {
   backupProgress: { done: number; total: number } | null;
   /** Hora de lo guardado que se muestra mientras llegan las lecturas en vivo (solo la primera carga). */
   backupSavedAt: string | null;
+  /** PRTG: desde cuándo no responde (null si la última lectura salió bien). */
+  prtgFailingSince: string | null;
+  /** PRTG se leyó bien al menos una vez: hay "último leído" para mostrar. */
+  prtgHasData: boolean;
 }
 
 type BackupLoadEvent =
@@ -37,10 +41,12 @@ type BackupLoadEvent =
 export class MonitoringStore {
   private readonly subject = new BehaviorSubject<MonitoringState>({
     items: [],
-    loading: { BACKUP: false, NETWORK: false, EXPIRATION: false },
+    loading: { BACKUP: false, NETWORK: false, EXPIRATION: false, PRTG: false },
     sourceErrors: {},
     backupProgress: null,
     backupSavedAt: null,
+    prtgFailingSince: null,
+    prtgHasData: false,
   });
   readonly state$: Observable<MonitoringState> = this.subject.asObservable();
 
@@ -74,18 +80,28 @@ export class MonitoringStore {
     for (const source of ALL_SOURCES) this.refreshSource(source);
   }
 
-  refreshSource(source: MonitoringSource): void {
+  /**
+   * Refresco periódico de PRTG mientras Monitoreo está abierto: silencioso (sin spinner) y sin
+   * superponerse con una lectura que todavía no terminó.
+   */
+  pollPrtg(): void {
+    const running = this.subscriptions.get('PRTG');
+    if (this.state.loading.PRTG || (running && !running.closed)) return;
+    this.refreshSource('PRTG', true);
+  }
+
+  refreshSource(source: MonitoringSource, silent = false): void {
     this.startedAt.set(source, Date.now());
     if (source === 'BACKUP') {
       this.refreshBackups();
       return;
     }
-    this.patch({ loading: { ...this.state.loading, [source]: true } });
+    if (!silent) this.patch({ loading: { ...this.state.loading, [source]: true } });
     // Una sola request viva por fuente: una respuesta lenta anterior no pisa a la nueva.
     this.subscriptions.get(source)?.unsubscribe();
     this.subscriptions.set(source, this.monitoring.getSource(SERVICE_SOURCE[source]).subscribe({
       next: result => this.applyResult(source, result),
-      error: () => this.applyFailure(source, 'No se pudo leer la fuente'),
+      error: () => (source === 'PRTG' ? this.applyPrtgDown(null) : this.applyFailure(source, 'No se pudo leer la fuente')),
     }));
   }
 
@@ -93,6 +109,13 @@ export class MonitoringStore {
   setTicket(itemId: string, odooTicketId: number): void {
     this.localTickets.set(itemId, { odooTicketId, at: Date.now() });
     const items = this.state.items.map(i => (i.id === itemId ? { ...i, odooTicketId } : i));
+    this.patch({ items });
+  }
+
+  /** Sensor silenciado (o con el silencio quitado) desde el drawer: se refleja en memoria sin releer la fuente. */
+  setMuted(itemId: string, muted = true): void {
+    const items = this.state.items.map(i =>
+      (i.id === itemId && i.detail.kind === 'PRTG' ? { ...i, detail: { ...i.detail, muted } } : i));
     this.patch({ items });
   }
 
@@ -170,6 +193,30 @@ export class MonitoringStore {
   }
 
   private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
+    if (source === 'PRTG') {
+      // Sin configurar o sin primera lectura todavía: no es una caída, no hay banner.
+      if (result.status === 'idle' || result.status === 'pending') {
+        this.patch({
+          loading: { ...this.state.loading, PRTG: false },
+          sourceErrors: this.withoutError('PRTG'),
+          prtgFailingSince: null,
+          items: this.replaceSource('PRTG', result.items),
+        });
+        return;
+      }
+      if (!result.ok) {
+        this.applyPrtgDown(result.failingSince ?? result.readAt);
+        return;
+      }
+      this.patch({
+        loading: { ...this.state.loading, PRTG: false },
+        sourceErrors: this.withoutError('PRTG'),
+        prtgFailingSince: null,
+        prtgHasData: true,
+        items: this.replaceSource('PRTG', result.items),
+      });
+      return;
+    }
     if (!result.ok) {
       this.applyFailure(source, result.error ?? 'Sin lectura');
       return;
@@ -179,6 +226,18 @@ export class MonitoringStore {
       loading: { ...this.state.loading, [source]: false },
       sourceErrors: this.withoutError(source),
       items: this.replaceSource(source, result.items),
+    });
+  }
+
+  /**
+   * PRTG caído (ok:false o error HTTP): no es "sin lectura", se avisa con banner propio y se
+   * conserva lo último leído. Sin hora del backend se usa la de la primera falla de la racha.
+   */
+  private applyPrtgDown(failingSince: string | null): void {
+    this.patch({
+      loading: { ...this.state.loading, PRTG: false },
+      sourceErrors: this.withoutError('PRTG'),
+      prtgFailingSince: failingSince ?? this.state.prtgFailingSince ?? new Date().toISOString(),
     });
   }
 

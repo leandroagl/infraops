@@ -81,7 +81,7 @@ export class EffectiveMonitoringRules {
 
 function getCatalogSignalOrNull(key: string): MonitoringSignal | null {
   return (
-    [...getCatalogSignals('BACKUP'), ...getCatalogSignals('NETWORK')].find((s) => s.key === key) ?? null
+    [...getCatalogSignals('BACKUP'), ...getCatalogSignals('NETWORK'), ...getCatalogSignals('PRTG')].find((s) => s.key === key) ?? null
   );
 }
 
@@ -95,7 +95,7 @@ export class MonitoringSignalRulesService {
   ) {}
 
   async getCatalog(source: CatalogSource): Promise<MonitoringCatalogSignal[]> {
-    if (source !== 'BACKUP' && source !== 'NETWORK') {
+    if (source !== 'BACKUP' && source !== 'NETWORK' && source !== 'PRTG') {
       throw new BadRequestException(`La fuente ${source} no tiene catálogo de señales`);
     }
     const [rules, overrides] = await Promise.all([
@@ -152,6 +152,7 @@ export class MonitoringSignalRulesService {
 
   async createOverride(signalKey: string, dto: CreateMonitoringOverrideDto): Promise<MonitoringOverrideView> {
     const signal = this.resolveSignal(signalKey);
+    if (signal.source === 'PRTG') throw new BadRequestException('PRTG no usa excepciones por cliente');
     this.assertThreshold(signal, dto.thresholdNumber);
 
     const existing = await this.overrideRepo.findOne({ where: { signalKey, clientId: dto.clientId } });

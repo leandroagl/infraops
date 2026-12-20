@@ -2,9 +2,10 @@
 
 ## Monitoreo (Admin → Automatización → **Monitoreo**, solo ADMIN)
 
-Junta la configuración de las tres fuentes de `/monitoreo` en tabs. Las rutas viejas (`/admin/alertas`, `/admin/red`, `/admin/vencimientos`) redirigen al tab correspondiente.
+Junta la configuración de las fuentes de `/monitoreo` en tabs. Las rutas viejas (`/admin/alertas`, `/admin/red`, `/admin/vencimientos`) redirigen al tab correspondiente.
 
 - **Backups** y **Red:** catálogo de señales (ver abajo).
+- **PRTG:** catálogo de señales de PRTG (ver abajo).
 - **Vencimientos:** creación automática de tickets por tipo (ver "Configuración de Vencimientos").
 
 Qué clientes entran en cada fuente se sigue definiendo en "Por cliente": Backups (servidores/jobs por cliente) y Sites UniFi.
@@ -39,6 +40,16 @@ Una señal sin configuración está activa y sin ticket automático.
 - **Volver a activar una señal o una excepción** no ticketea lo que ya estaba activo en ese momento; solo lo que aparezca después.
 - Una caída transitoria de la lectura (cliente sin conexión con su servidor de backup) no reinicia la protección: al volver, los problemas viejos siguen sin ticket.
 - Si la descripción personalizada no incluye `{detalle}`, el detalle del problema se agrega igual al final del ticket.
+
+## Señales de PRTG (Admin → Monitoreo → **PRTG**, solo ADMIN)
+
+Mismo formato que Backups y Red (banner de equipo y tags, toggle, textos del ticket, ticket automático apagado por defecto), con dos diferencias:
+
+- **No hay umbral de sensor:** los umbrales (cuándo un sensor pasa a Down o Warning) se definen en PRTG. El número de cada señal son los **minutos de filtro de picos** ("Sensor en Down por más de 3 min"): el ítem tiene que llevar ese tiempo en alarma antes de abrir ticket (3 por defecto).
+- **Múltiples alertas:** "Agrupar en un ticket si un cliente suma más de N alertas en 3 min" (5 por defecto): en lugar de N tickets, se abre uno solo que las cubre y las nuevas de esa ventana se suman con una nota. Los 3 min se cuentan desde que cada alerta pasa su filtro de picos, así una ráfaga se agrupa aunque todas hayan esperado esos minutos.
+- **Sin excepciones por cliente:** en su lugar se silencian sensores puntuales (Admin → PRTG).
+
+Señales: sensor en Down, sensor en Warning, device caído, probe sin conexión y múltiples alertas. El ticket automático exige además que el **probe** del cliente lo tenga activado (Admin → PRTG). El probe sin conexión respeta el toggle de su señal pero no el del probe. Los tickets salen sin técnico asignado, en el equipo configurado, y no se cierran desde InfraOps (ver Monitoreo → PRTG). Lo que ya estaba en alarma al activar una señal o un probe no genera ticket.
 
 ## Configuración de Vencimientos (Admin → Monitoreo → **Vencimientos**, solo ADMIN)
 

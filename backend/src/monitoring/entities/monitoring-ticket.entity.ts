@@ -1,3 +1,4 @@
+import type { PrtgTicketLabel } from '../dto/monitoring-item.dto';
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 // Tickets propios abiertos desde Monitoreo (backups). No guarda inventario: solo qué ticket
@@ -22,4 +23,12 @@ export class MonitoringTicket {
 
   @Column({ name: 'resolved_at', type: 'timestamptz', nullable: true, default: null })
   resolvedAt: Date | null;
+
+  /** PRTG: la alarma se recuperó pero el ticket sigue abierto (se cierra a mano en Odoo). */
+  @Column({ name: 'recovered_at', type: 'timestamptz', nullable: true, default: null })
+  recoveredAt: Date | null;
+
+  /** PRTG: etiqueta para mostrar el ticket aunque el ítem ya no esté activo. */
+  @Column({ type: 'jsonb', nullable: true, default: null })
+  label: PrtgTicketLabel | null;
 }

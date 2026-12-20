@@ -4,6 +4,8 @@
   <svg drawer-icon *ngIf="item.source === 'NETWORK'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0114 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
   <svg drawer-icon *ngIf="item.source === 'EXPIRATION'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
 
+  <svg drawer-icon *ngIf="item.source === 'PRTG'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+
   <!-- Meta: fuente, severidad, agrupados, ticket Odoo -->
   <ng-container ngProjectAs="[drawer-meta]">
     <span class="src" data-testid="meta-source" [ngClass]="sourceClass(item)">{{ item.provider }}</span>
@@ -27,7 +29,7 @@
     </app-card-shell>
   </div>
 
-  <div *ngIf="isActive" data-testid="ticket-section">
+  <div *ngIf="showTicket" data-testid="ticket-section">
     <div class="sec-label">Ticket Odoo</div>
     <div class="ticket-box" *ngIf="ticketLabel; else noTicket">
       <div class="ticket-box__t ticket">{{ ticketLabel }}</div>
@@ -67,6 +69,10 @@
       </ng-container>
     </div>
 
+    <div *ngSwitchCase="'PRTG'">
+      <app-prtg-item-detail [item]="item"></app-prtg-item-detail>
+    </div>
+
     <div *ngSwitchCase="'EXPIRATION'">
       <ng-container *ngIf="item.detail.kind === 'EXPIRATION' && item.detail as d">
         <div class="sec-label">Detalle</div>
@@ -96,7 +102,7 @@
 
   <!-- ── Footer: acciones, como en Mis Tareas ── -->
   <ng-container ngProjectAs="[drawer-footer]">
-    <button *ngIf="isActive && !ticketLabel" mat-flat-button color="primary" data-testid="open-ticket"
+    <button *ngIf="canOpenTicket" mat-flat-button color="primary" data-testid="open-ticket"
             [disabled]="creating" (click)="openTicket()">
       <ng-container *ngIf="!creating">Abrir ticket</ng-container>
       <span *ngIf="creating" class="btn-busy"><mat-progress-spinner mode="indeterminate" diameter="14"></mat-progress-spinner>Abriendo ticket…</span>

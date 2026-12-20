@@ -23,6 +23,13 @@ import { MonitoringAutoTicketsCron } from './monitoring-auto-tickets.cron';
 import { ExpirationSettingsModule } from '../expiration-settings/expiration-settings.module';
 
 import { TicketLogModule } from '../ticket-log/ticket-log.module';
+import { PrtgModule } from '../prtg/prtg.module';
+import { PrtgTicketingService } from './prtg/prtg-ticketing.service';
+import { PrtgSnapshotStore } from './prtg/prtg-snapshot.store';
+import { PrtgLifecycleService } from './prtg/prtg-lifecycle.service';
+import { PrtgPollCron } from './prtg/prtg-poll.cron';
+import { PrtgIntegrationModule } from '../integrations/prtg/prtg-integration.module';
+import { AppNotificationsModule } from '../app-notifications/app-notifications.module';
 
 @Module({
   imports: [
@@ -35,10 +42,14 @@ import { TicketLogModule } from '../ticket-log/ticket-log.module';
     OdooIntegrationModule,
     ExpirationSettingsModule,
     TicketLogModule,
+    PrtgModule,
+    PrtgIntegrationModule,
+    AppNotificationsModule,
   ],
   controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
   providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,
-    MonitoringFirstSeenService, MonitoringAutoTicketsCron],
+    MonitoringFirstSeenService, MonitoringAutoTicketsCron, PrtgTicketingService,
+    PrtgSnapshotStore, PrtgLifecycleService, PrtgPollCron],
   exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService, MonitoringSignalRulesService],
 })
 export class MonitoringModule {}

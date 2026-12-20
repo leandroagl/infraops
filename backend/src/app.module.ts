@@ -27,6 +27,7 @@ import { MaintenanceDeviationsModule } from './maintenance-deviations/maintenanc
 import { BackupsModule } from './backups/backups.module';
 import { AppNotificationsModule } from './app-notifications/app-notifications.module';
 import { UnifiModule } from './unifi/unifi.module';
+import { PrtgModule } from './prtg/prtg.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { MonitoringModule } from './monitoring/monitoring.module';
 import { VeeamControlModule } from './veeam-control/veeam-control.module';
@@ -80,6 +81,7 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
     BackupsModule,
     AppNotificationsModule,
     UnifiModule,
+    PrtgModule,
     DashboardModule,
     MonitoringModule,
     VeeamControlModule,

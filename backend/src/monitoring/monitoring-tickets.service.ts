@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { In, IsNull, Like, Repository } from 'typeorm';
 import { MonitoringTicket } from './entities/monitoring-ticket.entity';
-import type { MonitoringItemDto } from './dto/monitoring-item.dto';
+import type { MonitoringItemDto, PrtgTicketLabel } from './dto/monitoring-item.dto';
 
 @Injectable()
 export class MonitoringTicketsService {
@@ -24,7 +24,8 @@ export class MonitoringTicketsService {
     /** Lectura de un solo cliente: solo se pueden dar por resueltos los tickets de ese cliente. */
     onlyClientId?: string,
   ): Promise<MonitoringItemDto[]> {
-    const open = await this.repo.find({ where: { resolvedAt: IsNull() } });
+    // Solo filas BACKUP:: las de otras fuentes (PRTG) las resuelve su propia fuente, no una lectura de Backups.
+    const open = await this.repo.find({ where: { resolvedAt: IsNull(), itemId: Like('BACKUP:%') } });
     const byItemId = new Map(open.map((r) => [r.itemId, r]));
 
     if (readOk) {
@@ -50,5 +51,31 @@ export class MonitoringTicketsService {
 
   save(itemId: string, clientId: string, odooTicketId: number): Promise<MonitoringTicket> {
     return this.repo.save({ itemId, clientId, odooTicketId });
+  }
+
+  findOpenByPrefix(prefix: string): Promise<MonitoringTicket[]> {
+    return this.repo.find({ where: { resolvedAt: IsNull(), itemId: Like(`${prefix}%`) } });
+  }
+
+  /** Ticket PRTG: guarda además la etiqueta para mostrarlo sin releer PRTG. */
+  saveCovering(
+    itemId: string, clientId: string, odooTicketId: number, label: PrtgTicketLabel,
+  ): Promise<MonitoringTicket> {
+    return this.repo.save({ itemId, clientId, odooTicketId, label });
+  }
+
+  async setRecovered(ids: string[], at: Date | null): Promise<void> {
+    if (ids.length === 0) return;
+    await this.repo.update({ id: In(ids) }, { recoveredAt: at });
+  }
+
+  async updateLabel(id: string, label: PrtgTicketLabel): Promise<void> {
+    await this.repo.update({ id }, { label });
+  }
+
+  /** Marca resueltas las filas abiertas de esos tickets de Odoo (ya cerrados allá). */
+  async resolveByOdooTicket(odooTicketIds: number[], at: Date): Promise<void> {
+    if (odooTicketIds.length === 0) return;
+    await this.repo.update({ odooTicketId: In(odooTicketIds), resolvedAt: IsNull() }, { resolvedAt: at });
   }
 }

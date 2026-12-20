@@ -40,6 +40,8 @@ import { SignalRuleRowComponent } from './signal-rules/signal-rule-row/signal-ru
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { PrtgProbesComponent } from './prtg-probes/prtg-probes.component';
+import { PrtgProbeDialogComponent } from './prtg-probes/prtg-probe-dialog/prtg-probe-dialog.component';
 import { AuditComponent } from './audit/audit.component';
 import { AuditAccessComponent } from './audit/access/audit-access.component';
 import { TicketLogComponent } from './audit/ticket-log/ticket-log.component';
@@ -76,6 +78,8 @@ import { RotationModalComponent } from './maintenance-planning/rotation-modal/ro
     AuditAccessComponent,
     TicketLogComponent,
     UnifiSiteDialogComponent,
+    PrtgProbesComponent,
+    PrtgProbeDialogComponent,
     MonitoringConfigComponent,
     SourceRulesComponent,
     MaintenanceConfigComponent,

@@ -33,7 +33,7 @@ const listResult: TicketLogListResult = {
   total: 120,
   summary: {
     total: 38, manual: 9, auto: 29, unknown: 0,
-    bySource: { TASK: 6, CYCLE: 0, DEVIATION: 5, BACKUP: 14, NETWORK: 8, EXPIRATION: 5 },
+    bySource: { TASK: 6, CYCLE: 0, DEVIATION: 5, BACKUP: 14, NETWORK: 8, EXPIRATION: 5, PRTG: 0 },
   },
 };
 
@@ -86,7 +86,7 @@ describe('TicketLogComponent', () => {
     expect(el('.tl-summary')!.textContent).toContain('38');
     expect(el('.tl-summary')!.textContent).toContain('29');
     expect(all('.tl-origin').map(c => c.textContent!.replace(/\s+/g, ' ').trim()))
-      .toEqual(['Tarea 6', 'Ciclo 0', 'Desvío 5', 'Backups 14', 'Red 8', 'Vencimientos 5']);
+      .toEqual(['Tarea 6', 'Ciclo 0', 'Desvío 5', 'Backups 14', 'Red 8', 'Vencimientos 5', 'PRTG 0']);
   });
 
   it('click en un chip de origen filtra por ese origen desde la página 1; de nuevo lo quita', () => {

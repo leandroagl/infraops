@@ -1,0 +1,36 @@
+<div class="chips" *ngIf="stateLabel || d.acknowledged || d.muted">
+  <span class="badge" *ngIf="stateLabel" data-testid="prtg-state"
+        [ngClass]="d.state === 'RECOVERED' ? 'badge--ok' : 'badge--warn'">{{ stateLabel }}</span>
+  <span class="badge badge--info" *ngIf="d.acknowledged" data-testid="prtg-ack">Reconocida en PRTG</span>
+  <span class="badge badge--info" *ngIf="d.muted" data-testid="prtg-muted">Sensor silenciado</span>
+</div>
+
+<div class="sec-label">Detalle</div>
+<dl class="kv-grid kv-grid--card">
+  <dt>Probe</dt><dd>{{ d.probeName }}</dd>
+  <ng-container *ngIf="d.deviceName"><dt>Equipo</dt><dd>{{ d.deviceName }}</dd></ng-container>
+  <ng-container *ngIf="d.sensorName"><dt>Sensor</dt><dd>{{ d.sensorName }}</dd></ng-container>
+  <ng-container *ngIf="d.group"><dt>Grupo</dt><dd>{{ d.group }}</dd></ng-container>
+  <ng-container *ngIf="d.lastValue"><dt>Último valor</dt><dd class="num">{{ d.lastValue }}</dd></ng-container>
+  <ng-container *ngIf="d.recoveredAt"><dt>Recuperado</dt><dd class="num">{{ d.recoveredAt | date:'dd/MM HH:mm' }}</dd></ng-container>
+</dl>
+
+<div class="sec-label sec-label--gap">Mensaje de PRTG</div>
+<div class="msg">{{ d.message }}</div>
+
+<ng-container *ngIf="d.absorbed.length">
+  <div class="sec-label sec-label--gap">Alarmas absorbidas · {{ d.absorbed.length }}</div>
+  <div class="absorbed">
+    <div class="absorbed__row" *ngFor="let a of d.absorbed" data-testid="absorbed-row">
+      <span class="badge" [ngClass]="a.severity === 'CRIT' ? 'badge--crit' : 'badge--warn'">{{ a.severity === 'CRIT' ? 'Crít.' : 'Adv.' }}</span>
+      <span class="absorbed__t">{{ a.deviceName }} · {{ a.sensorName }}</span>
+      <span class="absorbed__m">{{ a.message }}</span>
+    </div>
+  </div>
+</ng-container>
+
+<div class="actions" *ngIf="d.prtgUrl || canMute || canUnmute">
+  <a *ngIf="d.prtgUrl" mat-stroked-button data-testid="prtg-link" [href]="d.prtgUrl" target="_blank" rel="noopener noreferrer">Ver en PRTG ↗</a>
+  <button *ngIf="canMute" mat-stroked-button data-testid="mute-sensor" [disabled]="muting" (click)="muteSensor()">Silenciar sensor</button>
+  <button *ngIf="canUnmute" mat-stroked-button data-testid="unmute-sensor" [disabled]="unmuting" (click)="unmuteSensor()">Quitar silencio</button>
+</div>

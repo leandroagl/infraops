@@ -52,6 +52,7 @@ describe('AdminLayoutComponent', () => {
       '/admin/resumen-sla',
       '/admin/backups',
       '/admin/sites-unifi',
+      '/admin/prtg',
       '/admin/users',
       '/admin/auditoria',
     ]);

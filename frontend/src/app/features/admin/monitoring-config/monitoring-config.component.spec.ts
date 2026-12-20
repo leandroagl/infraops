@@ -30,9 +30,9 @@ describe('Admin MonitoringConfigComponent', () => {
   const labels = (): string[] =>
     Array.from(el().querySelectorAll('.mdc-tab__text-label')).map(l => l.textContent!.trim());
 
-  it('muestra los tabs Backups, Red y Vencimientos', async () => {
+  it('muestra los tabs Backups, Red, PRTG y Vencimientos', async () => {
     await setup(null);
-    expect(labels()).toEqual(['Backups', 'Red', 'Vencimientos']);
+    expect(labels()).toEqual(['Backups', 'Red', 'PRTG', 'Vencimientos']);
     expect(fixture.componentInstance.selectedIndex).toBe(0);
   });
 
@@ -43,9 +43,15 @@ describe('Admin MonitoringConfigComponent', () => {
     expect(el().querySelector('app-alerts-config')).toBeNull();
   });
 
+  it('?tab=prtg abre PRTG con las reglas de la fuente', async () => {
+    await setup('prtg');
+    expect(fixture.componentInstance.selectedIndex).toBe(2);
+    expect(el().querySelector('app-source-rules[source="prtg"]')).not.toBeNull();
+  });
+
   it('?tab=vencimientos abre Vencimientos', async () => {
     await setup('vencimientos');
-    expect(fixture.componentInstance.selectedIndex).toBe(2);
+    expect(fixture.componentInstance.selectedIndex).toBe(3);
     expect(el().querySelector('app-notifications-config')).not.toBeNull();
   });
 
@@ -57,7 +63,7 @@ describe('Admin MonitoringConfigComponent', () => {
 
   it('cambiar de tab actualiza el query param', async () => {
     await setup(null);
-    fixture.componentInstance.onTabChange(2);
+    fixture.componentInstance.onTabChange(3);
     expect(router.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { tab: 'vencimientos' } }));
   });
 });

@@ -29,14 +29,16 @@ export interface MonitoringKpis {
 }
 
 const SEVERITY_RANK: Record<MonitoringSeverity, number> = { CRIT: 0, WARN: 1, UPCOMING: 2, OK: 3 };
-const SOURCE_ORDER: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
+const SOURCE_ORDER: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'];
 
 const isActive = (i: MonitoringItem): boolean => i.severity === 'CRIT' || i.severity === 'WARN';
+/** PRTG ya se recuperó pero su ticket sigue abierto: se ve en Activos, pero no es una alarma. */
+export const isRecovered = (i: MonitoringItem): boolean => i.detail.kind === 'PRTG' && i.detail.state === 'RECOVERED';
 const sinceMs = (i: MonitoringItem): number => (i.since ? new Date(i.since).getTime() : Infinity);
 const clientKey = (i: MonitoringItem): string => i.clientId ?? 'name:' + i.clientName;
 
 function matchesMode(i: MonitoringItem, mode: MonitoringMode): boolean {
-  if (mode === 'active') return isActive(i);
+  if (mode === 'active') return isActive(i) || isRecovered(i);
   if (mode === 'upcoming') return i.severity === 'UPCOMING';
   return true;
 }
@@ -88,8 +90,14 @@ export function groupByClient(items: MonitoringItem[]): ClientGroup[] {
   );
 }
 
+/** PRTG silenciado, reconocido o con el ticket ya cerrado: se ve en la lista pero no suma a los KPIs. */
+function countsForKpis(i: MonitoringItem): boolean {
+  if (i.detail.kind !== 'PRTG') return true;
+  return !i.detail.muted && !i.detail.acknowledged && i.detail.state !== 'TICKET_CLOSED';
+}
+
 export function computeKpis(items: MonitoringItem[], sources: MonitoringSource[]): MonitoringKpis {
-  const scoped = items.filter(i => sources.includes(i.source));
+  const scoped = items.filter(i => sources.includes(i.source) && countsForKpis(i));
   const crit = scoped.filter(i => i.severity === 'CRIT');
   const warn = scoped.filter(i => i.severity === 'WARN');
   const active = scoped.filter(isActive);
@@ -105,14 +113,16 @@ export function computeKpis(items: MonitoringItem[], sources: MonitoringSource[]
 }
 
 export function sourceCounts(items: MonitoringItem[], mode: MonitoringMode, query: string): Record<MonitoringSource, number> {
-  const counts: Record<MonitoringSource, number> = { BACKUP: 0, NETWORK: 0, EXPIRATION: 0 };
+  const counts: Record<MonitoringSource, number> = { BACKUP: 0, NETWORK: 0, EXPIRATION: 0, PRTG: 0 };
   for (const i of items) {
     if (matchesMode(i, mode) && matchesQuery(i, query)) counts[i.source]++;
   }
   return counts;
 }
 
-const SOURCE_CLASS: Record<MonitoringSource, string> = { BACKUP: 'src--bkp', NETWORK: 'src--net', EXPIRATION: 'src--exp' };
+const SOURCE_CLASS: Record<MonitoringSource, string> = {
+  BACKUP: 'src--bkp', NETWORK: 'src--net', EXPIRATION: 'src--exp', PRTG: 'src--prtg',
+};
 
 export function sourceClass(source: MonitoringSource): string {
   return SOURCE_CLASS[source];

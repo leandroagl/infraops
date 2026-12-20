@@ -31,6 +31,9 @@ export interface UnifiIntegrationConfigDto {
 export interface UnifiLocalIntegrationConfigDto {
   url: string; apiKey: string; updatedAt: Date | null; updatedBy: string | null;
 }
+export interface PrtgIntegrationConfigDto {
+  url: string; apiToken: string; rejectUnauthorized: boolean; updatedAt: Date | null; updatedBy: string | null;
+}
 export interface TestConnectionResult { ok: boolean; message: string; }
 export interface HelpdeskTeamDto { id: number; name: string; }
 export interface HelpdeskTagDto { id: number; name: string; }
@@ -76,4 +79,8 @@ export class IntegrationConfigService {
   getUnifiLocal(): Observable<UnifiLocalIntegrationConfigDto>                                              { return this.http.get<UnifiLocalIntegrationConfigDto>(`${this.base}/unifi-local`); }
   patchUnifiLocal(dto: Partial<UnifiLocalIntegrationConfigDto>): Observable<UnifiLocalIntegrationConfigDto> { return this.http.patch<UnifiLocalIntegrationConfigDto>(`${this.base}/unifi-local`, dto); }
   testUnifiLocal(): Observable<TestConnectionResult>                                                        { return this.http.post<TestConnectionResult>(`${this.base}/unifi-local/test`, {}); }
+
+  getPrtg(): Observable<PrtgIntegrationConfigDto>                                        { return this.http.get<PrtgIntegrationConfigDto>(`${this.base}/prtg`); }
+  patchPrtg(dto: Partial<PrtgIntegrationConfigDto>): Observable<PrtgIntegrationConfigDto> { return this.http.patch<PrtgIntegrationConfigDto>(`${this.base}/prtg`, dto); }
+  testPrtg(): Observable<TestConnectionResult>                                            { return this.http.post<TestConnectionResult>(`${this.base}/prtg/test`, {}); }
 }

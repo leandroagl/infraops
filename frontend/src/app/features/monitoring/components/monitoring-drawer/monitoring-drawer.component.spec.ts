@@ -325,4 +325,40 @@ describe('MonitoringDrawerComponent', () => {
     render(makeItem(), []);
     expect(el().textContent).not.toContain('Más de');
   });
+
+  describe('PRTG', () => {
+    const prtgItem = (severity: MonitoringItem['severity'], state: 'ACTIVE' | 'RECOVERED', o: Partial<MonitoringItem> = {}): MonitoringItem =>
+      makeItem({
+        id: 'PRTG:c1:sensor:3', source: 'PRTG', provider: 'PRTG', severity, title: 'Ping caído', odooTicketId: null,
+        detail: {
+          kind: 'PRTG', level: 'sensor', probeObjid: 1, probeName: 'P', deviceObjid: 2, deviceName: 'D', sensorObjid: 3,
+          sensorName: 'S', group: null, message: 'down', lastValue: null, prtgUrl: null, acknowledged: false, muted: false,
+          absorbed: [], absorbedItemIds: [], state, recoveredAt: null,
+        },
+        ...o,
+      });
+
+    it('renderiza el detalle de PRTG en su componente', () => {
+      render(prtgItem('CRIT', 'ACTIVE'));
+      expect(el().querySelector('app-prtg-item-detail')).not.toBeNull();
+      expect(el().querySelector('[data-testid="meta-source"]')?.textContent?.trim()).toBe('PRTG');
+    });
+
+    it('recuperado con ticket abierto: badge "Recuperado", estado ok y sección de ticket visible', () => {
+      render(prtgItem('OK', 'RECOVERED', { odooTicketId: 77 }));
+      expect(el().querySelector('[data-testid="meta-severity"]')?.textContent?.trim()).toBe('Recuperado');
+      expect(el().querySelector('[data-testid="ticket-section"]')).not.toBeNull();
+      expect(component.cardState).toBe('ok');
+    });
+
+    it('PRTG activo ofrece "Abrir ticket"', () => {
+      render(prtgItem('CRIT', 'ACTIVE'));
+      expect(ticketBtn()).not.toBeNull();
+    });
+
+    it('recuperado no ofrece "Abrir ticket"', () => {
+      render(prtgItem('OK', 'RECOVERED', { odooTicketId: 77 }));
+      expect(ticketBtn()).toBeNull();
+    });
+  });
 });

@@ -9,6 +9,7 @@ describe('ticket-log-labels', () => {
     expect(ticketSourceLabel('BACKUP')).toBe('Backups');
     expect(ticketSourceLabel('NETWORK')).toBe('Red');
     expect(ticketSourceLabel('EXPIRATION')).toBe('Vencimientos');
+    expect(ticketSourceLabel('PRTG')).toBe('PRTG');
   });
 
   const item = (over: Partial<TicketLogItem>): TicketLogItem => ({

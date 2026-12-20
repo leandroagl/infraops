@@ -47,4 +47,20 @@ describe('MonitoringService', () => {
     expect(req.request.body).toEqual({ helpdeskTeamId: 5 });
     req.flush(mock);
   });
+
+  it('getSource acepta prtg: GET a /monitoring/sources/prtg', () => {
+    service.getSource('prtg').subscribe();
+    const req = http.expectOne(`${base}/sources/prtg`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ source: 'PRTG', ok: true, error: null, readAt: '2026-12-08T00:00:00Z', items: [] });
+  });
+
+  it('mutePrtgSensor hace POST a /monitoring/prtg/mutes con el dto', () => {
+    const dto = { sensorObjid: 7, sensorName: 'Ping', deviceName: 'SW1' };
+    service.mutePrtgSensor(dto).subscribe();
+    const req = http.expectOne(`${base}/prtg/mutes`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(dto);
+    req.flush(null);
+  });
 });

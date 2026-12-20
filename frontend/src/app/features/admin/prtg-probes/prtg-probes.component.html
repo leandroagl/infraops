@@ -1,0 +1,99 @@
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">PRTG por cliente</h2>
+      <p class="dr-subtitle">Probes de PRTG asociados a cada cliente y sensores silenciados. Las credenciales se configuran en Integraciones.</p>
+    </div>
+    <div class="adm-hd-right">
+      <span *ngIf="saved" class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
+      <button mat-flat-button color="primary" (click)="openDialog()">
+        <mat-icon>add</mat-icon>
+        Agregar probe
+      </button>
+    </div>
+  </div>
+
+  <div class="cfg-error" *ngIf="loadError">
+    <span>No se pudieron cargar los probes de PRTG.</span>
+    <button mat-button (click)="load()">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="!loadError && !loading">
+    <div class="dr-route adm-summary">
+      <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+      <span><b>{{ summary.probes }}</b> probes</span>
+      <span class="adm-sep">·</span><span><b>{{ summary.clients }}</b> clientes</span>
+      <ng-container *ngIf="summary.muted > 0">
+        <span class="adm-sep">·</span><span class="adm-mute"><b>{{ summary.muted }}</b> {{ summary.muted === 1 ? 'sensor silenciado' : 'sensores silenciados' }}</span>
+      </ng-container>
+      <app-sort-toggle class="adm-sort" [sort]="prefs.sortDir" (sortChange)="onSortChange($event)"></app-sort-toggle>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar cliente o probe" [(ngModel)]="search" aria-label="Buscar cliente o probe" />
+      </mat-form-field>
+    </div>
+
+    <section class="dr-group" @listHost>
+      <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen"
+           role="button" tabindex="0" [attr.aria-expanded]="isOpen"
+           (click)="toggleGroup()" (keydown.enter)="toggleGroup()" (keydown.space)="$event.preventDefault(); toggleGroup()">
+        <svg class="dr-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+        <span class="dr-dot" style="background: var(--accent)"></span>
+        <span class="dr-group-title">Probes</span>
+        <span class="dr-group-count">{{ autoCount }} de {{ probes.length }} con ticket automático</span>
+      </div>
+
+      <div *ngIf="isOpen" @expandCollapse>
+        <div *ngFor="let p of filtered; trackBy: trackProbe" @listItem class="adm-row pp-row" [class.pp-row--off]="!p.autoTicket">
+          <mat-slide-toggle
+            [checked]="p.autoTicket"
+            (change)="toggleAutoTicket(p, $event.checked)"
+            [attr.aria-label]="'Ticket automático de ' + clientName(p.clientId)"
+            matTooltip="Ticket automático"
+          ></mat-slide-toggle>
+          <span class="adm-name">{{ clientName(p.clientId) }}</span>
+          <span class="pp-probe">{{ p.probeName }}<code class="adm-code">{{ p.probeObjid }}</code></span>
+          <span class="adm-actions">
+            <button mat-icon-button class="adm-del" (click)="deleteProbe(p)" matTooltip="Eliminar" aria-label="Eliminar probe">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </span>
+        </div>
+
+        <div *ngIf="filtered.length === 0" class="adm-empty">
+          {{ probes.length === 0 ? 'No hay probes mapeados. Agregá un probe para comenzar.' : 'Ningún probe coincide con la búsqueda.' }}
+        </div>
+      </div>
+    </section>
+
+    <section class="dr-group" @listHost>
+      <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isMutesOpen"
+           role="button" tabindex="0" [attr.aria-expanded]="isMutesOpen"
+           (click)="toggleMutes()" (keydown.enter)="toggleMutes()" (keydown.space)="$event.preventDefault(); toggleMutes()">
+        <svg class="dr-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+        <span class="dr-dot" style="background: var(--warn)"></span>
+        <span class="dr-group-title">Sensores silenciados</span>
+        <span class="dr-group-count">{{ mutes.length }}</span>
+      </div>
+
+      <div *ngIf="isMutesOpen" @expandCollapse>
+        <div *ngFor="let m of mutes; trackBy: trackMute" @listItem class="adm-row pm-row">
+          <span class="adm-name">{{ m.sensorName }}</span>
+          <span class="pm-dev">{{ m.deviceName }}</span>
+          <span class="pm-when">{{ m.mutedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+          <span class="pm-reason">{{ m.reason || '—' }}</span>
+          <span class="adm-actions">
+            <button mat-stroked-button (click)="unmute(m)">Quitar silencio</button>
+          </span>
+        </div>
+
+        <div *ngIf="mutes.length === 0" class="adm-empty">No hay sensores silenciados.</div>
+      </div>
+    </section>
+  </ng-container>
+
+  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+</div>

@@ -17,6 +17,11 @@ describe('MonitoringController', () => {
     expect(svc.getSource).toHaveBeenCalledWith('BACKUP');
   });
 
+  it('GET sources/prtg llega al service con PRTG', async () => {
+    await controller.getSource('prtg');
+    expect(svc.getSource).toHaveBeenCalledWith('PRTG');
+  });
+
   it('invalid source -> 400', () => {
     expect(() => controller.getSource('foo')).toThrow(BadRequestException);
     expect(svc.getSource).not.toHaveBeenCalled();
@@ -45,5 +50,15 @@ describe('MonitoringController', () => {
   it('allows ADMIN, TL, TECHNICIAN, COORDINATOR', () => {
     const roles = Reflect.getMetadata('roles', MonitoringController);
     expect(roles).toEqual([UserRole.ADMIN, UserRole.TL, UserRole.TECHNICIAN, UserRole.COORDINATOR]);
+  });
+
+  it('POST prtg/mutes delega en el service con el usuario actual (solo ADMIN/TL)', async () => {
+    const mutePrtgSensor = jest.fn().mockResolvedValue(undefined);
+    Object.assign(svc, { mutePrtgSensor });
+    const dto = { sensorObjid: 1, sensorName: 'Ping', deviceName: 'SRV01' };
+    await controller.mutePrtgSensor(dto, { sub: 'user-1' } as JwtPayload);
+    expect(mutePrtgSensor).toHaveBeenCalledWith(dto, 'user-1');
+    const roles = Reflect.getMetadata('roles', MonitoringController.prototype.mutePrtgSensor);
+    expect(roles).toEqual([UserRole.ADMIN, UserRole.TL]);
   });
 });

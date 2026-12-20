@@ -93,4 +93,17 @@ describe('MonitoringItemRowComponent', () => {
     }));
     expect(el().querySelector('.irow__since')?.textContent?.trim()).toBe('vence 12/12');
   });
+
+  it('PRTG recuperado con ticket abierto: badge "Recuperado" y chip de fuente PRTG', () => {
+    render(makeItem({
+      source: 'PRTG', provider: 'PRTG', severity: 'OK', odooTicketId: 9,
+      detail: {
+        kind: 'PRTG', level: 'sensor', probeObjid: 1, probeName: 'P', deviceObjid: 2, deviceName: 'D', sensorObjid: 3,
+        sensorName: 'S', group: null, message: '', lastValue: null, prtgUrl: null, acknowledged: false, muted: false,
+        absorbed: [], absorbedItemIds: [], state: 'RECOVERED', recoveredAt: null,
+      },
+    }));
+    expect(el().querySelector('.badge')?.textContent?.trim()).toBe('Recuperado');
+    expect(el().querySelector('.src--prtg')).not.toBeNull();
+  });
 });

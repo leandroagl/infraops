@@ -8,6 +8,9 @@ import * as expirationBuilder from './builders/expiration-items.builder';
 import type { MonitoringItemDto } from './dto/monitoring-item.dto';
 import { EffectiveMonitoringRules } from './monitoring-signal-rules.service';
 import type { MonitoringSignalRule } from './entities/monitoring-signal-rule.entity';
+import type { MonitoringTicket } from './entities/monitoring-ticket.entity';
+import type { PrtgItemDetail } from './dto/monitoring-item.dto';
+import { PrtgSnapshotStore } from './prtg/prtg-snapshot.store';
 
 const textRule = (signalKey: string, over: Partial<MonitoringSignalRule>): MonitoringSignalRule =>
   ({ signalKey, enabled: true, autoTicket: false, autoTicketSince: null, ticketTitle: null, ticketDescription: null, ...over }) as MonitoringSignalRule;
@@ -33,6 +36,10 @@ describe('MonitoringService', () => {
   let signalRules: { getEffective: jest.Mock };
   let expirationSettings: { getAll: jest.Mock };
   let ticketLog: { record: jest.Mock };
+  let prtgStore: PrtgSnapshotStore;
+  let prtgTicketing: { openManual: jest.Mock };
+  let firstSeen: { findByIds: jest.Mock };
+  let prtgMutes: { mute: jest.Mock };
   let service: MonitoringService;
 
   beforeEach(() => {
@@ -59,11 +66,15 @@ describe('MonitoringService', () => {
     expirations.createTicketForItem = jest.fn().mockResolvedValue(888);
     clientRepo = { find: jest.fn().mockResolvedValue([{ id: 'c1', infradocId: 7, isActive: true }]) };
     ticketLog = { record: jest.fn() };
+    prtgStore = new PrtgSnapshotStore();
+    prtgTicketing = { openManual: jest.fn().mockResolvedValue({ odooTicketId: 999 }) };
+    firstSeen = { findByIds: jest.fn().mockResolvedValue([]) };
+    prtgMutes = { mute: jest.fn().mockResolvedValue({}) };
     service = new MonitoringService(
       backups as never, alerts as never, sites as never, expirations as never,
       integrationConfig as never, tickets as never, clientRepo as never,
       settings as never, odoo as never, signalRules as never, expirationSettings as never,
-      ticketLog as never,
+      ticketLog as never, prtgStore, prtgTicketing as never, firstSeen as never, prtgMutes as never,
     );
     jest.restoreAllMocks();
   });
@@ -589,6 +600,129 @@ describe('MonitoringService', () => {
       await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888 });
       expect(expirations.getExpirationsWithTickets).toHaveBeenCalledTimes(1);
       expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw, { trigger: 'MANUAL', userId: 'user-1' });
+    });
+  });
+
+  describe('PRTG', () => {
+    const READ_AT = new Date('2026-12-20T12:00:00Z');
+
+    function prtgItem(id: string, clientId: string | null, over: Partial<MonitoringItemDto> = {}): MonitoringItemDto {
+      return {
+        id, source: 'PRTG', signalKey: 'prtg.sensor_down', provider: 'PRTG', severity: 'CRIT', clientId,
+        clientName: clientId ? 'C' : 'Sin cliente', title: 'Ping · SRV01', subtitle: 'Timeout', count: 1, since: null,
+        odooTicketId: null,
+        detail: {
+          kind: 'PRTG', level: 'sensor', probeObjid: 100, probeName: 'Probe A', deviceObjid: 10, deviceName: 'SRV01',
+          sensorObjid: 1, sensorName: 'Ping', group: 'G', message: 'Timeout', lastValue: null, prtgUrl: null,
+          acknowledged: false, muted: false, absorbed: [], absorbedItemIds: [], state: 'ACTIVE', recoveredAt: null,
+        },
+        ...over,
+      };
+    }
+
+    function openRow(itemId: string, odooTicketId: number, over: Partial<MonitoringTicket> = {}): MonitoringTicket {
+      return {
+        id: `row-${itemId}`, itemId, clientId: 'c1', odooTicketId, createdAt: READ_AT, resolvedAt: null, recoveredAt: null,
+        label: {
+          clientName: 'C', probeName: 'Probe A', deviceName: 'SRV02', sensorName: 'Disco', message: 'Lleno',
+          signalKey: 'prtg.sensor_warning', level: 'sensor', absorbedItemIds: [], probeObjid: 100, deviceObjid: 11,
+        },
+        ...over,
+      } as MonitoringTicket;
+    }
+
+    beforeEach(() => {
+      Object.assign(tickets, { findOpenByPrefix: jest.fn().mockResolvedValue([]) });
+      clientRepo.find.mockResolvedValue([{ id: 'c1' }]);
+    });
+
+    it('(10) getSource(PRTG) sirve la foto + recuperados desde filas abiertas, sin pegarle a PRTG', async () => {
+      const active = prtgItem('PRTG:c1:sensor:1', 'c1');
+      const noClient = prtgItem('PRTG:none:sensor:3', null);
+      const inactive = prtgItem('PRTG:c9:sensor:4', 'c9');
+      prtgStore.set([active, noClient, inactive], READ_AT);
+      const recoveredAt = new Date('2026-12-20T11:50:00Z');
+      (tickets as unknown as { findOpenByPrefix: jest.Mock }).findOpenByPrefix.mockResolvedValue([
+        openRow(active.id, 70),
+        openRow('PRTG:c1:sensor:2', 71, { recoveredAt }),
+        openRow(`PRTG:c1:group:${READ_AT.getTime()}`, 72, { recoveredAt, label: { ...openRow('x', 0).label!, level: 'group' } }),
+      ]);
+
+      const res = await service.getSource('PRTG');
+
+      expect(res).toMatchObject({
+        source: 'PRTG', status: 'ok', ok: true, error: null, readAt: READ_AT.toISOString(), failingSince: null,
+      });
+      expect(res.items.map((i) => i.id)).toEqual(['PRTG:c1:sensor:1', 'PRTG:c1:sensor:2']);
+      expect(res.items[0].odooTicketId).toBe(70);
+      expect(res.items[1]).toMatchObject({
+        severity: 'OK', clientId: 'c1', clientName: 'C', odooTicketId: 71, signalKey: 'prtg.sensor_warning',
+        title: 'Disco · SRV02', subtitle: 'Lleno',
+        detail: { kind: 'PRTG', state: 'RECOVERED', recoveredAt: recoveredAt.toISOString(), sensorObjid: 2, level: 'sensor' },
+      });
+      expect(backups.getAllClientStatuses).not.toHaveBeenCalled();
+    });
+
+    it('getSource(PRTG) con PRTG caído devuelve ok:false con failingSince y la última foto', async () => {
+      prtgStore.set([prtgItem('PRTG:c1:sensor:1', 'c1')], READ_AT);
+      prtgStore.fail('No se pudo conectar con PRTG', new Date('2026-12-20T12:01:00Z'));
+
+      const res = await service.getSource('PRTG');
+
+      expect(res).toMatchObject({
+        status: 'down', ok: false, error: 'No se pudo conectar con PRTG', failingSince: '2026-12-20T12:01:00.000Z',
+        readAt: READ_AT.toISOString(),
+      });
+      expect(res.items).toHaveLength(1);
+    });
+
+    it('getSource(PRTG) antes de la primera lectura → status pending, sin readAt ni failingSince', async () => {
+      const res = await service.getSource('PRTG');
+      expect(res).toMatchObject({ status: 'pending', ok: false, readAt: null, failingSince: null, items: [] });
+    });
+
+    it('getSource(PRTG) sin configurar → status idle, sin readAt ni failingSince', async () => {
+      prtgStore.idle('PRTG no está configurado');
+      const res = await service.getSource('PRTG');
+      expect(res).toMatchObject({ status: 'idle', ok: false, readAt: null, failingSince: null, items: [] });
+    });
+
+    it('(11) ítem activo ya ticketeado (autoTicketedAt) y sin fila abierta → TICKET_CLOSED', async () => {
+      const it1 = prtgItem('PRTG:c1:sensor:1', 'c1');
+      const it2 = prtgItem('PRTG:c1:sensor:2', 'c1');
+      prtgStore.set([it1, it2], READ_AT);
+      firstSeen.findByIds.mockResolvedValue([
+        { itemId: `${it1.id}#prtg.sensor_down`, firstSeenAt: READ_AT, autoTicketedAt: READ_AT, windowStartAt: null },
+        { itemId: `${it2.id}#prtg.sensor_down`, firstSeenAt: READ_AT, autoTicketedAt: null, windowStartAt: null },
+      ]);
+
+      const res = await service.getSource('PRTG');
+
+      expect(firstSeen.findByIds).toHaveBeenCalledWith([`${it1.id}#prtg.sensor_down`, `${it2.id}#prtg.sensor_down`]);
+      expect((res.items[0].detail as PrtgItemDetail).state).toBe('TICKET_CLOSED');
+      expect((res.items[1].detail as PrtgItemDetail).state).toBe('ACTIVE');
+    });
+
+    it('createTicket(PRTG) busca el ítem en la foto y delega en openManual', async () => {
+      const it1 = prtgItem('PRTG:c1:sensor:1', 'c1');
+      prtgStore.set([it1], READ_AT);
+      await expect(service.createTicket(it1.id, 'user-1')).resolves.toEqual({ odooTicketId: 999 });
+      expect(prtgTicketing.openManual).toHaveBeenCalledWith(it1, expect.any(EffectiveMonitoringRules), 'user-1');
+    });
+
+    it('createTicket(PRTG): 404 si el ítem no está en la foto, 503 si no hay lectura', async () => {
+      prtgStore.set([], READ_AT);
+      await expect(service.createTicket('PRTG:c1:sensor:1', 'user-1')).rejects.toBeInstanceOf(NotFoundException);
+      prtgStore.fail('caído', READ_AT);
+      await expect(service.createTicket('PRTG:c1:sensor:1', 'user-1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(prtgTicketing.openManual).not.toHaveBeenCalled();
+    });
+
+    it('mutePrtgSensor guarda el silencio y lo refleja en la foto antes del próximo poll', async () => {
+      prtgStore.set([prtgItem('PRTG:c1:sensor:1', 'c1')], READ_AT);
+      await service.mutePrtgSensor({ sensorObjid: 1, sensorName: 'Ping', deviceName: 'SRV01', reason: 'ruido' }, 'user-1');
+      expect(prtgMutes.mute).toHaveBeenCalledWith(1, 'Ping', 'SRV01', 'ruido', 'user-1');
+      expect((prtgStore.get().items[0].detail as PrtgItemDetail).muted).toBe(true);
     });
   });
 });

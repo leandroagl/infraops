@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
+import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { of, throwError } from 'rxjs';
@@ -12,7 +13,7 @@ import { SourceRulesComponent } from './source-rules.component';
 import { SignalRuleRowComponent } from '../../signal-rules/signal-rule-row/signal-rule-row.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { MonitoringSignalRulesService } from '../../../../core/services/monitoring-signal-rules.service';
-import { IntegrationConfigService } from '../../../../core/services/integration-config.service';
+import { IntegrationConfigService, OdooConfigDto } from '../../../../core/services/integration-config.service';
 import { ClientsService } from '../../../../core/services/clients.service';
 import { MonitoringCatalogSignal } from '../../../../core/models/monitoring-signal-rules.models';
 import { MonitoringSettings } from '../../../../core/models/monitoring.models';
@@ -33,24 +34,32 @@ describe('SourceRulesComponent', () => {
   let monitoring: jasmine.SpyObj<MonitoringService>;
   let rules: jasmine.SpyObj<MonitoringSignalRulesService>;
   let toast: jasmine.SpyObj<ToastService>;
+  let integration: jasmine.SpyObj<IntegrationConfigService>;
   const el = (): HTMLElement => fixture.nativeElement;
-  const settings: MonitoringSettings = { source: 'NETWORK', helpdeskTeamId: 3, tagIds: [10] };
+  let settings: MonitoringSettings = { source: 'NETWORK', helpdeskTeamId: 3, tagIds: [10] };
+  const teamTrigger = (): string => {
+    fixture.detectChanges(); // el trigger toma el label cuando las opciones ya están renderizadas
+    return el().querySelector('.route__team .mat-mdc-select-value')?.textContent?.trim() ?? '';
+  };
 
-  async function setup(source: 'backup' | 'network' = 'network'): Promise<void> {
+  afterEach(() => { settings = { source: 'NETWORK', helpdeskTeamId: 3, tagIds: [10] }; });
+
+  async function setup(source: 'backup' | 'network' | 'prtg' = 'network'): Promise<void> {
     monitoring = jasmine.createSpyObj('MonitoringService', ['getSettings', 'patchSettings']);
     monitoring.getSettings.and.returnValue(of(settings));
     rules = jasmine.createSpyObj('MonitoringSignalRulesService', ['getCatalog', 'asApi']);
     rules.getCatalog.and.returnValue(of([sig(), sig({ key: 'network.device_offline', label: 'Equipo offline', enabled: false })]));
     rules.asApi.and.returnValue({} as any);
-    const integration = jasmine.createSpyObj('IntegrationConfigService', ['getHelpdeskTeams', 'getHelpdeskTags']);
-    integration.getHelpdeskTeams.and.returnValue(of([{ id: 3, name: 'Infra' }, { id: 5, name: 'Soporte' }]));
+    integration = jasmine.createSpyObj('IntegrationConfigService', ['getHelpdeskTeams', 'getHelpdeskTags', 'getOdoo']);
+    integration.getHelpdeskTeams.and.returnValue(of([{ id: 3, name: 'Infra' }, { id: 5, name: 'Mesa de ayuda' }]));
+    integration.getOdoo.and.returnValue(of({ supportHelpdeskTeamId: 5 } as OdooConfigDto));
     integration.getHelpdeskTags.and.returnValue(of([{ id: 10, name: 'Red' }]));
     const clients = jasmine.createSpyObj('ClientsService', ['getAll']);
     clients.getAll.and.returnValue(of([]));
     toast = jasmine.createSpyObj('ToastService', ['ok', 'error']);
     await TestBed.configureTestingModule({
       declarations: [SourceRulesComponent, SignalRuleRowComponent],
-      imports: [NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatButtonModule, MatSnackBarModule],
+      imports: [NoopAnimationsModule, ReactiveFormsModule, MatFormFieldModule, MatSelectModule, MatInputModule, MatButtonModule, MatSnackBarModule],
       providers: [
         { provide: MonitoringService, useValue: monitoring },
         { provide: MonitoringSignalRulesService, useValue: rules },
@@ -84,6 +93,30 @@ describe('SourceRulesComponent', () => {
     expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.groupLabel).toBe('Backups');
   });
 
+  it('prtg: lista las 5 señales con su frase y sin excepciones por cliente', async () => {
+    await setup('prtg');
+    const five = ['a', 'b', 'c', 'd', 'e'].map(k => sig({
+      key: 'prtg.' + k, label: 'S' + k, valueType: 'number', thresholdNumber: 10,
+      phrase: { before: 'Antes ' + k, after: 'min' },
+    }));
+    rules.getCatalog.and.returnValue(of(five));
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(rules.getCatalog).toHaveBeenCalledWith('prtg');
+    expect(monitoring.getSettings).toHaveBeenCalledWith('prtg');
+    const rows = fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent));
+    expect(rows.length).toBe(5);
+    expect(rows.every(r => r.componentInstance.showOverrides === false)).toBe(true);
+    expect(el().querySelector('.dr-phrase')?.textContent).toContain('Antes a');
+    expect(el().querySelector('.dr-exc-btn')).toBeNull();
+    expect(el().querySelector('.dr-group-title')?.textContent).toContain('PRTG');
+  });
+
+  it('network y backup mantienen showOverrides', async () => {
+    await setup('network');
+    expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.showOverrides).toBe(true);
+  });
+
   it('pasa las variables {cliente} {señal} {detalle} a las filas', async () => {
     await setup('backup');
     expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.textVariables)
@@ -98,6 +131,35 @@ describe('SourceRulesComponent', () => {
     expect(monitoring.patchSettings).toHaveBeenCalledOnceWith('network', { helpdeskTeamId: 5 });
     expect(component.teamCtrl.value).toBe(5);
     expect(el().querySelector('.dr-saved')?.textContent).toContain('Cambios guardados');
+  });
+
+  it('equipo elegido: el select muestra su nombre', async () => {
+    await setup('network');
+    expect(teamTrigger()).toBe('Infra');
+  });
+
+  it('sin equipo elegido: el select muestra el de soporte por defecto con su nombre', async () => {
+    settings = { ...settings, helpdeskTeamId: null };
+    await setup('prtg');
+    expect(teamTrigger()).toBe('Soporte por defecto · Mesa de ayuda');
+  });
+
+  it('sin equipo elegido y sin config de Odoo: muestra "Soporte por defecto"', async () => {
+    settings = { ...settings, helpdeskTeamId: null };
+    await setup('network');
+    integration.getOdoo.and.returnValue(throwError(() => new Error('403')));
+    component.ngOnInit();
+    fixture.detectChanges();
+    expect(teamTrigger()).toBe('Soporte por defecto');
+  });
+
+  it('volver al equipo por defecto guarda helpdeskTeamId null', async () => {
+    await setup('network');
+    monitoring.patchSettings.and.returnValue(of({ ...settings, helpdeskTeamId: null }));
+    component.onTeamChange(component.DEFAULT_TEAM);
+    fixture.detectChanges();
+    expect(monitoring.patchSettings).toHaveBeenCalledOnceWith('network', { helpdeskTeamId: null });
+    expect(teamTrigger()).toBe('Soporte por defecto · Mesa de ayuda');
   });
 
   it('error al guardar: toast de error, revierte y no muestra guardado', async () => {

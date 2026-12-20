@@ -1,0 +1,12 @@
+// Formato de listas de Admin (ver admin/_admin-list.scss).
+@use '../admin-list';
+
+.pp-row { grid-template-columns: 48px minmax(180px, 1fr) 2fr 84px; }
+.pp-row--off .adm-name, .pp-row--off .pp-probe { color: var(--tx-lo); }
+.pp-probe { color: var(--tx-hi); }
+.pp-hint { margin-left: 8px; font-size: 11px; color: var(--tx-lo); }
+
+.pm-row { grid-template-columns: minmax(160px, 1fr) minmax(120px, 1fr) 140px 2fr 130px; }
+.pm-dev { color: var(--tx-md); }
+.pm-when { font-family: var(--font-mono); font-size: 12px; color: var(--tx-md); }
+.pm-reason { color: var(--tx-md); }

@@ -5,6 +5,7 @@ import { FormBuilder, FormGroup } from '@angular/forms';
 import {
   IntegrationConfigService, OdooConfigDto, InfraDocConfigDto, VmwareConfigDto, VeeamIntegrationConfigDto,
   JetbackupIntegrationConfigDto, AcronisIntegrationConfigDto, UnifiIntegrationConfigDto, UnifiLocalIntegrationConfigDto,
+  PrtgIntegrationConfigDto,
 } from '../../../core/services/integration-config.service';
 import { SyncService } from '../../../core/services/sync.service';
 
@@ -30,6 +31,7 @@ export class IntegracionesComponent implements OnInit {
   acronisForm: FormGroup;
   unifiForm: FormGroup;
   unifiLocalForm: FormGroup;
+  prtgForm: FormGroup;
 
   odoo      = initCard();
   infradoc  = initCard();
@@ -39,6 +41,7 @@ export class IntegracionesComponent implements OnInit {
   acronis   = initCard();
   unifi     = initCard();
   unifiLocal = initCard();
+  prtg       = initCard();
 
   syncing = false;
 
@@ -51,6 +54,7 @@ export class IntegracionesComponent implements OnInit {
   showJetbackupApiKey  = false;
   showUnifiApiKey      = false;
   showUnifiLocalApiKey = false;
+  showPrtgApiToken     = false;
 
   toggleOdooApiKey(): void      { this.showOdooApiKey      = !this.showOdooApiKey; }
   toggleInfradocApiKey(): void  { this.showInfradocApiKey  = !this.showInfradocApiKey; }
@@ -61,6 +65,7 @@ export class IntegracionesComponent implements OnInit {
   toggleAcronisClientSecret(): void  { this.showAcronisClientSecret  = !this.showAcronisClientSecret; }
   toggleUnifiApiKey(): void      { this.showUnifiApiKey      = !this.showUnifiApiKey; }
   toggleUnifiLocalApiKey(): void { this.showUnifiLocalApiKey = !this.showUnifiLocalApiKey; }
+  togglePrtgApiToken(): void     { this.showPrtgApiToken     = !this.showPrtgApiToken; }
 
   constructor(
     private readonly fb: FormBuilder,
@@ -79,6 +84,7 @@ export class IntegracionesComponent implements OnInit {
     this.acronisForm   = this.fb.group({ baseUrl: [''], clientId: [MASK], clientSecret: [MASK] });
     this.unifiForm     = this.fb.group({ apiKey: [MASK] });
     this.unifiLocalForm = this.fb.group({ url: [''], apiKey: [MASK] });
+    this.prtgForm       = this.fb.group({ url: [''], apiToken: [MASK], acceptSelfSigned: [false] });
   }
 
   ngOnInit(): void {
@@ -144,6 +150,14 @@ export class IntegracionesComponent implements OnInit {
         this.unifiLocal.loading   = false;
         this.unifiLocal.updatedAt = d.updatedAt;
         this.unifiLocal.updatedBy = d.updatedBy;
+      },
+    });
+    this.svc.getPrtg().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (d: PrtgIntegrationConfigDto) => {
+        this.patchPrtgForm(d);
+        this.prtg.loading   = false;
+        this.prtg.updatedAt = d.updatedAt;
+        this.prtg.updatedBy = d.updatedBy;
       },
     });
   }
@@ -510,6 +524,53 @@ export class IntegracionesComponent implements OnInit {
         this.unifiLocal.connectionStatus  = 'error';
         this.unifiLocal.connectionMessage = e?.error?.message ?? 'Error de conexión';
         this.toast.error(this.unifiLocal.connectionMessage);
+      },
+    });
+  }
+
+  /** "Aceptar certificado autofirmado" es el inverso de rejectUnauthorized. */
+  private patchPrtgForm(d: PrtgIntegrationConfigDto): void {
+    this.prtgForm.patchValue({ url: d.url, apiToken: d.apiToken, acceptSelfSigned: !d.rejectUnauthorized });
+  }
+
+  buildPrtgPatchDto(): Partial<PrtgIntegrationConfigDto> {
+    const v = this.prtgForm.value as { url: string; apiToken: string; acceptSelfSigned: boolean };
+    const dto: Partial<PrtgIntegrationConfigDto> = { url: v.url, rejectUnauthorized: !v.acceptSelfSigned };
+    if (v.apiToken && v.apiToken !== MASK) dto.apiToken = v.apiToken;
+    return dto;
+  }
+
+  savePrtg(): void {
+    this.prtg.saving = true;
+    this.svc.patchPrtg(this.buildPrtgPatchDto()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (d: PrtgIntegrationConfigDto) => {
+        this.patchPrtgForm(d);
+        this.prtg.saving    = false;
+        this.prtg.updatedAt = d.updatedAt;
+        this.prtg.updatedBy = d.updatedBy;
+        this.toast.ok('Configuración de PRTG guardada');
+      },
+      error: (e: { error?: { message?: string } }) => {
+        this.prtg.saving = false;
+        this.toast.error(e?.error?.message ?? 'Error al guardar configuración de PRTG');
+      },
+    });
+  }
+
+  testPrtg(): void {
+    this.prtg.testing = true;
+    this.svc.testPrtg().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => {
+        this.prtg.testing           = false;
+        this.prtg.connectionStatus  = r.ok ? 'ok' : 'error';
+        this.prtg.connectionMessage = r.message;
+        (r.ok ? this.toast.ok(r.message) : this.toast.error(r.message));
+      },
+      error: (e: { error?: { message?: string } }) => {
+        this.prtg.testing           = false;
+        this.prtg.connectionStatus  = 'error';
+        this.prtg.connectionMessage = e?.error?.message ?? 'Error de conexión';
+        this.toast.error(this.prtg.connectionMessage);
       },
     });
   }

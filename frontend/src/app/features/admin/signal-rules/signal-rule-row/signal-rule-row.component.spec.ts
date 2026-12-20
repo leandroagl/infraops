@@ -159,4 +159,12 @@ describe('SignalRuleRowComponent', () => {
     component.openTexts();
     expect(emitted.length).toBe(0);
   });
+
+  it('showOverrides=false oculta el botón de excepciones', async () => {
+    await setup();
+    expect(el().querySelector('.dr-exc-btn')).not.toBeNull();
+    component.showOverrides = false;
+    fixture.detectChanges();
+    expect(el().querySelector('.dr-exc-btn')).toBeNull();
+  });
 });

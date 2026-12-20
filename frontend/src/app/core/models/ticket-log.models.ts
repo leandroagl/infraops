@@ -1,9 +1,9 @@
 // Registro de tickets que InfraOps abre en Odoo (GET /ticket-log). Ver backend/src/ticket-log.
 
-export type TicketLogSource = 'TASK' | 'CYCLE' | 'DEVIATION' | 'BACKUP' | 'NETWORK' | 'EXPIRATION';
+export type TicketLogSource = 'TASK' | 'CYCLE' | 'DEVIATION' | 'BACKUP' | 'NETWORK' | 'EXPIRATION' | 'PRTG';
 export type TicketLogTrigger = 'MANUAL' | 'AUTO';
 
-export const TICKET_LOG_SOURCES: TicketLogSource[] = ['TASK', 'CYCLE', 'DEVIATION', 'BACKUP', 'NETWORK', 'EXPIRATION'];
+export const TICKET_LOG_SOURCES: TicketLogSource[] = ['TASK', 'CYCLE', 'DEVIATION', 'BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'];
 
 export interface TicketLogFilters {
   source?: TicketLogSource;

@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { IntegrationConfigController } from './integration-config.controller';
 import { IntegrationConfigService } from './integration-config.service';
+import { PrtgApiService } from '../integrations/prtg/prtg-api.service';
 import { MASK } from './crypto.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -16,7 +17,10 @@ const mockService = {
   getVmware: jest.fn(), patchVmware: jest.fn(), testVmware: jest.fn(),
   getJetbackup: jest.fn(), patchJetbackup: jest.fn(), testJetbackup: jest.fn(),
   getAcronis: jest.fn(), patchAcronis: jest.fn(), testAcronis: jest.fn(),
+  getPrtg: jest.fn(), patchPrtg: jest.fn(),
 };
+
+const mockPrtgApi = { testConnection: jest.fn() };
 
 describe('IntegrationConfigController', () => {
   let controller: IntegrationConfigController;
@@ -27,6 +31,7 @@ describe('IntegrationConfigController', () => {
       controllers: [IntegrationConfigController],
       providers: [
         { provide: IntegrationConfigService, useValue: mockService },
+        { provide: PrtgApiService, useValue: mockPrtgApi },
         { provide: AuditService, useValue: { log: jest.fn() } },
       ],
     })
@@ -39,6 +44,11 @@ describe('IntegrationConfigController', () => {
   it('audita los cambios de config con AuditConfigChangeInterceptor', () => {
     const interceptors = Reflect.getMetadata('__interceptors__', IntegrationConfigController) as unknown[];
     expect(interceptors).toContain(AuditConfigChangeInterceptor);
+  });
+
+  it('POST /prtg/test delega en PrtgApiService.testConnection', async () => {
+    mockPrtgApi.testConnection.mockResolvedValue({ ok: false, message: 'x' });
+    expect(await controller.testPrtg()).toEqual({ ok: false, message: 'x' });
   });
 
   it('GET /odoo/public delega en service.getOdooPublic', async () => {
@@ -61,6 +71,18 @@ describe('IntegrationConfigController', () => {
   it('POST /odoo/test delega en service.testOdoo', async () => {
     mockService.testOdoo.mockResolvedValue({ ok: true, message: 'OK' });
     expect(await controller.testOdoo()).toEqual({ ok: true, message: 'OK' });
+  });
+
+  it('GET /prtg delega en service.getPrtg', async () => {
+    const resp = { url: 'https://prtg', apiToken: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    mockService.getPrtg.mockResolvedValue(resp);
+    expect(await controller.getPrtg()).toEqual(resp);
+  });
+
+  it('PATCH /prtg pasa email del JWT como updatedBy', async () => {
+    mockService.patchPrtg.mockResolvedValue({});
+    await controller.patchPrtg({ url: 'https://prtg' }, mockUser as any);
+    expect(mockService.patchPrtg).toHaveBeenCalledWith({ url: 'https://prtg' }, 'admin@ondra.com.ar');
   });
 
   it('GET /jetbackup delega en service.getJetbackup', async () => {

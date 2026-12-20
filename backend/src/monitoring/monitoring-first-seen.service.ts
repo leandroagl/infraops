@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { MonitoringItemFirstSeen } from './entities/monitoring-item-first-seen.entity';
 import { MonitoringSourceSettings } from './entities/monitoring-source-settings.entity';
 import type { MonitoringSource } from './dto/monitoring-item.dto';
@@ -44,6 +44,12 @@ export class MonitoringFirstSeenService {
     await this.settingsRepo.upsert({ source, lastSyncedAt: now }, ['source']);
 
     return new Map([...kept, ...fresh].map((r) => [r.itemId, r]));
+  }
+
+  /** Filas de esos ids (PRTG: marca "Ticket cerrado · sigue en alarma" sin sincronizar). */
+  async findByIds(ids: string[]): Promise<MonitoringItemFirstSeen[]> {
+    if (ids.length === 0) return [];
+    return this.repo.findBy({ itemId: In(ids) });
   }
 
   async markTicketed(itemId: string, at: Date): Promise<void> {

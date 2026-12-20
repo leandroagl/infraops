@@ -51,8 +51,8 @@ export class MonitoringSignalRulesController {
 
   private parseSource(source: string): CatalogSource {
     const normalized = source.toUpperCase();
-    if (normalized !== 'BACKUP' && normalized !== 'NETWORK') {
-      throw new BadRequestException(`Fuente inválida: ${source}. Use backup o network`);
+    if (normalized !== 'BACKUP' && normalized !== 'NETWORK' && normalized !== 'PRTG') {
+      throw new BadRequestException(`Fuente inválida: ${source}. Use backup, network o prtg`);
     }
     return normalized;
   }

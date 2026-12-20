@@ -42,6 +42,7 @@ export class AdminLayoutComponent {
       items: [
         { path: '/admin/backups',     label: 'Backups'     },
         { path: '/admin/sites-unifi', label: 'Sites UniFi' },
+        { path: '/admin/prtg',        label: 'PRTG'        },
       ],
     },
     {

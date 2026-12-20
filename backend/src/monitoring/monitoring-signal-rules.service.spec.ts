@@ -227,4 +227,33 @@ describe('MonitoringSignalRulesService', () => {
       expect(view.enabled).toBe(false);
     });
   });
+
+  describe('PRTG', () => {
+    it('getCatalog(PRTG) devuelve las 5 señales con umbral 3/3/3/3/5 y sin auto-ticket', async () => {
+      const catalog = await service.getCatalog('PRTG');
+      expect(catalog.map((c) => c.key)).toEqual([
+        'prtg.sensor_down', 'prtg.sensor_warning', 'prtg.device_down', 'prtg.probe_disconnected', 'prtg.multiple_alerts',
+      ]);
+      expect(catalog.map((c) => c.thresholdNumber)).toEqual([3, 3, 3, 3, 5]);
+      expect(catalog.every((c) => c.autoTicket === false)).toBe(true);
+      expect(catalog[0].defaultTicketTitle).toBe('[PRTG] {cliente}: {señal}');
+    });
+
+    it('resolve de una señal PRTG sin regla guardada devuelve el umbral default', async () => {
+      const effective = await service.getEffective();
+      expect(effective.resolve('prtg.sensor_down', 'c1')).toEqual({ enabled: true, threshold: 3 });
+      expect(effective.resolve('prtg.multiple_alerts', null)).toEqual({ enabled: true, threshold: 5 });
+    });
+
+    it('upsertRule acepta una señal PRTG', async () => {
+      const view = await service.upsertRule('prtg.sensor_down', { thresholdNumber: 10 });
+      expect(view.thresholdNumber).toBe(10);
+    });
+
+    it('createOverride de una señal PRTG: 400', async () => {
+      await expect(
+        service.createOverride('prtg.sensor_down', { clientId: 'c1', enabled: false }),
+      ).rejects.toThrow('PRTG no usa excepciones por cliente');
+    });
+  });
 });

@@ -13,13 +13,13 @@ Odoo: el número de ticket abre Odoo en otra pestaña.
 | **Tarea** | Al crear una tarea a mano con ticket |
 | **Ciclo** | Al generar el ciclo del mes (queda a nombre de quien lo generó) |
 | **Desvío** | Al confirmar un desvío en una tarea |
-| **Backups** / **Red** | Al abrir un ticket desde Monitoreo, a mano o automático |
+| **Backups** / **Red** / **PRTG** | Al abrir un ticket desde Monitoreo, a mano o automático |
 | **Vencimientos** | Al abrir un ticket por un vencimiento, a mano o automático |
 
 De cada ticket: hora, número, origen, cliente, título y **quién lo abrió**:
 
 - **Nombre de la persona:** lo abrió alguien desde InfraOps.
-- **Automático:** lo abrió la creación automática de Monitoreo (Backups, Red, Vencimientos).
+- **Automático:** lo abrió la creación automática de Monitoreo (Backups, Red, Vencimientos, PRTG).
 - **Sin dato:** ticket anterior a este registro; en ese momento no se guardaba quién lo abría.
 
 ## Cómo se usa

@@ -13,6 +13,8 @@ import { JetbackupConfig } from './entities/jetbackup-config.entity';
 import { AcronisConfig } from './entities/acronis-config.entity';
 import { UnifiConfig } from './entities/unifi-config.entity';
 import { UnifiLocalConfig } from './entities/unifi-local-config.entity';
+import { PrtgConfig } from './entities/prtg-config.entity';
+import { PatchPrtgIntegrationConfigDto, PrtgIntegrationConfigResponseDto } from './dto/prtg-integration-config.dto';
 import { PatchAcronisIntegrationConfigDto, AcronisIntegrationConfigResponseDto } from './dto/acronis-integration-config.dto';
 import { PatchUnifiIntegrationConfigDto, UnifiIntegrationConfigResponseDto } from './dto/unifi-integration-config.dto';
 import { PatchUnifiLocalIntegrationConfigDto, UnifiLocalIntegrationConfigResponseDto } from './dto/unifi-local-integration-config.dto';
@@ -37,6 +39,7 @@ export class IntegrationConfigService {
     @InjectRepository(AcronisConfig)  private readonly acronisRepo:       Repository<AcronisConfig>,
     @InjectRepository(UnifiConfig)    private readonly unifiRepo:         Repository<UnifiConfig>,
     @InjectRepository(UnifiLocalConfig) private readonly unifiLocalRepo:   Repository<UnifiLocalConfig>,
+    @InjectRepository(PrtgConfig)     private readonly prtgRepo:          Repository<PrtgConfig>,
     private readonly configService: ConfigService,
     private readonly httpService: HttpService,
   ) {}
@@ -331,6 +334,33 @@ export class IntegrationConfigService {
     } catch (err) {
       return { ok: false, message: (err as Error).message };
     }
+  }
+
+  // ── PRTG ──
+
+  async getPrtg(): Promise<PrtgIntegrationConfigResponseDto> {
+    const row = await this.prtgRepo.findOne({ where: { id: 1 } });
+    if (!row) return { url: '', apiToken: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    return { url: row.url ?? '', apiToken: MASK, rejectUnauthorized: row.rejectUnauthorized, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+  }
+
+  async patchPrtg(dto: PatchPrtgIntegrationConfigDto, updatedBy: string): Promise<PrtgIntegrationConfigResponseDto> {
+    const existing = (await this.prtgRepo.findOne({ where: { id: 1 } })) ?? new PrtgConfig();
+    existing.id = 1;
+    if (dto.url !== undefined) existing.url = dto.url.trim();
+    if (dto.rejectUnauthorized !== undefined) existing.rejectUnauthorized = dto.rejectUnauthorized;
+    if (dto.apiToken !== undefined && !isMasked(dto.apiToken) && dto.apiToken.trim() !== '') {
+      existing.apiToken = this.safeEncrypt(dto.apiToken.trim());
+    }
+    existing.updatedBy = updatedBy;
+    await this.prtgRepo.save(existing);
+    return this.getPrtg();
+  }
+
+  async getPrtgDecrypted(): Promise<{ url: string; apiToken: string; rejectUnauthorized: boolean }> {
+    const row = await this.prtgRepo.findOne({ where: { id: 1 } });
+    if (!row?.url || !row.apiToken) throw new BadRequestException('PRTG no está configurado');
+    return { url: row.url, apiToken: decrypt(row.apiToken, this.encryptKey), rejectUnauthorized: row.rejectUnauthorized };
   }
 
   // ── ACRONIS ──

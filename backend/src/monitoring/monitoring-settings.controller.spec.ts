@@ -25,6 +25,13 @@ describe('MonitoringSettingsController', () => {
     expect(svc.patch).toHaveBeenCalledWith('NETWORK', { tagIds: [2] });
   });
 
+  it('accepts prtg', async () => {
+    await controller.get('prtg');
+    await controller.patch('PRTG', { tagIds: [3] });
+    expect(svc.get).toHaveBeenCalledWith('PRTG');
+    expect(svc.patch).toHaveBeenCalledWith('PRTG', { tagIds: [3] });
+  });
+
   it('EXPIRATION -> 400', () => {
     expect(() => controller.get('expiration')).toThrow(BadRequestException);
     expect(() => controller.patch('expiration', {})).toThrow(BadRequestException);
@@ -37,8 +44,8 @@ describe('MonitoringSettingsController', () => {
     expect(() => controller.patch('foo', {})).toThrow(BadRequestException);
   });
 
-  it('invalid source message lists only backup and network', () => {
-    expect(() => controller.get('foo')).toThrow('Fuente inválida: foo. Use backup o network');
+  it('invalid source message lists backup, network and prtg', () => {
+    expect(() => controller.get('foo')).toThrow('Fuente inválida: foo. Use backup, network o prtg');
   });
 
   it('is ADMIN only', () => {

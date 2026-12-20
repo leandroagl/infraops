@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,7 +18,7 @@ import { OdooUrlService } from '../../core/services/odoo-url.service';
 import { AuthService } from '../../core/services/auth.service';
 import { MonitoringService } from '../../core/services/monitoring.service';
 import { MonitoringStore } from '../../core/services/monitoring-store.service';
-import { MonitoringItem, MonitoringSource, MonitoringSourceResult } from '../../core/models/monitoring.models';
+import { MonitoringItem, MonitoringSource, MonitoringSourceResult, PrtgItemDetail } from '../../core/models/monitoring.models';
 
 function makeItem(overrides: Partial<MonitoringItem> = {}): MonitoringItem {
   return {
@@ -96,18 +96,21 @@ describe('MonitoringComponent', () => {
       backup: of(result('BACKUP', [backup])),
       network: of(result('NETWORK', [network])),
       expiration: of(result('EXPIRATION', [expirationActive, expirationUpcoming])),
+      prtg: of(result('PRTG', [])),
     };
   });
 
-  it('pide las 3 fuentes en paralelo y renderiza a medida que llegan', async () => {
+  it('pide las 4 fuentes en paralelo y renderiza a medida que llegan', async () => {
     const backup$ = new Subject<MonitoringSourceResult>();
     const network$ = new Subject<MonitoringSourceResult>();
-    responses = { backup: backup$, network: network$, expiration: of(result('EXPIRATION', [expirationActive])) };
+    responses = {
+      backup: backup$, network: network$, expiration: of(result('EXPIRATION', [expirationActive])), prtg: of(result('PRTG', [])),
+    };
     await setup();
     fixture.detectChanges();
 
-    expect(service.getSource.calls.allArgs()).toEqual([['backup'], ['network'], ['expiration']]);
-    expect(component.loading).toEqual({ BACKUP: true, NETWORK: true, EXPIRATION: false });
+    expect(service.getSource.calls.allArgs()).toEqual([['backup'], ['network'], ['expiration'], ['prtg']]);
+    expect(component.loading).toEqual({ BACKUP: true, NETWORK: true, EXPIRATION: false, PRTG: false });
     expect(component.items.map(i => i.id)).toEqual([expirationActive.id]);
 
     network$.next(result('NETWORK', [network]));
@@ -191,13 +194,13 @@ describe('MonitoringComponent', () => {
       await setup();
       fixture.detectChanges();
 
-      expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'EXPIRATION']);
+      expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG']);
     });
 
     it('con la vista ya abierta, un ?source= nuevo (campana) aplica el filtro', async () => {
       await setup();
       fixture.detectChanges();
-      expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'EXPIRATION']);
+      expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG']);
 
       queryParams.next(convertToParamMap({ source: 'EXPIRATION' }));
 
@@ -266,7 +269,7 @@ describe('MonitoringComponent', () => {
 
     // Las fuentes ahora tardan: la segunda visita igual muestra lo que había.
     const never = new Subject<MonitoringSourceResult>();
-    responses = { backup: never, network: never, expiration: never };
+    responses = { backup: never, network: never, expiration: never, prtg: never };
     service.getBackupSnapshot.and.returnValue(never as never);
     const again = TestBed.createComponent(MonitoringComponent);
     again.detectChanges();
@@ -330,7 +333,7 @@ describe('MonitoringComponent', () => {
   });
 
   it('sin resultados muestra el estado vacío "Nada pendiente con estos filtros."', async () => {
-    responses = { backup: of(result('BACKUP', [])), network: of(result('NETWORK', [])), expiration: of(result('EXPIRATION', [])) };
+    responses = { backup: of(result('BACKUP', [])), network: of(result('NETWORK', [])), expiration: of(result('EXPIRATION', [])), prtg: of(result('PRTG', [])) };
     await setup();
     fixture.detectChanges();
     expect(el().querySelector('.empty')?.textContent).toContain('Nada pendiente con estos filtros.');
@@ -378,7 +381,7 @@ describe('MonitoringComponent', () => {
   it('un segundo refresh ignora la respuesta lenta del primero', async () => {
     const first$ = new Subject<MonitoringSourceResult>();
     const second$ = new Subject<MonitoringSourceResult>();
-    responses = { backup: first$, network: of(result('NETWORK', [])), expiration: of(result('EXPIRATION', [])) };
+    responses = { backup: first$, network: of(result('NETWORK', [])), expiration: of(result('EXPIRATION', [])), prtg: of(result('PRTG', [])) };
     await setup();
     fixture.detectChanges();
     responses['backup'] = second$;
@@ -390,12 +393,12 @@ describe('MonitoringComponent', () => {
     expect(component.items.map(i => i.id)).toEqual([backup.id]);
   });
 
-  it('actualizar vuelve a pedir las 3 fuentes', async () => {
+  it('actualizar vuelve a pedir las fuentes de lectura simple', async () => {
     await setup();
     fixture.detectChanges();
     service.getSource.calls.reset();
     component.refresh();
-    expect(service.getSource).toHaveBeenCalledTimes(3);
+    expect(service.getSource).toHaveBeenCalledTimes(4);
   });
 
   describe('drawer', () => {
@@ -456,10 +459,10 @@ describe('MonitoringComponent', () => {
     expect(list.tagName.toLowerCase()).toBe('mat-chip-listbox');
     const chips = Array.from(list.querySelectorAll('mat-chip-option')) as HTMLElement[];
     expect(chips.map(c => Array.from(c.classList).find(k => k.startsWith('src-chip--'))))
-      .toEqual(['src-chip--bkp', 'src-chip--net', 'src-chip--exp']);
+      .toEqual(['src-chip--bkp', 'src-chip--net', 'src-chip--exp', 'src-chip--prtg']);
     (chips[2].querySelector('.mdc-evolution-chip__action--primary') as HTMLElement).click();
     fixture.detectChanges();
-    expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK']);
+    expect(component.filters.sources).toEqual(['BACKUP', 'NETWORK', 'PRTG']);
   });
 
   it('no ADMIN no ve el botón de configuración', async () => {
@@ -479,5 +482,89 @@ describe('MonitoringComponent', () => {
     btn.click();
     expect(router.navigate).toHaveBeenCalledWith(['/admin/monitoreo']);
     expect(el().querySelector('app-monitoring-config')).toBeNull();
+  });
+
+  describe('PRTG', () => {
+    const prtgDetail: PrtgItemDetail = {
+      kind: 'PRTG', level: 'sensor', probeObjid: 1, probeName: 'Probe', deviceObjid: 2, deviceName: 'SW', sensorObjid: 3,
+      sensorName: 'Ping', group: null, message: 'Sin respuesta', lastValue: null, prtgUrl: null, acknowledged: false,
+      muted: false, absorbed: [], absorbedItemIds: [], state: 'ACTIVE', recoveredAt: null,
+    };
+    const prtgItem = makeItem({
+      id: 'PRTG:c8:sensor:3', source: 'PRTG', provider: 'PRTG', clientId: 'c8', clientName: 'Ypsilon',
+      title: 'Ping caído', detail: prtgDetail,
+    });
+    const recovered = makeItem({
+      id: 'PRTG:c9:sensor:4', source: 'PRTG', provider: 'PRTG', severity: 'OK', clientId: 'c9', clientName: 'Zeta',
+      title: 'Ping recuperado', odooTicketId: 55, detail: { ...prtgDetail, state: 'RECOVERED' },
+    });
+
+    it('renderiza ítems PRTG y no cuenta los recuperados en KPIs', async () => {
+      responses['prtg'] = of(result('PRTG', [prtgItem, recovered]));
+      await setup();
+      fixture.detectChanges();
+      expect(el().textContent).toContain('Ypsilon');
+      expect(el().textContent).toContain('Ping recuperado');
+      expect(component.kpis.crit).toBe(2); // backup + PRTG activo; el recuperado no suma
+    });
+
+    it('?source=PRTG filtra en la fuente PRTG', async () => {
+      queryParams = new BehaviorSubject(convertToParamMap({ source: 'PRTG' }));
+      await setup();
+      fixture.detectChanges();
+      expect(component.filters.sources).toEqual(['PRTG']);
+    });
+
+    it('con PRTG caído muestra "PRTG no responde desde HH:MM" (CRIT) en vez de "Sin lectura"', async () => {
+      responses['prtg'] = of({ ...result('PRTG', [], false), failingSince: '2026-12-08T07:41:00' });
+      await setup();
+      fixture.detectChanges();
+      const banner = el().querySelector('[data-testid="prtg-down"]') as HTMLElement;
+      expect(banner.textContent).toContain('PRTG no responde desde 07:41');
+      expect(el().textContent).not.toContain('Sin lectura de PRTG');
+    });
+
+    it('error HTTP de PRTG también muestra el banner y no "Sin lectura de PRTG"', async () => {
+      responses['prtg'] = throwError(() => new Error('500'));
+      await setup();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="prtg-down"]')).not.toBeNull();
+      expect(el().textContent).not.toContain('Sin lectura de PRTG');
+    });
+
+    it('sin lectura previa el banner no dice "último leído"; con datos previos sí', async () => {
+      responses['prtg'] = of({ ...result('PRTG', [], false), failingSince: '2026-12-08T07:41:00' });
+      await setup();
+      fixture.detectChanges();
+      const note = (): string => el().querySelector('[data-testid="prtg-down-note"]')!.textContent!;
+      expect(note()).not.toContain('último leído');
+      responses['prtg'] = of(result('PRTG', [prtgItem]));
+      component.refresh();
+      responses['prtg'] = of({ ...result('PRTG', [], false), failingSince: '2026-12-08T07:41:00' });
+      component.refresh();
+      fixture.detectChanges();
+      expect(note()).toContain('último leído');
+    });
+
+    it('sin fallo no hay aviso de PRTG', async () => {
+      await setup();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="prtg-down"]')).toBeNull();
+    });
+
+    it('refresca PRTG cada 60 s y deja de hacerlo al destruir el componente', fakeAsync(() => {
+      void setup().then(() => undefined);
+      tick();
+      fixture.detectChanges();
+      service.getSource.calls.reset();
+      tick(60_000);
+      expect(service.getSource.calls.allArgs()).toEqual([['prtg']]);
+      tick(60_000);
+      expect(service.getSource).toHaveBeenCalledTimes(2);
+      fixture.destroy();
+      tick(120_000);
+      expect(service.getSource).toHaveBeenCalledTimes(2);
+      discardPeriodicTasks();
+    }));
   });
 });

@@ -1,7 +1,7 @@
 import type { BackupJobStatusDto, BackupSourceDto } from '../../backups/dto/backup-status.dto';
 import type { ExpirationType } from '../../notifications/dto/expiration-item.dto';
 
-export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION';
+export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION' | 'PRTG';
 export type MonitoringSeverity = 'CRIT' | 'WARN' | 'UPCOMING' | 'OK';
 
 export interface BackupItemDetail {
@@ -32,6 +32,49 @@ export interface ExpirationItemDetail {
   thresholdDays: number;
 }
 
+export interface PrtgAbsorbedAlarm {
+  sensorName: string;
+  deviceName: string;
+  severity: 'CRIT' | 'WARN';
+  message: string;
+}
+
+export interface PrtgItemDetail {
+  kind: 'PRTG';
+  level: 'sensor' | 'device' | 'probe';
+  probeObjid: number;
+  probeName: string;
+  deviceObjid: number | null;
+  deviceName: string | null;
+  sensorObjid: number | null;
+  sensorName: string | null;
+  group: string | null;
+  message: string;
+  lastValue: string | null;
+  prtgUrl: string | null;
+  acknowledged: boolean;
+  muted: boolean;
+  absorbed: PrtgAbsorbedAlarm[];
+  absorbedItemIds: string[];
+  state: 'ACTIVE' | 'RECOVERED' | 'TICKET_CLOSED';
+  recoveredAt: string | null;
+}
+
+/** Etiqueta guardada con el ticket PRTG: lo mínimo para mostrarlo sin releer PRTG (no es inventario). */
+export interface PrtgTicketLabel {
+  clientName: string;
+  probeName: string;
+  deviceName: string | null;
+  sensorName: string | null;
+  message: string;
+  signalKey: string;
+  /** 'group': fila sintética del ticket agrupado "Múltiples alertas" (absorbedItemIds = ítems que cubre). */
+  level: 'sensor' | 'device' | 'probe' | 'group';
+  absorbedItemIds: string[];
+  probeObjid: number;
+  deviceObjid: number | null;
+}
+
 export interface MonitoringItemDto {
   /** Stable id: BACKUP:{clientId}:{signalKey} | BACKUP:{clientId}:ok */
   id: string;
@@ -48,15 +91,20 @@ export interface MonitoringItemDto {
   count: number;
   since: string | null;
   odooTicketId: number | null;
-  detail: BackupItemDetail | NetworkItemDetail | ExpirationItemDetail;
+  detail: BackupItemDetail | NetworkItemDetail | ExpirationItemDetail | PrtgItemDetail;
 }
 
 export interface MonitoringSourceResultDto {
   source: MonitoringSource;
   ok: boolean;
   error: string | null;
-  readAt: string;
+  /** Hora de la lectura. PRTG: última lectura OK (null si todavía no hubo ninguna). */
+  readAt: string | null;
   items: MonitoringItemDto[];
+  /** PRTG: idle = sin configurar · pending = sin lectura desde el arranque · ok · down = racha de fallas. */
+  status?: 'idle' | 'pending' | 'ok' | 'down';
+  /** PRTG: primera lectura fallida de la racha actual (banner "PRTG sin conexión desde…"); null si la última salió bien. */
+  failingSince?: string | null;
 }
 
 /** Primera etapa de Backups: lo último guardado + los clientes que el front lee en vivo de a uno. */

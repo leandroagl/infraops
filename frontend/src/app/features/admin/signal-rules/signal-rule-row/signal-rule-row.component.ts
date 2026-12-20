@@ -23,6 +23,8 @@ export class SignalRuleRowComponent {
   /** Variables de plantilla que acepta el ticket de esta fuente (las muestra el diálogo de textos). */
   @Input() textVariables: string[] = [];
   @Input() showAutoTicket = false;
+  /** false = señal global sin excepciones por cliente (PRTG). */
+  @Input() showOverrides = true;
   @Output() signalChange = new EventEmitter<SignalRuleView>();
 
   overridesExpanded = false;

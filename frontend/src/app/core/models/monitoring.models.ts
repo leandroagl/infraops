@@ -1,7 +1,9 @@
 import type { BackupJobStatus, BackupSource } from './backup.models';
 import type { ExpirationType } from './notification.models';
 
-export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION';
+export type MonitoringSource = 'BACKUP' | 'NETWORK' | 'EXPIRATION' | 'PRTG';
+/** Segmento de URL de `GET /monitoring/sources/:source`. */
+export type MonitoringSourcePath = 'backup' | 'network' | 'expiration' | 'prtg';
 export type MonitoringSeverity = 'CRIT' | 'WARN' | 'UPCOMING' | 'OK';
 
 export interface BackupItemDetail {
@@ -32,6 +34,43 @@ export interface ExpirationItemDetail {
   thresholdDays: number;
 }
 
+export interface PrtgAbsorbedAlarm {
+  sensorName: string;
+  deviceName: string;
+  severity: 'CRIT' | 'WARN';
+  message: string;
+}
+
+export type PrtgItemState = 'ACTIVE' | 'RECOVERED' | 'TICKET_CLOSED';
+
+export interface PrtgItemDetail {
+  kind: 'PRTG';
+  level: 'sensor' | 'device' | 'probe';
+  probeObjid: number;
+  probeName: string;
+  deviceObjid: number | null;
+  deviceName: string | null;
+  sensorObjid: number | null;
+  sensorName: string | null;
+  group: string | null;
+  message: string;
+  lastValue: string | null;
+  prtgUrl: string | null;
+  acknowledged: boolean;
+  muted: boolean;
+  absorbed: PrtgAbsorbedAlarm[];
+  absorbedItemIds: string[];
+  state: PrtgItemState;
+  recoveredAt: string | null;
+}
+
+export interface PrtgMuteRequest {
+  sensorObjid: number;
+  sensorName: string;
+  deviceName: string;
+  reason?: string;
+}
+
 export interface MonitoringItem {
   /** Stable id: BACKUP:{clientId}:{signalKey} | BACKUP:{clientId}:ok */
   id: string;
@@ -47,15 +86,20 @@ export interface MonitoringItem {
   count: number;
   since: string | null;
   odooTicketId: number | null;
-  detail: BackupItemDetail | NetworkItemDetail | ExpirationItemDetail;
+  detail: BackupItemDetail | NetworkItemDetail | ExpirationItemDetail | PrtgItemDetail;
 }
 
 export interface MonitoringSourceResult {
   source: MonitoringSource;
   ok: boolean;
   error: string | null;
-  readAt: string;
+  /** PRTG: última lectura OK (null si todavía no hubo ninguna). */
+  readAt: string | null;
   items: MonitoringItem[];
+  /** PRTG: idle = sin configurar · pending = sin lectura desde el arranque · ok · down = racha de fallas. */
+  status?: 'idle' | 'pending' | 'ok' | 'down';
+  /** PRTG: primera lectura fallida de la racha actual (solo con status down). */
+  failingSince?: string | null;
 }
 
 /** Backups, etapa 1: lo último guardado + los clientes a leer en vivo de a uno. */

@@ -28,6 +28,8 @@ El panel se actualiza solo cada **60 segundos** mientras la aplicación está ab
 
 Hoy las notificaciones se crean cuando el cron diario genera un **ticket de vencimiento** en Odoo (licencia, garantía, dominio o certificado dentro de la ventana configurada).
 
+También avisa cuando **PRTG no responde** (varias lecturas seguidas fallidas). Es solo un aviso: no abre ticket.
+
 ## Resumen diario de vencimientos SLA (en Odoo)
 
 Todos los días hábiles (por defecto, lunes a viernes a las **9:00**; un ADMIN puede cambiar la hora y los días), cada

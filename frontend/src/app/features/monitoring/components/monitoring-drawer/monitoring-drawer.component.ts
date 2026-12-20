@@ -6,7 +6,7 @@ import { OdooUrlService } from '../../../../core/services/odoo-url.service';
 import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { formatOdooTicketId } from '../../../../shared/utils/odoo';
-import { formatAge, sourceClass } from '../../monitoring-view.utils';
+import { formatAge, isRecovered, sourceClass } from '../../monitoring-view.utils';
 import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 
 const SEVERITY_LABEL: Record<MonitoringSeverity, string> = {
@@ -22,9 +22,10 @@ const RESOLVES_WHEN: Record<MonitoringSource, string> = {
   BACKUP: 'la próxima ejecución termine OK',
   NETWORK: 'el equipo vuelva a estar online',
   EXPIRATION: 'InfraDoc registre la renovación o la revisión',
+  PRTG: 'el sensor vuelva a estar OK en PRTG',
 };
 const ICON_TOKEN: Record<MonitoringSource, string> = {
-  BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'purple',
+  BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'purple', PRTG: 'srv',
 };
 
 @Component({
@@ -70,6 +71,9 @@ export class MonitoringDrawerComponent implements OnChanges {
     return { background: `var(--${t}-bg)`, borderColor: `var(--${t}-bd)`, color: `var(--${t})` };
   }
   get cardState(): CardState { return CARD_STATE[this.item.severity]; }
+  /** Recuperado en PRTG pero con el ticket todavía abierto: sigue mostrando su ticket. */
+  get canOpenTicket(): boolean { return this.isActive && !this.ticketLabel; }
+  get showTicket(): boolean { return this.isActive || isRecovered(this.item); }
   get resolvesWhen(): string { return RESOLVES_WHEN[this.item.source]; }
   get sinceLabel(): string { return this.item.since ? `hace ${formatAge(this.item.since)}` : '—'; }
   get ticketLabel(): string | null {
@@ -79,7 +83,7 @@ export class MonitoringDrawerComponent implements OnChanges {
     return this.item.odooTicketId === null ? '' : this.odooUrl.ticketUrl(this.item.odooTicketId);
   }
 
-  severityLabel(i: MonitoringItem): string { return SEVERITY_LABEL[i.severity]; }
+  severityLabel(i: MonitoringItem): string { return isRecovered(i) ? 'Recuperado' : SEVERITY_LABEL[i.severity]; }
   severityClass(i: MonitoringItem): string { return SEVERITY_CLASS[i.severity]; }
   sourceClass(i: MonitoringItem): string { return sourceClass(i.source); }
 

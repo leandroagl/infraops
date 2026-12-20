@@ -95,6 +95,25 @@ describe('NotificationBellComponent', () => {
     });
   });
 
+  describe('PRTG_UNREACHABLE', () => {
+    const prtg: AppNotification = {
+      id: 'p-1', type: 'PRTG_UNREACHABLE', payload: { since: '2026-10-12T14:05:00' }, createdAt: '2026-10-12T14:06:00',
+    };
+    it('itemText muestra "PRTG no responde desde HH:MM"', () => {
+      expect(component.itemText(prtg)).toBe('PRTG no responde desde 14:05');
+    });
+    it('itemText de vencimientos no cambia', () => {
+      expect(component.itemText(makeNotif('n-1', 5))).toContain('Dominio');
+    });
+    it('urgencyClass es crit', () => {
+      expect(component.urgencyClass(prtg)).toBe('chip--crit');
+    });
+    it('navigate con PRTG abre Monitoreo en la fuente PRTG', () => {
+      component.navigate(prtg);
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/monitoreo'], { queryParams: { source: 'PRTG' } });
+    });
+  });
+
   describe('acciones', () => {
     it('dismiss llama markAsRead con el id correcto', () => {
       component.dismiss('n-5');
@@ -105,7 +124,7 @@ describe('NotificationBellComponent', () => {
       expect(mockService.markAllAsRead).toHaveBeenCalled();
     });
     it('navigate abre Monitoreo filtrado en Vencimientos', () => {
-      component.navigate();
+      component.navigate(makeNotif('n-1', 5));
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/monitoreo'], { queryParams: { source: 'EXPIRATION' } });
     });
   });
