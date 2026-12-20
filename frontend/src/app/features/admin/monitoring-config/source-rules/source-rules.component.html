@@ -21,7 +21,7 @@
       <span>Los tickets de {{ ui.ticketsOf }} se abren en el equipo</span>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__team">
         <mat-select [formControl]="teamCtrl" (selectionChange)="onTeamChange($event.value)" aria-label="Equipo del ticket">
-          <mat-option [value]="null">Soporte (por defecto)</mat-option>
+          <mat-option [value]="DEFAULT_TEAM">Soporte por defecto<ng-container *ngIf="supportTeamName"> · {{ supportTeamName }}</ng-container></mat-option>
           <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
         </mat-select>
       </mat-form-field>

@@ -41,7 +41,12 @@ export class SourceRulesComponent implements OnInit, OnDestroy {
   saving = false;
   saved = false;
 
-  readonly teamCtrl = new FormControl<number | null>(null);
+  /** mat-select no muestra la opción de valor null: el "por defecto" (helpdeskTeamId null) se representa con 0. */
+  readonly DEFAULT_TEAM = 0;
+  /** Nombre del equipo de Soporte de Integraciones → Odoo, al que van los tickets sin equipo elegido. */
+  supportTeamName: string | null = null;
+
+  readonly teamCtrl = new FormControl<number>(this.DEFAULT_TEAM, { nonNullable: true });
   readonly tagsCtrl = new FormControl<number[]>([], { nonNullable: true });
 
   private loadSub?: Subscription;
@@ -69,12 +74,14 @@ export class SourceRulesComponent implements OnInit, OnDestroy {
     this.loadSub = forkJoin({
       teams: this.integration.getHelpdeskTeams().pipe(catchError(() => of([] as HelpdeskTeamDto[]))),
       tags: this.integration.getHelpdeskTags().pipe(catchError(() => of([] as HelpdeskTagDto[]))),
+      odoo: this.integration.getOdoo().pipe(catchError(() => of(null))),
       clients: this.clientsSvc.getAll().pipe(catchError(() => of([] as Client[]))),
       settings: this.monitoring.getSettings(this.source),
       signals: this.rules.getCatalog(this.source),
     }).subscribe({
-      next: ({ teams, tags, clients, settings, signals }) => {
+      next: ({ teams, tags, odoo, clients, settings, signals }) => {
         this.teams = teams;
+        this.supportTeamName = teams.find(t => t.id === odoo?.supportHelpdeskTeamId)?.name ?? null;
         this.tags = tags;
         this.clients = [...clients].sort((a, b) => a.name.localeCompare(b.name));
         this.signals = signals;
@@ -95,8 +102,8 @@ export class SourceRulesComponent implements OnInit, OnDestroy {
 
   trackSignal = (_: number, s: MonitoringCatalogSignal): string => s.key;
 
-  onTeamChange(helpdeskTeamId: number | null): void {
-    this.save({ helpdeskTeamId });
+  onTeamChange(teamId: number): void {
+    this.save({ helpdeskTeamId: teamId === this.DEFAULT_TEAM ? null : teamId });
   }
 
   onTagsChange(tagIds: number[]): void {
@@ -136,7 +143,7 @@ export class SourceRulesComponent implements OnInit, OnDestroy {
 
   private applySettings(settings: MonitoringSettings): void {
     this.settings = settings;
-    this.teamCtrl.setValue(settings.helpdeskTeamId, { emitEvent: false });
+    this.teamCtrl.setValue(settings.helpdeskTeamId ?? this.DEFAULT_TEAM, { emitEvent: false });
     this.tagsCtrl.setValue(settings.tagIds, { emitEvent: false });
   }
 }
