@@ -36,6 +36,7 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'admin-monitoreo',     title: 'Monitoreo (config)',     file: '52-admin-monitoreo.md',     group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-backups',       title: 'Backups por cliente',    file: '53-admin-backups.md',       group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-unifi',         title: 'Sites UniFi',            file: '54-admin-sites-unifi.md',   group: 'Administración', roles: ['ADMIN'] },
+  { id: 'admin-prtg',          title: 'PRTG',                   file: '57-admin-prtg.md',          group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-integraciones', title: 'Integraciones',          file: '55-admin-integraciones.md', group: 'Administración', roles: ['ADMIN'] },
   { id: 'admin-resumen-sla',   title: 'Resumen SLA',            file: '56-admin-resumen-sla.md',   group: 'Administración', roles: ['ADMIN'] },
   { id: 'int-intro',           title: 'Cómo leer esta guía',   file: '60-conectividad-intro.md',   group: 'Integraciones y conectividad', roles: ['*'] },
@@ -45,6 +46,7 @@ export const DOCS_SECTIONS: DocSection[] = [
   { id: 'int-jetbackup',       title: 'JetBackup',             file: '64-int-jetbackup.md',        group: 'Integraciones y conectividad', roles: ['*'] },
   { id: 'int-acronis',         title: 'Acronis',               file: '65-int-acronis.md',          group: 'Integraciones y conectividad', roles: ['*'] },
   { id: 'int-unifi',           title: 'UniFi',                 file: '66-int-unifi.md',            group: 'Integraciones y conectividad', roles: ['*'] },
+  { id: 'int-prtg',            title: 'PRTG',                  file: '69-int-prtg.md',             group: 'Integraciones y conectividad', roles: ['*'] },
   { id: 'int-odoo',            title: 'Odoo',                  file: '67-int-odoo.md',             group: 'Integraciones y conectividad', roles: ['*'] },
   { id: 'int-infradoc',        title: 'InfraDoc',              file: '68-int-infradoc.md',         group: 'Integraciones y conectividad', roles: ['*'] },
 ];

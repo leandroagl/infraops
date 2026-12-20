@@ -71,12 +71,14 @@ backend/src/
 ├── task-config/       # Configuración por TaskType: tags Odoo, tiempos, descripciones
 ├── notifications/     # Vencimientos (lectura InfraDoc + apertura de tickets); la vista es la fuente EXPIRATION de Monitoreo
 ├── expiration-settings/ # Config por tipo de vencimiento (tabla expiration_type_settings)
+├── prtg/              # Mapeo probe↔cliente y sensores silenciados (Admin → PRTG); el poll vive en monitoring/prtg
 ├── integration-config/# Credenciales Odoo/InfraDoc/VMware cifradas en DB (AES-256-GCM)
 ├── integrations/
 │   ├── infradoc/      # Lectura de inventario de infraestructura
 │   ├── odoo/          # Apertura/cierre de tickets, timesheet, tags por TaskType
 │   ├── veeam/         # Estado de jobs de backup de los servidores Veeam de clientes
 │   ├── jetbackup/     # Jobs y estado de ejecución de JetBackup 5 (WHM de ONDRA)
+│   ├── prtg/          # Sensores en alarma y probes de PRTG (solo lectura)
 │   └── vmware/        # Health check de hosts ESXi
 └── common/            # Guards, decorators, DTOs compartidos, interceptors
 ```
@@ -260,6 +262,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 | InfraDoc | Lectura (API) | Inventario de infraestructura por cliente |
 | Odoo | Lectura + escritura (API) | Tickets, métricas de técnicos y clientes. **Resumen diario de SLA** (`backend/src/sla-digest`): chat directo usuario de sistema ↔ técnico con sus tickets vencidos / que vencen hoy + mail a quien tiene la preferencia "por mail". Config en Admin → Automatización → **Resumen SLA** (tabla `sla_digest_settings`, una fila: on/off, hora en pasos de 30 min, días, equipos; default L-V 9:00 con Soporte/Mantenimientos/Laboratorio). Cron cada 15 min (`shouldSendNow`: día habilitado, pasada la hora, no enviado hoy; marca `last_sent_on` antes de enviar). Alcance con `resolveTicketScopeFor(teamIds, doneStageNames)` (el dashboard sigue con sus equipos). "Enviar ahora" solo con `NODE_ENV=development` |
 | Veeam | Lectura (API) | Estado de jobs de backup (Monitoreo) y fulls/último punto por VM (control mensual); un servidor por cliente (host/puerto en Admin → Backups, credenciales globales en Integraciones). Ver `docs/veeam/api.md` |
+| PRTG | Lectura (API) | Sensores en alarma y probes (fuente PRTG de Monitoreo), poll cada 1 min; URL y token de API en Integraciones, mapeo probe↔cliente en Admin → PRTG. Ver `docs/prtg/api.md` |
 | JetBackup | Lectura (API) | Estado de jobs de backup de hosting; un único WHM global (URL/usuario/token en Integraciones), los jobs se asignan a cada cliente en Admin → Backups. Ver `docs/jetbackup/api.md` |
 
 ---
@@ -474,7 +477,7 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   — filtros recordados en localStorage (`TASKS_FILTERS_KEY`, el mes no)
   — ADMIN/TL ven un banner para generar el ciclo del mes si falta (`<app-cycle-generation variant="banner">`, mismo
   componente compartido que la card del ciclo en Planificación): el TL genera sin entrar a Admin
-- `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
+- `/monitoreo` — Monitoreo unificado (Backups Veeam/JetBackup/Acronis, Red UniFi, Vencimientos, PRTG): KPIs (Críticos, Adv., Sin ticket, Más antiguo), modos
   Activos/Próximos/Todo, solo clientes activos, vista por cliente/lista/tarjetas, drawer con el patrón del task-drawer y "Abrir ticket" manual. Config en `/admin/monitoreo` (ícono de engranaje).
   Reemplazó a `/backups`, `/alertas` y `/notifications` (retiradas: sin pantalla ni endpoints de estado; `BackupsService`/`UnifiAlertsService`
   y `NotificationsService` del backend siguen como services internos de Monitoreo). `/notifications` redirige a
@@ -483,23 +486,32 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   `monitoring_source_settings` (equipo/tags por fuente, incl. NETWORK, + `last_synced_at`), `monitoring_signal_rules` y
   `monitoring_signal_client_overrides` (catálogo de señales Backups/Red) y `monitoring_item_first_seen` (solo ids de ítems InfraOps + fechas,
   para no ticketear backlog): `monitoring_tickets` y `monitoring_item_first_seen` son otras **excepciones acotadas** a la regla 3.
+  **Fuente PRTG** (`backend/src/monitoring/prtg`, `backend/src/prtg`): poll cada 1 min (`PrtgPollCron`) a una foto en memoria que
+  lee la vista; un device con ping Down o un probe sin conexión agrupan lo que cuelga de ellos. Señales `prtg.*` sin umbral de
+  sensor (los define PRTG; el número = minutos de filtro de picos, y `prtg.multiple_alerts` agrupa N alertas de un cliente en 10 min
+  en un ticket). Ticket automático apagado por señal **y** por probe (`prtg_probe_clients.auto_ticket`); el probe sin conexión
+  respeta solo la señal. **Nunca cierra tickets desde InfraOps:** al recuperarse deja nota ("Recuperado"), un rebote o paso a Down
+  suma nota, y la fila de `monitoring_tickets` se libera cuando el ticket se cierra en Odoo (chequeo cada 15 min). "PRTG no
+  responde" = aviso en la vista + campana, nunca ticket. Silenciar sensor (ADMIN/TL) → `prtg_muted_sensors`. Tablas
+  `prtg_config`, `prtg_probe_clients`, `prtg_muted_sensors`; `monitoring_tickets` suma `recovered_at` y `label` (nombres de PRTG
+  para armar el ítem recuperado, no inventario de InfraDoc: otra **excepción acotada** a la regla 3).
   Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red / 8:00 vencimientos (por tipo, config en `expiration_type_settings`).
   `unifi_auto_config` quedó sin uso.
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
   - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=planificacion` (default) = grupo bimestral + técnico por cliente, tira del año, ciclo del mes y rotación (ex `/schedules`, que redirige), `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
-    Monitoreo (`/admin/monitoreo`, tabs Backups y Red = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
+    Monitoreo (`/admin/monitoreo`, tabs Backups, Red y PRTG = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
     automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`),
     Resumen SLA (`/admin/resumen-sla`: on/off, hora, días y equipos del resumen diario de SLA por chat de Odoo)
   - **Por cliente:** Backups (una card por proveedor: Veeam = host + puerto; JetBackup = uno o más jobs
-    elegidos del WHM, los ya asignados se muestran como "ya configurado"; Acronis = plan), Sites UniFi (`/admin/sites-unifi`)
+    elegidos del WHM, los ya asignados se muestran como "ya configurado"; Acronis = plan), Sites UniFi (`/admin/sites-unifi`), PRTG (`/admin/prtg`: probe↔cliente, ticket automático por probe, sensores silenciados)
   - **Acceso:** Usuarios (el perfil técnico se crea solo con rol TECHNICIAN; chip "Bloqueado hasta" + Desbloquear),
     Auditoría (`/admin/auditoria`, backend `backend/src/audit`: tabla `audit_logs`, `AuditService.log` fire-and-forget,
     filtros + resumen + IPs sospechosas ≥3 fallos/10 min + CSV + purga; integraciones auditadas con `AuditConfigChangeInterceptor`).
     Auditoría tiene tabs (`?tab=accesos|tickets`): **Accesos** (lo anterior, solo ADMIN) y **Tickets Odoo** (ADMIN/TL/COORDINATOR):
     registro de todo ticket que InfraOps abre en Odoo (backend `backend/src/ticket-log`, tabla `odoo_ticket_log`,
-    `TicketLogService.record()` fire-and-forget en cada punto de creación: TASK, CYCLE, DEVIATION, BACKUP, NETWORK, EXPIRATION;
+    `TicketLogService.record()` fire-and-forget en cada punto de creación: TASK, CYCLE, DEVIATION, BACKUP, NETWORK, EXPIRATION, PRTG;
     `trigger` MANUAL (con usuario) | AUTO | null = historial migrado). Sin estado de Odoo ni purga; solo el nº abre Odoo.
     `AdminGuard` (+ `canActivateChild`): TL/COORDINATOR solo entran a `/admin/auditoria` y el sub-nav les muestra solo eso
   Mapeos por cliente se centralizan en Admin, no en `/clients`. Sección nueva → ubicarla en el grupo que corresponda.

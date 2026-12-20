@@ -39,6 +39,12 @@ Link a un sensor: `<url>/sensor.htm?id=<objid>`. El cliente es `backend/src/inte
 - Se descartan filas con `status_raw` fuera de 4, 5, 13, 14.
 - Errores: mensaje legible (`PRTG respondió HTTP <código>` / `No se pudo conectar con PRTG: ...`), el token siempre se redacta.
 
+## Uso en InfraOps
+
+- `PrtgPollCron` (`backend/src/monitoring/prtg`) lee sensores en alarma + probes cada 1 min y guarda la foto en memoria; `/monitoreo` nunca le pega a PRTG directo.
+- Una lectura fallida nunca recupera ni anota: tras 3 fallos seguidos avisa en la campana "PRTG no responde".
+- Device caído = sensor con tag `pingsensor` en Down; probe sin conexión = probe con `status_raw = 5`.
+
 ## Pendiente de verificar con explore
 
 - [ ] Filtro multi-estado: `filter_status=4&filter_status=5&filter_status=13&filter_status=14` en un solo request vs un request por estado.
