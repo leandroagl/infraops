@@ -7,6 +7,7 @@ import { OdooConfig } from './entities/odoo-config.entity';
 import { InfraDocConfig } from './entities/infradoc-config.entity';
 import { VmwareConfig } from './entities/vmware-config.entity';
 import { VeeamConfig } from './entities/veeam-config.entity';
+import { PrtgConfig } from './entities/prtg-config.entity';
 import { JetbackupConfig } from './entities/jetbackup-config.entity';
 import { AcronisConfig } from './entities/acronis-config.entity';
 import { UnifiConfig } from './entities/unifi-config.entity';
@@ -17,7 +18,7 @@ import { IntegrationConfigController } from './integration-config.controller';
 @Module({
   imports: [
     AuditModule,
-    TypeOrmModule.forFeature([OdooConfig, InfraDocConfig, VmwareConfig, VeeamConfig, JetbackupConfig, AcronisConfig, UnifiConfig, UnifiLocalConfig]),
+    TypeOrmModule.forFeature([OdooConfig, InfraDocConfig, VmwareConfig, VeeamConfig, JetbackupConfig, AcronisConfig, UnifiConfig, UnifiLocalConfig, PrtgConfig]),
     HttpModule.register({ httpsAgent: new https.Agent({ rejectUnauthorized: false }) }),
   ],
   providers: [IntegrationConfigService],

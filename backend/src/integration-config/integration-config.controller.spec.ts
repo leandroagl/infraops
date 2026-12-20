@@ -16,6 +16,7 @@ const mockService = {
   getVmware: jest.fn(), patchVmware: jest.fn(), testVmware: jest.fn(),
   getJetbackup: jest.fn(), patchJetbackup: jest.fn(), testJetbackup: jest.fn(),
   getAcronis: jest.fn(), patchAcronis: jest.fn(), testAcronis: jest.fn(),
+  getPrtg: jest.fn(), patchPrtg: jest.fn(),
 };
 
 describe('IntegrationConfigController', () => {
@@ -61,6 +62,18 @@ describe('IntegrationConfigController', () => {
   it('POST /odoo/test delega en service.testOdoo', async () => {
     mockService.testOdoo.mockResolvedValue({ ok: true, message: 'OK' });
     expect(await controller.testOdoo()).toEqual({ ok: true, message: 'OK' });
+  });
+
+  it('GET /prtg delega en service.getPrtg', async () => {
+    const resp = { url: 'https://prtg', apiToken: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    mockService.getPrtg.mockResolvedValue(resp);
+    expect(await controller.getPrtg()).toEqual(resp);
+  });
+
+  it('PATCH /prtg pasa email del JWT como updatedBy', async () => {
+    mockService.patchPrtg.mockResolvedValue({});
+    await controller.patchPrtg({ url: 'https://prtg' }, mockUser as any);
+    expect(mockService.patchPrtg).toHaveBeenCalledWith({ url: 'https://prtg' }, 'admin@ondra.com.ar');
   });
 
   it('GET /jetbackup delega en service.getJetbackup', async () => {

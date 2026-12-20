@@ -15,6 +15,7 @@ import { PatchJetbackupIntegrationConfigDto, JetbackupIntegrationConfigResponseD
 import { PatchAcronisIntegrationConfigDto, AcronisIntegrationConfigResponseDto } from './dto/acronis-integration-config.dto';
 import { PatchUnifiIntegrationConfigDto, UnifiIntegrationConfigResponseDto } from './dto/unifi-integration-config.dto';
 import { PatchUnifiLocalIntegrationConfigDto, UnifiLocalIntegrationConfigResponseDto } from './dto/unifi-local-integration-config.dto';
+import { PatchPrtgIntegrationConfigDto, PrtgIntegrationConfigResponseDto } from './dto/prtg-integration-config.dto';
 
 @Controller('integration-config')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -86,6 +87,14 @@ export class IntegrationConfigController {
   @Post('jetbackup/test')
   @HttpCode(200)
   testJetbackup(): Promise<{ ok: boolean; message: string }> { return this.svc.testJetbackup(); }
+
+  @Get('prtg')
+  getPrtg(): Promise<PrtgIntegrationConfigResponseDto> { return this.svc.getPrtg(); }
+
+  @Patch('prtg')
+  patchPrtg(@Body() dto: PatchPrtgIntegrationConfigDto, @CurrentUser() u: JwtPayload): Promise<PrtgIntegrationConfigResponseDto> {
+    return this.svc.patchPrtg(dto, u.email);
+  }
 
   @Get('acronis')
   getAcronis(): Promise<AcronisIntegrationConfigResponseDto> { return this.svc.getAcronis(); }
