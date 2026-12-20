@@ -1,4 +1,4 @@
-import { toLocal } from '../integrations/odoo/sla-digest.format';
+import { toLocal } from './sla-digest.format';
 
 export interface SlaDigestConfig {
   enabled: boolean;
