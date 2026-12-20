@@ -5,7 +5,10 @@ import type { EffectiveMonitoringRules } from '../monitoring-signal-rules.servic
 import type { PrtgProbeClientInfo } from '../../prtg/prtg-probes.service';
 
 /** Ventana fija de agrupación por cliente y de cobertura por un padre recién recuperado. */
-export const PRTG_GROUP_WINDOW_MS = 10 * 60_000;
+/** Ventana de "Múltiples alertas": N alertas de un cliente en 3 min (contados desde que pasan su filtro de picos). */
+export const PRTG_GROUP_WINDOW_MS = 3 * 60_000;
+/** Un hijo cuyo padre se recuperó hace menos de esto reusa el ticket del padre. */
+export const PRTG_PARENT_REUSE_MS = 10 * 60_000;
 export const PRTG_DEFAULT_DEBOUNCE_MIN = 3;
 export const PRTG_DEFAULT_GROUP_THRESHOLD = 5;
 export const PRTG_GROUP_SIGNAL = 'prtg.multiple_alerts';
@@ -105,7 +108,7 @@ export function findCover(item: PrtgItem, openRows: MonitoringTicket[], now: Dat
     const sameParent = label.level === 'device'
       ? d.deviceObjid !== null && label.deviceObjid === d.deviceObjid
       : label.probeObjid === d.probeObjid;
-    return sameParent && r.recoveredAt !== null && now.getTime() - r.recoveredAt.getTime() <= PRTG_GROUP_WINDOW_MS;
+    return sameParent && r.recoveredAt !== null && now.getTime() - r.recoveredAt.getTime() <= PRTG_PARENT_REUSE_MS;
   });
   return parent ? { row: parent, note: joinNote(item) } : null;
 }

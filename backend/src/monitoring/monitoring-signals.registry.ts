@@ -45,7 +45,7 @@ export const MONITORING_SIGNALS: MonitoringSignal[] = [
   })),
   {
     key: 'prtg.multiple_alerts', source: 'PRTG', label: 'Múltiples alertas de un cliente', defaultSeverity: 'CRIT',
-    valueType: 'number', phrase: { before: 'Agrupar en un ticket si un cliente suma más de', after: 'alertas en 10 min' },
+    valueType: 'number', phrase: { before: 'Agrupar en un ticket si un cliente suma más de', after: 'alertas en 3 min' },
     defaultThreshold: 5,
   },
 ];

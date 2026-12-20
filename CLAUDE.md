@@ -488,7 +488,7 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   para no ticketear backlog): `monitoring_tickets` y `monitoring_item_first_seen` son otras **excepciones acotadas** a la regla 3.
   **Fuente PRTG** (`backend/src/monitoring/prtg`, `backend/src/prtg`): poll cada 1 min (`PrtgPollCron`) a una foto en memoria que
   lee la vista; un device con ping Down o un probe sin conexión agrupan lo que cuelga de ellos. Señales `prtg.*` sin umbral de
-  sensor (los define PRTG; el número = minutos de filtro de picos, y `prtg.multiple_alerts` agrupa N alertas de un cliente en 10 min
+  sensor (los define PRTG; el número = minutos de filtro de picos, y `prtg.multiple_alerts` agrupa N alertas de un cliente en 3 min, contados desde que pasan el filtro de picos,
   en un ticket). Ticket automático opt-in en dos niveles (señal y probe `prtg_probe_clients.auto_ticket`), ambos apagados por defecto; el probe sin conexión
   respeta solo la señal. **Nunca cierra tickets desde InfraOps:** al recuperarse deja nota ("Recuperado"), un rebote o paso a Down
   suma nota, y la fila de `monitoring_tickets` se libera cuando el ticket se cierra en Odoo (chequeo cada 15 min). "PRTG no

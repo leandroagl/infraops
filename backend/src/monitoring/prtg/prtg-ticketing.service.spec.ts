@@ -250,12 +250,28 @@ describe('PrtgTicketingService', () => {
     expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(5);
   });
 
-  it('cuenta los ya ticketeados automáticamente en la ventana de 10 min', async () => {
-    const old = [1, 2, 3, 4].map((n) => seen(sensor(n), 8, { autoTicketedAt: minAgo(5) }));
-    const fresh = [5, 6].map((n) => seen(sensor(n), 4));
+  // Ventana de 3 min contada desde que cada alerta pasa su filtro de picos (3 min por defecto):
+  // visto hace 3..6 min = dentro; hace más de 6 = fuera.
+  it('agrupa una ráfaga recién pasado el filtro de picos (visto hace 3 min, umbral de picos 3)', async () => {
+    const items = [1, 2, 3, 4, 5, 6].map((n) => seen(sensor(n), 3));
+    await service.openTickets(items, rulesWith(), NOW);
+    expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(1);
+    expect(odoo.createDeviationTicket.mock.calls[0][3]).toBe('Múltiples alertas en Atalaya');
+  });
+
+  it('cuenta los ya ticketeados automáticamente dentro de la ventana de 3 min', async () => {
+    const old = [1, 2, 3, 4].map((n) => seen(sensor(n), 5, { autoTicketedAt: minAgo(2) }));
+    const fresh = [5, 6].map((n) => seen(sensor(n), 3));
     await service.openTickets([...old, ...fresh], rulesWith(), NOW);
     expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(1);
     expect(odoo.createDeviationTicket.mock.calls[0][3]).toBe('Múltiples alertas en Atalaya');
+  });
+
+  it('no cuenta los ticketeados fuera de la ventana (vistos hace más de 3 + 3 min)', async () => {
+    const old = [1, 2, 3, 4].map((n) => seen(sensor(n), 7, { autoTicketedAt: minAgo(4) }));
+    const fresh = [5, 6].map((n) => seen(sensor(n), 3));
+    await service.openTickets([...old, ...fresh], rulesWith(), NOW);
+    expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(2);
   });
 
   it('agrupación apagada (multiple_alerts deshabilitada) abre uno por ítem', async () => {
@@ -271,9 +287,9 @@ describe('PrtgTicketingService', () => {
     expect(odoo.createDeviationTicket.mock.calls[0][3]).toBe('Múltiples alertas en Atalaya');
   });
 
-  it('(8) grupo creado hace 4 min: el ítem nuevo se suma con nota; grupo de hace 11 min: ticket propio', async () => {
-    const groupId = `PRTG:${CLIENT}:group:${minAgo(4).getTime()}`;
-    rows.push(openRow(groupId, 90, { createdAt: minAgo(4), label: labelFor({ level: 'group', signalKey: 'prtg.multiple_alerts' }) }));
+  it('(8) grupo creado hace 2 min: el ítem nuevo se suma con nota; grupo de hace 4 min: ticket propio', async () => {
+    const groupId = `PRTG:${CLIENT}:group:${minAgo(2).getTime()}`;
+    rows.push(openRow(groupId, 90, { createdAt: minAgo(2), label: labelFor({ level: 'group', signalKey: 'prtg.multiple_alerts' }) }));
     const s = seen(sensor(7), 3);
     await service.openTickets([s], rulesWith(), NOW);
     expect(odoo.createDeviationTicket).not.toHaveBeenCalled();
@@ -281,7 +297,7 @@ describe('PrtgTicketingService', () => {
     expect(firstSeen.markTicketed).toHaveBeenCalledWith(key(s), NOW);
     expect(odoo.postSystemNote).toHaveBeenCalledWith(90, 'Se suma: Sensor 7 en Down — Timeout');
 
-    rows[0] = { ...rows[0], createdAt: minAgo(11) };
+    rows[0] = { ...rows[0], createdAt: minAgo(4) };
     tickets.saveCovering.mockClear();
     await service.openTickets([s], rulesWith(), NOW);
     expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(1);

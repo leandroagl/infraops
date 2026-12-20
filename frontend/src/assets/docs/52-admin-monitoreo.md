@@ -46,7 +46,7 @@ Una señal sin configuración está activa y sin ticket automático.
 Mismo formato que Backups y Red (banner de equipo y tags, toggle, textos del ticket, ticket automático apagado por defecto), con dos diferencias:
 
 - **No hay umbral de sensor:** los umbrales (cuándo un sensor pasa a Down o Warning) se definen en PRTG. El número de cada señal son los **minutos de filtro de picos** ("Sensor en Down por más de 3 min"): el ítem tiene que llevar ese tiempo en alarma antes de abrir ticket (3 por defecto).
-- **Múltiples alertas:** "Agrupar en un ticket si un cliente suma más de N alertas en 10 min" (5 por defecto): en lugar de N tickets, se abre uno solo que las cubre y las nuevas de esa ventana se suman con una nota.
+- **Múltiples alertas:** "Agrupar en un ticket si un cliente suma más de N alertas en 3 min" (5 por defecto): en lugar de N tickets, se abre uno solo que las cubre y las nuevas de esa ventana se suman con una nota. Los 3 min se cuentan desde que cada alerta pasa su filtro de picos, así una ráfaga se agrupa aunque todas hayan esperado esos minutos.
 - **Sin excepciones por cliente:** en su lugar se silencian sensores puntuales (Admin → PRTG).
 
 Señales: sensor en Down, sensor en Warning, device caído, probe sin conexión y múltiples alertas. El ticket automático exige además que el **probe** del cliente lo tenga activado (Admin → PRTG). El probe sin conexión respeta el toggle de su señal pero no el del probe. Los tickets salen sin técnico asignado, en el equipo configurado, y no se cierran desde InfraOps (ver Monitoreo → PRTG). Lo que ya estaba en alarma al activar una señal o un probe no genera ticket.

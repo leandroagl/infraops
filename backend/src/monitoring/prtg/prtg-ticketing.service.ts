@@ -102,7 +102,7 @@ export class PrtgTicketingService {
     return teamId ? { teamId, tagIds: settings.tagIds } : null;
   }
 
-  /** Grupo vigente del cliente → se suman; si no, más de N alertas en 10 min → ticket agrupado; si no, uno por ítem. */
+  /** Grupo vigente del cliente → se suman; si no, más de N alertas en 3 min → ticket agrupado; si no, uno por ítem. */
   private async openForClient(
     clientId: string, clientItems: PrtgItem[], allItems: MonitoringItemDto[],
     firstSeen: Map<string, MonitoringItemFirstSeen>, openRows: MonitoringTicket[],
@@ -131,7 +131,10 @@ export class PrtgTicketingService {
     }
   }
 
-  /** Cuenta alertas del cliente vistas en los últimos 10 min: las elegibles de ahora + las ya ticketeadas. */
+  /**
+   * Cuenta alertas del cliente dentro de la ventana (las elegibles de ahora + las ya ticketeadas). La ventana corre
+   * desde que cada alerta pasa su filtro de picos: si no, con picos 3 y ventana 3 ninguna elegible entraría nunca.
+   */
   private shouldGroup(
     clientId: string, clientItems: PrtgItem[], allItems: MonitoringItemDto[],
     firstSeen: Map<string, MonitoringItemFirstSeen>, rules: EffectiveMonitoringRules, run: Run,
@@ -142,14 +145,16 @@ export class PrtgTicketingService {
     if (!signal.enabled) return false;
 
     const pending = new Set(clientItems.map(firstSeenKey));
-    const inWindow = (key: string): boolean => {
-      const fs = firstSeen.get(key);
-      return !!fs && run.now.getTime() - fs.firstSeenAt.getTime() < PRTG_GROUP_WINDOW_MS;
+    const inWindow = (i: MonitoringItemDto): boolean => {
+      const fs = firstSeen.get(firstSeenKey(i));
+      if (!fs) return false;
+      const spikeMs = (rules.resolve(i.signalKey, clientId).threshold ?? 0) * 60_000;
+      return run.now.getTime() - fs.firstSeenAt.getTime() <= spikeMs + PRTG_GROUP_WINDOW_MS;
     };
     const count = allItems.filter((i) => {
       if (i.clientId !== clientId) return false;
       const key = firstSeenKey(i);
-      if (!inWindow(key)) return false;
+      if (!inWindow(i)) return false;
       return pending.has(key) || run.ticketedNow.has(key) || firstSeen.get(key)?.autoTicketedAt != null;
     }).length;
     return count > (signal.threshold ?? PRTG_DEFAULT_GROUP_THRESHOLD);
