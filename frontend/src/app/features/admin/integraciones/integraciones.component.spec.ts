@@ -1,3 +1,4 @@
+import { CommonModule } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -7,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatExpansionPanelHarness } from '@angular/material/expansion/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -26,6 +28,7 @@ const veeamBase    = { username: 'ondra-veeam', password: MASK, updatedAt: null,
 const jetbackupBase = { url: 'https://whm.test:2087', username: 'root', apiKey: MASK, updatedAt: null, updatedBy: null };
 const acronisBase = { baseUrl: 'https://eu2-cloud.acronis.com', clientId: MASK, clientSecret: MASK, updatedAt: null, updatedBy: null };
 const unifiBase = { apiKey: MASK, updatedAt: null, updatedBy: null };
+const prtgBase = { url: 'https://prtg.test', apiToken: MASK, rejectUnauthorized: true, updatedAt: null, updatedBy: null };
 const unifiLocalBase = { url: 'https://unifi.test', apiKey: MASK, updatedAt: null, updatedBy: null };
 
 describe('IntegracionesComponent', () => {
@@ -44,6 +47,7 @@ describe('IntegracionesComponent', () => {
       'getAcronis', 'patchAcronis', 'testAcronis',
       'getUnifi', 'patchUnifi', 'testUnifi',
       'getUnifiLocal', 'patchUnifiLocal', 'testUnifiLocal',
+      'getPrtg', 'patchPrtg', 'testPrtg',
     ]);
     mockSvc.getOdoo.and.returnValue(of(odooBase));
     mockSvc.patchOdoo.and.returnValue(of(odooBase));
@@ -70,16 +74,22 @@ describe('IntegracionesComponent', () => {
     mockSvc.patchUnifiLocal.and.returnValue(of(unifiLocalBase));
     mockSvc.testUnifiLocal.and.returnValue(of({ ok: true, message: 'OK' }));
 
+    mockSvc.getPrtg.and.returnValue(of(prtgBase));
+    mockSvc.patchPrtg.and.returnValue(of(prtgBase));
+    mockSvc.testPrtg.and.returnValue(of({ ok: true, message: 'PRTG OK' }));
+
     mockSync = jasmine.createSpyObj('SyncService', ['syncClients', 'syncOdooPartners']);
     mockSync.syncClients.and.returnValue(of({ created: 2, updated: 1, archived: 0, unchanged: 30, syncedAt: '2026-12-02T10:00:00Z' }));
     mockSync.syncOdooPartners.and.returnValue(of({ matched: 32, unmatched: ['X'], total: 33 }));
 
     await TestBed.configureTestingModule({
       declarations: [IntegracionesComponent, IntegrationPanelComponent],
-      imports: [NoopAnimationsModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatExpansionModule],
+      imports: [NoopAnimationsModule, CommonModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatExpansionModule, MatCheckboxModule],
       providers: [
         { provide: IntegrationConfigService, useValue: mockSvc },
         { provide: SyncService, useValue: mockSync },
+        // Sin render real del toast (ToastComponent no está declarado en este TestBed)
+        { provide: ToastService, useValue: { ok: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(IntegracionesComponent);
@@ -91,8 +101,8 @@ describe('IntegracionesComponent', () => {
   const badgeOf = (i: number): HTMLElement =>
     fixture.nativeElement.querySelectorAll('app-integration-panel')[i].querySelector('.status-badge');
 
-  it('renderiza las 8 integraciones como paneles de acordeón', async () => {
-    expect((await panels()).length).toBe(8);
+  it('renderiza las 9 integraciones como paneles de acordeón', async () => {
+    expect((await panels()).length).toBe(9);
   });
 
   it('todos los paneles arrancan colapsados', async () => {
@@ -130,6 +140,34 @@ describe('IntegracionesComponent', () => {
     fixture.detectChanges();
     expect(badgeOf(0).classList.contains('ok')).toBe(true);
     expect(badgeOf(0).textContent?.trim()).toBe('Conectado');
+  });
+
+  describe('PRTG', () => {
+    it('guardar sin tocar el token no lo envía', () => {
+      comp.savePrtg();
+      expect(mockSvc.patchPrtg).toHaveBeenCalledWith({ url: 'https://prtg.test', rejectUnauthorized: true });
+    });
+
+    it('guardar con token nuevo lo envía junto al flag', () => {
+      comp.prtgForm.patchValue({ apiToken: 'nuevo', acceptSelfSigned: true });
+      comp.savePrtg();
+      expect(mockSvc.patchPrtg).toHaveBeenCalledWith({ url: 'https://prtg.test', apiToken: 'nuevo', rejectUnauthorized: false });
+    });
+
+    it('probar conexión ok muestra toast ok', () => {
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'ok');
+      comp.testPrtg();
+      expect(toast.ok).toHaveBeenCalledWith('PRTG OK');
+    });
+
+    it('probar conexión con ok:false muestra toast error', () => {
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'error');
+      mockSvc.testPrtg.and.returnValue(of({ ok: false, message: 'Token inválido' }));
+      comp.testPrtg();
+      expect(toast.error).toHaveBeenCalledWith('Token inválido');
+    });
   });
 
   describe('sincronizar ahora (InfraDoc → clientes, luego partners Odoo)', () => {

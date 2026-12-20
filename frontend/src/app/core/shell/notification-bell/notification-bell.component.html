@@ -22,7 +22,7 @@
       <div class="bell-panel__list" (click)="$event.stopPropagation()">
         <div *ngFor="let n of notifications" class="bell-item">
           <span class="bell-item__chip" [ngClass]="urgencyClass(n)"></span>
-          <span class="bell-item__text" (click)="navigate()">{{ itemText(n) }}</span>
+          <span class="bell-item__text" (click)="navigate(n)">{{ itemText(n) }}</span>
           <button mat-icon-button class="bell-item__dismiss" (click)="dismiss(n.id)">
             <svg viewBox="0 0 24 24"
                  style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round">

@@ -32,12 +32,14 @@ export class NotificationBellComponent {
     this.appNotifications.markAllAsRead();
   }
 
-  navigate(): void {
+  navigate(n: AppNotification): void {
     this.menuTrigger.closeMenu();
-    this.router.navigate(['/monitoreo'], { queryParams: { source: 'EXPIRATION' } });
+    const source = n.type === 'PRTG_UNREACHABLE' ? 'PRTG' : 'EXPIRATION';
+    this.router.navigate(['/monitoreo'], { queryParams: { source } });
   }
 
   urgencyClass(n: AppNotification): string {
+    if (n.type === 'PRTG_UNREACHABLE') return 'chip--crit';
     const d = n.payload.daysUntil;
     if (d === undefined || d <= 7) return 'chip--crit';
     if (d <= 20) return 'chip--warn';
@@ -56,6 +58,13 @@ export class NotificationBellComponent {
   }
 
   itemText(n: AppNotification): string {
+    if (n.type === 'PRTG_UNREACHABLE') {
+      const t = n.payload.since ? new Date(n.payload.since) : null;
+      const hhmm = t && !isNaN(t.getTime())
+        ? t.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : '—';
+      return `PRTG no responde desde ${hhmm}`;
+    }
     const { clientName, expirationType, itemName, daysUntil } = n.payload;
     const type = this.typeLabel(expirationType);
     const name = itemName ?? '—';
