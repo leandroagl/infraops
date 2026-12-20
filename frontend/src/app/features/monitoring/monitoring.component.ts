@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription, interval, takeUntil } from 'rxjs';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
 import { AuthService } from '../../core/services/auth.service';
 import { MonitoringState, MonitoringStore } from '../../core/services/monitoring-store.service';
@@ -9,12 +9,14 @@ import {
   sourceCounts,
 } from './monitoring-view.utils';
 
-const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION'];
+const ALL_SOURCES: MonitoringSource[] = ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'];
+/** PRTG se relee cada minuto mientras Monitoreo está abierto (las demás fuentes, solo a mano o al entrar). */
+const PRTG_POLL_MS = 60_000;
 
 export type MonitoringView = 'client' | 'list' | 'cards';
 
 export const SOURCE_LABEL: Record<MonitoringSource, string> = {
-  BACKUP: 'Backups', NETWORK: 'Red', EXPIRATION: 'Vencimientos',
+  BACKUP: 'Backups', NETWORK: 'Red', EXPIRATION: 'Vencimientos', PRTG: 'PRTG',
 };
 
 @Component({
@@ -27,7 +29,9 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   readonly sourceLabel = SOURCE_LABEL;
   readonly sourceClass = sourceClass;
   /** Sufijo de color de cada fuente: mismos colores que los chips .src (bkp / net / exp). */
-  readonly sourceChipKey: Record<MonitoringSource, string> = { BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'exp' };
+  readonly sourceChipKey: Record<MonitoringSource, string> = {
+    BACKUP: 'bkp', NETWORK: 'net', EXPIRATION: 'exp', PRTG: 'prtg',
+  };
   readonly modes: { key: MonitoringMode; label: string }[] = [
     { key: 'active', label: 'Activos' },
     { key: 'upcoming', label: 'Próximos' },
@@ -36,11 +40,13 @@ export class MonitoringComponent implements OnInit, OnDestroy {
 
   items: MonitoringItem[] = [];
   sourceErrors: Partial<Record<MonitoringSource, string>> = {};
-  loading: Record<MonitoringSource, boolean> = { BACKUP: false, NETWORK: false, EXPIRATION: false };
+  loading: Record<MonitoringSource, boolean> = { BACKUP: false, NETWORK: false, EXPIRATION: false, PRTG: false };
   /** Avance de las lecturas en vivo de Backups (null fuera de la etapa 2). */
   backupProgress: { done: number; total: number } | null = null;
   /** Hora de lo guardado que se muestra mientras llegan las lecturas en vivo. */
   backupSavedAt: string | null = null;
+  /** PRTG: desde cuándo no responde (banner CRIT); null si responde. */
+  prtgFailingSince: string | null = null;
   filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: MonitoringView = 'client';
   selectedId: string | null = null;
@@ -51,7 +57,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   groups: ClientGroup[] = [];
   kpis: MonitoringKpis = computeKpis([], ALL_SOURCES);
   modeCounts: Record<MonitoringMode, number> = { active: 0, upcoming: 0, all: 0 };
-  sourceTotals: Record<MonitoringSource, number> = { BACKUP: 0, NETWORK: 0, EXPIRATION: 0 };
+  sourceTotals: Record<MonitoringSource, number> = { BACKUP: 0, NETWORK: 0, EXPIRATION: 0, PRTG: 0 };
   /** Otras señales del mismo cliente que el ítem seleccionado (ver updateRelated). */
   relatedItems: MonitoringItem[] = [];
   horizonCount = 0;
@@ -60,6 +66,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   private readonly groupOverrides = new Map<string, boolean>();
   private stateSub?: Subscription;
   private paramSub?: Subscription;
+  private readonly destroy$ = new Subject<void>();
 
   constructor(
     private readonly store: MonitoringStore,
@@ -73,6 +80,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.stateSub = this.store.state$.subscribe(state => this.applyState(state));
     this.paramSub = this.route.queryParamMap.subscribe(params => this.applySourceParam(params.get('source')));
     this.store.open();
+    interval(PRTG_POLL_MS).pipe(takeUntil(this.destroy$)).subscribe(() => this.store.pollPrtg());
   }
 
   /**
@@ -89,6 +97,8 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.stateSub?.unsubscribe();
     this.paramSub?.unsubscribe();
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   get isAdmin(): boolean { return this.auth.getCurrentUser()?.role === 'ADMIN'; }
@@ -233,6 +243,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.sourceErrors = state.sourceErrors;
     this.backupProgress = state.backupProgress;
     this.backupSavedAt = state.backupSavedAt;
+    this.prtgFailingSince = state.prtgFailingSince;
     this.recompute();
   }
 

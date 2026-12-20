@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { MonitoringItem, MonitoringSeverity } from '../../../../core/models/monitoring.models';
-import { formatAge, sourceClass } from '../../monitoring-view.utils';
+import { formatAge, isRecovered, sourceClass } from '../../monitoring-view.utils';
 import { formatOdooTicketId } from '../../../../shared/utils/odoo';
 
 const SEVERITY_LABEL: Record<MonitoringSeverity, string> = {
@@ -25,7 +25,7 @@ export class MonitoringItemRowComponent {
     return this.item.severity === 'CRIT' || this.item.severity === 'WARN';
   }
 
-  get severityLabel(): string { return SEVERITY_LABEL[this.item.severity]; }
+  get severityLabel(): string { return isRecovered(this.item) ? 'Recuperado' : SEVERITY_LABEL[this.item.severity]; }
   get severityClass(): string { return SEVERITY_CLASS[this.item.severity]; }
 
   get sourceClass(): string { return sourceClass(this.item.source); }

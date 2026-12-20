@@ -1,4 +1,4 @@
-import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
+import { MonitoringItem, MonitoringSeverity, MonitoringSource, PrtgItemDetail } from '../../core/models/monitoring.models';
 import { MonitoringFilters, computeKpis, filterItems, formatAge, groupByClient, sourceClass, sourceCounts } from './monitoring-view.utils';
 
 let seq = 0;
@@ -13,7 +13,7 @@ function mk(o: Partial<MonitoringItem> = {}): MonitoringItem {
   };
 }
 const sev = (s: MonitoringSeverity, o: Partial<MonitoringItem> = {}) => mk({ severity: s, ...o });
-const base: MonitoringFilters = { mode: 'all', sources: ['BACKUP', 'NETWORK', 'EXPIRATION'], onlyNoTicket: false, severity: null, query: '' };
+const base: MonitoringFilters = { mode: 'all', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '' };
 const ids = (xs: MonitoringItem[]) => xs.map(x => x.id);
 
 describe('filterItems', () => {
@@ -106,7 +106,7 @@ describe('sourceCounts', () => {
       sev('CRIT'), sev('WARN', { clientName: 'Foo' }),
       sev('CRIT', { source: 'NETWORK' }), sev('UPCOMING', { source: 'EXPIRATION' }), sev('OK'),
     ];
-    const exp = (b: number, n: number, e: number): Record<MonitoringSource, number> => ({ BACKUP: b, NETWORK: n, EXPIRATION: e });
+    const exp = (b: number, n: number, e: number): Record<MonitoringSource, number> => ({ BACKUP: b, NETWORK: n, EXPIRATION: e, PRTG: 0 });
     expect(sourceCounts(items, 'active', '')).toEqual(exp(2, 1, 0));
     expect(sourceCounts(items, 'upcoming', '')).toEqual(exp(0, 0, 1));
     expect(sourceCounts(items, 'all', '')).toEqual(exp(3, 1, 1));
@@ -119,6 +119,7 @@ describe('sourceClass', () => {
     expect(sourceClass('BACKUP')).toBe('src--bkp');
     expect(sourceClass('NETWORK')).toBe('src--net');
     expect(sourceClass('EXPIRATION')).toBe('src--exp');
+    expect(sourceClass('PRTG')).toBe('src--prtg');
   });
 });
 
@@ -131,5 +132,42 @@ describe('formatAge', () => {
   });
   it('devuelve "—" sin fecha', () => {
     expect(formatAge(null, now)).toBe('—');
+  });
+});
+
+const prtgDetail = (state: PrtgItemDetail['state']): PrtgItemDetail => ({
+  kind: 'PRTG', level: 'sensor', probeObjid: 1, probeName: 'P', deviceObjid: 2, deviceName: 'SW', sensorObjid: 3,
+  sensorName: 'Ping', group: null, message: 'down', lastValue: null, prtgUrl: null, acknowledged: false, muted: false,
+  absorbed: [], absorbedItemIds: [], state, recoveredAt: null,
+});
+const prtgItem = (severity: MonitoringSeverity, state: PrtgItemDetail['state'], o: Partial<MonitoringItem> = {}): MonitoringItem =>
+  mk({ source: 'PRTG', provider: 'PRTG', severity, detail: prtgDetail(state), ...o });
+
+describe('PRTG', () => {
+  const active = prtgItem('CRIT', 'ACTIVE', { odooTicketId: null });
+  const recovered = prtgItem('OK', 'RECOVERED', { odooTicketId: 77 });
+  const closed = prtgItem('CRIT', 'TICKET_CLOSED', { odooTicketId: null });
+
+  it('los recuperados con ticket abierto se ven en modo Activos', () => {
+    expect(ids(filterItems([active, recovered], { ...base, mode: 'active' }))).toEqual([active.id, recovered.id]);
+  });
+  it('los recuperados no cuentan en Críticos, Adv., Sin ticket ni Más antiguo', () => {
+    const old = prtgItem('OK', 'RECOVERED', { since: '2020-01-01T00:00:00Z' });
+    const k = computeKpis([active, old, recovered], ['PRTG']);
+    expect(k.crit).toBe(1);
+    expect(k.warn).toBe(0);
+    expect(k.noTicket).toBe(1);
+    expect(k.oldest?.id).toBe(active.id);
+  });
+  it('TICKET_CLOSED sigue como alarma activa', () => {
+    expect(computeKpis([closed], ['PRTG']).crit).toBe(1);
+  });
+  it('un ítem sin cliente (clientId null) se agrupa como "Sin cliente"', () => {
+    const a = prtgItem('CRIT', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' });
+    const b = prtgItem('WARN', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' });
+    const groups = groupByClient([a, b]);
+    expect(groups.length).toBe(1);
+    expect(groups[0].clientName).toBe('Sin cliente');
+    expect(groups[0].sources).toEqual(['PRTG']);
   });
 });

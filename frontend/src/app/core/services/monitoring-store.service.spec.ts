@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { MonitoringStore } from './monitoring-store.service';
 import { MonitoringService } from './monitoring.service';
-import { BackupSnapshotResult, MonitoringItem, MonitoringSource, MonitoringSourceResult } from '../models/monitoring.models';
+import { BackupSnapshotResult, MonitoringItem, MonitoringSource, MonitoringSourceResult, PrtgItemDetail } from '../models/monitoring.models';
 
 function makeItem(overrides: Partial<MonitoringItem> = {}): MonitoringItem {
   return {
@@ -14,9 +14,11 @@ function makeItem(overrides: Partial<MonitoringItem> = {}): MonitoringItem {
   };
 }
 
-const result = (source: MonitoringSource, items: MonitoringItem[]): MonitoringSourceResult => ({
-  source, ok: true, error: null, readAt: '2026-12-09T10:00:00Z', items,
+const result = (source: MonitoringSource, items: MonitoringItem[], ok = true): MonitoringSourceResult => ({
+  source, ok, error: ok ? null : 'boom', readAt: '2026-12-09T10:00:00Z', items,
 });
+
+const SOURCE_OF: Record<string, MonitoringSource> = { backup: 'BACKUP', network: 'NETWORK', expiration: 'EXPIRATION', prtg: 'PRTG' };
 
 describe('MonitoringStore', () => {
   let store: MonitoringStore;
@@ -24,12 +26,18 @@ describe('MonitoringStore', () => {
   const saved = makeItem({ id: 'BACKUP:c1:backup.stale', severity: 'WARN' });
   const live = makeItem();
   const network = makeItem({ id: 'NETWORK:c2:wan', source: 'NETWORK', clientId: 'c2' });
+  const prtgDetail: PrtgItemDetail = {
+    kind: 'PRTG', level: 'sensor', probeObjid: 1, probeName: 'P', deviceObjid: 2, deviceName: 'SW', sensorObjid: 3,
+    sensorName: 'Ping', group: null, message: 'down', lastValue: null, prtgUrl: null, acknowledged: false, muted: false,
+    absorbed: [], absorbedItemIds: [], state: 'ACTIVE', recoveredAt: null,
+  };
+  const prtg = makeItem({ id: 'PRTG:c1:sensor:3', source: 'PRTG', provider: 'PRTG', detail: prtgDetail });
 
   beforeEach(() => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date('2026-12-09T12:00:00Z'));
     service = jasmine.createSpyObj('MonitoringService', ['getSource', 'getBackupSnapshot', 'getBackupClient']);
-    service.getSource.and.callFake((s: string) => of(result(s === 'network' ? 'NETWORK' : 'EXPIRATION', s === 'network' ? [network] : [])));
+    service.getSource.and.callFake((s: string) => of(result(SOURCE_OF[s], s === 'network' ? [network] : s === 'prtg' ? [prtg] : [])));
     service.getBackupSnapshot.and.returnValue(of<BackupSnapshotResult>({ ...result('BACKUP', [saved]), pendingClientIds: ['c1'] }));
     service.getBackupClient.and.returnValue(of(result('BACKUP', [live])));
     TestBed.configureTestingModule({ providers: [{ provide: MonitoringService, useValue: service }] });
@@ -40,11 +48,11 @@ describe('MonitoringStore', () => {
 
   const ids = (): string[] => store.state.items.map(i => i.id).sort();
 
-  it('open() la primera vez lee las 3 fuentes', () => {
+  it('open() la primera vez lee las 4 fuentes (incluida PRTG)', () => {
     store.open();
     expect(service.getBackupSnapshot).toHaveBeenCalledTimes(1);
-    expect(service.getSource.calls.allArgs()).toEqual([['network'], ['expiration']]);
-    expect(ids()).toEqual([live.id, network.id].sort());
+    expect(service.getSource.calls.allArgs()).toEqual([['network'], ['expiration'], ['prtg']]);
+    expect(ids()).toEqual([live.id, network.id, prtg.id].sort());
   });
 
   it('el estado sobrevive: un open() posterior muestra lo último al instante', () => {
@@ -54,7 +62,7 @@ describe('MonitoringStore', () => {
     service.getBackupClient.and.returnValue(never);
     jasmine.clock().tick(31_000);
     store.open();
-    expect(ids()).toEqual([live.id, network.id].sort());
+    expect(ids()).toEqual([live.id, network.id, prtg.id].sort());
   });
 
   it('no vuelve a leer una fuente leída hace menos de 30 s', () => {
@@ -72,14 +80,14 @@ describe('MonitoringStore', () => {
     service.getSource.calls.reset();
     jasmine.clock().tick(31_000);
     store.open();
-    expect(service.getSource).toHaveBeenCalledTimes(2);
+    expect(service.getSource).toHaveBeenCalledTimes(3);
   });
 
   it('refresh() fuerza la lectura aunque sea reciente', () => {
     store.open();
     service.getSource.calls.reset();
     store.refresh();
-    expect(service.getSource).toHaveBeenCalledTimes(2);
+    expect(service.getSource).toHaveBeenCalledTimes(3);
   });
 
   it('con datos de Backups en memoria no vuelve al snapshot: refresca solo en vivo', () => {
@@ -116,7 +124,7 @@ describe('MonitoringStore', () => {
 
     it('una lectura de Red que arrancó antes del ticket no lo borra', () => {
       const net$ = new Subject<MonitoringSourceResult>();
-      service.getSource.and.callFake((s: string) => (s === 'network' ? net$ : of(result('EXPIRATION', []))));
+      service.getSource.and.callFake((s: string) => (s === 'network' ? net$ : of(result(SOURCE_OF[s], []))));
       store.open();
       jasmine.clock().tick(1000);
       store.setTicket(network.id, 555);
@@ -147,5 +155,60 @@ describe('MonitoringStore', () => {
     expect(store.state.sourceErrors.NETWORK).toBeDefined();
     expect(store.state.loading.NETWORK).toBeFalse();
     expect(ids()).toContain(live.id);
+  });
+
+  describe('PRTG', () => {
+    it('pollPrtg() relee solo PRTG y sin marcar loading (refresco silencioso)', () => {
+      store.open();
+      service.getSource.calls.reset();
+      const pending = new Subject<MonitoringSourceResult>();
+      service.getSource.and.returnValue(pending);
+      store.pollPrtg();
+      expect(service.getSource.calls.allArgs()).toEqual([['prtg']]);
+      expect(store.state.loading.PRTG).toBeFalse();
+    });
+
+    it('pollPrtg() no se superpone con una lectura de PRTG en curso', () => {
+      const pending = new Subject<MonitoringSourceResult>();
+      service.getSource.and.callFake((s: string) => (s === 'prtg' ? pending : of(result(SOURCE_OF[s], []))));
+      store.open();
+      service.getSource.calls.reset();
+      store.pollPrtg();
+      expect(service.getSource).not.toHaveBeenCalled();
+      pending.next(result('PRTG', [])); pending.complete();
+      store.pollPrtg();
+      expect(service.getSource).toHaveBeenCalledTimes(1);
+    });
+
+    it('ok:false deja prtgFailingSince (failingSince del backend) y conserva los ítems', () => {
+      store.open();
+      service.getSource.and.callFake((s: string) => of(s === 'prtg'
+        ? { ...result('PRTG', [], false), failingSince: '2026-12-09T11:40:00Z' }
+        : result(SOURCE_OF[s], [])));
+      store.refreshSource('PRTG');
+      expect(store.state.prtgFailingSince).toBe('2026-12-09T11:40:00Z');
+      expect(store.state.sourceErrors.PRTG).toBeUndefined();
+      expect(ids()).toContain(prtg.id);
+    });
+
+    it('una lectura OK limpia prtgFailingSince', () => {
+      store.open();
+      service.getSource.and.callFake((s: string) => of(s === 'prtg'
+        ? { ...result('PRTG', [], false), failingSince: '2026-12-09T11:40:00Z' }
+        : result(SOURCE_OF[s], [])));
+      store.refreshSource('PRTG');
+      service.getSource.and.callFake((s: string) => of(result(SOURCE_OF[s], [prtg])));
+      store.refreshSource('PRTG');
+      expect(store.state.prtgFailingSince).toBeNull();
+    });
+
+    it('setMuted marca el ítem silenciado en memoria sin releer', () => {
+      store.open();
+      service.getSource.calls.reset();
+      store.setMuted(prtg.id);
+      const d = store.state.items.find(i => i.id === prtg.id)?.detail as PrtgItemDetail;
+      expect(d.muted).toBeTrue();
+      expect(service.getSource).not.toHaveBeenCalled();
+    });
   });
 });

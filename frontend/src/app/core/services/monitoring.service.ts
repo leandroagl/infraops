@@ -2,14 +2,17 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { BackupSnapshotResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourceResult } from '../models/monitoring.models';
+import {
+  BackupSnapshotResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourcePath, MonitoringSourceResult, PrtgMuteRequest,
+} from '../models/monitoring.models';
+import type { MonitoringCatalogSource } from '../models/monitoring-signal-rules.models';
 
 @Injectable({ providedIn: 'root' })
 export class MonitoringService {
   private readonly base = `${environment.apiUrl}/monitoring`;
   constructor(private readonly http: HttpClient) {}
 
-  getSource(source: 'backup' | 'network' | 'expiration'): Observable<MonitoringSourceResult> {
+  getSource(source: MonitoringSourcePath): Observable<MonitoringSourceResult> {
     return this.http.get<MonitoringSourceResult>(`${this.base}/sources/${source}`);
   }
 
@@ -27,11 +30,16 @@ export class MonitoringService {
     return this.http.post<{ odooTicketId: number }>(`${this.base}/tickets`, { itemId });
   }
 
-  getSettings(source: 'backup' | 'network' | 'prtg'): Observable<MonitoringSettings> {
+  /** Silencia un sensor de PRTG (ADMIN/TL): deja de generar ítems y tickets. */
+  mutePrtgSensor(dto: PrtgMuteRequest): Observable<void> {
+    return this.http.post<void>(`${this.base}/prtg/mutes`, dto);
+  }
+
+  getSettings(source: MonitoringCatalogSource): Observable<MonitoringSettings> {
     return this.http.get<MonitoringSettings>(`${this.base}/settings/${source}`);
   }
 
-  patchSettings(source: 'backup' | 'network' | 'prtg', dto: MonitoringSettingsPatch): Observable<MonitoringSettings> {
+  patchSettings(source: MonitoringCatalogSource, dto: MonitoringSettingsPatch): Observable<MonitoringSettings> {
     return this.http.patch<MonitoringSettings>(`${this.base}/settings/${source}`, dto);
   }
 }

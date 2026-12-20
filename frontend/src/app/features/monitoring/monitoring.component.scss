@@ -28,6 +28,7 @@
   background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--warn-bd);
 
   svg { width: 14px; height: 14px; flex-shrink: 0; }
+  &--crit { background: var(--crit-bg); color: var(--crit); border-bottom-color: var(--crit-bd); }
 }
 .source-error__detail { color: var(--tx-lo); font-family: var(--font-mono); font-size: 10px; }
 
@@ -88,6 +89,7 @@
 .src-chips mat-chip-option.src-chip--bkp { @include src-chip(bkp); }
 .src-chips mat-chip-option.src-chip--net { @include src-chip(net); }
 .src-chips mat-chip-option.src-chip--exp { @include src-chip(purple); }
+.src-chips mat-chip-option.src-chip--prtg { @include src-chip(srv); }
 
 .active-filters {
   font-size: 10px; color: var(--tx-lo); font-family: var(--font-mono);
