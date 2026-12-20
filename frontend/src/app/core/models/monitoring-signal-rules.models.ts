@@ -1,6 +1,6 @@
 import { DeviationOverrideView, DeviationSignalValueType } from './deviation-rule.models';
 
-export type MonitoringCatalogSource = 'backup' | 'network';
+export type MonitoringCatalogSource = 'backup' | 'network' | 'prtg';
 
 /** Señal del catálogo de Monitoreo (Backups / Red). */
 export interface MonitoringCatalogSignal {

@@ -48,6 +48,7 @@
         [groupLabel]="ui.label"
         [textVariables]="textVariables"
         [showAutoTicket]="true"
+        [showOverrides]="source !== 'prtg'"
         (signalChange)="onSignalChange($event)"
       ></app-signal-rule-row>
     </section>

@@ -34,6 +34,7 @@
   <div class="dr-meta">
     <span *ngIf="hasCustomText" class="dr-badge dr-badge--custom">texto propio</span>
     <button
+      *ngIf="showOverrides"
       mat-button
       class="dr-exc-btn"
       [class.dr-exc-btn--has]="signal.overrides.length > 0"
@@ -48,7 +49,7 @@
   </button>
 
   <app-signal-overrides-panel
-    *ngIf="overridesExpanded"
+    *ngIf="showOverrides && overridesExpanded"
     class="dr-overrides"
     [signal]="signal"
     [api]="api"

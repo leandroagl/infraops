@@ -16,6 +16,7 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
 const SOURCE_UI: Record<MonitoringCatalogSource, { label: string; cardTitle: string; ticketsOf: string; color: string }> = {
   backup: { label: 'Backups', cardTitle: 'Veeam · JetBackup · Acronis', ticketsOf: 'backups', color: 'var(--bkp)' },
   network: { label: 'Red', cardTitle: 'UniFi', ticketsOf: 'red', color: 'var(--accent)' },
+  prtg: { label: 'PRTG', cardTitle: 'PRTG', ticketsOf: 'PRTG', color: 'var(--srv)' },
 };
 
 /** Reglas de señales de una fuente de Monitoreo (Backups o Red): ruta del ticket + filas del catálogo. */

@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { tabIndexFromQuery, writeTabToQuery } from '../../../shared/utils/query-tabs';
 
-const TABS = ['backups', 'red', 'vencimientos'] as const;
+const TABS = ['backups', 'red', 'prtg', 'vencimientos'] as const;
 
 /** Admin → Monitoreo: config de tickets/alertas por fuente (Backups, Red, Vencimientos). */
 @Component({
