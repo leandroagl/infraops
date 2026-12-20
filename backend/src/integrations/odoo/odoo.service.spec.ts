@@ -2093,8 +2093,29 @@ describe('OdooService', () => {
 
       expect(result).toEqual([1, 3]);
       expect(odooRpc.callKw).toHaveBeenNthCalledWith(
-        2, 'helpdesk.stage', 'read', [[10, 11]], { fields: ['id', 'fold'] },
+        2, 'helpdesk.stage', 'search_read', [[['id', 'in', [10, 11]]]],
+        { fields: ['id', 'fold'], context: { active_test: false } },
       );
+      expect(odooRpc.callKw).toHaveBeenNthCalledWith(
+        1, 'helpdesk.ticket', 'search_read', [[['id', 'in', [1, 2, 3]]]],
+        { fields: ['id', 'stage_id'], context: { active_test: false } },
+      );
+    });
+
+    it('incluye como liberados los ids que Odoo no devuelve', async () => {
+      odooRpc.callKw
+        .mockResolvedValueOnce([
+          { id: 1, stage_id: [11, 'En curso'] },
+          { id: 2, stage_id: [10, 'Resuelto'] },
+        ])
+        .mockResolvedValueOnce([
+          { id: 10, fold: true },
+          { id: 11, fold: false },
+        ]);
+
+      const result = await service.getClosedTicketIds([1, 2, 3]);
+
+      expect(result.sort()).toEqual([2, 3]);
     });
 
     it('lista vacia no llama a Odoo', async () => {

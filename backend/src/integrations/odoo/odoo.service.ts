@@ -859,19 +859,25 @@ export class OdooService {
     });
   }
 
-  /** Cerrado = stage con fold=true. */
+  /** Cerrado = stage plegado (fold) o ticket inexistente en Odoo. */
   async getClosedTicketIds(ticketIds: number[]): Promise<number[]> {
     if (ticketIds.length === 0) return [];
-    const tickets = await this.systemRpc.callKw<Array<{ id: number; stage_id: [number, string] | false }>>(
-      'helpdesk.ticket', 'read', [ticketIds], { fields: ['id', 'stage_id'] },
-    );
-    const stageIds = [...new Set((tickets ?? []).flatMap((t) => (t.stage_id ? [t.stage_id[0]] : [])))];
-    if (stageIds.length === 0) return [];
-    const stages = await this.systemRpc.callKw<Array<{ id: number; fold: boolean }>>(
-      'helpdesk.stage', 'read', [stageIds], { fields: ['id', 'fold'] },
-    );
-    const folded = new Set((stages ?? []).filter((s) => s.fold).map((s) => s.id));
-    return (tickets ?? []).filter((t) => t.stage_id && folded.has(t.stage_id[0])).map((t) => t.id);
+    const context = { active_test: false };
+    const tickets = (await this.systemRpc.callKw<Array<{ id: number; stage_id: [number, string] | false }>>(
+      'helpdesk.ticket', 'search_read', [[['id', 'in', ticketIds]]], { fields: ['id', 'stage_id'], context },
+    )) ?? [];
+    const found = new Set(tickets.map((t) => t.id));
+    const missing = ticketIds.filter((id) => !found.has(id));
+    const stageIds = [...new Set(tickets.flatMap((t) => (t.stage_id ? [t.stage_id[0]] : [])))];
+    let folded = new Set<number>();
+    if (stageIds.length > 0) {
+      const stages = (await this.systemRpc.callKw<Array<{ id: number; fold: boolean }>>(
+        'helpdesk.stage', 'search_read', [[['id', 'in', stageIds]]], { fields: ['id', 'fold'], context },
+      )) ?? [];
+      folded = new Set(stages.filter((s) => s.fold).map((s) => s.id));
+    }
+    const closed = tickets.filter((t) => t.stage_id && folded.has(t.stage_id[0])).map((t) => t.id);
+    return [...closed, ...missing];
   }
 
   private async resolveUserPartnerId(userId: string): Promise<number | null> {
