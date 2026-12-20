@@ -86,7 +86,7 @@ export class SlaDigestConfigComponent implements OnInit {
 
   get lastSentLabel(): string {
     const d = this.config?.lastSentOn;
-    if (!d) return 'Sin envíos';
+    if (!d) return 'Último envío: todavía ninguno';
     const [y, m, day] = d.split('-');
     return `Último envío: ${day}/${m}/${y}`;
   }

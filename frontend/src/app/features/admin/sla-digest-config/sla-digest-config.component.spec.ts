@@ -69,6 +69,11 @@ describe('SlaDigestConfigComponent', () => {
     expect(svc.updateConfig).toHaveBeenCalledWith({ enabled: false });
   });
 
+  it('sin envíos previos lo dice explícitamente', async () => {
+    await setup(cfg({ lastSentOn: null }));
+    expect(el().querySelector('.dr-route')?.textContent).toContain('Último envío: todavía ninguno');
+  });
+
   it('ofrece las 48 horas en punto y media', async () => {
     await setup(cfg());
     expect(comp.timeOptions.length).toBe(48);
