@@ -10,12 +10,13 @@ import { PrtgProbesService } from '../../prtg/prtg-probes.service';
 import { buildPrtgItems } from '../builders/prtg-items.builder';
 import type { MonitoringItemDto } from '../dto/monitoring-item.dto';
 import { EffectiveMonitoringRules, MonitoringSignalRulesService } from '../monitoring-signal-rules.service';
-import { PrtgLifecycleService } from './prtg-lifecycle.service';
+import { PrtgLifecycleService, PrtgRawAlarms } from './prtg-lifecycle.service';
 import { PrtgSnapshotStore } from './prtg-snapshot.store';
 import { PrtgTicketingService } from './prtg-ticketing.service';
 
 /** Lecturas fallidas seguidas antes de avisar en la campana que PRTG no responde (nunca abre ticket). */
 const UNREACHABLE_AFTER = 3;
+const ALARM_STATUSES = [4, 5, 13, 14];
 
 interface PrtgRead {
   /** Todo lo que está en alarma (incluye clientes inactivos): base del ciclo de vida, evita recuperaciones falsas. */
@@ -23,6 +24,7 @@ interface PrtgRead {
   /** Lo que se muestra y se ticketea: sin clientes inactivos (los "Sin cliente" quedan). */
   visible: MonitoringItemDto[];
   rules: EffectiveMonitoringRules;
+  raw: PrtgRawAlarms;
 }
 
 /** Poll de PRTG cada 1 min: arma la foto de /monitoreo, abre tickets y sigue su ciclo de vida. */
@@ -94,7 +96,7 @@ export class PrtgPollCron {
       this.logError('Tickets automáticos PRTG FAIL', err);
     }
     try {
-      await this.lifecycle.process(read.all, now);
+      await this.lifecycle.process(read.all, read.raw, now);
     } catch (err) {
       this.logError('Ciclo de vida de tickets PRTG FAIL', err);
     }
@@ -127,7 +129,13 @@ export class PrtgPollCron {
       sensorUrl: (objid) => urlTemplate.replace(/=0$/, `=${objid}`),
     });
     const visible = all.filter((i) => i.clientId === null || byId.get(i.clientId)?.isActive === true);
-    return { all, visible, rules };
+    const alarming = sensors.filter((s) => ALARM_STATUSES.includes(s.statusRaw));
+    const raw: PrtgRawAlarms = {
+      sensorObjids: new Set(alarming.map((s) => s.objid)),
+      deviceObjids: new Set(alarming.map((s) => s.deviceObjid)),
+      disconnectedProbeObjids: new Set(probes.filter((p) => !p.connected).map((p) => p.objid)),
+    };
+    return { all, visible, rules, raw };
   }
 
   /** Una sola notificación por racha: exactamente al llegar a la 3ª falla seguida. */

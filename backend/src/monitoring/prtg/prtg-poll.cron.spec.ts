@@ -72,6 +72,19 @@ describe('PrtgPollCron', () => {
     // El ciclo de vida ve todo lo que está en alarma (incluido el cliente inactivo): no hay recuperación falsa.
     const processed = lifecycle.process.mock.calls[0][0].map((i: { id: string }) => i.id).sort();
     expect(processed).toEqual(['PRTG:active:sensor:1', 'PRTG:inactive:sensor:2', 'PRTG:none:sensor:3']);
+    // Y las alarmas crudas: la recuperación se decide contra PRTG, no contra los ítems armados.
+    expect(lifecycle.process.mock.calls[0][1]).toEqual({
+      sensorObjids: new Set([1, 2, 3]), deviceObjids: new Set([11, 12, 13]), disconnectedProbeObjids: new Set(),
+    });
+  });
+
+  it('pasa las probes desconectadas y descarta sensores fuera de 4/5/13/14', async () => {
+    api.getAlarmSensors.mockResolvedValue([alarm(1, 100), { ...alarm(2, 100), statusRaw: 1 }]);
+    api.getProbes.mockResolvedValue([{ objid: 100, name: 'Probe 100', connected: false }]);
+    await cron.poll();
+    expect(lifecycle.process.mock.calls[0][1]).toEqual({
+      sensorObjids: new Set([1]), deviceObjids: new Set([11]), disconnectedProbeObjids: new Set([100]),
+    });
   });
 
   it('(1) lectura fallida: no abre tickets, no procesa ciclo de vida ni sincroniza first-seen; la foto queda ok:false', async () => {

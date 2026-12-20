@@ -75,6 +75,7 @@ export class PrtgApiService {
   }
 
   private async table<T>(content: string, columns: string, extra: Array<[string, string]> = []): Promise<T[]> {
+    let rows: unknown;
     const { url, apiToken, rejectUnauthorized } = await this.cfg.getPrtgDecrypted();
     const params = new URLSearchParams([['content', content], ['columns', columns], ['count', '*'], ...extra]);
     params.set('apitoken', apiToken);
@@ -84,13 +85,16 @@ export class PrtgApiService {
         httpsAgent: new https.Agent({ rejectUnauthorized }),
         timeout: TIMEOUT_MS,
       });
-      return (res.data?.[content] ?? []) as T[];
+      rows = res.data?.[content];
     } catch (e) {
       const err = e as { message?: string; response?: { status?: number } };
       const status = err.response?.status;
       const msg = String(err.message ?? 'error de conexión').split(apiToken).join('***');
       throw new Error(status ? `PRTG respondió HTTP ${status}` : `No se pudo conectar con PRTG: ${msg}`);
     }
+    // Un 200 sin la tabla (página de login, proxy) es una lectura fallida, nunca "sin alarmas".
+    if (!Array.isArray(rows)) throw new Error(`PRTG devolvió una respuesta inesperada (sin "${content}")`);
+    return rows as T[];
   }
 }
 

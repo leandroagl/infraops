@@ -5,6 +5,37 @@ import type { MonitoringTicket } from '../entities/monitoring-ticket.entity';
 import { MonitoringTicketsService } from '../monitoring-tickets.service';
 import { isGroupTicket, labelFor, labelTitle, PrtgItem } from './prtg-ticketing.rules';
 
+/** Alarmas crudas de la lectura: la recuperación se decide contra PRTG, no contra los ítems armados. */
+export interface PrtgRawAlarms {
+  /** Sensores en 4/5/13/14. */
+  sensorObjids: ReadonlySet<number>;
+  /** Devices con algún sensor en alarma. */
+  deviceObjids: ReadonlySet<number>;
+  disconnectedProbeObjids: ReadonlySet<number>;
+}
+
+const SENSOR_ID = /:sensor:(\d+)$/;
+
+/**
+ * La alarma de la fila sigue en PRTG aunque no haya ítem (señal desactivada, probe re-mapeada, sensor absorbido
+ * o en Unknown por su probe caída). Solo "Recuperado" cuando la alarma cruda ya no está.
+ */
+function stillAlarming(row: MonitoringTicket, raw: PrtgRawAlarms): boolean {
+  const label = row.label;
+  if (!label) return true; // sin etiqueta no se puede decidir: no anotar nada
+  if (raw.disconnectedProbeObjids.has(label.probeObjid)) return true;
+  switch (label.level) {
+    case 'sensor': {
+      const match = SENSOR_ID.exec(row.itemId);
+      return match !== null && raw.sensorObjids.has(Number(match[1]));
+    }
+    case 'device':
+      return label.deviceObjid !== null && raw.deviceObjids.has(label.deviceObjid);
+    default:
+      return false; // probe: ya se chequeó arriba
+  }
+}
+
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 function hhmm(at: Date): string {
@@ -31,10 +62,12 @@ export class PrtgLifecycleService {
     private readonly odoo: OdooService,
   ) {}
 
-  /** items: todo lo que PRTG tiene en alarma en esta lectura (incluidos silenciados, reconocidos y clientes inactivos). */
-  async process(items: MonitoringItemDto[], now: Date): Promise<void> {
+  /**
+   * items: ítems armados en esta lectura (incluidos silenciados, reconocidos y clientes inactivos), para rebote y
+   * escalada. raw: alarmas crudas de PRTG, para decidir la recuperación.
+   */
+  async process(items: MonitoringItemDto[], raw: PrtgRawAlarms, now: Date): Promise<void> {
     const present = new Map(items.map((i) => [i.id, i]));
-    const absorbed = new Set(items.flatMap((i) => (i.detail.kind === 'PRTG' ? i.detail.absorbedItemIds : [])));
     for (const id of present.keys()) {
       if (!this.alarmStart.has(id)) this.alarmStart.set(id, this.booted ? now : null);
     }
@@ -50,8 +83,7 @@ export class PrtgLifecycleService {
     for (const row of rows) {
       const item = present.get(row.itemId);
       if (!item) {
-        // Absorber no es recuperar: la alarma sigue en PRTG, dentro de su device o probe.
-        if (row.recoveredAt === null && !absorbed.has(row.itemId)) {
+        if (row.recoveredAt === null && !stillAlarming(row, raw)) {
           recovered.push(row.id);
           addNote(row.odooTicketId, this.recoveryNote(row, now));
         }
@@ -63,8 +95,12 @@ export class PrtgLifecycleService {
         addNote(row.odooTicketId, `Volvió a alarma ${hhmm(now)} — ${item.title}`);
       }
       if (row.label?.signalKey === 'prtg.sensor_warning' && item.signalKey === 'prtg.sensor_down') {
-        await this.tickets.updateLabel(row.id, labelFor(item as PrtgItem));
         addNote(row.odooTicketId, `Pasó a Down — ${item.title}`);
+        try {
+          await this.tickets.updateLabel(row.id, labelFor(item as PrtgItem));
+        } catch (err) {
+          this.logError(`No se pudo actualizar la etiqueta de ${row.itemId}`, err);
+        }
       }
     }
 

@@ -1,4 +1,4 @@
-import { PrtgLifecycleService } from './prtg-lifecycle.service';
+import { PrtgLifecycleService, PrtgRawAlarms } from './prtg-lifecycle.service';
 import type { MonitoringItemDto, PrtgItemDetail, PrtgTicketLabel } from '../dto/monitoring-item.dto';
 import type { MonitoringTicket } from '../entities/monitoring-ticket.entity';
 
@@ -42,6 +42,16 @@ function row(itemId: string, odooTicketId: number, over: Partial<MonitoringTicke
   } as MonitoringTicket;
 }
 
+/** Alarmas crudas de PRTG en la lectura (sensores 4/5/13/14, sus devices, probes desconectadas). */
+function raw(over: { sensors?: number[]; devices?: number[]; probes?: number[] } = {}): PrtgRawAlarms {
+  return {
+    sensorObjids: new Set(over.sensors ?? []),
+    deviceObjids: new Set(over.devices ?? []),
+    disconnectedProbeObjids: new Set(over.probes ?? []),
+  };
+}
+const NONE = raw();
+
 describe('PrtgLifecycleService', () => {
   let tickets: {
     findOpenByPrefix: jest.Mock; setRecovered: jest.Mock; updateLabel: jest.Mock; resolveByOdooTicket: jest.Mock;
@@ -65,7 +75,7 @@ describe('PrtgLifecycleService', () => {
   it('(4) el sensor desaparece de PRTG → setRecovered(now) y una nota de recuperación', async () => {
     rows = [row(sensor(1).id, 77)];
 
-    await service.process([], NOW);
+    await service.process([], NONE, NOW);
 
     expect(tickets.setRecovered).toHaveBeenCalledWith([`row-${sensor(1).id}`], NOW);
     expect(odoo.postSystemNote).toHaveBeenCalledTimes(1);
@@ -74,11 +84,11 @@ describe('PrtgLifecycleService', () => {
 
   it('(4b) la duración se mide desde que la corrida vio la alarma por primera vez, no desde el ticket', async () => {
     const s = sensor(1);
-    await service.process([], minAgo(60)); // primera corrida del proceso: lo ya activo no tiene inicio conocido
-    await service.process([s], minAgo(20)); // aparece ahora
+    await service.process([], NONE, minAgo(60)); // primera corrida del proceso: lo ya activo no tiene inicio conocido
+    await service.process([s], NONE, minAgo(20)); // aparece ahora
     rows = [row(s.id, 77)];
 
-    await service.process([], NOW);
+    await service.process([], NONE, NOW);
 
     expect(odoo.postSystemNote).toHaveBeenCalledWith(77, expect.stringContaining('estuvo en alarma 20 min'));
   });
@@ -87,17 +97,78 @@ describe('PrtgLifecycleService', () => {
     const s = sensor(1);
     rows = [row(s.id, 77)];
 
-    await service.process([device([s.id])], NOW);
+    await service.process([device([s.id])], raw({ sensors: [1], devices: [10] }), NOW);
 
     expect(tickets.setRecovered).not.toHaveBeenCalledWith(expect.arrayContaining([`row-${s.id}`]), NOW);
     expect(odoo.postSystemNote).not.toHaveBeenCalled();
+  });
+
+  describe('recuperación solo si la alarma cruda ya no está en PRTG', () => {
+    it('señal desactivada (el builder no emite el ítem) pero el sensor sigue en alarma → sin recuperación', async () => {
+      rows = [row(sensor(1).id, 77)];
+      await service.process([], raw({ sensors: [1], devices: [10] }), NOW);
+      expect(tickets.setRecovered).not.toHaveBeenCalledWith(expect.arrayContaining([`row-${sensor(1).id}`]), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+    });
+
+    it('probe desmapeada (el id pasa a PRTG:none:…) con el sensor en alarma → sin recuperación', async () => {
+      rows = [row(sensor(1).id, 77)];
+      const unmapped = { ...sensor(1), id: 'PRTG:none:sensor:1', clientId: null };
+      await service.process([unmapped], raw({ sensors: [1], devices: [10] }), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+    });
+
+    it('probe desconectada sobre una fila de device → sin recuperación', async () => {
+      rows = [row(`PRTG:${CLIENT}:device:10`, 77, { label: label({ level: 'device', sensorName: null }) })];
+      await service.process([], raw({ probes: [100] }), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+    });
+
+    it('probe desconectada con sus sensores en Unknown (fuera de la lista de alarmas) → sin recuperación', async () => {
+      rows = [row(sensor(1).id, 77)];
+      await service.process([], raw({ probes: [100] }), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+    });
+
+    it('device con algún sensor en alarma → la fila del device no se recupera; sin alarmas sí', async () => {
+      rows = [row(`PRTG:${CLIENT}:device:10`, 77, { label: label({ level: 'device', sensorName: null }) })];
+      await service.process([], raw({ sensors: [5], devices: [10] }), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+      await service.process([], NONE, NOW);
+      expect(odoo.postSystemNote).toHaveBeenCalledWith(77, expect.stringContaining('Recuperado 14:05'));
+    });
+
+    it('probe reconectada → la fila de probe se recupera', async () => {
+      rows = [row(`PRTG:${CLIENT}:probe:100`, 77, { label: label({ level: 'probe', deviceName: null, sensorName: null }) })];
+      await service.process([], raw({ probes: [100] }), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+      await service.process([], raw({ sensors: [9] }), NOW);
+      expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Recuperado 14:05 · estuvo en alarma 42 min — Probe Probe A sin conexión');
+    });
+
+    it('recuperación genuina (otro sensor sigue en alarma) sí anota', async () => {
+      rows = [row(sensor(1).id, 77)];
+      await service.process([sensor(2)], raw({ sensors: [2], devices: [10] }), NOW);
+      expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Recuperado 14:05 · estuvo en alarma 42 min — Sensor 1 · SRV01');
+    });
+  });
+
+  it('si updateLabel falla, la nota "Pasó a Down" igual se postea y la corrida sigue', async () => {
+    const s = sensor(1, 'prtg.sensor_down');
+    rows = [row(s.id, 77, { label: label({ signalKey: 'prtg.sensor_warning' }) }), row(sensor(2).id, 78)];
+    tickets.updateLabel.mockRejectedValueOnce(new Error('DB'));
+
+    await expect(service.process([s], raw({ sensors: [1], devices: [10] }), NOW)).resolves.toBeUndefined();
+
+    expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Pasó a Down — Sensor 1 · SRV01');
+    expect(odoo.postSystemNote).toHaveBeenCalledWith(78, expect.stringContaining('Recuperado'));
   });
 
   it('(6) un recuperado vuelve a alarma → setRecovered(null) y nota de rebote', async () => {
     const s = sensor(1);
     rows = [row(s.id, 77, { recoveredAt: minAgo(5) })];
 
-    await service.process([s], NOW);
+    await service.process([s], NONE, NOW);
 
     expect(tickets.setRecovered).toHaveBeenCalledWith([`row-${s.id}`], null);
     expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Volvió a alarma 14:05 — Sensor 1 · SRV01');
@@ -105,7 +176,7 @@ describe('PrtgLifecycleService', () => {
 
   it('un recuperado que sigue ausente no recibe otra nota', async () => {
     rows = [row(sensor(1).id, 77, { recoveredAt: minAgo(5) })];
-    await service.process([], NOW);
+    await service.process([], NONE, NOW);
     expect(odoo.postSystemNote).not.toHaveBeenCalled();
     expect(tickets.setRecovered).not.toHaveBeenCalledWith(expect.arrayContaining([`row-${sensor(1).id}`]), expect.anything());
   });
@@ -114,7 +185,7 @@ describe('PrtgLifecycleService', () => {
     const s = sensor(1, 'prtg.sensor_down');
     rows = [row(s.id, 77, { label: label({ signalKey: 'prtg.sensor_warning' }) })];
 
-    await service.process([s], NOW);
+    await service.process([s], NONE, NOW);
 
     expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Pasó a Down — Sensor 1 · SRV01');
     expect(tickets.updateLabel).toHaveBeenCalledWith(`row-${s.id}`, expect.objectContaining({ signalKey: 'prtg.sensor_down' }));
@@ -129,7 +200,7 @@ describe('PrtgLifecycleService', () => {
       row(b.id, 88, { label: label({ sensorName: 'Sensor 2' }) }),
     ];
 
-    await service.process([], NOW);
+    await service.process([], NONE, NOW);
 
     expect(odoo.postSystemNote).toHaveBeenCalledTimes(1);
     const [ticketId, note] = odoo.postSystemNote.mock.calls[0];
@@ -146,7 +217,7 @@ describe('PrtgLifecycleService', () => {
     rows = [row(sensor(1).id, 77), row(sensor(2).id, 78)];
     odoo.postSystemNote.mockRejectedValueOnce(new Error('Odoo caído'));
 
-    await expect(service.process([], NOW)).resolves.toBeUndefined();
+    await expect(service.process([], NONE, NOW)).resolves.toBeUndefined();
     expect(odoo.postSystemNote).toHaveBeenCalledTimes(2);
   });
 

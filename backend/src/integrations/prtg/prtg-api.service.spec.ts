@@ -101,6 +101,15 @@ describe('PrtgApiService', () => {
     });
   });
 
+  describe('unexpected body', () => {
+    it('rejects when a 200 response has no array (login/proxy page): never read as "no alarms"', async () => {
+      mockedGet.mockResolvedValue({ data: '<html>Login</html>' });
+      await expect(service.getProbes()).rejects.toThrow('respuesta inesperada');
+      mockedGet.mockResolvedValue({ data: { prtgversion: '24' } });
+      await expect(service.getAlarmSensors()).rejects.toThrow('respuesta inesperada');
+    });
+  });
+
   describe('testConnection', () => {
     it('returns ok when probes are readable', async () => {
       route([{ objid: 1, name: 'A', status_raw: 3 }], []);
