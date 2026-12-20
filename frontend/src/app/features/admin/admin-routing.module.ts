@@ -7,6 +7,7 @@ import { IntegracionesComponent } from './integraciones/integraciones.component'
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { MaintenanceConfigComponent } from './maintenance-config/maintenance-config.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { PrtgProbesComponent } from './prtg-probes/prtg-probes.component';
 import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
 import { SlaDigestConfigComponent } from './sla-digest-config/sla-digest-config.component';
 
@@ -23,6 +24,7 @@ export const adminRoutes: Routes = [
       { path: 'resumen-sla',      component: SlaDigestConfigComponent     },
       { path: 'backups',          component: BackupsConfigComponent       },
       { path: 'sites-unifi',      component: UnifiSitesComponent          },
+      { path: 'prtg',             component: PrtgProbesComponent           },
       // Rutas viejas (antes de los tabs de Monitoreo y Mantenimientos): llevan al tab correspondiente.
       { path: 'reglas-desvio',    redirectTo: '/admin/mantenimientos?tab=desvio',  pathMatch: 'full' },
       { path: 'alertas',          redirectTo: '/admin/monitoreo?tab=red',          pathMatch: 'full' },
