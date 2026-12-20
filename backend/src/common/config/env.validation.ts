@@ -28,4 +28,12 @@ export function validateEnv(env: NodeJS.ProcessEnv): void {
   if (access === refresh) {
     throw new Error('JWT_SECRET y JWT_REFRESH_SECRET deben ser distintos');
   }
+  // Sin esto, una clave faltante o mal copiada recién explota al primer descifrado de una credencial.
+  if (!/^[0-9a-fA-F]{64}$/.test(env.INTEGRATIONS_ENCRYPT_KEY ?? '')) {
+    throw new Error('INTEGRATIONS_ENCRYPT_KEY debe tener 64 caracteres hex (32 bytes)');
+  }
+  // En prod el refresh solo puede viajar por HTTPS.
+  if (env.NODE_ENV === 'production' && env.COOKIE_SECURE !== 'true') {
+    throw new Error('En producción COOKIE_SECURE debe ser "true"');
+  }
 }

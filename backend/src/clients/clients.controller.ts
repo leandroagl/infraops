@@ -1,9 +1,12 @@
 import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { UserRole } from '../users/user-role.enum';
 import { ClientsService, ClientResponse, SyncResult } from './clients.service';
 
 @Controller('clients')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class ClientsController {
   constructor(private readonly clientsService: ClientsService) {}
 
@@ -18,6 +21,7 @@ export class ClientsController {
   }
 
   @Post('sync')
+  @Roles(UserRole.ADMIN)
   sync(): Promise<SyncResult> {
     return this.clientsService.syncWithInfradoc();
   }
