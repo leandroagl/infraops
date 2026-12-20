@@ -1,0 +1,84 @@
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { PrtgProbesService } from './prtg-probes.service';
+import { PrtgProbeClient } from './entities/prtg-probe-client.entity';
+
+describe('PrtgProbesService', () => {
+  let service: PrtgProbesService;
+  let repo: { find: jest.Mock; findOne: jest.Mock; save: jest.Mock; delete: jest.Mock; create: jest.Mock };
+
+  beforeEach(async () => {
+    repo = {
+      find: jest.fn(),
+      findOne: jest.fn(),
+      save: jest.fn((e) => Promise.resolve(e)),
+      delete: jest.fn(),
+      create: jest.fn((e) => e),
+    };
+    const module = await Test.createTestingModule({
+      providers: [PrtgProbesService, { provide: getRepositoryToken(PrtgProbeClient), useValue: repo }],
+    }).compile();
+    service = module.get(PrtgProbesService);
+  });
+
+  it('create rejects a probe that is already mapped', async () => {
+    repo.findOne.mockResolvedValue({ id: 'x', probeObjid: 10 });
+    await expect(service.create({ probeObjid: 10, probeName: 'P', clientId: 'c1' })).rejects.toBeInstanceOf(ConflictException);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('create saves a new mapping with auto ticket off', async () => {
+    repo.findOne.mockResolvedValue(null);
+    const r = await service.create({ probeObjid: 10, probeName: 'P', clientId: 'c1' });
+    expect(r).toMatchObject({ probeObjid: 10, probeName: 'P', clientId: 'c1', autoTicket: false });
+  });
+
+  it('update enabling autoTicket sets autoTicketSince', async () => {
+    repo.findOne.mockResolvedValue({ id: 'a', autoTicket: false, autoTicketSince: null });
+    const r = await service.update('a', { autoTicket: true });
+    expect(r.autoTicket).toBe(true);
+    expect(r.autoTicketSince).toBeInstanceOf(Date);
+  });
+
+  it('update disabling autoTicket keeps autoTicketSince', async () => {
+    const since = new Date('2026-01-01');
+    repo.findOne.mockResolvedValue({ id: 'a', autoTicket: true, autoTicketSince: since });
+    const r = await service.update('a', { autoTicket: false });
+    expect(r.autoTicket).toBe(false);
+    expect(r.autoTicketSince).toBe(since);
+  });
+
+  it('update already enabled autoTicket does not reset autoTicketSince', async () => {
+    const since = new Date('2026-01-01');
+    repo.findOne.mockResolvedValue({ id: 'a', autoTicket: true, autoTicketSince: since });
+    const r = await service.update('a', { autoTicket: true });
+    expect(r.autoTicketSince).toBe(since);
+  });
+
+  it('update changes clientId', async () => {
+    repo.findOne.mockResolvedValue({ id: 'a', clientId: 'c1' });
+    const r = await service.update('a', { clientId: 'c2' });
+    expect(r.clientId).toBe('c2');
+  });
+
+  it('update throws NotFound when missing', async () => {
+    repo.findOne.mockResolvedValue(null);
+    await expect(service.update('zz', {})).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('remove throws NotFound when missing and deletes otherwise', async () => {
+    repo.findOne.mockResolvedValueOnce(null);
+    await expect(service.remove('zz')).rejects.toBeInstanceOf(NotFoundException);
+    repo.findOne.mockResolvedValueOnce({ id: 'a' });
+    await service.remove('a');
+    expect(repo.delete).toHaveBeenCalledWith('a');
+  });
+
+  it('clientByProbe maps probe objid to client info', async () => {
+    const since = new Date();
+    repo.find.mockResolvedValue([{ probeObjid: 10, clientId: 'c1', autoTicket: true, autoTicketSince: since }]);
+    const m = await service.clientByProbe();
+    expect(m.get(10)).toEqual({ clientId: 'c1', autoTicket: true, autoTicketSince: since });
+  });
+});
