@@ -114,8 +114,8 @@ export class MonitoringService {
   private async getPrtgSource(): Promise<MonitoringSourceResultDto> {
     const snap = this.prtgStore.get();
     const base = {
-      source: 'PRTG' as const, ok: snap.ok, error: snap.error,
-      readAt: snap.readAt ?? new Date().toISOString(), failingSince: snap.failingSince,
+      source: 'PRTG' as const, status: snap.status, ok: snap.ok, error: snap.error,
+      readAt: snap.readAt, failingSince: snap.failingSince,
     };
     try {
       const [openRows, activeClientIds, firstSeen] = await Promise.all([

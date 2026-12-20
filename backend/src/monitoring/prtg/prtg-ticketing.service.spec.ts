@@ -258,10 +258,17 @@ describe('PrtgTicketingService', () => {
     expect(odoo.createDeviationTicket.mock.calls[0][3]).toBe('Múltiples alertas en Atalaya');
   });
 
-  it('agrupación apagada (autoTicket de multiple_alerts off) abre uno por ítem', async () => {
+  it('agrupación apagada (multiple_alerts deshabilitada) abre uno por ítem', async () => {
+    const items = [1, 2, 3, 4, 5, 6].map((n) => seen(sensor(n), 5));
+    await service.openTickets(items, rulesWith({ 'prtg.multiple_alerts': { enabled: false } }), NOW);
+    expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(6);
+  });
+
+  it('agrupa aunque multiple_alerts tenga el ticket automático apagado (solo cuenta que esté habilitada)', async () => {
     const items = [1, 2, 3, 4, 5, 6].map((n) => seen(sensor(n), 5));
     await service.openTickets(items, rulesWith({ 'prtg.multiple_alerts': { autoTicket: false } }), NOW);
-    expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(6);
+    expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(1);
+    expect(odoo.createDeviationTicket.mock.calls[0][3]).toBe('Múltiples alertas en Atalaya');
   });
 
   it('(8) grupo creado hace 4 min: el ítem nuevo se suma con nota; grupo de hace 11 min: ticket propio', async () => {
@@ -302,6 +309,14 @@ describe('PrtgTicketingService', () => {
     expect(firstSeen.markTicketed).toHaveBeenCalledWith(key(items[0]), NOW);
     expect(firstSeen.markTicketed).toHaveBeenCalledWith(key(items[2]), NOW);
     expect(firstSeen.markTicketed).not.toHaveBeenCalledWith(key(items[1]), expect.anything());
+  });
+
+  it('Odoo abre el ticket pero falla guardar la fila: igual marca ticketeado para no reabrir', async () => {
+    const s = seen(sensor(1), 5);
+    tickets.saveCovering.mockRejectedValueOnce(new Error('DB caída'));
+    await expect(service.openTickets([s], rulesWith(), NOW)).resolves.toBeUndefined();
+    expect(odoo.createDeviationTicket).toHaveBeenCalledTimes(1);
+    expect(firstSeen.markTicketed).toHaveBeenCalledWith(key(s), NOW);
   });
 
   it('(11) Warning visto hace 1 h sin ticket pasa a Down: la clave de Down es nueva y abre al cumplir el umbral', async () => {

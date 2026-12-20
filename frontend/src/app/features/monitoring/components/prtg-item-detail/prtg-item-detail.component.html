@@ -29,7 +29,8 @@
   </div>
 </ng-container>
 
-<div class="actions" *ngIf="d.prtgUrl || canMute">
+<div class="actions" *ngIf="d.prtgUrl || canMute || canUnmute">
   <a *ngIf="d.prtgUrl" mat-stroked-button data-testid="prtg-link" [href]="d.prtgUrl" target="_blank" rel="noopener noreferrer">Ver en PRTG ↗</a>
   <button *ngIf="canMute" mat-stroked-button data-testid="mute-sensor" [disabled]="muting" (click)="muteSensor()">Silenciar sensor</button>
+  <button *ngIf="canUnmute" mat-stroked-button data-testid="unmute-sensor" [disabled]="unmuting" (click)="unmuteSensor()">Quitar silencio</button>
 </div>

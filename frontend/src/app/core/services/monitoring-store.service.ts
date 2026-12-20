@@ -112,10 +112,10 @@ export class MonitoringStore {
     this.patch({ items });
   }
 
-  /** Sensor silenciado desde el drawer: se refleja en memoria sin releer la fuente. */
-  setMuted(itemId: string): void {
+  /** Sensor silenciado (o con el silencio quitado) desde el drawer: se refleja en memoria sin releer la fuente. */
+  setMuted(itemId: string, muted = true): void {
     const items = this.state.items.map(i =>
-      (i.id === itemId && i.detail.kind === 'PRTG' ? { ...i, detail: { ...i.detail, muted: true } } : i));
+      (i.id === itemId && i.detail.kind === 'PRTG' ? { ...i, detail: { ...i.detail, muted } } : i));
     this.patch({ items });
   }
 
@@ -194,6 +194,16 @@ export class MonitoringStore {
 
   private applyResult(source: MonitoringSource, result: MonitoringSourceResult): void {
     if (source === 'PRTG') {
+      // Sin configurar o sin primera lectura todavía: no es una caída, no hay banner.
+      if (result.status === 'idle' || result.status === 'pending') {
+        this.patch({
+          loading: { ...this.state.loading, PRTG: false },
+          sourceErrors: this.withoutError('PRTG'),
+          prtgFailingSince: null,
+          items: this.replaceSource('PRTG', result.items),
+        });
+        return;
+      }
       if (!result.ok) {
         this.applyPrtgDown(result.failingSince ?? result.readAt);
         return;

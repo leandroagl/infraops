@@ -153,15 +153,41 @@ describe('PrtgLifecycleService', () => {
     });
   });
 
-  it('si updateLabel falla, la nota "Pasó a Down" igual se postea y la corrida sigue', async () => {
+  it('si updateLabel falla, no postea "Pasó a Down" (reintenta la próxima corrida) y la corrida sigue', async () => {
     const s = sensor(1, 'prtg.sensor_down');
     rows = [row(s.id, 77, { label: label({ signalKey: 'prtg.sensor_warning' }) }), row(sensor(2).id, 78)];
     tickets.updateLabel.mockRejectedValueOnce(new Error('DB'));
 
     await expect(service.process([s], raw({ sensors: [1], devices: [10] }), NOW)).resolves.toBeUndefined();
 
-    expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Pasó a Down — Sensor 1 · SRV01');
+    expect(odoo.postSystemNote).not.toHaveBeenCalledWith(77, expect.anything());
     expect(odoo.postSystemNote).toHaveBeenCalledWith(78, expect.stringContaining('Recuperado'));
+
+    await service.process([s], raw({ sensors: [1], devices: [10] }), NOW);
+    expect(odoo.postSystemNote).toHaveBeenCalledWith(77, 'Pasó a Down — Sensor 1 · SRV01');
+  });
+
+  describe('recuperación masiva sospechosa', () => {
+    it('3 de 5 filas recuperadas en una corrida (≥3 y más de la mitad) → no marca ni anota ninguna', async () => {
+      rows = [1, 2, 3, 4, 5].map((n) => row(sensor(n).id, 70 + n));
+      await service.process([sensor(4), sensor(5)], raw({ sensors: [4, 5], devices: [10] }), NOW);
+      expect(tickets.setRecovered).not.toHaveBeenCalledWith(expect.arrayContaining([expect.any(String)]), NOW);
+      expect(odoo.postSystemNote).not.toHaveBeenCalled();
+    });
+
+    it('3 de 6 (no más de la mitad) → se recuperan normalmente', async () => {
+      rows = [1, 2, 3, 4, 5, 6].map((n) => row(sensor(n).id, 70 + n));
+      await service.process([4, 5, 6].map((n) => sensor(n)), raw({ sensors: [4, 5, 6], devices: [10] }), NOW);
+      expect(tickets.setRecovered).toHaveBeenCalledWith([1, 2, 3].map((n) => `row-${sensor(n).id}`), NOW);
+      expect(odoo.postSystemNote).toHaveBeenCalledTimes(3);
+    });
+
+    it('2 de 2 (menos de 3) → se recuperan normalmente', async () => {
+      rows = [1, 2].map((n) => row(sensor(n).id, 70 + n));
+      await service.process([], NONE, NOW);
+      expect(tickets.setRecovered).toHaveBeenCalledWith([1, 2].map((n) => `row-${sensor(n).id}`), NOW);
+      expect(odoo.postSystemNote).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('(6) un recuperado vuelve a alarma → setRecovered(null) y nota de rebote', async () => {

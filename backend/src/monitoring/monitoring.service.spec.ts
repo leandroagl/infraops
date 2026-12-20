@@ -650,7 +650,9 @@ describe('MonitoringService', () => {
 
       const res = await service.getSource('PRTG');
 
-      expect(res).toMatchObject({ source: 'PRTG', ok: true, error: null, readAt: READ_AT.toISOString(), failingSince: null });
+      expect(res).toMatchObject({
+        source: 'PRTG', status: 'ok', ok: true, error: null, readAt: READ_AT.toISOString(), failingSince: null,
+      });
       expect(res.items.map((i) => i.id)).toEqual(['PRTG:c1:sensor:1', 'PRTG:none:sensor:3', 'PRTG:c1:sensor:2']);
       expect(res.items[0].odooTicketId).toBe(70);
       expect(res.items[2]).toMatchObject({
@@ -668,9 +670,21 @@ describe('MonitoringService', () => {
       const res = await service.getSource('PRTG');
 
       expect(res).toMatchObject({
-        ok: false, error: 'No se pudo conectar con PRTG', failingSince: '2026-12-20T12:01:00.000Z', readAt: READ_AT.toISOString(),
+        status: 'down', ok: false, error: 'No se pudo conectar con PRTG', failingSince: '2026-12-20T12:01:00.000Z',
+        readAt: READ_AT.toISOString(),
       });
       expect(res.items).toHaveLength(1);
+    });
+
+    it('getSource(PRTG) antes de la primera lectura → status pending, sin readAt ni failingSince', async () => {
+      const res = await service.getSource('PRTG');
+      expect(res).toMatchObject({ status: 'pending', ok: false, readAt: null, failingSince: null, items: [] });
+    });
+
+    it('getSource(PRTG) sin configurar → status idle, sin readAt ni failingSince', async () => {
+      prtgStore.idle('PRTG no está configurado');
+      const res = await service.getSource('PRTG');
+      expect(res).toMatchObject({ status: 'idle', ok: false, readAt: null, failingSince: null, items: [] });
     });
 
     it('(11) ítem activo ya ticketeado (autoTicketedAt) y sin fila abierta → TICKET_CLOSED', async () => {

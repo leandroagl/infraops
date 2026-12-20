@@ -191,6 +191,46 @@ describe('MonitoringStore', () => {
       expect(ids()).toContain(prtg.id);
     });
 
+    it('status idle (PRTG sin configurar): sin banner ni "Sin lectura", sin ítems PRTG', () => {
+      store.open();
+      service.getSource.and.callFake((s: string) => of(s === 'prtg'
+        ? { ...result('PRTG', [], false), readAt: null, status: 'idle' as const, failingSince: null }
+        : result(SOURCE_OF[s], [])));
+      store.refreshSource('PRTG');
+      expect(store.state.prtgFailingSince).toBeNull();
+      expect(store.state.sourceErrors.PRTG).toBeUndefined();
+      expect(store.state.loading.PRTG).toBeFalse();
+      expect(ids()).not.toContain(prtg.id);
+    });
+
+    it('status pending (sin lectura todavía desde el arranque): sin banner', () => {
+      service.getSource.and.callFake((s: string) => of(s === 'prtg'
+        ? { ...result('PRTG', [], false), readAt: null, status: 'pending' as const, failingSince: null }
+        : result(SOURCE_OF[s], [])));
+      store.open();
+      expect(store.state.prtgFailingSince).toBeNull();
+      expect(store.state.sourceErrors.PRTG).toBeUndefined();
+      expect(store.state.loading.PRTG).toBeFalse();
+    });
+
+    it('status down: banner con failingSince del backend', () => {
+      store.open();
+      service.getSource.and.callFake((s: string) => of(s === 'prtg'
+        ? { ...result('PRTG', [], false), status: 'down' as const, failingSince: '2026-12-09T11:40:00Z' }
+        : result(SOURCE_OF[s], [])));
+      store.refreshSource('PRTG');
+      expect(store.state.prtgFailingSince).toBe('2026-12-09T11:40:00Z');
+      expect(ids()).toContain(prtg.id);
+    });
+
+    it('setMuted(id, false) quita el silencio del ítem en memoria', () => {
+      store.open();
+      store.setMuted(prtg.id);
+      expect((store.state.items.find(i => i.id === prtg.id)!.detail as PrtgItemDetail).muted).toBeTrue();
+      store.setMuted(prtg.id, false);
+      expect((store.state.items.find(i => i.id === prtg.id)!.detail as PrtgItemDetail).muted).toBeFalse();
+    });
+
     it('una lectura OK limpia prtgFailingSince', () => {
       store.open();
       service.getSource.and.callFake((s: string) => of(s === 'prtg'

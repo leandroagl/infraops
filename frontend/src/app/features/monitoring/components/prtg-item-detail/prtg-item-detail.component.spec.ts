@@ -11,6 +11,7 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
 import { AuthService } from '../../../../core/services/auth.service';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
+import { PrtgService } from '../../../../core/services/prtg.service';
 import { MonitoringItem, PrtgItemDetail } from '../../../../core/models/monitoring.models';
 
 const baseDetail: PrtgItemDetail = {
@@ -35,8 +36,10 @@ describe('PrtgItemDetailComponent', () => {
   let store: jasmine.SpyObj<MonitoringStore>;
   let toast: jasmine.SpyObj<ToastService>;
   let dialog: jasmine.SpyObj<MatDialog>;
+  let prtg: jasmine.SpyObj<PrtgService>;
   const el = (): HTMLElement => fixture.nativeElement;
   const muteBtn = (): HTMLButtonElement | null => el().querySelector('[data-testid="mute-sensor"]');
+  const unmuteBtn = (): HTMLButtonElement | null => el().querySelector('[data-testid="unmute-sensor"]');
 
   function render(item: MonitoringItem): void {
     fixture = TestBed.createComponent(PrtgItemDetailComponent);
@@ -51,6 +54,8 @@ describe('PrtgItemDetailComponent', () => {
     store = jasmine.createSpyObj('MonitoringStore', ['setMuted']);
     toast = jasmine.createSpyObj('ToastService', ['ok', 'error']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    prtg = jasmine.createSpyObj('PrtgService', ['deleteMute']);
+    prtg.deleteMute.and.returnValue(of(undefined));
     dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
     await TestBed.configureTestingModule({
       declarations: [PrtgItemDetailComponent, CardShellComponent],
@@ -60,6 +65,7 @@ describe('PrtgItemDetailComponent', () => {
         { provide: MonitoringStore, useValue: store },
         { provide: ToastService, useValue: toast },
         { provide: MatDialog, useValue: dialog },
+        { provide: PrtgService, useValue: prtg },
         { provide: AuthService, useValue: { getCurrentUser: () => ({ role }) } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -146,6 +152,15 @@ describe('PrtgItemDetailComponent', () => {
       expect(store.setMuted).toHaveBeenCalledWith('PRTG:c1:sensor:3');
       expect(toast.ok).toHaveBeenCalled();
     });
+    it('el diálogo aclara que sigue visible sin tickets y cómo deshacerlo', () => {
+      render(makeItem());
+      muteBtn()!.click();
+      const msg = (dialog.open.calls.mostRecent().args[1] as { data: { message: string } }).data.message;
+      expect(msg).toContain('sigue visible en Monitoreo');
+      expect(msg).toContain('no abre tickets');
+      expect(msg).toContain('Quitar silencio');
+      expect(msg).toContain('Admin → PRTG');
+    });
     it('si se cancela no llama al endpoint', () => {
       dialog.open.and.returnValue({ afterClosed: () => of(false) } as never);
       render(makeItem());
@@ -157,6 +172,41 @@ describe('PrtgItemDetailComponent', () => {
       service.mutePrtgSensor.and.returnValue(throwError(() => ({ error: { message: 'nope' } })));
       render(makeItem());
       muteBtn()!.click();
+      expect(toast.error).toHaveBeenCalledWith('nope');
+      expect(store.setMuted).not.toHaveBeenCalled();
+    });
+  });
+  describe('Quitar silencio', () => {
+    it('visible para ADMIN y TL solo en sensores silenciados', () => {
+      render(makeItem({ muted: true }));
+      expect(unmuteBtn()).not.toBeNull();
+      role = 'TL';
+      render(makeItem({ muted: true }));
+      expect(unmuteBtn()).not.toBeNull();
+      render(makeItem());
+      expect(unmuteBtn()).toBeNull();
+    });
+    it('oculto para otros roles y sin sensorObjid', () => {
+      for (const r of ['TECHNICIAN', 'COORDINATOR']) {
+        role = r;
+        render(makeItem({ muted: true }));
+        expect(unmuteBtn()).toBeNull();
+      }
+      role = 'ADMIN';
+      render(makeItem({ muted: true, level: 'device', sensorObjid: null, sensorName: null }));
+      expect(unmuteBtn()).toBeNull();
+    });
+    it('llama a DELETE /prtg/mutes/:sensorObjid, desmarca local y avisa', () => {
+      render(makeItem({ muted: true }));
+      unmuteBtn()!.click();
+      expect(prtg.deleteMute).toHaveBeenCalledWith(3);
+      expect(store.setMuted).toHaveBeenCalledWith('PRTG:c1:sensor:3', false);
+      expect(toast.ok).toHaveBeenCalled();
+    });
+    it('si falla muestra el error y no desmarca', () => {
+      prtg.deleteMute.and.returnValue(throwError(() => ({ error: { message: 'nope' } })));
+      render(makeItem({ muted: true }));
+      unmuteBtn()!.click();
       expect(toast.error).toHaveBeenCalledWith('nope');
       expect(store.setMuted).not.toHaveBeenCalled();
     });

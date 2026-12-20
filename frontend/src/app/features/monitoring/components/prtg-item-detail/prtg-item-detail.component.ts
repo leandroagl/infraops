@@ -5,6 +5,7 @@ import { MonitoringItem, PrtgItemDetail } from '../../../../core/models/monitori
 import { AuthService } from '../../../../core/services/auth.service';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
+import { PrtgService } from '../../../../core/services/prtg.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 
@@ -24,11 +25,13 @@ export class PrtgItemDetailComponent {
   @Input({ required: true }) item!: MonitoringItem;
 
   muting = false;
+  unmuting = false;
 
   constructor(
     private readonly auth: AuthService,
     private readonly dialog: MatDialog,
     private readonly monitoring: MonitoringService,
+    private readonly prtg: PrtgService,
     private readonly store: MonitoringStore,
     private readonly toast: ToastService,
     private readonly destroyRef: DestroyRef,
@@ -39,8 +42,17 @@ export class PrtgItemDetailComponent {
 
   /** Solo ADMIN/TL, y solo sobre un sensor concreto (los ítems de equipo/probe no tienen sensor propio). */
   get canMute(): boolean {
+    return this.canManageMute && !this.d.muted;
+  }
+
+  /** Mismo permiso que silenciar, sobre un sensor ya silenciado. */
+  get canUnmute(): boolean {
+    return this.canManageMute && this.d.muted;
+  }
+
+  private get canManageMute(): boolean {
     const role = this.auth.getCurrentUser()?.role;
-    return (role === 'ADMIN' || role === 'TL') && this.d.sensorObjid !== null && !this.d.muted;
+    return (role === 'ADMIN' || role === 'TL') && this.d.sensorObjid !== null;
   }
 
   muteSensor(): void {
@@ -54,7 +66,8 @@ export class PrtgItemDetailComponent {
       data: {
         title: 'Silenciar sensor',
         subtitle: `${sensorName} · ${deviceName}`,
-        message: 'El sensor deja de generar alertas y tickets en Monitoreo. Se puede volver a activar desde Admin → Integraciones.',
+        message: 'El sensor sigue visible en Monitoreo, pero no abre tickets. Se puede deshacer con "Quitar silencio" '
+          + 'desde este mismo panel o desde Admin → PRTG.',
         confirmLabel: 'Silenciar',
         intent: 'warn',
       },
@@ -73,6 +86,25 @@ export class PrtgItemDetailComponent {
           this.toast.error(err?.error?.message ?? 'No se pudo silenciar el sensor');
         },
       });
+    });
+  }
+
+  unmuteSensor(): void {
+    const sensorObjid = this.d.sensorObjid;
+    if (sensorObjid === null || this.unmuting) return;
+    const sensorName = this.d.sensorName ?? String(sensorObjid);
+    const itemId = this.item.id;
+    this.unmuting = true;
+    this.prtg.deleteMute(sensorObjid).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.unmuting = false;
+        this.store.setMuted(itemId, false);
+        this.toast.ok(`Silencio quitado · ${sensorName}`);
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.unmuting = false;
+        this.toast.error(err?.error?.message ?? 'No se pudo quitar el silencio');
+      },
     });
   }
 }

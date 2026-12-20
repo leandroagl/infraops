@@ -146,7 +146,6 @@ const prtgItem = (severity: MonitoringSeverity, state: PrtgItemDetail['state'], 
 describe('PRTG', () => {
   const active = prtgItem('CRIT', 'ACTIVE', { odooTicketId: null });
   const recovered = prtgItem('OK', 'RECOVERED', { odooTicketId: 77 });
-  const closed = prtgItem('CRIT', 'TICKET_CLOSED', { odooTicketId: null });
 
   it('los recuperados con ticket abierto se ven en modo Activos', () => {
     expect(ids(filterItems([active, recovered], { ...base, mode: 'active' }))).toEqual([active.id, recovered.id]);
@@ -159,8 +158,19 @@ describe('PRTG', () => {
     expect(k.noTicket).toBe(1);
     expect(k.oldest?.id).toBe(active.id);
   });
-  it('TICKET_CLOSED sigue como alarma activa', () => {
-    expect(computeKpis([closed], ['PRTG']).crit).toBe(1);
+  it('TICKET_CLOSED, silenciados y reconocidos no cuentan en los KPIs pero siguen en la lista', () => {
+    const old = '2020-01-01T00:00:00Z';
+    const closedOld = prtgItem('CRIT', 'TICKET_CLOSED', { since: old });
+    const muted = mk({ source: 'PRTG', provider: 'PRTG', severity: 'CRIT', since: old, detail: { ...prtgDetail('ACTIVE'), muted: true } });
+    const acked = mk({ source: 'PRTG', provider: 'PRTG', severity: 'WARN', since: old, detail: { ...prtgDetail('ACTIVE'), acknowledged: true } });
+    const all = [active, closedOld, muted, acked];
+    const k = computeKpis(all, ['PRTG']);
+    expect(k.crit).toBe(1);
+    expect(k.critClients).toBe(1);
+    expect(k.warn).toBe(0);
+    expect(k.noTicket).toBe(1);
+    expect(k.oldest?.id).toBe(active.id);
+    expect(filterItems(all, { ...base, mode: 'active' }).length).toBe(4);
   });
   it('un ítem sin cliente (clientId null) se agrupa como "Sin cliente"', () => {
     const a = prtgItem('CRIT', 'ACTIVE', { clientId: null, clientName: 'Sin cliente' });

@@ -80,6 +80,29 @@ describe('PrtgProbesService', () => {
     expect(r.clientId).toBe('c2');
   });
 
+  it('update changing clientId with autoTicket on resets autoTicketSince (no backlog of the new client)', async () => {
+    const since = new Date('2026-01-01');
+    repo.findOne.mockResolvedValue({ id: 'a', clientId: 'c1', autoTicket: true, autoTicketSince: since });
+    const r = await service.update('a', { clientId: 'c2' });
+    expect(r.autoTicketSince).toBeInstanceOf(Date);
+    expect(r.autoTicketSince).not.toBe(since);
+    expect(r.autoTicketSince!.getTime()).toBeGreaterThan(since.getTime());
+  });
+
+  it('update changing clientId with autoTicket off keeps autoTicketSince', async () => {
+    const since = new Date('2026-01-01');
+    repo.findOne.mockResolvedValue({ id: 'a', clientId: 'c1', autoTicket: false, autoTicketSince: since });
+    const r = await service.update('a', { clientId: 'c2' });
+    expect(r.autoTicketSince).toBe(since);
+  });
+
+  it('update with the same clientId does not reset autoTicketSince', async () => {
+    const since = new Date('2026-01-01');
+    repo.findOne.mockResolvedValue({ id: 'a', clientId: 'c1', autoTicket: true, autoTicketSince: since });
+    const r = await service.update('a', { clientId: 'c1' });
+    expect(r.autoTicketSince).toBe(since);
+  });
+
   it('update throws NotFound when missing', async () => {
     repo.findOne.mockResolvedValue(null);
     await expect(service.update('zz', {})).rejects.toBeInstanceOf(NotFoundException);

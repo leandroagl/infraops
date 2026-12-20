@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import axios from 'axios';
 import { PrtgApiService } from './prtg-api.service';
@@ -72,6 +73,26 @@ describe('PrtgApiService', () => {
       route([], [row()]);
       const [s] = await service.getAlarmSensors();
       expect(s.probeObjid).toBe(0);
+    });
+
+    it('warns once per read listing the unknown probe names', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      route([{ objid: 1, name: 'Probe A', status_raw: 3 }], [
+        row({ objid: 1, probe: 'Probe X' }), row({ objid: 2, probe: 'Probe X' }), row({ objid: 3, probe: 'Probe Y' }),
+        row({ objid: 4, probe: 'Probe A' }),
+      ]);
+      await service.getAlarmSensors();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('Probe X, Probe Y');
+      warn.mockRestore();
+    });
+
+    it('does not warn when every probe name matches', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      route([{ objid: 1, name: 'Probe A', status_raw: 3 }], [row()]);
+      await service.getAlarmSensors();
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
     });
 
     it('handles empty tags', async () => {

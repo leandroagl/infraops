@@ -47,12 +47,15 @@ export class PrtgProbesService {
   async update(id: string, dto: { autoTicket?: boolean; clientId?: string }): Promise<PrtgProbeClient> {
     const existing = await this.repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Probe no encontrada');
+    const remapped = dto.clientId !== undefined && dto.clientId !== existing.clientId;
     if (dto.clientId !== undefined) existing.clientId = dto.clientId;
     if (dto.autoTicket !== undefined) {
       // Activar (o reactivar) resetea la ventana: no se ticketea el backlog. Desactivar conserva la fecha.
       if (dto.autoTicket && !existing.autoTicket) existing.autoTicketSince = new Date();
       existing.autoTicket = dto.autoTicket;
     }
+    // Re-mapear a otro cliente con ticket automático activo tampoco ticketea lo que ya estaba en alarma.
+    if (remapped && existing.autoTicket) existing.autoTicketSince = new Date();
     return this.repo.save(existing);
   }
 

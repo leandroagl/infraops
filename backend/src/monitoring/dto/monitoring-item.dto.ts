@@ -98,8 +98,11 @@ export interface MonitoringSourceResultDto {
   source: MonitoringSource;
   ok: boolean;
   error: string | null;
-  readAt: string;
+  /** Hora de la lectura. PRTG: última lectura OK (null si todavía no hubo ninguna). */
+  readAt: string | null;
   items: MonitoringItemDto[];
+  /** PRTG: idle = sin configurar · pending = sin lectura desde el arranque · ok · down = racha de fallas. */
+  status?: 'idle' | 'pending' | 'ok' | 'down';
   /** PRTG: primera lectura fallida de la racha actual (banner "PRTG sin conexión desde…"); null si la última salió bien. */
   failingSince?: string | null;
 }

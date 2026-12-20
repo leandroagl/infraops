@@ -15,14 +15,14 @@ function sensorItem(objid: number): MonitoringItemDto {
 describe('PrtgSnapshotStore', () => {
   it('arranca sin lectura (ok false)', () => {
     const store = new PrtgSnapshotStore();
-    expect(store.get()).toMatchObject({ ok: false, readAt: null, failingSince: null, items: [] });
+    expect(store.get()).toMatchObject({ status: 'pending', ok: false, readAt: null, failingSince: null, items: [] });
   });
 
   it('set guarda la foto y resetea la racha de fallas', () => {
     const store = new PrtgSnapshotStore();
     store.fail('caído', T1);
     store.set([sensorItem(1)], T2);
-    expect(store.get()).toMatchObject({ ok: true, error: null, readAt: T2.toISOString(), failingSince: null });
+    expect(store.get()).toMatchObject({ status: 'ok', ok: true, error: null, readAt: T2.toISOString(), failingSince: null });
     expect(store.get().items).toHaveLength(1);
     expect(store.consecutiveFailures).toBe(0);
   });
@@ -32,7 +32,9 @@ describe('PrtgSnapshotStore', () => {
     store.set([sensorItem(1)], T1);
     store.fail('caído', T1);
     store.fail('caído otra vez', T2);
-    expect(store.get()).toMatchObject({ ok: false, error: 'caído otra vez', failingSince: T1.toISOString() });
+    expect(store.get()).toMatchObject({
+      status: 'down', ok: false, error: 'caído otra vez', failingSince: T1.toISOString(), readAt: T1.toISOString(),
+    });
     expect(store.get().items).toHaveLength(1);
     expect(store.consecutiveFailures).toBe(2);
   });
@@ -41,7 +43,9 @@ describe('PrtgSnapshotStore', () => {
     const store = new PrtgSnapshotStore();
     store.fail('caído', T1);
     store.idle('PRTG no está configurado');
-    expect(store.get()).toMatchObject({ ok: false, error: 'PRTG no está configurado', items: [], failingSince: null });
+    expect(store.get()).toMatchObject({
+      status: 'idle', ok: false, error: 'PRTG no está configurado', items: [], failingSince: null, readAt: null,
+    });
     expect(store.consecutiveFailures).toBe(0);
   });
 

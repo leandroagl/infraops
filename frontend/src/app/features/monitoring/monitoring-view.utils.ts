@@ -90,8 +90,14 @@ export function groupByClient(items: MonitoringItem[]): ClientGroup[] {
   );
 }
 
+/** PRTG silenciado, reconocido o con el ticket ya cerrado: se ve en la lista pero no suma a los KPIs. */
+function countsForKpis(i: MonitoringItem): boolean {
+  if (i.detail.kind !== 'PRTG') return true;
+  return !i.detail.muted && !i.detail.acknowledged && i.detail.state !== 'TICKET_CLOSED';
+}
+
 export function computeKpis(items: MonitoringItem[], sources: MonitoringSource[]): MonitoringKpis {
-  const scoped = items.filter(i => sources.includes(i.source));
+  const scoped = items.filter(i => sources.includes(i.source) && countsForKpis(i));
   const crit = scoped.filter(i => i.severity === 'CRIT');
   const warn = scoped.filter(i => i.severity === 'WARN');
   const active = scoped.filter(isActive);

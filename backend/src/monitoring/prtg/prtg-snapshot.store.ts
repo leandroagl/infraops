@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { MonitoringItemDto } from '../dto/monitoring-item.dto';
 
+/** idle = PRTG sin configurar · pending = sin lectura desde que arrancó el proceso · ok · down = racha de fallas. */
+export type PrtgSourceStatus = 'idle' | 'pending' | 'ok' | 'down';
+
 export interface PrtgSnapshot {
+  status: PrtgSourceStatus;
   ok: boolean;
   error: string | null;
+  /** Última lectura OK (null si no hubo ninguna). */
   readAt: string | null;
   /** Primera falla de la racha actual (null si la última lectura salió bien). */
   failingSince: string | null;
@@ -17,6 +22,7 @@ export interface PrtgSnapshot {
 @Injectable()
 export class PrtgSnapshotStore {
   private items: MonitoringItemDto[] = [];
+  private status: PrtgSourceStatus = 'pending';
   private ok = false;
   private error: string | null = 'Todavía sin lectura de PRTG';
   private readAt: string | null = null;
@@ -29,6 +35,7 @@ export class PrtgSnapshotStore {
 
   set(items: MonitoringItemDto[], readAt: Date): void {
     this.items = items;
+    this.status = 'ok';
     this.ok = true;
     this.error = null;
     this.readAt = readAt.toISOString();
@@ -39,6 +46,7 @@ export class PrtgSnapshotStore {
   fail(error: string, at: Date): void {
     if (this.failures === 0) this.failingSince = at.toISOString();
     this.failures++;
+    this.status = 'down';
     this.ok = false;
     this.error = error;
   }
@@ -46,6 +54,7 @@ export class PrtgSnapshotStore {
   /** PRTG sin configurar: no hay foto ni cuenta como caída (no dispara el aviso de PRTG sin conexión). */
   idle(error: string): void {
     this.items = [];
+    this.status = 'idle';
     this.ok = false;
     this.error = error;
     this.readAt = null;
@@ -62,7 +71,7 @@ export class PrtgSnapshotStore {
 
   get(): PrtgSnapshot {
     return {
-      ok: this.ok, error: this.error, readAt: this.readAt, failingSince: this.failingSince, items: [...this.items],
+      status: this.status, ok: this.ok, error: this.error, readAt: this.readAt, failingSince: this.failingSince, items: [...this.items],
     };
   }
 }

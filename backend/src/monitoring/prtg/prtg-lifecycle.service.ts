@@ -37,6 +37,8 @@ function stillAlarming(row: MonitoringTicket, raw: PrtgRawAlarms): boolean {
 }
 
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
+/** Recuperaciones en una sola corrida a partir de las cuales (y si son más de la mitad) se sospecha de la lectura. */
+const MASS_RECOVERY_MIN = 3;
 
 function hhmm(at: Date): string {
   return new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE })
@@ -73,7 +75,7 @@ export class PrtgLifecycleService {
     }
 
     const rows = (await this.tickets.findOpenByPrefix('PRTG:')).filter((r) => !isGroupTicket(r));
-    const recovered: string[] = [];
+    const recovered: MonitoringTicket[] = [];
     const rebounded: string[] = [];
     const notes = new Map<number, string[]>();
     const addNote = (ticketId: number, line: string): void => {
@@ -83,10 +85,7 @@ export class PrtgLifecycleService {
     for (const row of rows) {
       const item = present.get(row.itemId);
       if (!item) {
-        if (row.recoveredAt === null && !stillAlarming(row, raw)) {
-          recovered.push(row.id);
-          addNote(row.odooTicketId, this.recoveryNote(row, now));
-        }
+        if (row.recoveredAt === null && !stillAlarming(row, raw)) recovered.push(row);
         continue;
       }
       if (row.recoveredAt !== null) {
@@ -95,17 +94,25 @@ export class PrtgLifecycleService {
         addNote(row.odooTicketId, `Volvió a alarma ${hhmm(now)} — ${item.title}`);
       }
       if (row.label?.signalKey === 'prtg.sensor_warning' && item.signalKey === 'prtg.sensor_down') {
-        addNote(row.odooTicketId, `Pasó a Down — ${item.title}`);
+        // La nota solo con la etiqueta guardada: si falla, la próxima corrida reintenta sin nota duplicada.
         try {
           await this.tickets.updateLabel(row.id, labelFor(item as PrtgItem));
+          addNote(row.odooTicketId, `Pasó a Down — ${item.title}`);
         } catch (err) {
           this.logError(`No se pudo actualizar la etiqueta de ${row.itemId}`, err);
         }
       }
     }
 
+    // Muchas recuperaciones juntas suelen ser una lectura rara de PRTG, no una recuperación real: se omiten.
+    if (recovered.length >= MASS_RECOVERY_MIN && recovered.length > rows.length / 2) {
+      this.logger.warn(`Recuperación masiva sospechosa (${recovered.length} de ${rows.length}), se omite`);
+      recovered.length = 0;
+    }
+    for (const row of recovered) addNote(row.odooTicketId, this.recoveryNote(row, now));
+
     // Primero la DB y después las notas: si la DB falla, la próxima corrida reintenta sin notas duplicadas.
-    await this.tickets.setRecovered(recovered, now);
+    await this.tickets.setRecovered(recovered.map((r) => r.id), now);
     await this.tickets.setRecovered(rebounded, null);
     await this.postNotes(notes);
 

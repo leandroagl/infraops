@@ -91,7 +91,7 @@ export class PrtgTicketingService {
     if (!route) throw new BadRequestException('No hay equipo de Odoo configurado para PRTG');
 
     const prtgItem = item as PrtgItem;
-    const odooTicketId = await this.createIndividual(prtgItem, rules, route, { trigger: 'MANUAL', userId });
+    const odooTicketId = await this.createIndividual(prtgItem, rules, route, { trigger: 'MANUAL', userId }, now);
     await this.firstSeen.markTicketed(firstSeenKey(item), now);
     return { odooTicketId };
   }
@@ -123,7 +123,7 @@ export class PrtgTicketingService {
 
     for (const item of clientItems) {
       try {
-        await this.createIndividual(item, rules, run.route, { trigger: 'AUTO' });
+        await this.createIndividual(item, rules, run.route, { trigger: 'AUTO' }, run.now);
         await this.markTicketed(item, run);
       } catch (err) {
         this.logError(`No se pudo abrir el ticket PRTG de ${item.id}`, err);
@@ -137,7 +137,9 @@ export class PrtgTicketingService {
     firstSeen: Map<string, MonitoringItemFirstSeen>, rules: EffectiveMonitoringRules, run: Run,
   ): boolean {
     const signal = rules.resolve(PRTG_GROUP_SIGNAL, clientId);
-    if (!signal.enabled || !rules.rule(PRTG_GROUP_SIGNAL).autoTicket) return false;
+    // Tope anti-inundación: depende solo de que la señal esté habilitada. Su ticket automático no aplica:
+    // cada ítem agrupado ya pasó el chequeo de su propia señal.
+    if (!signal.enabled) return false;
 
     const pending = new Set(clientItems.map(firstSeenKey));
     const inWindow = (key: string): boolean => {
@@ -176,7 +178,7 @@ export class PrtgTicketingService {
   }
 
   private async createIndividual(
-    item: PrtgItem, rules: EffectiveMonitoringRules, route: Route, actor: TicketActor,
+    item: PrtgItem, rules: EffectiveMonitoringRules, route: Route, actor: TicketActor, now: Date,
   ): Promise<number> {
     const { title, description } = buildTicketTexts(
       rules.rule(item.signalKey), MONITORING_TICKET_DEFAULTS.PRTG,
@@ -190,6 +192,13 @@ export class PrtgTicketingService {
       if ((err as { code?: string }).code === '23505') {
         this.logger.warn(`Doble apertura de ${item.id}: el ticket Odoo ${odooTicketId} pudo quedar duplicado, revisar en Odoo`);
         throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
+      }
+      // El ticket ya existe en Odoo: se marca igual para que la próxima corrida no abra otro.
+      this.logError(`Ticket Odoo ${odooTicketId} abierto para ${item.id} pero no se pudo guardar la fila`, err);
+      try {
+        await this.firstSeen.markTicketed(firstSeenKey(item), now);
+      } catch (markErr) {
+        this.logError(`No se pudo marcar ${item.id} como ticketeado (ticket Odoo ${odooTicketId})`, markErr);
       }
       throw err;
     }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import * as https from 'https';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
@@ -28,6 +28,8 @@ interface RawProbe { objid: number; name: string; status_raw: number }
 /** Solo lectura (GET) contra la API de PRTG. Ver docs/prtg/api.md. */
 @Injectable()
 export class PrtgApiService {
+  private readonly logger = new Logger(PrtgApiService.name);
+
   constructor(private readonly cfg: IntegrationConfigService) {}
 
   async getAlarmSensors(): Promise<PrtgAlarmSensor[]> {
@@ -37,8 +39,12 @@ export class PrtgApiService {
     ]);
     // Los sensores solo traen el NOMBRE de la probe: el objid se resuelve por nombre (ver docs/prtg/api.md).
     const probeByName = new Map(probes.map((p) => [p.name, p.objid]));
-    return raw
-      .filter((r) => ALARM_STATUSES.includes(Number(r.status_raw)))
+    const alarming = raw.filter((r) => ALARM_STATUSES.includes(Number(r.status_raw)));
+    const unknown = [...new Set(alarming.map((r) => r.probe).filter((name) => !probeByName.has(name)))];
+    if (unknown.length) {
+      this.logger.warn(`Sensores con probe desconocida (quedan con probeObjid 0): ${unknown.join(', ')}`);
+    }
+    return alarming
       .map((r) => ({
         objid: r.objid,
         name: r.name,

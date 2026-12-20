@@ -93,9 +93,12 @@ export interface MonitoringSourceResult {
   source: MonitoringSource;
   ok: boolean;
   error: string | null;
-  readAt: string;
+  /** PRTG: última lectura OK (null si todavía no hubo ninguna). */
+  readAt: string | null;
   items: MonitoringItem[];
-  /** PRTG: primera lectura fallida de la racha actual. */
+  /** PRTG: idle = sin configurar · pending = sin lectura desde el arranque · ok · down = racha de fallas. */
+  status?: 'idle' | 'pending' | 'ok' | 'down';
+  /** PRTG: primera lectura fallida de la racha actual (solo con status down). */
   failingSince?: string | null;
 }
 

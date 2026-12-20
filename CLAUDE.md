@@ -495,6 +495,7 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   responde" = aviso en la vista + campana, nunca ticket. Silenciar sensor (ADMIN/TL) → `prtg_muted_sensors`. Tablas
   `prtg_config`, `prtg_probe_clients`, `prtg_muted_sensors`; `monitoring_tickets` suma `recovered_at` y `label` (nombres de PRTG
   para armar el ítem recuperado, no inventario de InfraDoc: otra **excepción acotada** a la regla 3).
+  Supone una sola instancia del backend (foto en memoria y guard del cron por proceso).
   Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red / 8:00 vencimientos (por tipo, config en `expiration_type_settings`).
   `unifi_auto_config` quedó sin uso.
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -37,14 +37,14 @@ export class PrtgController {
 
   @Patch('probes/:id')
   @Roles(UserRole.ADMIN)
-  updateProbe(@Param('id') id: string, @Body() dto: UpdatePrtgProbeDto) {
+  updateProbe(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePrtgProbeDto) {
     return this.probes.update(id, dto);
   }
 
   @Delete('probes/:id')
   @Roles(UserRole.ADMIN)
   @HttpCode(204)
-  removeProbe(@Param('id') id: string) {
+  removeProbe(@Param('id', ParseUUIDPipe) id: string) {
     return this.probes.remove(id);
   }
 
