@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { InfradocService } from './infradoc.service';
@@ -10,7 +10,7 @@ describe('InfradocService — ficha de servidores', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [InfradocService, provideHttpClient(), provideHttpClientTesting()],
+      providers: [InfradocService, provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     service = TestBed.inject(InfradocService);
     http = TestBed.inject(HttpTestingController);

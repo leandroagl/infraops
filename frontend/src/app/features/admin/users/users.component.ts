@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { User } from '../../../core/models/user.models';
@@ -20,6 +20,7 @@ const SEED_ADMIN_EMAIL = 'admininfraops@ondra.com.ar';
     templateUrl: './users.component.html',
     styleUrl: './users.component.scss',
     animations: [listHost, listItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class UsersComponent implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Subscription, forkJoin } from 'rxjs';
 import { IntegrationConfigService, HelpdeskTeamDto } from '../../../core/services/integration-config.service';
@@ -37,6 +37,7 @@ const TYPE_COLOR: Record<ExpirationType, string> = {
     selector: 'app-notifications-config',
     templateUrl: './notifications-config.component.html',
     styleUrl: './notifications-config.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class NotificationsConfigComponent implements OnInit, OnDestroy {

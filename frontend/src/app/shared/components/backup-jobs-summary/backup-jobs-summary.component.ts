@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import type { BackupJobResult, BackupJobStatus } from '../../../core/models/backup.models';
 
 const PILLS: { result: BackupJobResult; cls: string }[] = [
@@ -12,6 +12,7 @@ const PILLS: { result: BackupJobResult; cls: string }[] = [
     selector: 'app-backup-jobs-summary',
     templateUrl: './backup-jobs-summary.component.html',
     styleUrl: './backup-jobs-summary.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class BackupJobsSummaryComponent {

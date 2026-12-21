@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { UpsAsset, UpsDocField } from '../../../../../core/models/infradoc.models';
 import { UpsDocCheckEntry } from '../../../../../core/models/maintenance-log.models';
 
@@ -15,6 +15,7 @@ const FIELD_LABELS: Record<UpsDocField, string> = {
     selector: 'app-ups-doc-card',
     templateUrl: './ups-doc-card.component.html',
     styleUrl: './ups-doc-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class UpsDocCardComponent implements OnChanges {

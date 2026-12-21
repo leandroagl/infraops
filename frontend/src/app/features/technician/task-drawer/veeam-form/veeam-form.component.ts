@@ -4,6 +4,7 @@ import {
   Input,
   OnChanges,
   Output,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { VeeamBackupPayload, VeeamRestoreTest, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
@@ -67,6 +68,7 @@ const norm = (name: string) => name.trim().toUpperCase();
     selector: 'app-veeam-form',
     templateUrl: './veeam-form.component.html',
     styleUrl: './veeam-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class VeeamFormComponent implements OnChanges {

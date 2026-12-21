@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { VmwareHealthResult } from '../../../../../core/models/maintenance-log.models';
 import { resolveVmwareUri } from '../../../utils/vmware-uri';
@@ -8,6 +8,7 @@ import { CardState } from '../../../../../shared/components/card-shell/card-shel
     selector: 'app-esxi-host-card',
     templateUrl: './esxi-host-card.component.html',
     styleUrl: './esxi-host-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class EsxiHostCardComponent {

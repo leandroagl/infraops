@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats } from './dashboard.models';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 const mockSlaMetric = { compliancePct: 93, onTime: 28, closedOverdue: 2, openOverdue: 1 };
 
@@ -28,7 +28,7 @@ describe('DashboardService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
     imports: [],
-    providers: [DashboardService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [DashboardService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
 });
     svc = TestBed.inject(DashboardService);
     httpMock = TestBed.inject(HttpTestingController);

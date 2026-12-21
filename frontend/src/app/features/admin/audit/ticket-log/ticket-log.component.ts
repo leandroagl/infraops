@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Client } from '../../../../core/models/client.models';
 import {
@@ -29,6 +29,7 @@ const PAGE_SIZE = 50;
     selector: 'app-ticket-log',
     templateUrl: './ticket-log.component.html',
     styleUrl: './ticket-log.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class TicketLogComponent implements OnInit {

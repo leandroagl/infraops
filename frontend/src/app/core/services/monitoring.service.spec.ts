@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MonitoringService } from './monitoring.service';
 import { environment } from '../../../environments/environment';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('MonitoringService', () => {
   let service: MonitoringService;
@@ -10,7 +10,7 @@ describe('MonitoringService', () => {
   const base = `${environment.apiUrl}/monitoring`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [], providers: [MonitoringService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [], providers: [MonitoringService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(MonitoringService);
     http = TestBed.inject(HttpTestingController);
   });

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,6 +14,7 @@ import { DrawerShellComponent } from './drawer-shell.component';
       <ng-container ngProjectAs="[drawer-footer]"><span class="projected-footer">acciones</span></ng-container>
     </app-drawer-shell>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 class HostComponent {

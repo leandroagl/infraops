@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { BackupsService } from '../../../../core/services/backups.service';
@@ -16,6 +16,7 @@ type ApiError = { error?: { message?: string } };
     selector: 'app-backups-config-dialog',
     templateUrl: './backups-config-dialog.component.html',
     styleUrl: './backups-config-dialog.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class BackupsConfigDialogComponent implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject, Subscription, interval, takeUntil } from 'rxjs';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../core/models/monitoring.models';
@@ -23,6 +23,7 @@ export const SOURCE_LABEL: Record<MonitoringSource, string> = {
     selector: 'app-monitoring',
     templateUrl: './monitoring.component.html',
     styleUrl: './monitoring.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class MonitoringComponent implements OnInit, OnDestroy {

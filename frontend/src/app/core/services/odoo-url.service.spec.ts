@@ -4,7 +4,7 @@ import { BehaviorSubject } from 'rxjs';
 import { OdooUrlService } from './odoo-url.service';
 import { AuthService } from './auth.service';
 import { environment } from '../../../environments/environment';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('OdooUrlService', () => {
   let service: OdooUrlService;
@@ -18,7 +18,7 @@ describe('OdooUrlService', () => {
     providers: [
         OdooUrlService,
         { provide: AuthService, useValue: { user$: userSubject.asObservable() } },
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
     ]
 });

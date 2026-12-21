@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { forkJoin, Subscription } from 'rxjs';
@@ -17,6 +17,7 @@ import { TaskConfigService } from '../../../core/services/task-config.service';
     selector: 'app-task-create-dialog',
     templateUrl: './task-create-dialog.component.html',
     styleUrls: ['./task-create-dialog.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class TaskCreateDialogComponent implements OnInit, OnDestroy {

@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { Task } from '../../../../core/models/task.models';
@@ -24,6 +25,7 @@ import { buildNasDocCheckEntry } from './nas-doc-card/nas-doc-card.component';
     selector: 'app-qnap-form',
     templateUrl: './qnap-form.component.html',
     styleUrl: './qnap-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class QnapFormComponent implements OnChanges {

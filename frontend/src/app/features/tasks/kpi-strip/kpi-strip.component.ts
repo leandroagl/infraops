@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CycleStats } from '../../../core/models/task.models';
 import { daysUntilCycleClose, urgencyLabel } from '../../../shared/utils/urgency';
 
@@ -6,6 +6,7 @@ import { daysUntilCycleClose, urgencyLabel } from '../../../shared/utils/urgency
     selector: 'app-kpi-strip',
     templateUrl: './kpi-strip.component.html',
     styleUrl: './kpi-strip.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class KpiStripComponent {

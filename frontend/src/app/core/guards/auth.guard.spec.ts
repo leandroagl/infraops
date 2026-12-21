@@ -4,7 +4,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('AuthGuard', () => {
   let guard: AuthGuard;
@@ -14,7 +14,7 @@ describe('AuthGuard', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
     imports: [RouterTestingModule],
-    providers: [AuthGuard, AuthService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [AuthGuard, AuthService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
 });
     guard  = TestBed.inject(AuthGuard);
     auth   = TestBed.inject(AuthService);

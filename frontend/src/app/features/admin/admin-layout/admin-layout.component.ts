@@ -1,4 +1,4 @@
-import { Component, HostBinding, inject } from '@angular/core';
+import { Component, HostBinding, inject, ChangeDetectionStrategy } from '@angular/core';
 import { AuthService } from '../../../core/services/auth.service';
 import { ADMIN_AUDIT_PATH } from '../../../core/guards/admin.guard';
 import { prefersReducedMotion } from '../../../shared/animations/motion';
@@ -17,6 +17,7 @@ interface AdminNavGroup {
     selector: 'app-admin-layout',
     templateUrl: './admin-layout.component.html',
     styleUrl: './admin-layout.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class AdminLayoutComponent {

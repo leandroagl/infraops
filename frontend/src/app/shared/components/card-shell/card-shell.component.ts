@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 
 /** ok/warn/crit = semántica de color · info = neutro · ha = par HA (violeta) · err = sin datos (gris). */
 export type CardState = 'ok' | 'warn' | 'crit' | 'info' | 'ha' | 'err';
@@ -15,6 +15,7 @@ export type CardState = 'ok' | 'warn' | 'crit' | 'info' | 'ha' | 'err';
     selector: 'app-card-shell',
     templateUrl: './card-shell.component.html',
     styleUrl: './card-shell.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class CardShellComponent {

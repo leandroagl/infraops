@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { HelpdeskTeamDto, IntegrationConfigService } from '../../../core/services/integration-config.service';
@@ -25,6 +25,7 @@ const sameList = (a: number[], b: number[]): boolean =>
     selector: 'app-sla-digest-config',
     templateUrl: './sla-digest-config.component.html',
     styleUrl: './sla-digest-config.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class SlaDigestConfigComponent implements OnInit {

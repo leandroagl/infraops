@@ -101,7 +101,7 @@
     }
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-field qdc-raid-field"
-      [ngClass]="selectClass(group.get('raidStatus')?.value)">
+      [ngClass]="selectClass($safeNavigationMigration(group.get('raidStatus')?.value))">
       <mat-label>Estado RAID</mat-label>
       <mat-select formControlName="raidStatus">
         <mat-option value="ok">OK — saludable</mat-option>

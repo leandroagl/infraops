@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import type { BackupJobStatus, BackupItemStatus, BackupProvider, BackupSource } from '../../../core/models/backup.models';
 import { VeeamTroubleshoot, veeamTroubleshoot } from '../../utils/veeam-troubleshoot';
 
@@ -25,6 +25,7 @@ export interface BackupJobGroup {
     selector: 'app-backup-jobs-table',
     templateUrl: './backup-jobs-table.component.html',
     styleUrl: './backup-jobs-table.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class BackupJobsTableComponent {

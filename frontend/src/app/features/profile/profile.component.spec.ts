@@ -13,7 +13,7 @@ import { SharedModule } from '../../shared/shared.module';
 import { AuthService } from '../../core/services/auth.service';
 import { UsersService } from '../../core/services/users.service';
 import { AuthUser } from '../../core/models/auth.models';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 const mockUser: AuthUser = {
   id: '1', name: 'Valentina', email: 'v@ondra.com.ar', role: 'TECHNICIAN', technicianId: null, avatarUrl: null,
@@ -41,7 +41,7 @@ describe('ProfileComponent', () => {
     providers: [
         { provide: AuthService, useValue: authService },
         { provide: UsersService, useValue: jasmine.createSpyObj('UsersService', ['uploadAvatar', 'getUsers']) },
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
     ]
 }).compileComponents();
@@ -81,7 +81,7 @@ describe('ProfileComponent — avatar upload', () => {
     providers: [
         { provide: AuthService, useValue: authService },
         { provide: UsersService, useValue: usersService },
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
     ]
 }).compileComponents();

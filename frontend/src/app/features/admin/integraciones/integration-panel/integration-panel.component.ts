@@ -1,10 +1,11 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { CardState } from '../integration-card-state';
 
 @Component({
     selector: 'app-integration-panel',
     templateUrl: './integration-panel.component.html',
     styleUrl: './integration-panel.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class IntegrationPanelComponent {

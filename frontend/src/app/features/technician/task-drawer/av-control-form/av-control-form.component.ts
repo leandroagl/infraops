@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { SecurityLicense } from '../../../../core/models/infradoc.models';
@@ -25,6 +26,7 @@ const MIN_PCT = 70;
     selector: 'app-av-control-form',
     templateUrl: './av-control-form.component.html',
     styleUrl: './av-control-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class AvControlFormComponent implements OnChanges {

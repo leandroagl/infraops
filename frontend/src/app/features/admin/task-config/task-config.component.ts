@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { TaskConfigService } from '../../../core/services/task-config.service';
 import { TaskType, TaskTypeConfigDto } from '../../../core/models/task.models';
@@ -17,6 +17,7 @@ export interface TaskConfigSummary {
     selector: 'app-task-config',
     templateUrl: './task-config.component.html',
     styleUrl: './task-config.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class TaskConfigComponent implements OnInit {

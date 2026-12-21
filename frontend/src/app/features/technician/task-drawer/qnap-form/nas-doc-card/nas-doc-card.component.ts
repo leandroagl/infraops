@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { NasDoc, NasDocField, NasProbe } from '../../../../../core/models/nas-doc.models';
 import { NasDocCheckEntry } from '../../../../../core/models/maintenance-log.models';
 
@@ -29,6 +29,7 @@ export function buildNasDocCheckEntry(doc: NasDoc, probe: NasProbe | null, check
     selector: 'app-nas-doc-card',
     templateUrl: './nas-doc-card.component.html',
     styleUrl: './nas-doc-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class NasDocCardComponent implements OnChanges {

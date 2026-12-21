@@ -7,6 +7,7 @@ import {
   OnInit,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { merge, Subject } from 'rxjs';
@@ -19,6 +20,7 @@ import { CardState } from '../../../../../shared/components/card-shell/card-shel
     selector: 'app-bmc-host-card',
     templateUrl: './bmc-host-card.component.html',
     styleUrl: './bmc-host-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class BmcHostCardComponent implements OnInit, OnChanges, OnDestroy {

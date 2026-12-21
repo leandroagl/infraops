@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { BackupSourceGroupComponent } from './backup-source-group.component';
 
 @Component({
@@ -8,6 +8,7 @@ import { BackupSourceGroupComponent } from './backup-source-group.component';
                              [troubleshoot]="trouble" [error]="error">
       <div class="row-x">job</div>
     </app-backup-source-group>`,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 class HostComponent {

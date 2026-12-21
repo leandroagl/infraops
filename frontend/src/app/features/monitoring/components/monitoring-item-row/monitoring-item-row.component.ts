@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MonitoringItem, MonitoringSeverity } from '../../../../core/models/monitoring.models';
 import { formatAge, isRecovered, sourceClass } from '../../monitoring-view.utils';
 import { formatOdooTicketId } from '../../../../shared/utils/odoo';
@@ -14,6 +14,7 @@ const SEVERITY_CLASS: Record<MonitoringSeverity, string> = {
     selector: 'app-monitoring-item-row',
     templateUrl: './monitoring-item-row.component.html',
     styleUrl: './monitoring-item-row.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class MonitoringItemRowComponent {

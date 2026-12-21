@@ -1,4 +1,4 @@
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,6 +16,7 @@ import { DialogIntent, DialogShellComponent } from './dialog-shell.component';
       <ng-container actions><span class="projected-action">Guardar</span></ng-container>
     </app-dialog-shell>
     `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 class HostComponent {
@@ -108,6 +109,7 @@ describe('DialogShellComponent', () => {
       </ng-container>
     </app-dialog-shell>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 class RealDialogComponent {}

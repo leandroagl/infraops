@@ -9,7 +9,7 @@ import { DocsComponent } from './docs.component';
 import { AuthService } from '../../core/services/auth.service';
 import { DOCS_SECTIONS } from './data/docs-sections';
 import { UserRole } from '../../core/models/auth.models';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 function buildAuthSpy(role: UserRole) {
   const spy = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
@@ -24,7 +24,7 @@ async function setup(role: UserRole): Promise<{ component: DocsComponent; fixtur
         NoopAnimationsModule,
         MarkdownModule.forRoot(),
         MatButtonModule],
-    providers: [{ provide: AuthService, useValue: buildAuthSpy(role) }, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [{ provide: AuthService, useValue: buildAuthSpy(role) }, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
 }).compileComponents();
 
   const fixture = TestBed.createComponent(DocsComponent);

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { DeviationOverrideView } from '../../../../core/models/deviation-rule.models';
 import { Client } from '../../../../core/models/client.models';
@@ -14,6 +14,7 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
     selector: 'app-signal-rule-row',
     templateUrl: './signal-rule-row.component.html',
     styleUrl: './signal-rule-row.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class SignalRuleRowComponent {

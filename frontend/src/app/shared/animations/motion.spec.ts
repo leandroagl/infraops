@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { expandCollapse, listHost, listItem, MOTION, prefersReducedMotion } from './motion';
@@ -14,6 +14,7 @@ import { expandCollapse, listHost, listItem, MOTION, prefersReducedMotion } from
       }
     </div>`,
     animations: [expandCollapse, listHost, listItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 class HostComponent {

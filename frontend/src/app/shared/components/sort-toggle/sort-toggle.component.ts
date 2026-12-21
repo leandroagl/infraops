@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { SortDir } from '../../utils/list-prefs';
 
 /** Botón "Nombre A→Z / Z→A" de las listas agrupadas (Admin, /tasks). El estado lo guarda `ListPrefs`. */
@@ -6,6 +6,7 @@ import { SortDir } from '../../utils/list-prefs';
     selector: 'app-sort-toggle',
     templateUrl: './sort-toggle.component.html',
     styleUrl: './sort-toggle.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class SortToggleComponent {

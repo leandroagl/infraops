@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
@@ -37,6 +37,7 @@ export interface BackupGroup {
     templateUrl: './backups-config.component.html',
     styleUrl: './backups-config.component.scss',
     animations: [expandCollapse, listHost, listItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class BackupsConfigComponent implements OnInit {

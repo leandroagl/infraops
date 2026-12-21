@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MatSidenavContainer } from '@angular/material/sidenav';
@@ -28,6 +28,7 @@ export const SIDEBAR_ANIMATION_MS = 300;
     selector: 'app-shell',
     templateUrl: './shell.component.html',
     styleUrl: './shell.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class ShellComponent implements OnInit {

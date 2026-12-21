@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { RouterKind } from '../../../../../core/models/router-doc.models';
@@ -12,6 +12,7 @@ import {
     selector: 'app-router-device-card',
     templateUrl: './router-device-card.component.html',
     styleUrl: './router-device-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class RouterDeviceCardComponent {

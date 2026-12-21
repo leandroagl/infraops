@@ -41,7 +41,7 @@
                 <div class="av-row">
                   <span class="av-row-lbl">Equipos sin reportar<small>sin conexión hace más de 7 días</small></span>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic"
-                    class="av-num-ff" [ngClass]="countClass(licenseRows.at(i).get('offlineDevices')?.value, 'is-warn')">
+                    class="av-num-ff" [ngClass]="countClass($safeNavigationMigration(licenseRows.at(i).get('offlineDevices')?.value), 'is-warn')">
                     <input matInput type="number" min="0" formControlName="offlineDevices" />
                   </mat-form-field>
                 </div>
@@ -100,7 +100,7 @@
                 <div class="av-row">
                   <span class="av-row-lbl">Equipos con bases desactualizadas</span>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic"
-                    class="av-num-ff" [ngClass]="countClass(licenseRows.at(i).get('outdatedDevices')?.value, 'is-warn')">
+                    class="av-num-ff" [ngClass]="countClass($safeNavigationMigration(licenseRows.at(i).get('outdatedDevices')?.value), 'is-warn')">
                     <input matInput type="number" min="0" formControlName="outdatedDevices" />
                   </mat-form-field>
                 </div>

@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 
@@ -20,6 +20,7 @@ const GB_PER_TB = 1024;
     selector: 'app-qnap-device-card',
     templateUrl: './qnap-device-card.component.html',
     styleUrl: './qnap-device-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class QnapDeviceCardComponent {

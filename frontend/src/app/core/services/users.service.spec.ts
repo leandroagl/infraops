@@ -4,7 +4,7 @@ import { UsersService } from './users.service';
 import { User, CreateUserPayload, CreateUserResponse } from '../models/user.models';
 import { AuthUser } from '../models/auth.models';
 import { environment } from '../../../environments/environment';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 const BASE = `${environment.apiUrl}/users`;
 
@@ -25,7 +25,7 @@ describe('UsersService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [], providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [], providers: [provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(UsersService);
     http = TestBed.inject(HttpTestingController);
   });

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BackupJobsSummaryComponent } from './backup-jobs-summary.component';
 import type { BackupJobResult, BackupJobStatus } from '../../../core/models/backup.models';
@@ -11,6 +11,7 @@ const job = (lastResult: BackupJobResult | null, jobId = String(Math.random())):
 
 @Component({
     template: `<app-backup-jobs-summary [jobs]="jobs"><span class="extra">lectura en vivo</span></app-backup-jobs-summary>`,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 class HostComponent {

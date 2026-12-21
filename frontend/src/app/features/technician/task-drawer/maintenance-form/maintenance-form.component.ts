@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { Task } from '../../../../core/models/task.models';
@@ -23,6 +24,7 @@ type ServerRowState = 'ok' | 'warn' | 'crit';
     selector: 'app-maintenance-form',
     templateUrl: './maintenance-form.component.html',
     styleUrl: './maintenance-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class MaintenanceFormComponent implements OnChanges {

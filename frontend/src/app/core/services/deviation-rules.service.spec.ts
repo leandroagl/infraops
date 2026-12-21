@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { DeviationRulesService } from './deviation-rules.service';
 import { AvailableDeviationSignal, DeviationCatalogGroup } from '../models/deviation-rule.models';
 import { environment } from '../../../environments/environment';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('DeviationRulesService', () => {
   let service: DeviationRulesService;
@@ -13,7 +13,7 @@ describe('DeviationRulesService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
     imports: [],
-    providers: [DeviationRulesService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [DeviationRulesService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
 });
     service = TestBed.inject(DeviationRulesService);
     http = TestBed.inject(HttpTestingController);
