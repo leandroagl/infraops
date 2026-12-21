@@ -1,6 +1,6 @@
 import { APP_INITIALIZER, NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
-import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { MarkdownModule } from 'ngx-markdown';
 
@@ -11,20 +11,14 @@ import { ShellModule } from './core/shell/shell.module';
 import { initAuth } from './core/auth-init';
 import { AuthService } from './core/services/auth.service';
 
-@NgModule({
-  declarations: [AppComponent],
-  imports: [
-    BrowserModule,
-    HttpClientModule,
-    AppRoutingModule,
-    ShellModule,
-    MarkdownModule.forRoot(),
-  ],
-  providers: [
-    provideAnimationsAsync(),
-    { provide: APP_INITIALIZER, useFactory: initAuth, deps: [AuthService], multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: JwtInterceptor, multi: true },
-  ],
-  bootstrap: [AppComponent],
-})
+@NgModule({ declarations: [AppComponent],
+    bootstrap: [AppComponent], imports: [BrowserModule,
+        AppRoutingModule,
+        ShellModule,
+        MarkdownModule.forRoot()], providers: [
+        provideAnimationsAsync(),
+        { provide: APP_INITIALIZER, useFactory: initAuth, deps: [AuthService], multi: true },
+        { provide: HTTP_INTERCEPTORS, useClass: JwtInterceptor, multi: true },
+        provideHttpClient(withInterceptorsFromDi()),
+    ] })
 export class AppModule {}

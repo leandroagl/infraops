@@ -1,8 +1,9 @@
 import { TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AppNotificationsService } from './app-notifications.service';
 import { AppNotification } from '../models/app-notification.models';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 const makeNotif = (id: string): AppNotification => ({
   id,
@@ -17,7 +18,7 @@ describe('AppNotificationsService', () => {
   const url = `${environment.apiUrl}/app-notifications`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [HttpClientTestingModule] });
+    TestBed.configureTestingModule({ imports: [], providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(AppNotificationsService);
     httpMock = TestBed.inject(HttpTestingController);
   });

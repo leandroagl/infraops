@@ -3,12 +3,13 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CommonModule } from '@angular/common';
 import { MarkdownModule } from 'ngx-markdown';
 import { MatButtonModule } from '@angular/material/button';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DocsComponent } from './docs.component';
 import { AuthService } from '../../core/services/auth.service';
 import { DOCS_SECTIONS } from './data/docs-sections';
 import { UserRole } from '../../core/models/auth.models';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 function buildAuthSpy(role: UserRole) {
   const spy = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
@@ -19,15 +20,12 @@ function buildAuthSpy(role: UserRole) {
 async function setup(role: UserRole): Promise<{ component: DocsComponent; fixture: ComponentFixture<DocsComponent> }> {
   await TestBed.configureTestingModule({
     declarations: [DocsComponent],
-    imports: [
-      CommonModule,
-      NoopAnimationsModule,
-      HttpClientTestingModule,
-      MarkdownModule.forRoot(),
-      MatButtonModule,
-    ],
-    providers: [{ provide: AuthService, useValue: buildAuthSpy(role) }],
-  }).compileComponents();
+    imports: [CommonModule,
+        NoopAnimationsModule,
+        MarkdownModule.forRoot(),
+        MatButtonModule],
+    providers: [{ provide: AuthService, useValue: buildAuthSpy(role) }, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+}).compileComponents();
 
   const fixture = TestBed.createComponent(DocsComponent);
   const component = fixture.componentInstance;

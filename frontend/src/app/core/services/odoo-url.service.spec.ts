@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import { OdooUrlService } from './odoo-url.service';
 import { AuthService } from './auth.service';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 describe('OdooUrlService', () => {
   let service: OdooUrlService;
@@ -13,12 +14,14 @@ describe('OdooUrlService', () => {
   beforeEach(() => {
     userSubject = new BehaviorSubject<{ role: string } | null>(null);
     TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-      providers: [
+    imports: [],
+    providers: [
         OdooUrlService,
         { provide: AuthService, useValue: { user$: userSubject.asObservable() } },
-      ],
-    });
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+    ]
+});
     service = TestBed.inject(OdooUrlService);
     httpMock = TestBed.inject(HttpTestingController);
   });

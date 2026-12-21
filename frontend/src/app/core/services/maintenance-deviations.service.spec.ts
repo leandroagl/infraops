@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MaintenanceDeviationsService } from './maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../models/maintenance-deviation.models';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 describe('MaintenanceDeviationsService', () => {
   let service: MaintenanceDeviationsService;
@@ -11,9 +12,9 @@ describe('MaintenanceDeviationsService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-      providers: [MaintenanceDeviationsService],
-    });
+    imports: [],
+    providers: [MaintenanceDeviationsService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+});
     service = TestBed.inject(MaintenanceDeviationsService);
     http = TestBed.inject(HttpTestingController);
   });
