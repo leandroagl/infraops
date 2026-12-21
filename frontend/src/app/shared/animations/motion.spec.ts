@@ -6,8 +6,12 @@ import { expandCollapse, listHost, listItem, MOTION, prefersReducedMotion } from
 @Component({
     template: `
     <div [@.disabled]="noMotion" @listHost>
-      <div *ngIf="open" @expandCollapse class="body">cuerpo</div>
-      <div *ngFor="let r of rows" @listItem class="row">{{ r }}</div>
+      @if (open) {
+        <div @expandCollapse class="body">cuerpo</div>
+      }
+      @for (r of rows; track r) {
+        <div @listItem class="row">{{ r }}</div>
+      }
     </div>`,
     animations: [expandCollapse, listHost, listItem],
     standalone: false

@@ -10,16 +10,24 @@
         <mat-label>Tiempo (HH:MM)</mat-label>
         <input matInput formControlName="time" placeholder="01:30">
         <mat-hint>Se imputa al cerrar la tarea</mat-hint>
-        <mat-error *ngIf="form.controls.time.invalid">Formato HH:MM (ej. 01:30)</mat-error>
+        @if (form.controls.time.invalid) {
+          <mat-error>Formato HH:MM (ej. 01:30)</mat-error>
+        }
       </mat-form-field>
 
       <mat-form-field class="c8" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Tags de Odoo</mat-label>
         <mat-select formControlName="tagIds" multiple>
-          <mat-option *ngFor="let tag of availableTags" [value]="tag.id">{{ tag.name }}</mat-option>
+          @for (tag of availableTags; track tag) {
+            <mat-option [value]="tag.id">{{ tag.name }}</mat-option>
+          }
         </mat-select>
-        <mat-hint *ngIf="loadingTags">Cargando tags desde Odoo…</mat-hint>
-        <mat-hint *ngIf="!loadingTags">{{ availableTags.length }} tags disponibles</mat-hint>
+        @if (loadingTags) {
+          <mat-hint>Cargando tags desde Odoo…</mat-hint>
+        }
+        @if (!loadingTags) {
+          <mat-hint>{{ availableTags.length }} tags disponibles</mat-hint>
+        }
       </mat-form-field>
     </div>
 
@@ -39,36 +47,37 @@
     </div>
   </ng-container>
 
-  <div *ngIf="data.config.taskType === 'SERVER_HOST_MAINTENANCE'" class="hosts-section">
-    <div class="sec-label">Hosts ONDRA</div>
-
-    <div class="hosts-add-row">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hosts-input">
-        <mat-label>Agregar host ONDRA</mat-label>
-        <input matInput [formControl]="hostInput" placeholder="ej. srv1-cloud.ondravirtual.com.ar" (keydown.enter)="addHost()">
-      </mat-form-field>
-      <button mat-stroked-button class="hosts-add-btn" (click)="addHost()" [disabled]="!hostInput.value?.trim()">
-        <mat-icon>add</mat-icon> Agregar
-      </button>
+  @if (data.config.taskType === 'SERVER_HOST_MAINTENANCE') {
+    <div class="hosts-section">
+      <div class="sec-label">Hosts ONDRA</div>
+      <div class="hosts-add-row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="hosts-input">
+          <mat-label>Agregar host ONDRA</mat-label>
+          <input matInput [formControl]="hostInput" placeholder="ej. srv1-cloud.ondravirtual.com.ar" (keydown.enter)="addHost()">
+        </mat-form-field>
+        <button mat-stroked-button class="hosts-add-btn" (click)="addHost()" [disabled]="!hostInput.value?.trim()">
+          <mat-icon>add</mat-icon> Agregar
+        </button>
+      </div>
+      <div class="hosts-list-header">
+        Servidores configurados
+        <span class="hosts-count">{{ ondraHosts.length }}</span>
+      </div>
+      @if (ondraHosts.length === 0) {
+        <p class="hosts-empty">Ningún host configurado aún</p>
+      }
+      @for (host of ondraHosts; track host) {
+        <div class="host-row">
+          <mat-icon class="host-icon">dns</mat-icon>
+          <span class="host-name">{{ host }}</span>
+          <button mat-icon-button class="host-remove-btn" (click)="removeHost(host)" aria-label="Quitar host">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      }
+      <p class="hosts-hint">Servidores VMware propios de ONDRA. Se excluyen del mantenimiento de clientes y se asignan al cliente interno ONDRA.</p>
     </div>
-
-    <div class="hosts-list-header">
-      Servidores configurados
-      <span class="hosts-count">{{ ondraHosts.length }}</span>
-    </div>
-
-    <p *ngIf="ondraHosts.length === 0" class="hosts-empty">Ningún host configurado aún</p>
-
-    <div *ngFor="let host of ondraHosts" class="host-row">
-      <mat-icon class="host-icon">dns</mat-icon>
-      <span class="host-name">{{ host }}</span>
-      <button mat-icon-button class="host-remove-btn" (click)="removeHost(host)" aria-label="Quitar host">
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
-
-    <p class="hosts-hint">Servidores VMware propios de ONDRA. Se excluyen del mantenimiento de clientes y se asignan al cliente interno ONDRA.</p>
-  </div>
+  }
 
   <ng-container actions>
     <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>

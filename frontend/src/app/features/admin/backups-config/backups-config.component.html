@@ -5,10 +5,12 @@
       <p class="dr-subtitle">Servidor Veeam, jobs de JetBackup y planes de Acronis de cada cliente. Las credenciales de cada proveedor se configuran en Integraciones.</p>
     </div>
     <div class="adm-hd-right">
-      <span *ngIf="saved" class="dr-saved">
-        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
-        Cambios guardados
-      </span>
+      @if (saved) {
+        <span class="dr-saved">
+          <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+          Cambios guardados
+        </span>
+      }
       <button mat-flat-button color="primary" (click)="openDialog()">
         <mat-icon>add</mat-icon>
         Agregar cliente
@@ -16,69 +18,82 @@
     </div>
   </div>
 
-  <div class="cfg-error" *ngIf="loadError">
-    <span>No se pudo cargar la configuración de backups.</span>
-    <button mat-button (click)="load()">Reintentar</button>
-  </div>
+  @if (loadError) {
+    <div class="cfg-error">
+      <span>No se pudo cargar la configuración de backups.</span>
+      <button mat-button (click)="load()">Reintentar</button>
+    </div>
+  }
 
-  <ng-container *ngIf="!loadError && !loading">
+  @if (!loadError && !loading) {
     <div class="dr-route adm-summary">
       <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></svg>
       <span><b>{{ summary.total }}</b> configuraciones</span>
       <span class="adm-sep">·</span><span><b>{{ summary.veeam }}</b> Veeam</span>
       <span class="adm-sep">·</span><span><b>{{ summary.jetbackup }}</b> JetBackup</span>
       <span class="adm-sep">·</span><span><b>{{ summary.acronis }}</b> Acronis</span>
-      <ng-container *ngIf="summary.disabled > 0">
+      @if (summary.disabled > 0) {
         <span class="adm-sep">·</span><span class="adm-mute"><b>{{ summary.disabled }}</b> {{ summary.disabled === 1 ? 'deshabilitada' : 'deshabilitadas' }}</span>
-      </ng-container>
+      }
       <app-sort-toggle class="adm-sort" [sort]="prefs.sortDir" (sortChange)="onSortChange($event)"></app-sort-toggle>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search">
         <mat-icon matPrefix>search</mat-icon>
         <input matInput placeholder="Buscar cliente" [(ngModel)]="search" aria-label="Buscar cliente" />
       </mat-form-field>
     </div>
-
-    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group" @listHost>
-      <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen(g)"
-           role="button" tabindex="0" [attr.aria-expanded]="isOpen(g)"
-           (click)="toggleGroup(g)" (keydown.enter)="toggleGroup(g)" (keydown.space)="$event.preventDefault(); toggleGroup(g)">
-        <svg class="dr-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
-        <span class="dr-dot" [style.background]="g.color"></span>
-        <span class="dr-group-title">{{ g.label }}</span>
-        <span class="dr-group-count">{{ g.enabledCount }} de {{ g.total }} habilitados</span>
-        <span class="adm-note">{{ g.note }}</span>
-      </div>
-
-      <div *ngIf="isOpen(g)" @expandCollapse>
-      <div *ngFor="let c of g.rows; trackBy: trackRow" @listItem class="adm-row bc-row" [class.bc-row--off]="!c.isEnabled">
-        <mat-slide-toggle
-          [checked]="c.isEnabled"
-          (change)="toggleEnabled(c, $event.checked)"
-          [attr.aria-label]="'Habilitar ' + c.clientName"
-        ></mat-slide-toggle>
-        <span class="adm-name">{{ c.clientName }}</span>
-        <span class="adm-mono">
-          {{ detailLabel(c) }}<span *ngIf="c.provider === 'VEEAM'" class="adm-port">:{{ c.port }}</span>
-        </span>
-        <span class="adm-actions">
-          <button *ngIf="c.provider === 'VEEAM'" mat-icon-button (click)="testConnection(c)" matTooltip="Probar conexión" aria-label="Probar conexión">
-            <mat-icon>wifi</mat-icon>
-          </button>
-          <button mat-icon-button (click)="openDialog(c)" matTooltip="Editar" aria-label="Editar configuración">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button class="adm-del" (click)="delete(c)" matTooltip="Eliminar" aria-label="Eliminar configuración">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </span>
-      </div>
-      </div>
+    @for (g of groups; track trackGroup($index, g)) {
+      <section class="dr-group" @listHost>
+        <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen(g)"
+          role="button" tabindex="0" [attr.aria-expanded]="isOpen(g)"
+          (click)="toggleGroup(g)" (keydown.enter)="toggleGroup(g)" (keydown.space)="$event.preventDefault(); toggleGroup(g)">
+          <svg class="dr-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+          <span class="dr-dot" [style.background]="g.color"></span>
+          <span class="dr-group-title">{{ g.label }}</span>
+          <span class="dr-group-count">{{ g.enabledCount }} de {{ g.total }} habilitados</span>
+          <span class="adm-note">{{ g.note }}</span>
+        </div>
+        @if (isOpen(g)) {
+          <div @expandCollapse>
+            @for (c of g.rows; track trackRow($index, c)) {
+              <div @listItem class="adm-row bc-row" [class.bc-row--off]="!c.isEnabled">
+                <mat-slide-toggle
+                  [checked]="c.isEnabled"
+                  (change)="toggleEnabled(c, $event.checked)"
+                  [attr.aria-label]="'Habilitar ' + c.clientName"
+                ></mat-slide-toggle>
+                <span class="adm-name">{{ c.clientName }}</span>
+                <span class="adm-mono">
+                  {{ detailLabel(c) }}@if (c.provider === 'VEEAM') {
+                  <span class="adm-port">:{{ c.port }}</span>
+                }
+              </span>
+              <span class="adm-actions">
+                @if (c.provider === 'VEEAM') {
+                  <button mat-icon-button (click)="testConnection(c)" matTooltip="Probar conexión" aria-label="Probar conexión">
+                    <mat-icon>wifi</mat-icon>
+                  </button>
+                }
+                <button mat-icon-button (click)="openDialog(c)" matTooltip="Editar" aria-label="Editar configuración">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button class="adm-del" (click)="delete(c)" matTooltip="Eliminar" aria-label="Eliminar configuración">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </span>
+            </div>
+          }
+        </div>
+      }
     </section>
-
-    <div *ngIf="groups.length === 0" class="dr-group adm-empty">
+  }
+  @if (groups.length === 0) {
+    <div class="dr-group adm-empty">
       {{ configs.length === 0 ? 'No hay configuraciones de backup. Agregá un cliente para comenzar.' : 'Ningún cliente coincide con la búsqueda.' }}
     </div>
-  </ng-container>
+  }
+}
 
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+@if (loading) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+}
 </div>

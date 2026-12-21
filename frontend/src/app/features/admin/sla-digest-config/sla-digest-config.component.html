@@ -6,70 +6,80 @@
     </div>
   </div>
 
-  <div class="cfg-error" *ngIf="loadError">
-    <span>No se pudo cargar la configuración del resumen.</span>
-    <button mat-button (click)="ngOnInit()">Reintentar</button>
-  </div>
+  @if (loadError) {
+    <div class="cfg-error">
+      <span>No se pudo cargar la configuración del resumen.</span>
+      <button mat-button (click)="ngOnInit()">Reintentar</button>
+    </div>
+  }
 
-  <ng-container *ngIf="!loadError && !loading && config">
+  @if (!loadError && !loading && config) {
     <div class="dr-route">
       <svg viewBox="0 0 24 24"><path d="M12 7v5l3 2" /><circle cx="12" cy="12" r="9" /></svg>
       <span>{{ config.enabled ? 'Encendido' : 'Apagado' }} · {{ scheduleLabel }} · {{ lastSentLabel }}</span>
     </div>
-
-    <div class="dr-route dr-route--warn" *ngIf="teamIds.length === 0">
-      <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
-      <span>Elegí al menos un equipo: sin equipos el resumen no se envía.</span>
-    </div>
-
+    @if (teamIds.length === 0) {
+      <div class="dr-route dr-route--warn">
+        <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+        <span>Elegí al menos un equipo: sin equipos el resumen no se envía.</span>
+      </div>
+    }
     <section class="dr-group">
       <div class="dr-group-hd">
         <span class="dr-dot" [style.background]="config.enabled ? 'var(--ok)' : 'var(--tx-lo)'"></span>
         <span class="dr-group-title">Envío diario</span>
         <mat-slide-toggle class="sd-toggle"
-                          [checked]="config.enabled"
-                          (change)="onToggle($event.checked); $event.source.checked = config.enabled"
-                          aria-label="Resumen SLA encendido"></mat-slide-toggle>
+          [checked]="config.enabled"
+          (change)="onToggle($event.checked); $event.source.checked = config.enabled"
+        aria-label="Resumen SLA encendido"></mat-slide-toggle>
       </div>
-
       <div class="sd-body">
         <div class="sd-row">
           <span class="sd-label">Hora</span>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sd-time">
             <mat-select [(value)]="sendTime" aria-label="Hora de envío">
-              <mat-option *ngFor="let t of timeOptions" [value]="t">{{ t }}</mat-option>
+              @for (t of timeOptions; track t) {
+                <mat-option [value]="t">{{ t }}</mat-option>
+              }
             </mat-select>
           </mat-form-field>
         </div>
-
         <div class="sd-row">
           <span class="sd-label">Días</span>
           <mat-button-toggle-group multiple [(value)]="weekdays" aria-label="Días de envío">
-            <mat-button-toggle *ngFor="let d of weekdayOptions" [value]="d.value">{{ d.label }}</mat-button-toggle>
+            @for (d of weekdayOptions; track d) {
+              <mat-button-toggle [value]="d.value">{{ d.label }}</mat-button-toggle>
+            }
           </mat-button-toggle-group>
         </div>
-
         <div class="sd-row">
           <span class="sd-label">Equipos</span>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sd-teams">
             <mat-select multiple [(value)]="teamIds" aria-label="Equipos de Odoo incluidos">
-              <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
+              @for (t of teams; track t) {
+                <mat-option [value]="t.id">{{ t.name }}</mat-option>
+              }
             </mat-select>
           </mat-form-field>
         </div>
-
         <div class="sd-actions">
-          <button mat-stroked-button class="sd-send-now" *ngIf="showSendNow" [disabled]="sending" (click)="sendNow()">
-            <mat-spinner *ngIf="sending" diameter="14"></mat-spinner>
-            {{ sending ? 'Enviando…' : 'Enviar ahora' }}
-          </button>
+          @if (showSendNow) {
+            <button mat-stroked-button class="sd-send-now" [disabled]="sending" (click)="sendNow()">
+              @if (sending) {
+                <mat-spinner diameter="14"></mat-spinner>
+              }
+              {{ sending ? 'Enviando…' : 'Enviar ahora' }}
+            </button>
+          }
           <button mat-flat-button color="primary" [disabled]="!canSave" (click)="save()">
             {{ saving ? 'Guardando…' : 'Guardar' }}
           </button>
         </div>
       </div>
     </section>
-  </ng-container>
+  }
 
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
 </div>

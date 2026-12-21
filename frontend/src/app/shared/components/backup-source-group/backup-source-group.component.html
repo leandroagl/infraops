@@ -2,18 +2,28 @@
   <header class="bsg-hd">
     <div class="bsg-t">
       <span class="bsg-title">{{ title }}</span>
-      <span class="bsg-sub" *ngIf="subtitle">{{ subtitle }}</span>
+      @if (subtitle) {
+        <span class="bsg-sub">{{ subtitle }}</span>
+      }
     </div>
-    <span class="bsg-probe" *ngIf="badge"><span class="bsg-dot"></span>{{ badge }}</span>
+    @if (badge) {
+      <span class="bsg-probe"><span class="bsg-dot"></span>{{ badge }}</span>
+    }
   </header>
   <div class="bsg-body">
-    <div class="bsg-trouble" *ngIf="troubleshoot || error">
-      <ng-container *ngIf="troubleshoot as t">
-        <div class="bsg-trouble__t">Revisar configuración · {{ t.title }}</div>
-        <ul><li *ngFor="let c of t.checks">{{ c }}</li></ul>
-      </ng-container>
-      <div class="bsg-trouble__err" *ngIf="error">{{ error }}</div>
-    </div>
+    @if (troubleshoot || error) {
+      <div class="bsg-trouble">
+        @if (troubleshoot; as t) {
+          <div class="bsg-trouble__t">Revisar configuración · {{ t.title }}</div>
+          <ul>@for (c of t.checks; track c) {
+            <li>{{ c }}</li>
+          }</ul>
+        }
+        @if (error) {
+          <div class="bsg-trouble__err">{{ error }}</div>
+        }
+      </div>
+    }
     <ng-content></ng-content>
   </div>
 </section>

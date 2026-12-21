@@ -15,7 +15,9 @@
     <span class="month-nav-spacer"></span>
   </div>
 
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
 
   <!-- ── KPI strip ── -->
   <div class="kpi-strip">
@@ -28,18 +30,20 @@
       </div>
       <div class="kpi-total__main">
         <span class="kpi-total__val">{{ (selectedZone || serviceFilter || nameFilter) ? filteredClients.length : allClients.length }}</span>
-        <span class="kpi-total__sub" *ngIf="selectedZone || serviceFilter || nameFilter">de {{ allClients.length }}</span>
+        @if (selectedZone || serviceFilter || nameFilter) {
+          <span class="kpi-total__sub">de {{ allClients.length }}</span>
+        }
       </div>
       <div class="kpi-total__foot">activos</div>
     </div>
 
     <!-- Sin actividad -->
     <div class="kpi-zone kpi-zone--crit" [class.active]="selectedZone === 'crit'"
-         role="button" tabindex="0"
-         [attr.aria-pressed]="selectedZone === 'crit'"
-         (click)="toggleZone('crit')"
-         (keydown.enter)="toggleZone('crit')"
-         (keydown.space)="toggleZone('crit'); $event.preventDefault()">
+      role="button" tabindex="0"
+      [attr.aria-pressed]="selectedZone === 'crit'"
+      (click)="toggleZone('crit')"
+      (keydown.enter)="toggleZone('crit')"
+      (keydown.space)="toggleZone('crit'); $event.preventDefault()">
       <div class="kpi-zone__icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 109.79 9.79z"/></svg>
         <span class="kpi-zone__icon-label">Sin actividad</span>
@@ -56,11 +60,11 @@
 
     <!-- Uso bajo -->
     <div class="kpi-zone kpi-zone--low" [class.active]="selectedZone === 'low'"
-         role="button" tabindex="0"
-         [attr.aria-pressed]="selectedZone === 'low'"
-         (click)="toggleZone('low')"
-         (keydown.enter)="toggleZone('low')"
-         (keydown.space)="toggleZone('low'); $event.preventDefault()">
+      role="button" tabindex="0"
+      [attr.aria-pressed]="selectedZone === 'low'"
+      (click)="toggleZone('low')"
+      (keydown.enter)="toggleZone('low')"
+      (keydown.space)="toggleZone('low'); $event.preventDefault()">
       <div class="kpi-zone__icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
         <span class="kpi-zone__icon-label">Uso bajo</span>
@@ -77,11 +81,11 @@
 
     <!-- Uso normal -->
     <div class="kpi-zone kpi-zone--ok" [class.active]="selectedZone === 'ok'"
-         role="button" tabindex="0"
-         [attr.aria-pressed]="selectedZone === 'ok'"
-         (click)="toggleZone('ok')"
-         (keydown.enter)="toggleZone('ok')"
-         (keydown.space)="toggleZone('ok'); $event.preventDefault()">
+      role="button" tabindex="0"
+      [attr.aria-pressed]="selectedZone === 'ok'"
+      (click)="toggleZone('ok')"
+      (keydown.enter)="toggleZone('ok')"
+      (keydown.space)="toggleZone('ok'); $event.preventDefault()">
       <div class="kpi-zone__icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         <span class="kpi-zone__icon-label">Uso normal</span>
@@ -98,11 +102,11 @@
 
     <!-- Excedente -->
     <div class="kpi-zone kpi-zone--warn" [class.active]="selectedZone === 'warn'"
-         role="button" tabindex="0"
-         [attr.aria-pressed]="selectedZone === 'warn'"
-         (click)="toggleZone('warn')"
-         (keydown.enter)="toggleZone('warn')"
-         (keydown.space)="toggleZone('warn'); $event.preventDefault()">
+      role="button" tabindex="0"
+      [attr.aria-pressed]="selectedZone === 'warn'"
+      (click)="toggleZone('warn')"
+      (keydown.enter)="toggleZone('warn')"
+      (keydown.space)="toggleZone('warn'); $event.preventDefault()">
       <div class="kpi-zone__icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
         <span class="kpi-zone__icon-label">Excedente</span>
@@ -128,7 +132,7 @@
       </div>
       <div class="kpi-hours__bar">
         <div class="kpi-hours__fill" [ngClass]="'kpi-hours__fill--' + globalHoursBarState"
-             [style.width.%]="kpiHoursPct > 100 ? 100 : kpiHoursPct"></div>
+        [style.width.%]="kpiHoursPct > 100 ? 100 : kpiHoursPct"></div>
       </div>
       <div class="kpi-hours__metrics">
         <div class="kpi-hours__metric">
@@ -149,9 +153,11 @@
   </div><!-- /kpi-strip -->
 
   <!-- ── Error banner ── -->
-  <div *ngIf="loadError" class="error-banner">
-    Error al cargar los clientes. Intentá recargar la página.
-  </div>
+  @if (loadError) {
+    <div class="error-banner">
+      Error al cargar los clientes. Intentá recargar la página.
+    </div>
+  }
 
   <!-- ── Table ── -->
   <div class="clients-table-wrap">
@@ -159,162 +165,178 @@
     <div class="col-hdr">
       <div class="col-hdr-cell col-hdr-cell--sortable col-hdr-cell--with-filter" [class.sort-active]="sortCol === 'name'" (click)="setSort('name')">
         <button mat-icon-button class="client-filter-btn"
-                [class.client-filter-btn--active]="nameFilter !== null"
-                [matMenuTriggerFor]="clientNameMenu"
-                (click)="$event.stopPropagation()"
-                matTooltip="Filtrar por cliente">
+          [class.client-filter-btn--active]="nameFilter !== null"
+          [matMenuTriggerFor]="clientNameMenu"
+          (click)="$event.stopPropagation()"
+          matTooltip="Filtrar por cliente">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </button>
         <mat-menu #clientNameMenu="matMenu" panelClass="client-filter-menu">
           <button mat-menu-item (click)="setNameFilter(null)" [class.client-menu-item--active]="nameFilter === null">
             Todos los clientes
           </button>
-          <button mat-menu-item *ngFor="let c of allClients"
-                  (click)="setNameFilter(c.id)"
-                  [class.client-menu-item--active]="c.id === nameFilter">
-            {{ c.name }}
-          </button>
+          @for (c of allClients; track c) {
+            <button mat-menu-item
+              (click)="setNameFilter(c.id)"
+              [class.client-menu-item--active]="c.id === nameFilter">
+              {{ c.name }}
+            </button>
+          }
         </mat-menu>
         Cliente
         <svg class="sort-icon" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <ng-container *ngIf="sortCol !== 'name'">
-            <polyline points="2,4 4,1 6,4" stroke-width="1.5" opacity="0.4"/>
-            <polyline points="2,8 4,11 6,8" stroke-width="1.5" opacity="0.4"/>
-          </ng-container>
-          <ng-container *ngIf="sortCol === 'name' && sortDir === 'asc'">
-            <polyline points="2,8 4,11 6,8" stroke-width="2"/>
-          </ng-container>
-          <ng-container *ngIf="sortCol === 'name' && sortDir === 'desc'">
-            <polyline points="2,4 4,1 6,4" stroke-width="2"/>
-          </ng-container>
+          @if (sortCol !== 'name') {
+            <ng-container>
+              <polyline points="2,4 4,1 6,4" stroke-width="1.5" opacity="0.4"/>
+              <polyline points="2,8 4,11 6,8" stroke-width="1.5" opacity="0.4"/>
+            </ng-container>
+          }
+          @if (sortCol === 'name' && sortDir === 'asc') {
+            <ng-container>
+              <polyline points="2,8 4,11 6,8" stroke-width="2"/>
+            </ng-container>
+          }
+          @if (sortCol === 'name' && sortDir === 'desc') {
+            <ng-container>
+              <polyline points="2,4 4,1 6,4" stroke-width="2"/>
+            </ng-container>
+          }
         </svg>
       </div>
       <div class="col-hdr-cell col-hdr-cell--filter">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="th-filter-field">
           <mat-select [value]="serviceFilter" placeholder="Servicios"
-                      (selectionChange)="onServiceFilterChange($event.value)">
+            (selectionChange)="onServiceFilterChange($event.value)">
             <mat-option [value]="null">Todos</mat-option>
-            <mat-option *ngFor="let svc of availableServices" [value]="svc">{{ svc }}</mat-option>
+            @for (svc of availableServices; track svc) {
+              <mat-option [value]="svc">{{ svc }}</mat-option>
+            }
           </mat-select>
         </mat-form-field>
       </div>
       <div class="col-hdr-cell col-hdr-cell--sortable" [class.sort-active]="sortCol === 'hours'" (click)="setSort('hours')">
         Horas del mes
         <svg class="sort-icon" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <ng-container *ngIf="sortCol !== 'hours'">
-            <polyline points="2,4 4,1 6,4" stroke-width="1.5" opacity="0.4"/>
-            <polyline points="2,8 4,11 6,8" stroke-width="1.5" opacity="0.4"/>
-          </ng-container>
-          <ng-container *ngIf="sortCol === 'hours' && sortDir === 'asc'">
-            <polyline points="2,8 4,11 6,8" stroke-width="2"/>
-          </ng-container>
-          <ng-container *ngIf="sortCol === 'hours' && sortDir === 'desc'">
-            <polyline points="2,4 4,1 6,4" stroke-width="2"/>
-          </ng-container>
+          @if (sortCol !== 'hours') {
+            <ng-container>
+              <polyline points="2,4 4,1 6,4" stroke-width="1.5" opacity="0.4"/>
+              <polyline points="2,8 4,11 6,8" stroke-width="1.5" opacity="0.4"/>
+            </ng-container>
+          }
+          @if (sortCol === 'hours' && sortDir === 'asc') {
+            <ng-container>
+              <polyline points="2,8 4,11 6,8" stroke-width="2"/>
+            </ng-container>
+          }
+          @if (sortCol === 'hours' && sortDir === 'desc') {
+            <ng-container>
+              <polyline points="2,4 4,1 6,4" stroke-width="2"/>
+            </ng-container>
+          }
         </svg>
       </div>
       <div class="col-hdr-cell col-hdr-cell--sortable" [class.sort-active]="sortCol === 'status'" (click)="setSort('status')">
         Estado
         <svg class="sort-icon" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <ng-container *ngIf="sortCol !== 'status'">
-            <polyline points="2,4 4,1 6,4" stroke-width="1.5" opacity="0.4"/>
-            <polyline points="2,8 4,11 6,8" stroke-width="1.5" opacity="0.4"/>
-          </ng-container>
-          <ng-container *ngIf="sortCol === 'status' && sortDir === 'asc'">
-            <polyline points="2,8 4,11 6,8" stroke-width="2"/>
-          </ng-container>
-          <ng-container *ngIf="sortCol === 'status' && sortDir === 'desc'">
-            <polyline points="2,4 4,1 6,4" stroke-width="2"/>
-          </ng-container>
+          @if (sortCol !== 'status') {
+            <ng-container>
+              <polyline points="2,4 4,1 6,4" stroke-width="1.5" opacity="0.4"/>
+              <polyline points="2,8 4,11 6,8" stroke-width="1.5" opacity="0.4"/>
+            </ng-container>
+          }
+          @if (sortCol === 'status' && sortDir === 'asc') {
+            <ng-container>
+              <polyline points="2,8 4,11 6,8" stroke-width="2"/>
+            </ng-container>
+          }
+          @if (sortCol === 'status' && sortDir === 'desc') {
+            <ng-container>
+              <polyline points="2,4 4,1 6,4" stroke-width="2"/>
+            </ng-container>
+          }
         </svg>
       </div>
     </div>
 
-    <div class="client-row" *ngFor="let row of filteredClients"
-         (click)="navigateToClient(row.id)">
-
-      <div class="client-name">
-        <span class="client-name-text">{{ row.name }}</span>
-      </div>
-
-      <div class="services-cell">
-        <ng-container *ngIf="row.activeServices; else servicesSkeleton">
-          <ng-container *ngIf="row.activeServices.services.length > 0; else noServices">
-            <span
-              *ngFor="let svc of row.activeServices.services"
-              class="svc-chip"
-              [class.svc-chip--active]="svc.active"
-              [class.svc-chip--inactive]="!svc.active">
-              {{ svc.name }}
-            </span>
-          </ng-container>
-        </ng-container>
-        <ng-template #noServices>
-          <span class="svc-none">—</span>
-        </ng-template>
-        <ng-template #servicesSkeleton>
-          <span class="skeleton svc-sk"></span>
-          <span class="skeleton svc-sk svc-sk--short"></span>
-        </ng-template>
-      </div>
-
-      <div class="hours-cell">
-        <ng-container *ngIf="row.hours; else skeleton">
-          <ng-container *ngIf="row.hours.contracted > 0; else noData">
+    @for (row of filteredClients; track row) {
+      <div class="client-row"
+        (click)="navigateToClient(row.id)">
+        <div class="client-name">
+          <span class="client-name-text">{{ row.name }}</span>
+        </div>
+        <div class="services-cell">
+          @if (row.activeServices) {
+            @if (row.activeServices.services.length > 0) {
+              @for (svc of row.activeServices.services; track svc) {
+                <span
+                  class="svc-chip"
+                  [class.svc-chip--active]="svc.active"
+                  [class.svc-chip--inactive]="!svc.active">
+                  {{ svc.name }}
+                </span>
+              }
+            } @else {
+              <span class="svc-none">—</span>
+            }
+          } @else {
+            <span class="skeleton svc-sk"></span>
+            <span class="skeleton svc-sk svc-sk--short"></span>
+          }
+        </div>
+        <div class="hours-cell">
+          @if (row.hours) {
+            @if (row.hours.contracted > 0) {
+              <div class="hours-metrics">
+                <div class="metric">
+                  <span class="metric__value metric__value--neutral">{{ row.hours.contracted }}</span>
+                  <span class="metric__label">Contratadas</span>
+                </div>
+                <div class="metric">
+                  <span class="metric__value" [ngClass]="'metric__value--' + getHoursBarState(row.hours)">{{ row.hours.delivered }}</span>
+                  <span class="metric__label">Usadas</span>
+                </div>
+                <div class="metric">
+                  <span class="metric__value metric__value--hi">{{ row.hours.available }}</span>
+                  <span class="metric__label">Disponibles</span>
+                </div>
+              </div>
+              <div class="hours-bar">
+                <div class="bar-track">
+                  <div class="bar-fill" [ngClass]="'bar-fill--' + getHoursBarState(row.hours)"
+                  [style.width.%]="getHoursBarWidth(row.hours)"></div>
+                </div>
+                <span class="bar-pct" [ngClass]="'bar-pct--' + getHoursBarState(row.hours)">{{ getHoursPct(row.hours) }}%</span>
+              </div>
+            } @else {
+              <span class="no-data">—</span>
+            }
+          } @else {
             <div class="hours-metrics">
-              <div class="metric">
-                <span class="metric__value metric__value--neutral">{{ row.hours.contracted }}</span>
-                <span class="metric__label">Contratadas</span>
-              </div>
-              <div class="metric">
-                <span class="metric__value" [ngClass]="'metric__value--' + getHoursBarState(row.hours)">{{ row.hours.delivered }}</span>
-                <span class="metric__label">Usadas</span>
-              </div>
-              <div class="metric">
-                <span class="metric__value metric__value--hi">{{ row.hours.available }}</span>
-                <span class="metric__label">Disponibles</span>
-              </div>
+              <div class="metric"><span class="skeleton sk-val"></span><span class="metric__label">Contratadas</span></div>
+              <div class="metric"><span class="skeleton sk-val"></span><span class="metric__label">Usadas</span></div>
+              <div class="metric"><span class="skeleton sk-val"></span><span class="metric__label">Disponibles</span></div>
             </div>
-            <div class="hours-bar">
-              <div class="bar-track">
-                <div class="bar-fill" [ngClass]="'bar-fill--' + getHoursBarState(row.hours)"
-                     [style.width.%]="getHoursBarWidth(row.hours)"></div>
-              </div>
-              <span class="bar-pct" [ngClass]="'bar-pct--' + getHoursBarState(row.hours)">{{ getHoursPct(row.hours) }}%</span>
-            </div>
-          </ng-container>
-        </ng-container>
-
-        <ng-template #noData>
-          <span class="no-data">—</span>
-        </ng-template>
-
-        <ng-template #skeleton>
-          <div class="hours-metrics">
-            <div class="metric"><span class="skeleton sk-val"></span><span class="metric__label">Contratadas</span></div>
-            <div class="metric"><span class="skeleton sk-val"></span><span class="metric__label">Usadas</span></div>
-            <div class="metric"><span class="skeleton sk-val"></span><span class="metric__label">Disponibles</span></div>
-          </div>
-          <div class="hours-bar"><div class="bar-track"><span class="skeleton sk-bar"></span></div></div>
-        </ng-template>
+            <div class="hours-bar"><div class="bar-track"><span class="skeleton sk-bar"></span></div></div>
+          }
+        </div>
+        <div class="status-col">
+          @if (row.hours && row.hours.contracted > 0) {
+            <span class="zone-badge" [ngClass]="'zone-badge--' + getHoursState(row.hours)">
+              {{ { crit: 'Sin actividad', low: 'Uso bajo', ok: 'Normal', warn: 'Excedente' }[getHoursState(row.hours)] }}
+            </span>
+          }
+        </div>
       </div>
+      }<!-- /ngFor -->
 
-      <div class="status-col">
-        <ng-container *ngIf="row.hours && row.hours.contracted > 0">
-          <span class="zone-badge" [ngClass]="'zone-badge--' + getHoursState(row.hours)">
-            {{ { crit: 'Sin actividad', low: 'Uso bajo', ok: 'Normal', warn: 'Excedente' }[getHoursState(row.hours)] }}
-          </span>
-        </ng-container>
-      </div>
+      @if (filteredClients.length === 0 && allClients.length > 0) {
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          <span class="empty-state__title">Sin resultados</span>
+          <span class="empty-state__sub">Ningún cliente coincide con los filtros aplicados</span>
+        </div>
+      }
 
-    </div><!-- /ngFor -->
+    </div><!-- /clients-table-wrap -->
 
-    <div class="empty-state" *ngIf="filteredClients.length === 0 && allClients.length > 0">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-      <span class="empty-state__title">Sin resultados</span>
-      <span class="empty-state__sub">Ningún cliente coincide con los filtros aplicados</span>
-    </div>
-
-  </div><!-- /clients-table-wrap -->
-
-</div><!-- /page -->
+  </div><!-- /page -->

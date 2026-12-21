@@ -8,40 +8,59 @@
   (expandedChange)="expanded = $event">
 
   <ng-container ngProjectAs="[sub]">
-    <span class="fi-sub" *ngIf="doc && !isSavedView">
-      <span [class.miss]="isMissing('make')">{{ doc.make ?? 'Marca falta' }}</span>
-      <span [class.miss]="isMissing('model')"> {{ doc.model ?? 'modelo falta' }}</span>
-      · <span [class.miss]="isMissing('os')">{{ doc.os ?? 'SO falta' }}</span>
-    </span>
-    <span class="fi-sub" *ngIf="isSavedView">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
-    <span class="fi-sub" *ngIf="loadError">No se pudo leer InfraDoc</span>
-    <span class="fi-sub" *ngIf="isLoading">Cargando ficha InfraDoc…</span>
+    @if (doc && !isSavedView) {
+      <span class="fi-sub">
+        <span [class.miss]="isMissing('make')">{{ doc.make ?? 'Marca falta' }}</span>
+        <span [class.miss]="isMissing('model')"> {{ doc.model ?? 'modelo falta' }}</span>
+        · <span [class.miss]="isMissing('os')">{{ doc.os ?? 'SO falta' }}</span>
+      </span>
+    }
+    @if (isSavedView) {
+      <span class="fi-sub">Registrado al cerrar · {{ saved!.checkedAt | date:'yyyy-MM-dd HH:mm' }}</span>
+    }
+    @if (loadError) {
+      <span class="fi-sub">No se pudo leer InfraDoc</span>
+    }
+    @if (isLoading) {
+      <span class="fi-sub">Cargando ficha InfraDoc…</span>
+    }
   </ng-container>
 
   <!-- ── Solo lectura: lo guardado en el log ── -->
-  <ng-container *ngIf="isSavedView">
-    <div class="fi-row" *ngIf="saved!.missing.length || saved!.errors.length">
-      <span class="fi-row-lbl">Faltaban</span>
-      <div class="chips">
-        <span class="miss-chip" *ngFor="let m of saved!.missing">{{ label(m) }}</span>
-        <span class="miss-chip" *ngFor="let e of saved!.errors">{{ label(e) }}</span>
+  @if (isSavedView) {
+    @if (saved!.missing.length || saved!.errors.length) {
+      <div class="fi-row">
+        <span class="fi-row-lbl">Faltaban</span>
+        <div class="chips">
+          @for (m of saved!.missing; track m) {
+            <span class="miss-chip">{{ label(m) }}</span>
+          }
+          @for (e of saved!.errors; track e) {
+            <span class="miss-chip">{{ label(e) }}</span>
+          }
+        </div>
       </div>
-    </div>
-    <div class="fi-row" *ngIf="saved!.probe">
-      <span class="fi-row-lbl">Acceso</span>
-      <span class="probe" [class.probe--ok]="saved!.probe.reachable" [class.probe--fail]="!saved!.probe.reachable">
-        <span class="probe-dot"></span>
-        :{{ saved!.probe.port ?? '—' }} {{ saved!.probe.reachable ? 'responde' : 'no responde (revisar NAT)' }}
-      </span>
-    </div>
-    <div class="fi-notes" *ngIf="saved!.warnings.length">
-      <div class="fi-note" *ngFor="let w of saved!.warnings">⚠ URL fuera de convención (NAS: 808–809)</div>
-    </div>
-  </ng-container>
+    }
+    @if (saved!.probe) {
+      <div class="fi-row">
+        <span class="fi-row-lbl">Acceso</span>
+        <span class="probe" [class.probe--ok]="saved!.probe.reachable" [class.probe--fail]="!saved!.probe.reachable">
+          <span class="probe-dot"></span>
+          :{{ saved!.probe.port ?? '—' }} {{ saved!.probe.reachable ? 'responde' : 'no responde (revisar NAT)' }}
+        </span>
+      </div>
+    }
+    @if (saved!.warnings.length) {
+      <div class="fi-notes">
+        @for (w of saved!.warnings; track w) {
+          <div class="fi-note">⚠ URL fuera de convención (NAS: 808–809)</div>
+        }
+      </div>
+    }
+  }
 
   <!-- ── En vivo ── -->
-  <ng-container *ngIf="doc && !isSavedView">
-
+  @if (doc && !isSavedView) {
     <div class="fi-row">
       <span class="fi-row-lbl">Equipo</span>
       <div class="fi-vals">
@@ -49,7 +68,6 @@
         <ng-container *ngTemplateOutlet="kv; context: { k: 'Compra', v: doc.purchaseDate, f: 'purchaseDate', mono: true }"></ng-container>
       </div>
     </div>
-
     <div class="fi-row">
       <span class="fi-row-lbl lbl--nas">Storage</span>
       <div class="fi-vals">
@@ -60,7 +78,6 @@
         <ng-container *ngTemplateOutlet="kv; context: { k: 'RAID', v: doc.raid, f: 'raid', mono: true }"></ng-container>
       </div>
     </div>
-
     <div class="fi-row">
       <span class="fi-row-lbl">Red</span>
       <div class="fi-vals">
@@ -70,58 +87,74 @@
         <ng-container *ngTemplateOutlet="kv; context: { k: 'Puertos', v: doc.ports, f: 'ports', mono: true }"></ng-container>
       </div>
     </div>
-
     <div class="fi-row">
       <span class="fi-row-lbl">Acceso</span>
       <div class="acc">
-        <div class="acc-line" *ngIf="urlHref; else noUrl">
-          <a class="acc-url" [href]="urlHref" target="_blank" rel="noopener">{{ urlHref }}</a>
-          <ng-container *ngIf="probe as p; else idle">
-            <span class="probe" [class.probe--ok]="p.reachable" [class.probe--fail]="!p.reachable">
-              <span class="probe-dot"></span>
-              {{ p.reachable ? 'responde' : 'no responde · revisar NAT' }}
-              <span class="probe-ms" *ngIf="p.ms !== null">{{ p.ms }} ms</span>
-            </span>
-          </ng-container>
-          <ng-template #idle>
-            <span class="probe probe--idle"><span class="probe-dot"></span>{{ probing ? 'probando…' : 'sin probar' }}</span>
-          </ng-template>
-        </div>
-        <ng-template #noUrl><span class="kv-v miss">URL falta</span></ng-template>
+        @if (urlHref) {
+          <div class="acc-line">
+            <a class="acc-url" [href]="urlHref" target="_blank" rel="noopener">{{ urlHref }}</a>
+            @if (probe; as p) {
+              <span class="probe" [class.probe--ok]="p.reachable" [class.probe--fail]="!p.reachable">
+                <span class="probe-dot"></span>
+                {{ p.reachable ? 'responde' : 'no responde · revisar NAT' }}
+                @if (p.ms !== null) {
+                  <span class="probe-ms">{{ p.ms }} ms</span>
+                }
+              </span>
+            } @else {
+              <span class="probe probe--idle"><span class="probe-dot"></span>{{ probing ? 'probando…' : 'sin probar' }}</span>
+            }
+          </div>
+        } @else {
+          <span class="kv-v miss">URL falta</span>
+        }
       </div>
     </div>
-
-    <div class="fi-errs" *ngIf="doc.errors.length">
-      <div class="fi-err" *ngFor="let e of doc.errors">✕ {{ errorText(e) }}</div>
-    </div>
-
-    <div class="fi-notes" *ngIf="doc.warnings.length">
-      <div class="fi-note" *ngFor="let w of doc.warnings">⚠ {{ warningText(w) }}</div>
-    </div>
-
-    <div class="fi-actions" *ngIf="!readOnly">
-      <a mat-button class="fi-link" [href]="doc.infradocUrl" target="_blank" rel="noopener">
-        Abrir en InfraDoc
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
-        </svg>
-      </a>
-      <button mat-stroked-button type="button" class="fi-probe-btn" [disabled]="!canProbe" (click)="probeRequested.emit()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>
-        </svg>
-        {{ probing ? 'Probando…' : 'Probar acceso' }}
-      </button>
-    </div>
-  </ng-container>
+    @if (doc.errors.length) {
+      <div class="fi-errs">
+        @for (e of doc.errors; track e) {
+          <div class="fi-err">✕ {{ errorText(e) }}</div>
+        }
+      </div>
+    }
+    @if (doc.warnings.length) {
+      <div class="fi-notes">
+        @for (w of doc.warnings; track w) {
+          <div class="fi-note">⚠ {{ warningText(w) }}</div>
+        }
+      </div>
+    }
+    @if (!readOnly) {
+      <div class="fi-actions">
+        <a mat-button class="fi-link" [href]="doc.infradocUrl" target="_blank" rel="noopener">
+          Abrir en InfraDoc
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+          </svg>
+        </a>
+        <button mat-stroked-button type="button" class="fi-probe-btn" [disabled]="!canProbe" (click)="probeRequested.emit()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>
+          </svg>
+          {{ probing ? 'Probando…' : 'Probar acceso' }}
+        </button>
+      </div>
+    }
+  }
 </app-card-shell>
 
 <!-- Valor de la ficha: dato o "falta" -->
 <ng-template #kv let-k="k" let-v="v" let-f="f" let-mono="mono" let-crit="crit">
   <div class="kv">
     <span class="kv-k">{{ k }}</span>
-    <span class="kv-v" [class.mono]="mono" [class.crit]="crit" *ngIf="v !== null && v !== undefined">{{ v }}</span>
-    <span class="kv-v miss" *ngIf="(v === null || v === undefined) && isMissing(f)">falta</span>
-    <span class="kv-v na" *ngIf="(v === null || v === undefined) && !isMissing(f)">sin datos</span>
+    @if (v !== null && v !== undefined) {
+      <span class="kv-v" [class.mono]="mono" [class.crit]="crit">{{ v }}</span>
+    }
+    @if ((v === null || v === undefined) && isMissing(f)) {
+      <span class="kv-v miss">falta</span>
+    }
+    @if ((v === null || v === undefined) && !isMissing(f)) {
+      <span class="kv-v na">sin datos</span>
+    }
   </div>
 </ng-template>

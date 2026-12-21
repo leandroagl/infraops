@@ -1,13 +1,17 @@
 <div class="irow" [class.irow--client]="showClient" [class.sel]="selected"
-     role="button" tabindex="0"
-     (click)="itemSelected.emit(item)" (keydown.enter)="itemSelected.emit(item)">
+  role="button" tabindex="0"
+  (click)="itemSelected.emit(item)" (keydown.enter)="itemSelected.emit(item)">
   <span class="badge" [ngClass]="severityClass">{{ severityLabel }}</span>
   <span><span class="src" [ngClass]="sourceClass">{{ item.provider }}</span></span>
-  <span class="l-client" *ngIf="showClient">{{ item.clientName }}</span>
+  @if (showClient) {
+    <span class="l-client">{{ item.clientName }}</span>
+  }
   <div class="irow__main">
     <div class="irow__title">
       <span class="t">{{ item.title }}</span>
-      <span class="mult" *ngIf="item.count > 1">×{{ item.count }}</span>
+      @if (item.count > 1) {
+        <span class="mult">×{{ item.count }}</span>
+      }
     </div>
     <div class="irow__sub">{{ item.subtitle }}</div>
   </div>

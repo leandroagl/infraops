@@ -1,3 +1,5 @@
-<span *ngFor="let p of pills" class="d-sum-pill" [ngClass]="p.cls">{{ p.label }}</span>
+@for (p of pills; track p.cls) {
+  <span class="d-sum-pill" [ngClass]="p.cls">{{ p.label }}</span>
+}
 <span class="d-sum-sep"></span>
 <ng-content></ng-content>

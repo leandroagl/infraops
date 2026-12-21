@@ -1,22 +1,27 @@
 <app-card-shell [title]="host.name" [state]="cardState" [collapsible]="false" [expanded]="true">
   <span sub class="mono ehc-ip">{{ host.ip ?? '—' }}</span>
   <ng-container ngProjectAs="[badges]">
-    <span *ngIf="!vmwareUri" class="badge badge--neutral ehc-no-vmware">Sin VMware</span>
+    @if (!vmwareUri) {
+      <span class="badge badge--neutral ehc-no-vmware">Sin VMware</span>
+    }
     <button mat-flat-button color="primary" class="ehc-btn"
-            [disabled]="!canRun"
-            (click)="onRunClick()">
-      <mat-progress-spinner *ngIf="loading" diameter="14" mode="indeterminate"
-                            class="ehc-spinner"></mat-progress-spinner>
+      [disabled]="!canRun"
+      (click)="onRunClick()">
+      @if (loading) {
+        <mat-progress-spinner diameter="14" mode="indeterminate"
+        class="ehc-spinner"></mat-progress-spinner>
+      }
       {{ result ? 'Re-ejecutar' : 'Ejecutar control VMware' }}
     </button>
   </ng-container>
 
   <!-- Error -->
-  <div *ngIf="error" class="ehc-error">{{ error }}</div>
+  @if (error) {
+    <div class="ehc-error">{{ error }}</div>
+  }
 
   <!-- Results -->
-  <ng-container *ngIf="result">
-
+  @if (result) {
     <!-- Host -->
     <div class="ehc-section-lbl">Host</div>
     <div class="ehc-metrics-row">
@@ -29,76 +34,93 @@
         <span>{{ result.host.uptimeHours | number:'1.0-0' }} h</span>
       </div>
       <div class="ehc-kv" [class.metric--crit]="result.host.cpuUsagePct > 80"
-           [class.metric--warn]="result.host.cpuUsagePct > 60 && result.host.cpuUsagePct <= 80">
+        [class.metric--warn]="result.host.cpuUsagePct > 60 && result.host.cpuUsagePct <= 80">
         <span class="kpi__label">CPU</span>
         <span>{{ result.host.cpuUsagePct }}%</span>
       </div>
       <div class="ehc-kv" [class.metric--crit]="result.host.memUsagePct > 85"
-           [class.metric--warn]="result.host.memUsagePct > 70 && result.host.memUsagePct <= 85">
+        [class.metric--warn]="result.host.memUsagePct > 70 && result.host.memUsagePct <= 85">
         <span class="kpi__label">Mem</span>
         <span>{{ result.host.memUsagePct }}%</span>
       </div>
-<span class="badge" [ngClass]="statusBadgeClass(result.host.overallStatus)">
+      <span class="badge" [ngClass]="statusBadgeClass(result.host.overallStatus)">
         HW: {{ result.host.overallStatus | uppercase }}
       </span>
     </div>
-    <div *ngIf="result.host.hardwareAlerts.length" class="ehc-alerts-row">
-      <span *ngFor="let alert of result.host.hardwareAlerts" class="badge badge--crit ehc-alert-badge">
-        {{ alert }}
-      </span>
-    </div>
-
+    @if (result.host.hardwareAlerts.length) {
+      <div class="ehc-alerts-row">
+        @for (alert of result.host.hardwareAlerts; track alert) {
+          <span class="badge badge--crit ehc-alert-badge">
+            {{ alert }}
+          </span>
+        }
+      </div>
+    }
     <!-- Datastores -->
     <div class="ehc-section-lbl">Datastores</div>
-    <div *ngFor="let ds of result.datastores" class="ehc-ds-row">
-      <span class="ehc-ds-name">{{ ds.name }}</span>
-      <span class="badge badge--neutral">{{ ds.type }}</span>
-      <span *ngIf="!ds.accessible" class="badge badge--crit">Inaccesible</span>
-      <div class="ehc-bar">
-        <div class="ehc-bar-fill" [ngClass]="datastoreClass(ds.usedPct, ds.accessible)"
-             [style.width.%]="ds.usedPct"></div>
+    @for (ds of result.datastores; track ds) {
+      <div class="ehc-ds-row">
+        <span class="ehc-ds-name">{{ ds.name }}</span>
+        <span class="badge badge--neutral">{{ ds.type }}</span>
+        @if (!ds.accessible) {
+          <span class="badge badge--crit">Inaccesible</span>
+        }
+        <div class="ehc-bar">
+          <div class="ehc-bar-fill" [ngClass]="datastoreClass(ds.usedPct, ds.accessible)"
+          [style.width.%]="ds.usedPct"></div>
+        </div>
+        <span class="mono ehc-ds-pct" [ngClass]="datastoreClass(ds.usedPct, ds.accessible)">
+          {{ ds.usedPct }}%
+        </span>
+        <span class="ehc-ds-free">{{ ds.freeGb | number:'1.0-1' }} GB libres</span>
       </div>
-      <span class="mono ehc-ds-pct" [ngClass]="datastoreClass(ds.usedPct, ds.accessible)">
-        {{ ds.usedPct }}%
-      </span>
-      <span class="ehc-ds-free">{{ ds.freeGb | number:'1.0-1' }} GB libres</span>
-    </div>
-
+    }
     <!-- VMs -->
     <div class="ehc-section-lbl">VMs</div>
     <div class="ehc-vms-row">
       <span class="badge badge--ok">ON: {{ result.vms.poweredOn }}</span>
       <span class="badge badge--neutral">OFF: {{ result.vms.poweredOff }}</span>
-      <span *ngIf="result.vms.suspended" class="badge badge--warn">SUSP: {{ result.vms.suspended }}</span>
-      <span *ngIf="result.vms.toolsNotOk" class="badge badge--warn">
-        Tools N/A: {{ result.vms.toolsNotOk }}
-      </span>
+      @if (result.vms.suspended) {
+        <span class="badge badge--warn">SUSP: {{ result.vms.suspended }}</span>
+      }
+      @if (result.vms.toolsNotOk) {
+        <span class="badge badge--warn">
+          Tools N/A: {{ result.vms.toolsNotOk }}
+        </span>
+      }
       <span class="badge" [ngClass]="result.vms.snapshotTotal ? 'badge--warn' : 'badge--ok'">
         Snaps: {{ result.vms.snapshotTotal }}
       </span>
     </div>
-    <div *ngIf="result.vms.snapshots?.length" class="ehc-snaps">
-      <div *ngFor="let snap of result.vms.snapshots" class="ehc-snap-row">
-        <span class="ehc-snap-name">{{ snap.vmName }}</span>
-        <span class="badge" [ngClass]="snapshotClass(snap.oldestDays)">
-          {{ snap.count }} snap{{ snap.count !== 1 ? 's' : '' }} · {{ snap.oldestDays }}d
-        </span>
+    @if (result.vms.snapshots?.length) {
+      <div class="ehc-snaps">
+        @for (snap of result.vms.snapshots; track snap) {
+          <div class="ehc-snap-row">
+            <span class="ehc-snap-name">{{ snap.vmName }}</span>
+            <span class="badge" [ngClass]="snapshotClass(snap.oldestDays)">
+              {{ snap.count }} snap{{ snap.count !== 1 ? 's' : '' }} · {{ snap.oldestDays }}d
+            </span>
+          </div>
+        }
       </div>
-    </div>
-
+    }
     <!-- Red -->
     <div class="ehc-section-lbl">Red</div>
     <div class="ehc-net-row">
-      <span *ngFor="let n of (result.network.nicsOnline ?? [])" class="badge badge--ok">
-        {{ n.device }} {{ n.speedMb >= 1000 ? (n.speedMb / 1000 | number:'1.0-0') + 'G' : n.speedMb + 'M' }}
-      </span>
-      <span *ngFor="let e of result.network.vswitchErrors" class="badge badge--crit">{{ e }}</span>
-      <span *ngFor="let n of result.network.nicsFailed" class="badge badge--warn">NIC sin link: {{ n }}</span>
+      @for (n of (result.network.nicsOnline ?? []); track n) {
+        <span class="badge badge--ok">
+          {{ n.device }} {{ n.speedMb >= 1000 ? (n.speedMb / 1000 | number:'1.0-0') + 'G' : n.speedMb + 'M' }}
+        </span>
+      }
+      @for (e of result.network.vswitchErrors; track e) {
+        <span class="badge badge--crit">{{ e }}</span>
+      }
+      @for (n of result.network.nicsFailed; track n) {
+        <span class="badge badge--warn">NIC sin link: {{ n }}</span>
+      }
     </div>
-
     <div class="ehc-footer">
       Recolectado: {{ result.collectedAt | date:'dd/MM/yyyy HH:mm' }}
     </div>
-
-  </ng-container>
+  }
 </app-card-shell>

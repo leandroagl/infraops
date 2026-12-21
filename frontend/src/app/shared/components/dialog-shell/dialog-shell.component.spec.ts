@@ -10,10 +10,12 @@ import { DialogIntent, DialogShellComponent } from './dialog-shell.component';
     <app-dialog-shell [title]="title" [subtitle]="subtitle" [intent]="intent" [closable]="closable">
       <svg icon class="projected-icon"></svg>
       <div class="projected-body">cuerpo</div>
-      <span foot-note *ngIf="withNote" class="projected-note">Cambios sin guardar</span>
+      @if (withNote) {
+        <span foot-note class="projected-note">Cambios sin guardar</span>
+      }
       <ng-container actions><span class="projected-action">Guardar</span></ng-container>
     </app-dialog-shell>
-  `,
+    `,
     standalone: false
 })
 class HostComponent {

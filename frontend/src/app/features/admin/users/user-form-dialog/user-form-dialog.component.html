@@ -11,7 +11,9 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Nombre</mat-label>
         <input matInput formControlName="name" placeholder="Nombre completo" />
-        <mat-error *ngIf="form.get('name')?.hasError('required')">Requerido</mat-error>
+        @if (form.get('name')?.hasError('required')) {
+          <mat-error>Requerido</mat-error>
+        }
       </mat-form-field>
     </div>
 
@@ -19,7 +21,9 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Email</mat-label>
         <input matInput formControlName="email" type="email" placeholder="email@ondra.com.ar" />
-        <mat-error *ngIf="form.get('email')?.hasError('email')">Email inválido</mat-error>
+        @if (form.get('email')?.hasError('email')) {
+          <mat-error>Email inválido</mat-error>
+        }
       </mat-form-field>
     </div>
 
@@ -27,18 +31,24 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Rol</mat-label>
         <mat-select formControlName="role">
-          <mat-option *ngFor="let r of roles" [value]="r.value">{{ r.label }}</mat-option>
+          @for (r of roles; track r) {
+            <mat-option [value]="r.value">{{ r.label }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
     </div>
 
-    <div *ngIf="error" class="c12 dlg-callout dlg-callout--crit">{{ error }}</div>
+    @if (error) {
+      <div class="c12 dlg-callout dlg-callout--crit">{{ error }}</div>
+    }
   </form>
 
   <ng-container actions>
     <button mat-stroked-button (click)="cancel()">Cancelar</button>
     <button mat-flat-button class="dlg-primary" [disabled]="form.invalid || loading" (click)="submit()">
-      <mat-spinner *ngIf="loading" diameter="16" class="ufd-spinner"></mat-spinner>
+      @if (loading) {
+        <mat-spinner diameter="16" class="ufd-spinner"></mat-spinner>
+      }
       {{ loading ? 'Guardando…' : data.mode === 'create' ? 'Crear usuario' : 'Guardar cambios' }}
     </button>
   </ng-container>

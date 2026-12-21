@@ -7,10 +7,12 @@
   </div>
 
   <mat-tab-group animationDuration="0" mat-stretch-tabs="false"
-                 [selectedIndex]="selectedIndex" (selectedIndexChange)="onTabChange($event)">
-    <mat-tab *ngIf="isAdmin" label="Accesos">
-      <ng-template matTabContent><app-audit-access></app-audit-access></ng-template>
-    </mat-tab>
+    [selectedIndex]="selectedIndex" (selectedIndexChange)="onTabChange($event)">
+    @if (isAdmin) {
+      <mat-tab label="Accesos">
+        <ng-template matTabContent><app-audit-access></app-audit-access></ng-template>
+      </mat-tab>
+    }
     <mat-tab label="Tickets Odoo">
       <ng-template matTabContent><app-ticket-log></app-ticket-log></ng-template>
     </mat-tab>

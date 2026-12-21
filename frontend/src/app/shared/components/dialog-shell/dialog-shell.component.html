@@ -2,7 +2,9 @@
   <div class="dlg-icon"><ng-content select="[icon]"></ng-content></div>
   <div class="dlg-heading">
     <h2 mat-dialog-title class="dlg-title">{{ title }}</h2>
-    <div class="dlg-subtitle" *ngIf="subtitle">{{ subtitle }}</div>
+    @if (subtitle) {
+      <div class="dlg-subtitle">{{ subtitle }}</div>
+    }
   </div>
 </header>
 
@@ -17,8 +19,10 @@
 </footer>
 
 <!-- Va al final del DOM para que el foco inicial del diálogo caiga en el primer campo, no en la ✕. -->
-<button mat-icon-button type="button" class="dlg-close" *ngIf="closable" mat-dialog-close aria-label="Cerrar">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
-    <path d="M6 6l12 12M18 6L6 18"/>
-  </svg>
-</button>
+@if (closable) {
+  <button mat-icon-button type="button" class="dlg-close" mat-dialog-close aria-label="Cerrar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </svg>
+  </button>
+}

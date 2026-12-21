@@ -1,57 +1,64 @@
 <div class="ov-panel">
   <div class="ov-lbl">Excepciones por cliente</div>
 
-  <div *ngFor="let ov of signal.overrides" class="ov-row">
-    <span class="ov-client">{{ ov.clientName }}</span>
+  @for (ov of signal.overrides; track ov) {
+    <div class="ov-row">
+      <span class="ov-client">{{ ov.clientName }}</span>
+      <span class="ov-value">
+        @if (isNumber && ov.enabled) {
+          <span class="ov-muted">{{ signal.phrase?.before }}</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ov-threshold">
+            <input
+              matInput
+              type="number"
+              #thr
+              [value]="ov.thresholdNumber"
+              [placeholder]="signal.thresholdNumber?.toString() ?? ''"
+              (change)="onThresholdChange(ov, thr)"
+              (keydown.enter)="thr.blur()"
+              [attr.aria-label]="'Umbral para ' + ov.clientName"
+              />
+            </mat-form-field>
+            <span class="ov-muted">{{ signal.phrase?.after }}</span>
+          }
+          @if (!ov.enabled) {
+            <span class="ov-skip">no aplica</span>
+          }
+        </span>
+        <mat-slide-toggle [checked]="!ov.enabled" (change)="setSkip(ov, $event.checked, $event.source)">no aplicar</mat-slide-toggle>
+        <button mat-icon-button (click)="remove(ov)" [attr.aria-label]="'Quitar excepción de ' + ov.clientName">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    }
 
-    <span class="ov-value">
-      <ng-container *ngIf="isNumber && ov.enabled">
-        <span class="ov-muted">{{ signal.phrase?.before }}</span>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ov-threshold">
-          <input
-            matInput
-            type="number"
-            #thr
-            [value]="ov.thresholdNumber"
-            [placeholder]="signal.thresholdNumber?.toString() ?? ''"
-            (change)="onThresholdChange(ov, thr)"
-            (keydown.enter)="thr.blur()"
-            [attr.aria-label]="'Umbral para ' + ov.clientName"
-          />
-        </mat-form-field>
-        <span class="ov-muted">{{ signal.phrase?.after }}</span>
-      </ng-container>
-      <span *ngIf="!ov.enabled" class="ov-skip">no aplica</span>
-    </span>
+    <div class="ov-add">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ov-client-field">
+        <mat-label>Cliente</mat-label>
+        <mat-select [(ngModel)]="newClientId">
+          @for (c of availableClients; track c) {
+            <mat-option [value]="c.id">{{ c.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
 
-    <mat-slide-toggle [checked]="!ov.enabled" (change)="setSkip(ov, $event.checked, $event.source)">no aplicar</mat-slide-toggle>
+      <span class="ov-value">
+        @if (isNumber && !newSkip) {
+          <span class="ov-muted">{{ signal.phrase?.before }}</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ov-threshold">
+            <input matInput type="number" [(ngModel)]="newThreshold" [placeholder]="signal.thresholdNumber?.toString() ?? ''" aria-label="Umbral de la excepción" />
+          </mat-form-field>
+          <span class="ov-muted">{{ signal.phrase?.after }}</span>
+        }
+      </span>
 
-    <button mat-icon-button (click)="remove(ov)" [attr.aria-label]="'Quitar excepción de ' + ov.clientName">
-      <mat-icon>close</mat-icon>
-    </button>
+      @if (isNumber) {
+        <mat-slide-toggle [(ngModel)]="newSkip">no aplicar</mat-slide-toggle>
+      }
+      @if (!isNumber) {
+        <span class="ov-skip">no aplicar</span>
+      }
+
+      <button mat-stroked-button (click)="add()" [disabled]="!canAdd">Agregar</button>
+    </div>
   </div>
-
-  <div class="ov-add">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ov-client-field">
-      <mat-label>Cliente</mat-label>
-      <mat-select [(ngModel)]="newClientId">
-        <mat-option *ngFor="let c of availableClients" [value]="c.id">{{ c.name }}</mat-option>
-      </mat-select>
-    </mat-form-field>
-
-    <span class="ov-value">
-      <ng-container *ngIf="isNumber && !newSkip">
-        <span class="ov-muted">{{ signal.phrase?.before }}</span>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ov-threshold">
-          <input matInput type="number" [(ngModel)]="newThreshold" [placeholder]="signal.thresholdNumber?.toString() ?? ''" aria-label="Umbral de la excepción" />
-        </mat-form-field>
-        <span class="ov-muted">{{ signal.phrase?.after }}</span>
-      </ng-container>
-    </span>
-
-    <mat-slide-toggle *ngIf="isNumber" [(ngModel)]="newSkip">no aplicar</mat-slide-toggle>
-    <span *ngIf="!isNumber" class="ov-skip">no aplicar</span>
-
-    <button mat-stroked-button (click)="add()" [disabled]="!canAdd">Agregar</button>
-  </div>
-</div>

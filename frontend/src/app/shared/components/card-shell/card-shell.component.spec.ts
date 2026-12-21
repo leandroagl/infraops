@@ -12,9 +12,11 @@ import { CardShellComponent, CardState } from './card-shell.component';
       (expandedChange)="changes.push($event)">
       <span badges class="extra-badge">Hyper-V</span>
       <div class="projected-body">cuerpo</div>
-      <div foot *ngIf="withFoot" class="projected-foot">Se resuelve solo</div>
+      @if (withFoot) {
+        <div foot class="projected-foot">Se resuelve solo</div>
+      }
     </app-card-shell>
-  `,
+    `,
     standalone: false
 })
 class HostComponent {

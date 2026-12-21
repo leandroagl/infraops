@@ -1,64 +1,91 @@
-<div class="sr-summary" *ngIf="showSummary">
-  <span class="sr-pill" [class.p-ok]="summaryOk > 0">{{ summaryOk }} OK</span>
-  <span class="sr-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Warning</span>
-  <span class="sr-pill" [class.p-crit]="summaryCrit > 0">{{ summaryCrit }} Error</span>
-  <span class="sr-pill p-crit" *ngIf="unreachableCount > 0">
-    {{ unreachableCount }} {{ unreachableCount === 1 ? 'servidor sin respuesta' : 'servidores sin respuesta' }}
-  </span>
-</div>
-
-<app-backup-source-group *ngFor="let g of groups; trackBy: trackGroup"
-  [title]="g.title" [subtitle]="g.subtitle" [state]="g.state" [badge]="g.badge"
-  [troubleshoot]="g.troubleshoot" [error]="g.error">
-
-<div class="sr-col-hdr" *ngIf="g.jobs.length">
-  <span class="col-name">Job</span>
-  <span class="col-result">Estado</span>
-  <span class="col-hours">Hace</span>
-  <span class="col-chev"></span>
-</div>
-
-<div class="sr-list" *ngIf="g.jobs.length">
-  <div *ngFor="let job of g.jobs" class="sr-row" [ngClass]="stateClass(job)"
-       [class.j-highlight]="isHighlighted(job)" [class.j-expandable]="canExpand(job)" [class.j-expanded]="isExpanded(job)"
-       (click)="toggleJob(job)">
-
-
-    <div class="sr-body">
-      <div class="sr-inner">
-        <div class="sr-name-cell">
-          <span class="sr-name">{{ job.jobName }}</span>
-          <span class="sr-hint job-msg" *ngIf="canExpand(job) && job.lastMessage && !isExpanded(job)">{{ job.lastMessage }}</span>
-        </div>
-        <span class="col-result">
-          <span class="result-chip" [ngClass]="resultClass(job.lastResult)">{{ resultLabel(job.lastResult) }}</span>
-        </span>
-        <span class="col-hours job-hours" [ngClass]="hoursClass(job)">{{ hoursLabel(job) }}</span>
-        <span class="col-chev">
-          <svg *ngIf="canExpand(job)" class="chev" [class.chev--open]="isExpanded(job)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-        </span>
-      </div>
-
-      <div class="sr-expand" *ngIf="isExpanded(job)" (click)="$event.stopPropagation()">
-        <div class="job-msg-full" *ngIf="job.lastMessage">{{ job.lastMessage }}</div>
-        <div class="job-detail" *ngIf="hasDetails(job)">
-          <div class="job-agg" *ngIf="job.aggregate as agg">
-            <span class="job-agg-label">M365 · {{ agg.total }} recursos</span>
-            <span *ngIf="agg.okCount > 0"   class="d-sum-pill ok">{{ agg.okCount }} ok</span>
-            <span *ngIf="agg.warnCount > 0" class="d-sum-pill warn">{{ agg.warnCount }} warn</span>
-            <span *ngIf="agg.critCount > 0" class="d-sum-pill crit">{{ agg.critCount }} fail</span>
-            <div class="job-agg-worst" *ngIf="agg.worst.length">{{ agg.worst.join(', ') }}</div>
-          </div>
-          <div class="job-item" *ngFor="let item of job.items">
-            <span class="job-item-name">{{ item.name }}</span>
-            <span class="result-chip" [ngClass]="resultClass(item.result)">{{ resultLabel(item.result) }}</span>
-            <span class="job-item-meta">{{ itemMeta(item) }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
+@if (showSummary) {
+  <div class="sr-summary">
+    <span class="sr-pill" [class.p-ok]="summaryOk > 0">{{ summaryOk }} OK</span>
+    <span class="sr-pill" [class.p-warn]="summaryWarn > 0">{{ summaryWarn }} Warning</span>
+    <span class="sr-pill" [class.p-crit]="summaryCrit > 0">{{ summaryCrit }} Error</span>
+    @if (unreachableCount > 0) {
+      <span class="sr-pill p-crit">
+        {{ unreachableCount }} {{ unreachableCount === 1 ? 'servidor sin respuesta' : 'servidores sin respuesta' }}
+      </span>
+    }
   </div>
-</div>
+}
 
-</app-backup-source-group>
+@for (g of groups; track trackGroup($index, g)) {
+  <app-backup-source-group
+    [title]="g.title" [subtitle]="g.subtitle" [state]="g.state" [badge]="g.badge"
+    [troubleshoot]="g.troubleshoot" [error]="g.error">
+    @if (g.jobs.length) {
+      <div class="sr-col-hdr">
+        <span class="col-name">Job</span>
+        <span class="col-result">Estado</span>
+        <span class="col-hours">Hace</span>
+        <span class="col-chev"></span>
+      </div>
+    }
+    @if (g.jobs.length) {
+      <div class="sr-list">
+        @for (job of g.jobs; track job) {
+          <div class="sr-row" [ngClass]="stateClass(job)"
+            [class.j-highlight]="isHighlighted(job)" [class.j-expandable]="canExpand(job)" [class.j-expanded]="isExpanded(job)"
+            (click)="toggleJob(job)">
+            <div class="sr-body">
+              <div class="sr-inner">
+                <div class="sr-name-cell">
+                  <span class="sr-name">{{ job.jobName }}</span>
+                  @if (canExpand(job) && job.lastMessage && !isExpanded(job)) {
+                    <span class="sr-hint job-msg">{{ job.lastMessage }}</span>
+                  }
+                </div>
+                <span class="col-result">
+                  <span class="result-chip" [ngClass]="resultClass(job.lastResult)">{{ resultLabel(job.lastResult) }}</span>
+                </span>
+                <span class="col-hours job-hours" [ngClass]="hoursClass(job)">{{ hoursLabel(job) }}</span>
+                <span class="col-chev">
+                  @if (canExpand(job)) {
+                    <svg class="chev" [class.chev--open]="isExpanded(job)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                  }
+                </span>
+              </div>
+              @if (isExpanded(job)) {
+                <div class="sr-expand" (click)="$event.stopPropagation()">
+                  @if (job.lastMessage) {
+                    <div class="job-msg-full">{{ job.lastMessage }}</div>
+                  }
+                  @if (hasDetails(job)) {
+                    <div class="job-detail">
+                      @if (job.aggregate; as agg) {
+                        <div class="job-agg">
+                          <span class="job-agg-label">M365 · {{ agg.total }} recursos</span>
+                          @if (agg.okCount > 0) {
+                            <span   class="d-sum-pill ok">{{ agg.okCount }} ok</span>
+                          }
+                          @if (agg.warnCount > 0) {
+                            <span class="d-sum-pill warn">{{ agg.warnCount }} warn</span>
+                          }
+                          @if (agg.critCount > 0) {
+                            <span class="d-sum-pill crit">{{ agg.critCount }} fail</span>
+                          }
+                          @if (agg.worst.length) {
+                            <div class="job-agg-worst">{{ agg.worst.join(', ') }}</div>
+                          }
+                        </div>
+                      }
+                      @for (item of job.items; track item) {
+                        <div class="job-item">
+                          <span class="job-item-name">{{ item.name }}</span>
+                          <span class="result-chip" [ngClass]="resultClass(item.result)">{{ resultLabel(item.result) }}</span>
+                          <span class="job-item-meta">{{ itemMeta(item) }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </app-backup-source-group>
+}

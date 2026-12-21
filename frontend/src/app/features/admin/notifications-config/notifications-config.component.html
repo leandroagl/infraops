@@ -5,77 +5,86 @@
       <p class="dr-subtitle">Qué tipos de vencimiento abren ticket en Odoo automáticamente (cron 8:00) y en qué equipo</p>
     </div>
     <div class="vr-hd-right">
-      <span *ngIf="saved" class="dr-saved">
-        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
-        Cambios guardados
-      </span>
+      @if (saved) {
+        <span class="dr-saved">
+          <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+          Cambios guardados
+        </span>
+      }
     </div>
   </div>
 
-  <div class="cfg-error" *ngIf="loadError">
-    <span>No se pudo cargar la configuración de vencimientos.</span>
-    <button mat-button (click)="ngOnInit()">Reintentar</button>
-  </div>
+  @if (loadError) {
+    <div class="cfg-error">
+      <span>No se pudo cargar la configuración de vencimientos.</span>
+      <button mat-button (click)="ngOnInit()">Reintentar</button>
+    </div>
+  }
 
-  <ng-container *ngIf="!loadError && !loading">
+  @if (!loadError && !loading) {
     <div class="dr-route">
       <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
       <span>Cada tipo abre su ticket en el equipo elegido en su fila. Al activar un tipo no se ticketea el backlog existente.</span>
     </div>
-
     <section class="dr-group">
       <div class="dr-group-hd">
         <span class="dr-dot" style="background: var(--warn)"></span>
         <span class="dr-group-title">Vencimientos InfraDoc</span>
         <span class="dr-group-count">{{ activeCount }} de {{ configs.length }} activos</span>
       </div>
+      @for (r of configs; track trackType(i, r); let i = $index) {
+        <div
+          class="vr-row" [class.vr-row--off]="!r.enabled">
+          <mat-slide-toggle
+            [checked]="r.enabled"
+            (change)="onToggle(r, $event.checked); $event.source.checked = configs[i].enabled"
+            [attr.aria-label]="'Ticket automático de ' + typeLabel(r.type)"
+          ></mat-slide-toggle>
+          <span class="vr-name">
+            <span class="dr-dot" [style.background]="typeColor(r.type)"></span>
+            {{ typeLabel(r.type) }}
+          </span>
+          <span class="vr-phrase">
+            <span>Abrir ticket</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vr-days-field">
+              <input matInput type="number" min="1" #days
+                [value]="r.daysAhead"
+                (change)="onDaysChange(r, days.value); days.value = '' + configs[i].daysAhead"
+                (keydown.enter)="days.blur()"
+                [attr.aria-label]="'Días de anticipación de ' + typeLabel(r.type)" />
+              </mat-form-field>
+              <span class="vr-unit">días antes</span>
+            </span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vr-team-field">
+              <mat-select [value]="r.helpdeskTeamId"
+                (selectionChange)="onTeamChange(r, $event.value); $event.source.value = configs[i].helpdeskTeamId"
+                [attr.aria-label]="'Equipo de Odoo de ' + typeLabel(r.type)">
+                <mat-option [value]="null">— Sin equipo —</mat-option>
+                @for (t of teams; track t) {
+                  <mat-option [value]="t.id">{{ t.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <span class="vr-meta">
+              @if (hasCustomText(r)) {
+                <span class="vr-badge vr-badge--custom">texto propio</span>
+              }
+              @if (r.tagIds.length) {
+                <span class="vr-tag">{{ r.tagIds.length }} {{ r.tagIds.length === 1 ? 'tag' : 'tags' }}</span>
+              }
+              @if (r.defaultTimeMinutes != null) {
+                <span class="vr-badge">{{ formatMinutes(r.defaultTimeMinutes) }}</span>
+              }
+            </span>
+            <button mat-icon-button (click)="openEdit(r)" [attr.aria-label]="'Editar ' + typeLabel(r.type)">
+              <mat-icon>edit</mat-icon>
+            </button>
+          </div>
+        }
+      </section>
+    }
 
-      <div *ngFor="let r of configs; let i = index; trackBy: trackType"
-           class="vr-row" [class.vr-row--off]="!r.enabled">
-        <mat-slide-toggle
-          [checked]="r.enabled"
-          (change)="onToggle(r, $event.checked); $event.source.checked = configs[i].enabled"
-          [attr.aria-label]="'Ticket automático de ' + typeLabel(r.type)"
-        ></mat-slide-toggle>
-
-        <span class="vr-name">
-          <span class="dr-dot" [style.background]="typeColor(r.type)"></span>
-          {{ typeLabel(r.type) }}
-        </span>
-
-        <span class="vr-phrase">
-          <span>Abrir ticket</span>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vr-days-field">
-            <input matInput type="number" min="1" #days
-                   [value]="r.daysAhead"
-                   (change)="onDaysChange(r, days.value); days.value = '' + configs[i].daysAhead"
-                   (keydown.enter)="days.blur()"
-                   [attr.aria-label]="'Días de anticipación de ' + typeLabel(r.type)" />
-          </mat-form-field>
-          <span class="vr-unit">días antes</span>
-        </span>
-
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vr-team-field">
-          <mat-select [value]="r.helpdeskTeamId"
-                      (selectionChange)="onTeamChange(r, $event.value); $event.source.value = configs[i].helpdeskTeamId"
-                      [attr.aria-label]="'Equipo de Odoo de ' + typeLabel(r.type)">
-            <mat-option [value]="null">— Sin equipo —</mat-option>
-            <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <span class="vr-meta">
-          <span *ngIf="hasCustomText(r)" class="vr-badge vr-badge--custom">texto propio</span>
-          <span *ngIf="r.tagIds.length" class="vr-tag">{{ r.tagIds.length }} {{ r.tagIds.length === 1 ? 'tag' : 'tags' }}</span>
-          <span *ngIf="r.defaultTimeMinutes != null" class="vr-badge">{{ formatMinutes(r.defaultTimeMinutes) }}</span>
-        </span>
-
-        <button mat-icon-button (click)="openEdit(r)" [attr.aria-label]="'Editar ' + typeLabel(r.type)">
-          <mat-icon>edit</mat-icon>
-        </button>
-      </div>
-    </section>
-  </ng-container>
-
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
-</div>
+    @if (loading) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+  </div>

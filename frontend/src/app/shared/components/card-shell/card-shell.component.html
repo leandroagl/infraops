@@ -2,26 +2,39 @@
   <div class="cs-hdr">
     <div class="cs-title">
       <span class="cs-name">{{ title }}</span>
-      <span class="cs-sub" *ngIf="subtitle !== null; else richSub">{{ subtitle }}</span>
-      <ng-template #richSub><ng-content select="[sub]"></ng-content></ng-template>
+      @if (subtitle !== null) {
+        <span class="cs-sub">{{ subtitle }}</span>
+      } @else {
+        <ng-content select="[sub]"></ng-content>
+      }
     </div>
     <ng-content select="[badges]"></ng-content>
-    <span class="badge badge--neutral" *ngIf="readOnlyBadge">Solo lectura</span>
-    <ng-container *ngIf="gapCount !== null">
-      <span class="badge badge--warn" *ngIf="gapCount > 0">doc incompleta · {{ gapCount }}</span>
-      <span class="badge badge--ok" *ngIf="gapCount === 0">doc completa</span>
-    </ng-container>
-    <button mat-icon-button type="button" class="cs-toggle" *ngIf="collapsible" (click)="toggle()"
-            [attr.aria-label]="expanded ? 'Colapsar ficha' : 'Expandir ficha'">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="expanded">
-        <path d="M6 9l6 6 6-6"/>
-      </svg>
-    </button>
+    @if (readOnlyBadge) {
+      <span class="badge badge--neutral">Solo lectura</span>
+    }
+    @if (gapCount !== null) {
+      @if (gapCount > 0) {
+        <span class="badge badge--warn">doc incompleta · {{ gapCount }}</span>
+      }
+      @if (gapCount === 0) {
+        <span class="badge badge--ok">doc completa</span>
+      }
+    }
+    @if (collapsible) {
+      <button mat-icon-button type="button" class="cs-toggle" (click)="toggle()"
+        [attr.aria-label]="expanded ? 'Colapsar ficha' : 'Expandir ficha'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="expanded">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </button>
+    }
   </div>
 
-  <div class="cs-body" *ngIf="expanded">
-    <ng-content></ng-content>
-  </div>
+  @if (expanded) {
+    <div class="cs-body">
+      <ng-content></ng-content>
+    </div>
+  }
 
   <div class="cs-foot"><ng-content select="[foot]"></ng-content></div>
 </div>

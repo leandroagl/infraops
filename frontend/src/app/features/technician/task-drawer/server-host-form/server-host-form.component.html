@@ -1,10 +1,9 @@
 <div class="shf">
 
   <div class="shf-host-list">
-    <ng-container *ngFor="let host of infrastructure.esxiHosts">
-
+    @for (host of infrastructure.esxiHosts; track host) {
       <!-- Ficha InfraDoc: en vivo, o lo guardado si la tarea está cerrada -->
-      <ng-container *ngIf="showDocCard(host.assetId)">
+      @if (showDocCard(host.assetId)) {
         <div class="sec-label">Ficha InfraDoc</div>
         <app-server-doc-card
           [doc]="serverDocs.get(host.assetId) ?? null"
@@ -17,10 +16,9 @@
           [readOnly]="readOnly"
           (probe)="onProbe(host.assetId)"
         ></app-server-doc-card>
-      </ng-container>
-
+      }
       <!-- VMware ESXi host -->
-      <ng-container *ngIf="!isWindowsHost(host)">
+      @if (!isWindowsHost(host)) {
         <div class="sec-label">VMware ESXi</div>
         <app-esxi-host-card
           [host]="host"
@@ -30,10 +28,9 @@
           [readOnly]="readOnly"
           (runCheck)="onRunCheck(host.assetId)"
         ></app-esxi-host-card>
-      </ng-container>
-
+      }
       <!-- Windows bare-metal host -->
-      <ng-container *ngIf="isWindowsHost(host)">
+      @if (isWindowsHost(host)) {
         <div class="sec-label">Windows Server</div>
         <div class="shf-win-row" [ngClass]="'st-' + windowsRowState(host.assetId)">
           <div class="shf-win-stripe"></div>
@@ -43,8 +40,8 @@
               <span class="shf-win-ip">{{ host.ip ?? '—' }}</span>
             </div>
             <mat-form-field appearance="outline" subscriptSizing="dynamic"
-                            class="shf-win-ff"
-                            [ngClass]="selectClass(getWindowsCtrl(host.assetId).updates.value)">
+              class="shf-win-ff"
+              [ngClass]="selectClass(getWindowsCtrl(host.assetId).updates.value)">
               <mat-select [formControl]="getWindowsCtrl(host.assetId).updates">
                 <mat-option value="ok">Al día</mat-option>
                 <mat-option value="pending">Pendientes</mat-option>
@@ -52,8 +49,8 @@
               </mat-select>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic"
-                            class="shf-win-rs-ff"
-                            [ngClass]="selectClass(getWindowsCtrl(host.assetId).restartScript.value)">
+              class="shf-win-rs-ff"
+              [ngClass]="selectClass(getWindowsCtrl(host.assetId).restartScript.value)">
               <mat-select [formControl]="getWindowsCtrl(host.assetId).restartScript">
                 <mat-option value="ok">Ejecutándose ✓</mat-option>
                 <mat-option value="no_task">Sin tarea</mat-option>
@@ -62,8 +59,7 @@
             </mat-form-field>
           </div>
         </div>
-      </ng-container>
-
+      }
       <!-- BMC (todos los hosts) -->
       <div class="sec-label">BMC</div>
       <app-bmc-host-card
@@ -72,14 +68,13 @@
         [readOnly]="readOnly"
         (bmcChange)="onBmcChange($event)"
       ></app-bmc-host-card>
-
-    </ng-container>
+    }
   </div>
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="shf-form-field">
     <mat-label>Notas</mat-label>
     <textarea matInput [formControl]="notesControl" rows="3"
-              placeholder="Observaciones generales..."></textarea>
+    placeholder="Observaciones generales..."></textarea>
   </mat-form-field>
 
 </div>

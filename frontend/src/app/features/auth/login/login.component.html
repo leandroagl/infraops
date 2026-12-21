@@ -14,45 +14,55 @@
       <p class="login-card__subtitle">Accedé con tu cuenta de operaciones</p>
 
       <!-- Error global -->
-      <div class="alert--error" *ngIf="errorMessage">
-        <svg viewBox="0 0 24 24" style="width:13px;height:13px;flex-shrink:0;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
-          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        {{ errorMessage }}
-      </div>
+      @if (errorMessage) {
+        <div class="alert--error">
+          <svg viewBox="0 0 24 24" style="width:13px;height:13px;flex-shrink:0;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          {{ errorMessage }}
+        </div>
+      }
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
 
         <mat-form-field appearance="outline" subscriptSizing="fixed" class="field-full">
           <mat-label>Email</mat-label>
           <input matInput type="email" formControlName="email"
-                 placeholder="usuario@ondra.com.ar" autocomplete="email" />
-          <mat-error *ngIf="form.get('email')?.hasError('required')">El email es requerido</mat-error>
-          <mat-error *ngIf="form.get('email')?.hasError('email')">Email inválido</mat-error>
-        </mat-form-field>
+            placeholder="usuario@ondra.com.ar" autocomplete="email" />
+            @if (form.get('email')?.hasError('required')) {
+              <mat-error>El email es requerido</mat-error>
+            }
+            @if (form.get('email')?.hasError('email')) {
+              <mat-error>Email inválido</mat-error>
+            }
+          </mat-form-field>
 
-        <mat-form-field appearance="outline" subscriptSizing="fixed" class="field-full">
-          <mat-label>Contraseña</mat-label>
-          <input matInput type="password" formControlName="password"
-                 placeholder="••••••••" autocomplete="current-password" />
-          <mat-error *ngIf="form.get('password')?.hasError('required')">La contraseña es requerida</mat-error>
-        </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="fixed" class="field-full">
+            <mat-label>Contraseña</mat-label>
+            <input matInput type="password" formControlName="password"
+              placeholder="••••••••" autocomplete="current-password" />
+              @if (form.get('password')?.hasError('required')) {
+                <mat-error>La contraseña es requerida</mat-error>
+              }
+            </mat-form-field>
 
-        <button
-          mat-flat-button
-          color="primary"
-          type="submit"
-          class="btn-submit"
-          [disabled]="loading">
-          <mat-spinner *ngIf="loading" diameter="14" class="spinner"></mat-spinner>
-          <span>{{ loading ? 'Verificando...' : 'Ingresar' }}</span>
-        </button>
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              class="btn-submit"
+              [disabled]="loading">
+              @if (loading) {
+                <mat-spinner diameter="14" class="spinner"></mat-spinner>
+              }
+              <span>{{ loading ? 'Verificando...' : 'Ingresar' }}</span>
+            </button>
 
-      </form>
+          </form>
+        </div>
+
+        <div class="login-footer">v0.1.0 · Solo acceso interno</div>
+
+      </div>
+
     </div>
-
-    <div class="login-footer">v0.1.0 · Solo acceso interno</div>
-
-  </div>
-
-</div>

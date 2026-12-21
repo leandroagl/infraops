@@ -1,7 +1,7 @@
 <form [formGroup]="form" class="vc">
 
   <!-- ── Documentación (arriba de todo, como en los demás mantenimientos) ── -->
-  <ng-container *ngIf="!manual && !controlLoading">
+  @if (!manual && !controlLoading) {
     <div class="sec-label">Documentación</div>
     <app-card-shell
       class="vc-doc"
@@ -9,102 +9,129 @@
       [state]="docMissing.length ? 'warn' : 'ok'"
       [collapsible]="false"
       [expanded]="docGroups.length > 0">
-      <div class="vc-diff" *ngFor="let g of docGroups">
-        <span class="vc-diff__what">{{ g.label }}</span>
-        <span class="vc-diff__names mono">{{ g.names.join(' · ') }}</span>
-      </div>
+      @for (g of docGroups; track g.label) {
+        <div class="vc-diff">
+          <span class="vc-diff__what">{{ g.label }}</span>
+          <span class="vc-diff__names mono">{{ g.names.join(' · ') }}</span>
+        </div>
+      }
     </app-card-shell>
-  </ng-container>
+  }
 
-  <div class="vc-loading" *ngIf="controlLoading">
-    <mat-spinner diameter="18"></mat-spinner> Leyendo Veeam y ESXi…
-  </div>
+  @if (controlLoading) {
+    <div class="vc-loading">
+      <mat-spinner diameter="18"></mat-spinner> Leyendo Veeam y ESXi…
+    </div>
+  }
 
   <!-- Mientras lee Veeam no hay nada editable: el control que llega reconstruye el form. -->
-  <ng-container *ngIf="!controlLoading">
-
-  <!-- ── Jobs por servidor Veeam ───────────────────── -->
-  <ng-container *ngIf="servers.length">
-    <div class="sec-label">{{ servers.length > 1 ? 'Servidores Veeam' : 'Servidor Veeam' }}</div>
-    <div class="sr-summary" *ngIf="!manual">
-      <span class="sr-pill" [class.p-ok]="countJobs('ok') > 0">{{ countJobs('ok') }} OK</span>
-      <span class="sr-pill" [class.p-warn]="countJobs('warn') > 0">{{ countJobs('warn') }} Warning</span>
-      <span class="sr-pill" [class.p-crit]="countJobs('crit') > 0">{{ countJobs('crit') }} Error</span>
-      <span class="sr-pill" *ngIf="countJobs('off') > 0">{{ countJobs('off') }} deshabilitado{{ countJobs('off') > 1 ? 's' : '' }}</span>
-      <span class="sr-pill p-crit" *ngIf="unreachableCount > 0">
-        {{ unreachableCount }} {{ unreachableCount === 1 ? 'servidor sin respuesta' : 'servidores sin respuesta' }}
-      </span>
-    </div>
-
-    <app-backup-source-group *ngFor="let g of serverGroups; trackBy: trackGroup" class="vc-srv"
-      title="Veeam" [subtitle]="g.subtitle" [state]="g.state" [badge]="g.badge"
-      [troubleshoot]="g.troubleshoot" [error]="g.error">
-      <ng-container *ngIf="g.backup.length || g.agents.length || g.replicas.length">
-        <div class="vc-hdr vc-cols">
-          <span>Job · VM</span><span>Fuentes</span><span>Fulls mes</span><span>Último punto</span><span>Retención</span>
+  @if (!controlLoading) {
+    <!-- ── Jobs por servidor Veeam ───────────────────── -->
+    @if (servers.length) {
+      <div class="sec-label">{{ servers.length > 1 ? 'Servidores Veeam' : 'Servidor Veeam' }}</div>
+      @if (!manual) {
+        <div class="sr-summary">
+          <span class="sr-pill" [class.p-ok]="countJobs('ok') > 0">{{ countJobs('ok') }} OK</span>
+          <span class="sr-pill" [class.p-warn]="countJobs('warn') > 0">{{ countJobs('warn') }} Warning</span>
+          <span class="sr-pill" [class.p-crit]="countJobs('crit') > 0">{{ countJobs('crit') }} Error</span>
+          @if (countJobs('off') > 0) {
+            <span class="sr-pill">{{ countJobs('off') }} deshabilitado{{ countJobs('off') > 1 ? 's' : '' }}</span>
+          }
+          @if (unreachableCount > 0) {
+            <span class="sr-pill p-crit">
+              {{ unreachableCount }} {{ unreachableCount === 1 ? 'servidor sin respuesta' : 'servidores sin respuesta' }}
+            </span>
+          }
         </div>
-        <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.backup }"></ng-container>
-
-        <ng-container *ngIf="g.agents.length">
-          <div class="sec-label">Agents</div>
-          <div class="vc-agents">
-            <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.agents }"></ng-container>
-          </div>
-        </ng-container>
-
-        <ng-container *ngIf="g.replicas.length">
-          <div class="sec-label">Réplicas</div>
-          <div class="vc-replicas">
-            <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.replicas }"></ng-container>
-          </div>
-        </ng-container>
-      </ng-container>
-    </app-backup-source-group>
-
-    <div class="vc-manual-note" *ngIf="manual && !readOnly">Sin datos de Veeam: se carga a mano como hoy.</div>
-    <div class="vc-manual-note" *ngIf="!manual && unreachableCount > 0 && !readOnly">
-      Las VMs del servidor sin respuesta quedan fuera de jobs: elegí "Job" y cargá los fulls a mano.
-    </div>
-  </ng-container>
-
-  <ng-template #jobList let-list>
-    <div class="vc-job" *ngFor="let job of list" [attr.data-job]="job.name" [class.vc-job--grp]="isMulti(job) && isExpanded(job)">
-      <div class="vc-row vc-cols" [ngClass]="'st-' + job.state">
-        <div class="vc-name-cell">
-          <span class="vc-name">
-            <button mat-icon-button type="button" class="vc-chev" *ngIf="isMulti(job)" (click)="toggleJob(job)"
+      }
+      @for (g of serverGroups; track trackGroup($index, g)) {
+        <app-backup-source-group class="vc-srv"
+          title="Veeam" [subtitle]="g.subtitle" [state]="g.state" [badge]="g.badge"
+          [troubleshoot]="g.troubleshoot" [error]="g.error">
+          @if (g.backup.length || g.agents.length || g.replicas.length) {
+            <div class="vc-hdr vc-cols">
+              <span>Job · VM</span><span>Fuentes</span><span>Fulls mes</span><span>Último punto</span><span>Retención</span>
+            </div>
+            <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.backup }"></ng-container>
+            @if (g.agents.length) {
+              <div class="sec-label">Agents</div>
+              <div class="vc-agents">
+                <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.agents }"></ng-container>
+              </div>
+            }
+            @if (g.replicas.length) {
+              <div class="sec-label">Réplicas</div>
+              <div class="vc-replicas">
+                <ng-container *ngTemplateOutlet="jobList; context: { $implicit: g.replicas }"></ng-container>
+              </div>
+            }
+          }
+        </app-backup-source-group>
+      }
+      @if (manual && !readOnly) {
+        <div class="vc-manual-note">Sin datos de Veeam: se carga a mano como hoy.</div>
+      }
+      @if (!manual && unreachableCount > 0 && !readOnly) {
+        <div class="vc-manual-note">
+          Las VMs del servidor sin respuesta quedan fuera de jobs: elegí "Job" y cargá los fulls a mano.
+        </div>
+      }
+    }
+    <ng-template #jobList let-list>
+      @for (job of list; track job) {
+        <div class="vc-job" [attr.data-job]="job.name" [class.vc-job--grp]="isMulti(job) && isExpanded(job)">
+          <div class="vc-row vc-cols" [ngClass]="'st-' + job.state">
+            <div class="vc-name-cell">
+              <span class="vc-name">
+                @if (isMulti(job)) {
+                  <button mat-icon-button type="button" class="vc-chev" (click)="toggleJob(job)"
                     [attr.aria-label]="isExpanded(job) ? 'Colapsar VMs' : 'Ver VMs'">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="!isExpanded(job)"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            {{ job.name }}
-            <span class="vc-nvms" *ngIf="isMulti(job)">{{ job.vms.length }} VMs</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="!isExpanded(job)"><path d="M6 9l6 6 6-6"/></svg>
+                  </button>
+                }
+                {{ job.name }}
+                @if (isMulti(job)) {
+                  <span class="vc-nvms">{{ job.vms.length }} VMs</span>
+                }
+              </span>
+              @if (jobSubtitle(job); as sub) {
+                <span class="vc-hint" [ngClass]="'h-' + job.state">{{ sub }}</span>
+              }
+            </div>
+            <ng-container *ngTemplateOutlet="dots; context: { i: inInfradocAll(job), v: inVmwareAll(job), b: true }"></ng-container>
+            <span class="vc-fulls" [ngClass]="fullsClass(job.state)">
+              @if (job.kind === 'replica' || jobFulls(job) === null) {
+                –
+              } @else {
+                {{ jobFulls(job) }}@if (job.state === 'ok') {
+                <span> ✓</span>
+              }
+            }
           </span>
-          <span class="vc-hint" [ngClass]="'h-' + job.state" *ngIf="jobSubtitle(job) as sub">{{ sub }}</span>
+          <span class="vc-ago" [class.vc-ago--crit]="isStale(job.lastPointAt) && !job.disabled">{{ ago(job.lastPointAt) }}</span>
+          <span class="vc-ret">{{ retentionLabel(job.retention) }}</span>
         </div>
-        <ng-container *ngTemplateOutlet="dots; context: { i: inInfradocAll(job), v: inVmwareAll(job), b: true }"></ng-container>
-        <span class="vc-fulls" [ngClass]="fullsClass(job.state)">
-          <ng-container *ngIf="job.kind === 'replica' || jobFulls(job) === null; else fullsTpl">–</ng-container>
-          <ng-template #fullsTpl>{{ jobFulls(job) }}<span *ngIf="job.state === 'ok'"> ✓</span></ng-template>
-        </span>
-        <span class="vc-ago" [class.vc-ago--crit]="isStale(job.lastPointAt) && !job.disabled">{{ ago(job.lastPointAt) }}</span>
-        <span class="vc-ret">{{ retentionLabel(job.retention) }}</span>
+        @if (isMulti(job) && isExpanded(job)) {
+          @for (vm of job.vms; track vm) {
+            <div class="vc-sub vc-cols" [ngClass]="'st-' + vm.state">
+              <div class="vc-name-cell">
+                <span class="vc-name">{{ vm.vmName }}</span>
+                @if (vm.hint) {
+                  <span class="vc-hint" [ngClass]="'h-' + vm.state">{{ vm.hint }}</span>
+                }
+              </div>
+              <ng-container *ngTemplateOutlet="dots; context: { i: vm.inInfradoc, v: vm.inVmware, b: true }"></ng-container>
+              <span class="vc-fulls" [ngClass]="fullsClass(vm.state)">{{ vm.fullsInMonth ?? '–' }}@if (vm.state === 'ok' && vm.fullsInMonth !== null) {
+                <span> ✓</span>
+              }</span>
+              <span class="vc-ago" [class.vc-ago--crit]="isStale(vm.lastPointAt)">{{ ago(vm.lastPointAt) }}</span>
+              <span></span>
+            </div>
+          }
+        }
       </div>
-
-      <ng-container *ngIf="isMulti(job) && isExpanded(job)">
-        <div class="vc-sub vc-cols" *ngFor="let vm of job.vms" [ngClass]="'st-' + vm.state">
-          <div class="vc-name-cell">
-            <span class="vc-name">{{ vm.vmName }}</span>
-            <span class="vc-hint" [ngClass]="'h-' + vm.state" *ngIf="vm.hint">{{ vm.hint }}</span>
-          </div>
-          <ng-container *ngTemplateOutlet="dots; context: { i: vm.inInfradoc, v: vm.inVmware, b: true }"></ng-container>
-          <span class="vc-fulls" [ngClass]="fullsClass(vm.state)">{{ vm.fullsInMonth ?? '–' }}<span *ngIf="vm.state === 'ok' && vm.fullsInMonth !== null"> ✓</span></span>
-          <span class="vc-ago" [class.vc-ago--crit]="isStale(vm.lastPointAt)">{{ ago(vm.lastPointAt) }}</span>
-          <span></span>
-        </div>
-      </ng-container>
-    </div>
+    }
   </ng-template>
-
   <ng-template #dots let-i="i" let-v="v" let-b="b">
     <span class="vc-dots">
       <span class="sd" [class.no]="v === false" [class.na]="v === null" title="VMware">V</span>
@@ -112,91 +139,118 @@
       <span class="sd" [class.no]="i === false" [class.na]="i === null" title="InfraDoc">I</span>
     </span>
   </ng-template>
-
   <!-- ── VMs fuera de jobs / modo manual ─────────────── -->
-  <ng-container *ngIf="outsideRows.length">
+  @if (outsideRows.length) {
     <div class="sec-label">{{ manual ? 'VMs del entorno' : 'VMs fuera de jobs' }}</div>
-
     <div class="vc-list" formArrayName="outside">
-      <div class="vc-out" *ngFor="let row of outsideRows.controls; let i = index" [formGroupName]="i" [ngClass]="'st-' + rowState(i)">
-        <div class="vc-name-cell">
-          <span class="vc-name">{{ outsideMeta[i].vmName }}</span>
-          <span class="vc-hint h-crit" *ngIf="!jobAllowed && coverageOf(i) === 'no_backup'">en ningún job</span>
+      @for (row of outsideRows.controls; track row; let i = $index) {
+        <div class="vc-out" [formGroupName]="i" [ngClass]="'st-' + rowState(i)">
+          <div class="vc-name-cell">
+            <span class="vc-name">{{ outsideMeta[i].vmName }}</span>
+            @if (!jobAllowed && coverageOf(i) === 'no_backup') {
+              <span class="vc-hint h-crit">en ningún job</span>
+            }
+          </div>
+          <ng-container *ngTemplateOutlet="dots; context: { i: outsideMeta[i].inInfradoc, v: outsideMeta[i].inVmware, b: manual ? null : false }"></ng-container>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-cov-ff">
+            <mat-select formControlName="coverage" (selectionChange)="onCoverageChange(i)">
+              @if (jobAllowed) {
+                <mat-option value="job">Job</mat-option>
+              }
+              <mat-option value="agent">Agent</mat-option>
+              <mat-option value="excluded">Excluida</mat-option>
+              <mat-option value="no_backup">Sin backup</mat-option>
+            </mat-select>
+          </mat-form-field>
+          @if (showFulls(i)) {
+            <mat-button-toggle-group formControlName="fulls" class="vc-seg" aria-label="Fulls en el mes">
+              <mat-button-toggle [value]="0">0</mat-button-toggle>
+              <mat-button-toggle [value]="1">1</mat-button-toggle>
+              <mat-button-toggle [value]="2">2+</mat-button-toggle>
+            </mat-button-toggle-group>
+          }
+          @if (needsReason(i)) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-reason-ff">
+              <mat-label>Motivo</mat-label>
+              <input matInput formControlName="excludedReason" maxlength="120" />
+            </mat-form-field>
+          }
         </div>
-        <ng-container *ngTemplateOutlet="dots; context: { i: outsideMeta[i].inInfradoc, v: outsideMeta[i].inVmware, b: manual ? null : false }"></ng-container>
-
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-cov-ff">
-          <mat-select formControlName="coverage" (selectionChange)="onCoverageChange(i)">
-            <mat-option value="job" *ngIf="jobAllowed">Job</mat-option>
-            <mat-option value="agent">Agent</mat-option>
-            <mat-option value="excluded">Excluida</mat-option>
-            <mat-option value="no_backup">Sin backup</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-button-toggle-group *ngIf="showFulls(i)" formControlName="fulls" class="vc-seg" aria-label="Fulls en el mes">
-          <mat-button-toggle [value]="0">0</mat-button-toggle>
-          <mat-button-toggle [value]="1">1</mat-button-toggle>
-          <mat-button-toggle [value]="2">2+</mat-button-toggle>
-        </mat-button-toggle-group>
-
-        <mat-form-field *ngIf="needsReason(i)" appearance="outline" subscriptSizing="dynamic" class="vc-reason-ff">
-          <mat-label>Motivo</mat-label>
-          <input matInput formControlName="excludedReason" maxlength="120" />
-        </mat-form-field>
-      </div>
+      }
     </div>
-  </ng-container>
-
+  }
   <!-- ── Cobertura: cada VM de InfraDoc, por host ESXi ── -->
-  <ng-container *ngIf="!manual && infradocVms.length">
+  @if (!manual && infradocVms.length) {
     <div class="sec-label">Cobertura · VMs de InfraDoc</div>
     <app-card-shell class="vc-cov" [title]="coverageTitle" [state]="coverageState" [collapsible]="false" [expanded]="true">
       <ng-container ngProjectAs="[sub]">por host ESXi</ng-container>
-      <div class="vc-cov-host" *ngFor="let h of coverageHosts">
-        <div class="vc-cov-host__hdr">
-          <span class="vc-cov-host__name mono">{{ h.name }}</span>
-          <span class="vc-cov-host__note" *ngIf="h.note">{{ h.note }}</span>
+      @for (h of coverageHosts; track h.name) {
+        <div class="vc-cov-host">
+          <div class="vc-cov-host__hdr">
+            <span class="vc-cov-host__name mono">{{ h.name }}</span>
+            @if (h.note) {
+              <span class="vc-cov-host__note">{{ h.note }}</span>
+            }
+          </div>
+          @for (l of h.lines; track l.coverage) {
+            <div class="vc-cov-line">
+              <span class="vc-cov-line__names">{{ l.names.join(' · ') }}</span>
+              <span class="vc-cov-tag" [ngClass]="coverageTagClass(l.coverage)">{{ l.label }}</span>
+            </div>
+          }
         </div>
-        <div class="vc-cov-line" *ngFor="let l of h.lines">
-          <span class="vc-cov-line__names">{{ l.names.join(' · ') }}</span>
-          <span class="vc-cov-tag" [ngClass]="coverageTagClass(l.coverage)">{{ l.label }}</span>
-        </div>
-      </div>
+      }
     </app-card-shell>
-  </ng-container>
-
+  }
   <!-- ── Prueba de restore (opcional, ciclo por cliente) ── -->
   <div class="sec-label">Prueba de restore · opcional</div>
   <app-card-shell class="vc-restore" [title]="restoreTitle" [state]="restoreState" [collapsible]="false" [expanded]="true">
     <ng-container ngProjectAs="[sub]">{{ restoreProgress }}</ng-container>
-    <ng-container ngProjectAs="[badges]" *ngIf="!readOnly">
-      <button mat-stroked-button type="button" class="vc-restore__btn" *ngIf="!restoring" (click)="startRestore()"
-              [disabled]="!restoreEligible.length">Registrar prueba</button>
-      <button mat-button type="button" class="vc-restore__btn" *ngIf="restoring" (click)="cancelRestore()">Cancelar</button>
-    </ng-container>
-
-    <div class="vc-chips" *ngIf="!restoring">
-      <span class="vc-chip" *ngFor="let n of restoreEligible"
+    @if (!readOnly) {
+      <ng-container ngProjectAs="[badges]">
+        @if (!restoring) {
+          <button mat-stroked-button type="button" class="vc-restore__btn" (click)="startRestore()"
+          [disabled]="!restoreEligible.length">Registrar prueba</button>
+        }
+        @if (restoring) {
+          <button mat-button type="button" class="vc-restore__btn" (click)="cancelRestore()">Cancelar</button>
+        }
+      </ng-container>
+    }
+    @if (!restoring) {
+      <div class="vc-chips">
+        @for (n of restoreEligible; track n) {
+          <span class="vc-chip"
             [class.vc-chip--done]="isTested(n)" [class.vc-chip--next]="n === restoreSuggested && !isTested(n)">
-        {{ n }}<span class="vc-chip__d" *ngIf="isTested(n)">{{ testedAt(n) }}</span>
-        <span *ngIf="n === restoreSuggested && !isTested(n)"> · sugerida</span>
-      </span>
+            {{ n }}@if (isTested(n)) {
+            <span class="vc-chip__d">{{ testedAt(n) }}</span>
+          }
+          @if (n === restoreSuggested && !isTested(n)) {
+            <span> · sugerida</span>
+          }
+        </span>
+      }
     </div>
-    <div class="vc-restore__last" *ngIf="!restoring && restore.last">
+  }
+  @if (!restoring && restore.last) {
+    <div class="vc-restore__last">
       Última: {{ restore.last.at | date:'dd/MM/yyyy' }} · {{ restore.last.vmName }} · {{ restore.last.result === 'ok' ? 'OK' : restore.last.result === 'warning' ? 'Warning' : 'Error' }}
     </div>
-
-    <ng-container *ngIf="restoring && readOnly">
-      <div class="vc-restore__last">{{ restoreSummary }}</div>
-      <div class="vc-restore__last" *ngIf="restoreForm.get('note')?.value">{{ restoreForm.get('note')?.value }}</div>
-    </ng-container>
-
-    <div class="dlg-grid vc-restore__grid" *ngIf="restoring && !readOnly" [formGroup]="restoreForm">
+  }
+  @if (restoring && readOnly) {
+    <div class="vc-restore__last">{{ restoreSummary }}</div>
+    @if (restoreForm.get('note')?.value) {
+      <div class="vc-restore__last">{{ restoreForm.get('note')?.value }}</div>
+    }
+  }
+  @if (restoring && !readOnly) {
+    <div class="dlg-grid vc-restore__grid" [formGroup]="restoreForm">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c6">
         <mat-label>VM</mat-label>
         <mat-select formControlName="vmName">
-          <mat-option *ngFor="let n of restoreEligible" [value]="n">{{ n }}</mat-option>
+          @for (n of restoreEligible; track n) {
+            <mat-option [value]="n">{{ n }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c6">
@@ -225,24 +279,26 @@
         <mat-button-toggle value="warning">Warning</mat-button-toggle>
         <mat-button-toggle value="error">Error</mat-button-toggle>
       </mat-button-toggle-group>
-      <mat-form-field *ngIf="needsRestoreNote" appearance="outline" subscriptSizing="dynamic" class="c12">
-        <mat-label>Qué falló *</mat-label>
-        <input matInput formControlName="note" maxlength="300" />
-      </mat-form-field>
+      @if (needsRestoreNote) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="c12">
+          <mat-label>Qué falló *</mat-label>
+          <input matInput formControlName="note" maxlength="300" />
+        </mat-form-field>
+      }
     </div>
-
-    <ng-container ngProjectAs="[foot]" *ngIf="restoring && !readOnly">
+  }
+  @if (restoring && !readOnly) {
+    <ng-container ngProjectAs="[foot]">
       Al guardar genera desvío para cargar el ticket con el tiempo de la prueba.
     </ng-container>
-  </app-card-shell>
-
-  <!-- ── Observaciones ─────────────────────────────── -->
-  <div class="sec-label">Observaciones</div>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-notes-ff">
-    <mat-label>Notas</mat-label>
-    <textarea matInput formControlName="notes" rows="3"
-              placeholder="Notas del control, problemas detectados, acciones pendientes..."></textarea>
-  </mat-form-field>
-
-  </ng-container>
+  }
+</app-card-shell>
+<!-- ── Observaciones ─────────────────────────────── -->
+<div class="sec-label">Observaciones</div>
+<mat-form-field appearance="outline" subscriptSizing="dynamic" class="vc-notes-ff">
+  <mat-label>Notas</mat-label>
+  <textarea matInput formControlName="notes" rows="3"
+  placeholder="Notas del control, problemas detectados, acciones pendientes..."></textarea>
+</mat-form-field>
+}
 </form>
