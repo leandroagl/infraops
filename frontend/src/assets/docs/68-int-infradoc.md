@@ -8,6 +8,7 @@
 
 - **API key de InfraDoc** (se manda en el encabezado `X-API-Key`).
 - **Acceso desde el servidor de InfraOps** a la URL de la API.
+- **Certificado HTTPS:** si InfraDoc tiene uno válido, destildar **Aceptar certificado autofirmado** en Integraciones para que se verifique (protege la API key). Viene tildado para no cortar instalaciones con certificado autofirmado.
 - **Los datos bien cargados.** Es la causa más común de que "algo no aparezca": si un campo clave está vacío o en el lugar equivocado, el equipo se omite **sin error visible**. Por ejemplo:
   - El tipo de asset tiene que ser el correcto (`Server`, `Virtual Machine`…).
   - El sistema operativo de una VM Windows va en el campo **Operating System**, no en otro campo.
@@ -29,6 +30,7 @@ La lista completa de campos que InfraOps necesita por tipo de equipo está en el
 | Lo que se ve | Qué revisar |
 |---|---|
 | Error al probar conexión | URL (con el puerto si corresponde) y API key |
+| Error de certificado al probar conexión (`self-signed`, `unable to verify`) | El certificado no es válido para esa URL: renovarlo o volver a tildar **Aceptar certificado autofirmado** |
 | Un cliente nuevo no aparece | Esperar el sync de 4 h o usar **Sincronizar ahora** |
 | Un equipo no aparece en su tarea | Tipo de asset, SO y campos obligatorios en InfraDoc |
 | Chip "doc incompleta · N" | No es un error de conexión: a la ficha le faltan datos; el drawer dice cuáles |

@@ -1,4 +1,3 @@
-import * as https from 'https';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -25,6 +24,8 @@ import { PatchVeeamIntegrationConfigDto, VeeamIntegrationConfigResponseDto } fro
 import { PatchJetbackupIntegrationConfigDto, JetbackupIntegrationConfigResponseDto } from './dto/jetbackup-integration-config.dto';
 import { encrypt, decrypt, isMasked, MASK } from './crypto.util';
 import { buildOdooClient, rpcCall } from '../integrations/odoo/odoo-rpc.helpers';
+import type { JetbackupConnection } from '../integrations/jetbackup/dto/jetbackup-api.dto';
+import { tlsAgent } from '../common/http/tls-agent';
 
 @Injectable()
 export class IntegrationConfigService {
@@ -173,14 +174,15 @@ export class IntegrationConfigService {
 
   async getInfraDoc(): Promise<InfraDocConfigResponseDto> {
     const row = await this.infradocRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: this.configService.get('INFRADOC_URL', ''), apiKey: MASK, updatedAt: null, updatedBy: null };
-    return { url: row.url ?? '', apiKey: MASK, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+    if (!row) return { url: this.configService.get('INFRADOC_URL', ''), apiKey: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    return { url: row.url ?? '', apiKey: MASK, rejectUnauthorized: row.rejectUnauthorized, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
   }
 
   async patchInfraDoc(dto: PatchInfraDocConfigDto, updatedBy: string): Promise<InfraDocConfigResponseDto> {
     const existing = (await this.infradocRepo.findOne({ where: { id: 1 } })) ?? new InfraDocConfig();
     existing.id = 1;
     if (dto.url !== undefined) existing.url = dto.url.trim();
+    if (dto.rejectUnauthorized !== undefined) existing.rejectUnauthorized = dto.rejectUnauthorized;
     if (dto.apiKey !== undefined && !isMasked(dto.apiKey) && dto.apiKey.trim() !== '') {
       existing.apiKey = this.safeEncrypt(dto.apiKey.trim());
     }
@@ -193,10 +195,20 @@ export class IntegrationConfigService {
     return this.getInfraDoc();
   }
 
-  async getInfraDocConfigDecrypted(): Promise<{ url: string; apiKey: string }> {
+  async getInfraDocConfigDecrypted(): Promise<{ url: string; apiKey: string; rejectUnauthorized: boolean }> {
     const row = await this.infradocRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: this.configService.get('INFRADOC_URL', ''), apiKey: this.configService.get('INFRADOC_API_KEY', '') };
-    return { url: row.url ?? '', apiKey: row.apiKey ? decrypt(row.apiKey, this.encryptKey) : '' };
+    if (!row) {
+      return {
+        url: this.configService.get('INFRADOC_URL', ''),
+        apiKey: this.configService.get('INFRADOC_API_KEY', ''),
+        rejectUnauthorized: false,
+      };
+    }
+    return {
+      url: row.url ?? '',
+      apiKey: row.apiKey ? decrypt(row.apiKey, this.encryptKey) : '',
+      rejectUnauthorized: row.rejectUnauthorized,
+    };
   }
 
   async testInfraDoc(): Promise<{ ok: boolean; message: string }> {
@@ -208,6 +220,7 @@ export class IntegrationConfigService {
         this.httpService.get(`${cfg.url}/api/v1/assets/read.php`, {
           headers: { 'X-API-Key': cfg.apiKey },
           params: { limit: 1 },
+          httpsAgent: tlsAgent(cfg.rejectUnauthorized),
         }),
       );
       if (res.data?.success !== 'True') {
@@ -291,8 +304,15 @@ export class IntegrationConfigService {
 
   async getJetbackup(): Promise<JetbackupIntegrationConfigResponseDto> {
     const row = await this.jetbackupRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: '', username: 'root', apiKey: MASK, updatedAt: null, updatedBy: null };
-    return { url: row.url ?? '', username: row.username || 'root', apiKey: MASK, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+    if (!row) return { url: '', username: 'root', apiKey: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    return {
+      url: row.url ?? '',
+      username: row.username || 'root',
+      apiKey: MASK,
+      rejectUnauthorized: row.rejectUnauthorized,
+      updatedAt: row.updatedAt,
+      updatedBy: row.updatedBy,
+    };
   }
 
   async patchJetbackup(dto: PatchJetbackupIntegrationConfigDto, updatedBy: string): Promise<JetbackupIntegrationConfigResponseDto> {
@@ -300,6 +320,7 @@ export class IntegrationConfigService {
     existing.id = 1;
     if (dto.url !== undefined) existing.url = dto.url.trim();
     if (dto.username !== undefined && dto.username.trim() !== '') existing.username = dto.username.trim();
+    if (dto.rejectUnauthorized !== undefined) existing.rejectUnauthorized = dto.rejectUnauthorized;
     if (dto.apiKey !== undefined && !isMasked(dto.apiKey) && dto.apiKey.trim() !== '') {
       existing.apiKey = this.safeEncrypt(dto.apiKey.trim());
     }
@@ -308,13 +329,14 @@ export class IntegrationConfigService {
     return this.getJetbackup();
   }
 
-  async getJetbackupConfigDecrypted(): Promise<{ url: string; username: string; apiKey: string }> {
+  async getJetbackupConfigDecrypted(): Promise<JetbackupConnection> {
     const row = await this.jetbackupRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: '', username: 'root', apiKey: '' };
+    if (!row) return { url: '', username: 'root', apiKey: '', rejectUnauthorized: false };
     return {
       url: row.url ?? '',
       username: row.username || 'root',
       apiKey: row.apiKey ? decrypt(row.apiKey, this.encryptKey) : '',
+      rejectUnauthorized: row.rejectUnauthorized,
     };
   }
 
@@ -326,7 +348,7 @@ export class IntegrationConfigService {
         this.httpService.post(
           `${cfg.url.replace(/\/+$/, '')}/cgi/addons/jetbackup5/api.cgi`,
           { function: 'listBackupJobs' },
-          { headers: { Authorization: `whm ${cfg.username}:${cfg.apiKey}` } },
+          { headers: { Authorization: `whm ${cfg.username}:${cfg.apiKey}` }, httpsAgent: tlsAgent(cfg.rejectUnauthorized) },
         ),
       );
       if (data?.success === 1) return { ok: true, message: 'Conexión exitosa' };
@@ -473,7 +495,8 @@ export class IntegrationConfigService {
           headers: { 'X-API-KEY': apiKey, Accept: 'application/json' },
           params: { limit: '5' },
           timeout: 10000,
-          httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+          // Consola UniFi local: certificado autofirmado de fábrica.
+          httpsAgent: tlsAgent(false),
         }),
       );
       const count = res.data?.totalCount ?? (res.data?.data ?? []).length;

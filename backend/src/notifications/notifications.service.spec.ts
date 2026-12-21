@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
+import { tlsAgent } from '../common/http/tls-agent';
 import { AxiosHeaders, AxiosResponse } from 'axios';
 import { of, throwError } from 'rxjs';
 import { NotificationsService } from './notifications.service';
@@ -59,6 +60,16 @@ describe('NotificationsService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('usa el agente TLS según la config de InfraDoc', async () => {
+    integrationConfig.getInfraDocConfigDecrypted.mockResolvedValue({ url: 'https://doc', apiKey: 'k', rejectUnauthorized: true });
+    setupMock();
+
+    await service.getExpirations();
+
+    expect(httpService.get.mock.calls.length).toBeGreaterThan(0);
+    for (const [, opts] of httpService.get.mock.calls) expect(opts.httpsAgent).toBe(tlsAgent(true));
   });
 
   it('usa la URL y la API key de la configuración de integraciones (no del env)', async () => {

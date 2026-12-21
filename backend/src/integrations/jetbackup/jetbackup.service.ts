@@ -8,6 +8,7 @@ import type {
   JetbackupConnection, JetbackupApiResponse, JetbackupJob, JetbackupLog, JetbackupLogItem,
   JetbackupJobSummary, JetbackupJobRef,
 } from './dto/jetbackup-api.dto';
+import { tlsAgent } from '../../common/http/tls-agent';
 
 // En JetBackup el job de "JetBackup Config" (type 3) respalda la configuración del
 // propio JetBackup, no datos de clientes. No es un job de backup monitoreable.
@@ -37,6 +38,7 @@ export class JetbackupService {
     const res = await firstValueFrom(
       this.httpService.post<JetbackupApiResponse<T>>(this.endpoint(conn), body, {
         headers: { Authorization: `whm ${conn.username}:${conn.apiKey}` },
+        httpsAgent: tlsAgent(conn.rejectUnauthorized),
         timeout: 30000,
       }),
     );

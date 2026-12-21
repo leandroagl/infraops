@@ -1,4 +1,3 @@
-import * as https from 'https';
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ClientsModule } from '../../clients/clients.module';
@@ -15,7 +14,7 @@ import { RouterDocService } from './router-doc/router-doc.service';
 
 @Module({
   imports: [
-    HttpModule.register({ httpsAgent: new https.Agent({ rejectUnauthorized: false }) }),
+    HttpModule,
     ClientsModule,
     IntegrationConfigModule,
     TaskConfigModule,

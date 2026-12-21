@@ -2,6 +2,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { tlsAgent } from '../../common/http/tls-agent';
 
 export interface InfradocClient {
   infradocId: number;
@@ -33,7 +34,7 @@ export class InfradocService {
     private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
-  private async getConfig(): Promise<{ url: string; apiKey: string }> {
+  private async getConfig(): Promise<{ url: string; apiKey: string; rejectUnauthorized: boolean }> {
     const cfg = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!cfg.url || !cfg.apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
@@ -42,13 +43,14 @@ export class InfradocService {
   }
 
   async getClients(): Promise<InfradocClient[]> {
-    const { url: baseUrl, apiKey } = await this.getConfig();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.getConfig();
     const url = `${baseUrl}/api/v1/clients/read.php`;
     // limit: 200 asume que ONDRA no superará ese número de clientes. Si lo hace, la sync truncará silenciosamente.
     const response = await firstValueFrom(
       this.httpService.get(url, {
         headers: { 'X-API-Key': apiKey },
         params: { limit: 200 },
+        httpsAgent: tlsAgent(rejectUnauthorized),
       }),
     );
 
@@ -64,13 +66,14 @@ export class InfradocService {
   }
 
   async getLocations(): Promise<InfradocLocation[]> {
-    const { url: baseUrl, apiKey } = await this.getConfig();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.getConfig();
     const url = `${baseUrl}/api/v1/locations/read.php`;
     // limit: 200 asume que ONDRA no superará ese número de locations. Si lo hace, la sync truncará silenciosamente.
     const response = await firstValueFrom(
       this.httpService.get(url, {
         headers: { 'X-API-Key': apiKey },
         params: { limit: 200 },
+        httpsAgent: tlsAgent(rejectUnauthorized),
       }),
     );
 

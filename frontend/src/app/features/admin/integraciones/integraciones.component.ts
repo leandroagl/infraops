@@ -77,10 +77,10 @@ export class IntegracionesComponent implements OnInit {
       url: [''], db: [''], username: [''], apiKey: [MASK],
       helpdeskTeamId: [null], supportHelpdeskTeamId: [null],
     });
-    this.infradocForm = this.fb.group({ url: [''], apiKey: [MASK] });
+    this.infradocForm = this.fb.group({ url: [''], apiKey: [MASK], acceptSelfSigned: [true] });
     this.vmwareForm   = this.fb.group({ username: [''], password: [MASK] });
     this.veeamForm    = this.fb.group({ username: [''], password: [MASK] });
-    this.jetbackupForm = this.fb.group({ url: [''], username: ['root'], apiKey: [MASK] });
+    this.jetbackupForm = this.fb.group({ url: [''], username: ['root'], apiKey: [MASK], acceptSelfSigned: [true] });
     this.acronisForm   = this.fb.group({ baseUrl: [''], clientId: [MASK], clientSecret: [MASK] });
     this.unifiForm     = this.fb.group({ apiKey: [MASK] });
     this.unifiLocalForm = this.fb.group({ url: [''], apiKey: [MASK] });
@@ -98,7 +98,7 @@ export class IntegracionesComponent implements OnInit {
     });
     this.svc.getInfraDoc().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (d) => {
-        this.infradocForm.patchValue(d);
+        this.infradocForm.patchValue({ ...d, acceptSelfSigned: !d.rejectUnauthorized });
         this.infradoc.loading           = false;
         this.infradoc.updatedAt         = d.updatedAt;
         this.infradoc.updatedBy         = d.updatedBy;
@@ -122,7 +122,7 @@ export class IntegracionesComponent implements OnInit {
     });
     this.svc.getJetbackup().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (d) => {
-        this.jetbackupForm.patchValue(d);
+        this.jetbackupForm.patchValue({ ...d, acceptSelfSigned: !d.rejectUnauthorized });
         this.jetbackup.loading   = false;
         this.jetbackup.updatedAt = d.updatedAt;
         this.jetbackup.updatedBy = d.updatedBy;
@@ -201,8 +201,8 @@ export class IntegracionesComponent implements OnInit {
   }
 
   buildInfraDocPatchDto(): Partial<InfraDocConfigDto> {
-    const v = this.infradocForm.value as { url: string; apiKey: string };
-    const dto: Partial<InfraDocConfigDto> = { url: v.url };
+    const v = this.infradocForm.value as { url: string; apiKey: string; acceptSelfSigned: boolean };
+    const dto: Partial<InfraDocConfigDto> = { url: v.url, rejectUnauthorized: !v.acceptSelfSigned };
     if (v.apiKey && v.apiKey !== MASK) dto.apiKey = v.apiKey;
     return dto;
   }
@@ -253,7 +253,7 @@ export class IntegracionesComponent implements OnInit {
     this.infradoc.saving = true;
     this.svc.patchInfraDoc(this.buildInfraDocPatchDto()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (d) => {
-        this.infradocForm.patchValue(d);
+        this.infradocForm.patchValue({ ...d, acceptSelfSigned: !d.rejectUnauthorized });
         this.infradoc.saving            = false;
         this.infradoc.updatedAt         = d.updatedAt;
         this.infradoc.updatedBy         = d.updatedBy;
@@ -360,8 +360,8 @@ export class IntegracionesComponent implements OnInit {
   }
 
   buildJetbackupPatchDto(): Partial<JetbackupIntegrationConfigDto> {
-    const v = this.jetbackupForm.value as { url: string; username: string; apiKey: string };
-    const dto: Partial<JetbackupIntegrationConfigDto> = { url: v.url, username: v.username };
+    const v = this.jetbackupForm.value as { url: string; username: string; apiKey: string; acceptSelfSigned: boolean };
+    const dto: Partial<JetbackupIntegrationConfigDto> = { url: v.url, username: v.username, rejectUnauthorized: !v.acceptSelfSigned };
     if (v.apiKey && v.apiKey !== MASK) dto.apiKey = v.apiKey;
     return dto;
   }
@@ -370,7 +370,7 @@ export class IntegracionesComponent implements OnInit {
     this.jetbackup.saving = true;
     this.svc.patchJetbackup(this.buildJetbackupPatchDto()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (d) => {
-        this.jetbackupForm.patchValue(d);
+        this.jetbackupForm.patchValue({ ...d, acceptSelfSigned: !d.rejectUnauthorized });
         this.jetbackup.saving    = false;
         this.jetbackup.updatedAt = d.updatedAt;
         this.jetbackup.updatedBy = d.updatedBy;

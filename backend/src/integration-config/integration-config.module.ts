@@ -1,5 +1,4 @@
 import { AuditModule } from '../audit/audit.module';
-import * as https from 'https';
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
@@ -21,7 +20,7 @@ import { IntegrationConfigController } from './integration-config.controller';
     AuditModule,
     forwardRef(() => PrtgIntegrationModule),
     TypeOrmModule.forFeature([OdooConfig, InfraDocConfig, VmwareConfig, VeeamConfig, JetbackupConfig, AcronisConfig, UnifiConfig, UnifiLocalConfig, PrtgConfig]),
-    HttpModule.register({ httpsAgent: new https.Agent({ rejectUnauthorized: false }) }),
+    HttpModule,
   ],
   providers: [IntegrationConfigService],
   controllers: [IntegrationConfigController],

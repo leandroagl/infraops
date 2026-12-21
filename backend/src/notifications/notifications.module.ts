@@ -1,4 +1,3 @@
-import * as https from 'https';
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -18,9 +17,7 @@ import { TicketLogModule } from '../ticket-log/ticket-log.module';
 
 @Module({
   imports: [
-    HttpModule.register({
-      httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-    }),
+    HttpModule,
     TypeOrmModule.forFeature([ExpirationTicket]),
     OdooIntegrationModule,
     IntegrationConfigModule,

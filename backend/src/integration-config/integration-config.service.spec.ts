@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tlsAgent } from '../common/http/tls-agent';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
@@ -310,6 +311,36 @@ describe('IntegrationConfigService', () => {
     });
   });
 
+  describe('InfraDoc — verificación TLS', () => {
+    it('getInfraDoc devuelve rejectUnauthorized de la fila y false sin fila', async () => {
+      infradocRepo.findOne.mockResolvedValueOnce({ id: 1, url: 'https://doc', apiKey: 'x', rejectUnauthorized: true, updatedAt: new Date(), updatedBy: null });
+      expect((await service.getInfraDoc()).rejectUnauthorized).toBe(true);
+      infradocRepo.findOne.mockResolvedValueOnce(null);
+      expect((await service.getInfraDoc()).rejectUnauthorized).toBe(false);
+    });
+
+    it('patchInfraDoc guarda rejectUnauthorized', async () => {
+      infradocRepo.findOne.mockResolvedValue(null);
+      infradocRepo.save.mockImplementation(async (e: InfraDocConfig) => e);
+      await service.patchInfraDoc({ rejectUnauthorized: true }, 'admin@test.com');
+      expect(infradocRepo.save.mock.calls[0][0].rejectUnauthorized).toBe(true);
+    });
+
+    it('getInfraDocConfigDecrypted incluye rejectUnauthorized (false sin fila)', async () => {
+      infradocRepo.findOne.mockResolvedValueOnce({ id: 1, url: 'https://doc', apiKey: encrypt('k', KEY), rejectUnauthorized: true });
+      expect(await service.getInfraDocConfigDecrypted()).toEqual({ url: 'https://doc', apiKey: 'k', rejectUnauthorized: true });
+      infradocRepo.findOne.mockResolvedValueOnce(null);
+      expect((await service.getInfraDocConfigDecrypted()).rejectUnauthorized).toBe(false);
+    });
+
+    it('testInfraDoc usa el agente según rejectUnauthorized', async () => {
+      infradocRepo.findOne.mockResolvedValue({ id: 1, url: 'https://doc', apiKey: encrypt('k', KEY), rejectUnauthorized: true });
+      httpGet.mockReturnValue(of({ data: { success: 'True' } }));
+      await service.testInfraDoc();
+      expect(httpGet.mock.calls[0][1].httpsAgent).toBe(tlsAgent(true));
+    });
+  });
+
   describe('patchVmware', () => {
     it('siembra password desde .env al crear primera fila con masked password', async () => {
       vmwareRepo.findOne.mockResolvedValue(null);
@@ -583,17 +614,17 @@ describe('IntegrationConfigService', () => {
   describe('getJetbackupConfigDecrypted', () => {
     it('retorna url, username y apiKey desencriptada desde DB', async () => {
       jetbackupRepo.findOne.mockResolvedValue({
-        id: 1, url: 'https://whm', username: 'admin', apiKey: encrypt('real-token', KEY),
+        id: 1, url: 'https://whm', username: 'admin', apiKey: encrypt('real-token', KEY), rejectUnauthorized: false,
         updatedAt: new Date(), updatedBy: null,
       });
       const result = await service.getJetbackupConfigDecrypted();
-      expect(result).toEqual({ url: 'https://whm', username: 'admin', apiKey: 'real-token' });
+      expect(result).toEqual({ url: 'https://whm', username: 'admin', apiKey: 'real-token', rejectUnauthorized: false });
     });
 
     it('devuelve valores vacíos y username "root" cuando no hay fila en DB', async () => {
       jetbackupRepo.findOne.mockResolvedValue(null);
       const result = await service.getJetbackupConfigDecrypted();
-      expect(result).toEqual({ url: '', username: 'root', apiKey: '' });
+      expect(result).toEqual({ url: '', username: 'root', apiKey: '', rejectUnauthorized: false });
     });
   });
 
@@ -633,6 +664,34 @@ describe('IntegrationConfigService', () => {
       const result = await service.testJetbackup();
       expect(result.ok).toBe(false);
       expect(httpPost).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('JetBackup — verificación TLS', () => {
+    it('getJetbackup devuelve rejectUnauthorized de la fila y false sin fila', async () => {
+      jetbackupRepo.findOne.mockResolvedValueOnce({ id: 1, url: 'https://whm', username: 'root', apiKey: 'x', rejectUnauthorized: true, updatedAt: new Date(), updatedBy: null });
+      expect((await service.getJetbackup()).rejectUnauthorized).toBe(true);
+      jetbackupRepo.findOne.mockResolvedValueOnce(null);
+      expect((await service.getJetbackup()).rejectUnauthorized).toBe(false);
+    });
+
+    it('patchJetbackup guarda rejectUnauthorized', async () => {
+      jetbackupRepo.findOne.mockResolvedValue(null);
+      jetbackupRepo.save.mockImplementation((e: JetbackupConfig) => Promise.resolve({ ...e, updatedAt: new Date() }));
+      await service.patchJetbackup({ rejectUnauthorized: true }, 'u@test.com');
+      expect((jetbackupRepo.save.mock.calls[0][0] as JetbackupConfig).rejectUnauthorized).toBe(true);
+    });
+
+    it('getJetbackupConfigDecrypted devuelve rejectUnauthorized de la fila', async () => {
+      jetbackupRepo.findOne.mockResolvedValue({ id: 1, url: 'https://whm', username: 'root', apiKey: encrypt('t', KEY), rejectUnauthorized: true });
+      expect((await service.getJetbackupConfigDecrypted()).rejectUnauthorized).toBe(true);
+    });
+
+    it('testJetbackup usa el agente según rejectUnauthorized', async () => {
+      jetbackupRepo.findOne.mockResolvedValue({ id: 1, url: 'https://whm', username: 'root', apiKey: encrypt('t', KEY), rejectUnauthorized: false });
+      httpPost.mockReturnValue(of({ data: { success: 1 } }));
+      await service.testJetbackup();
+      expect(httpPost.mock.calls[0][2].httpsAgent).toBe(tlsAgent(false));
     });
   });
 
@@ -780,6 +839,14 @@ describe('IntegrationConfigService', () => {
       expect(tasksUrl).toBe('https://eu2-cloud.acronis.com/api/task_manager/v2/tasks');
       expect(tasksOpts.params).toEqual({ limit: 1, state: 'completed' });
       expect(tasksOpts.headers.Authorization).toBe('Bearer tok');
+    });
+
+    it('verifica el certificado de Acronis (servicio público: nunca agente que acepte autofirmados)', async () => {
+      httpPost.mockReturnValue(of({ data: { access_token: 'tok' } }));
+      httpGet.mockReturnValue(of({ data: { items: [] } }));
+      await service.testAcronis();
+      expect(httpPost.mock.calls[0][2].httpsAgent ?? tlsAgent(true)).toBe(tlsAgent(true));
+      expect(httpGet.mock.calls[0][1].httpsAgent ?? tlsAgent(true)).toBe(tlsAgent(true));
     });
 
     it('devuelve ok: false con el status cuando la autenticación falla', async () => {
