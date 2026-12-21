@@ -1,4 +1,4 @@
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,14 +6,18 @@ import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dial
 import { DialogIntent, DialogShellComponent } from './dialog-shell.component';
 
 @Component({
-  template: `
+    template: `
     <app-dialog-shell [title]="title" [subtitle]="subtitle" [intent]="intent" [closable]="closable">
       <svg icon class="projected-icon"></svg>
       <div class="projected-body">cuerpo</div>
-      <span foot-note *ngIf="withNote" class="projected-note">Cambios sin guardar</span>
+      @if (withNote) {
+        <span foot-note class="projected-note">Cambios sin guardar</span>
+      }
       <ng-container actions><span class="projected-action">Guardar</span></ng-container>
     </app-dialog-shell>
-  `,
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 class HostComponent {
   title = 'Licencias';
@@ -96,7 +100,7 @@ describe('DialogShellComponent', () => {
 });
 
 @Component({
-  template: `
+    template: `
     <app-dialog-shell title="Nuevo usuario">
       <input class="first-field" />
       <ng-container actions>
@@ -105,6 +109,8 @@ describe('DialogShellComponent', () => {
       </ng-container>
     </app-dialog-shell>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 class RealDialogComponent {}
 

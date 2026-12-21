@@ -1,4 +1,4 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -6,9 +6,11 @@ import { AppNotificationsService } from '../../services/app-notifications.servic
 import { AppNotification } from '../../models/app-notification.models';
 
 @Component({
-  selector: 'app-notification-bell',
-  templateUrl: './notification-bell.component.html',
-  styleUrl: './notification-bell.component.scss',
+    selector: 'app-notification-bell',
+    templateUrl: './notification-bell.component.html',
+    styleUrl: './notification-bell.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationBellComponent {
   readonly notifications$: Observable<AppNotification[]>;

@@ -1,4 +1,4 @@
-import { Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { Client } from '../../../../core/models/client.models';
@@ -21,9 +21,11 @@ const SOURCE_UI: Record<MonitoringCatalogSource, { label: string; cardTitle: str
 
 /** Reglas de señales de una fuente de Monitoreo (Backups o Red): ruta del ticket + filas del catálogo. */
 @Component({
-  selector: 'app-source-rules',
-  templateUrl: './source-rules.component.html',
-  styleUrl: './source-rules.component.scss',
+    selector: 'app-source-rules',
+    templateUrl: './source-rules.component.html',
+    styleUrl: './source-rules.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SourceRulesComponent implements OnInit, OnDestroy {
   @Input() source: MonitoringCatalogSource = 'backup';

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { VeeamControlService } from './veeam-control.service';
@@ -11,7 +11,7 @@ describe('VeeamControlService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [VeeamControlService, provideHttpClient(), provideHttpClientTesting()],
+      providers: [VeeamControlService, provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     service = TestBed.inject(VeeamControlService);
     http = TestBed.inject(HttpTestingController);

@@ -8,315 +8,387 @@
   <!-- Meta: tipo, urgencia, estado, ticket Odoo -->
   <ng-container ngProjectAs="[drawer-meta]">
     <span class="badge badge--type" [ngClass]="typeBadge(task.type)">{{ typeLabel(task.type) }}</span>
-    <span *ngIf="task.type !== 'EXPIRATION_CONTROL'" class="urg" [ngClass]="urgencyClass(daysUntilCycleClose())">
-      {{ urgencyLabel(daysUntilCycleClose()) }}
-    </span>
-    <span
-      *ngIf="task.type === 'EXPIRATION_CONTROL' && expirationDetail?.slaDaysUntil != null"
-      class="urg"
-      [ngClass]="slaClass(expirationDetail!.slaDaysUntil!)">
-      {{ slaLabel(expirationDetail!.slaDaysUntil!) }}
-    </span>
+    @if (task.type !== 'EXPIRATION_CONTROL') {
+      <span class="urg" [ngClass]="urgencyClass(daysUntilCycleClose())">
+        {{ urgencyLabel(daysUntilCycleClose()) }}
+      </span>
+    }
+    @if (task.type === 'EXPIRATION_CONTROL' && expirationDetail?.slaDaysUntil != null) {
+      <span
+        class="urg"
+        [ngClass]="slaClass(expirationDetail!.slaDaysUntil!)">
+        {{ slaLabel(expirationDetail!.slaDaysUntil!) }}
+      </span>
+    }
     <span class="badge" [ngClass]="statusBadge(task.status)">{{ statusLabel(task.status) }}</span>
-    <a
-      *ngIf="odooLink"
-      [href]="odooLink"
-      target="_blank"
-      rel="noopener noreferrer"
+    @if (odooLink) {
+      <a
+        [href]="odooLink"
+        target="_blank"
+        rel="noopener noreferrer"
       class="d-odoo-link">{{ odooLabel }}</a>
+    }
   </ng-container>
 
   <!-- Fila 3: técnico asignado (selector con avatar) -->
-  <mat-form-field *ngIf="isActiveTask" appearance="outline" subscriptSizing="dynamic" class="d-tech-field" drawer-header>
-    <mat-label>{{ isUnassigned ? 'Asignar técnico' : 'Técnico' }}</mat-label>
-    <mat-select #techSelect [value]="effectiveTechnicianId" (selectionChange)="assignTechnician($event.value)">
-      <mat-select-trigger *ngIf="currentTechnician as t">
-        <div class="d-tech-row">
-          <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
-          <span>{{ t.user.name }}</span>
-        </div>
-      </mat-select-trigger>
-      <mat-option *ngFor="let t of technicians" [value]="t.id">
-        <div class="d-tech-row">
-          <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
-          <span>{{ t.user.name }}</span>
-        </div>
-      </mat-option>
-    </mat-select>
-  </mat-form-field>
+  @if (isActiveTask) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="d-tech-field" drawer-header>
+      <mat-label>{{ isUnassigned ? 'Asignar técnico' : 'Técnico' }}</mat-label>
+      <mat-select #techSelect [value]="effectiveTechnicianId" (selectionChange)="assignTechnician($event.value)">
+        @if (currentTechnician; as t) {
+          <mat-select-trigger>
+            <div class="d-tech-row">
+              <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
+              <span>{{ t.user.name }}</span>
+            </div>
+          </mat-select-trigger>
+        }
+        @for (t of technicians; track t) {
+          <mat-option [value]="t.id">
+            <div class="d-tech-row">
+              <app-user-avatar [name]="t.user.name" [avatarUrl]="t.user.avatarUrl" size="sm"></app-user-avatar>
+              <span>{{ t.user.name }}</span>
+            </div>
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
 
   <!-- ── Body ── -->
 
-  <div *ngIf="loadingInfra" class="infra-loading">
-    <div class="skeleton" style="height:32px;border-radius:var(--radius-sm)"></div>
-    <div class="skeleton" style="height:32px;border-radius:var(--radius-sm)"></div>
-  </div>
+  @if (loadingInfra) {
+    <div class="infra-loading">
+      <div class="skeleton" style="height:32px;border-radius:var(--radius-sm)"></div>
+      <div class="skeleton" style="height:32px;border-radius:var(--radius-sm)"></div>
+    </div>
+  }
 
-  <div *ngIf="infraError" class="infra-error">{{ infraError }}</div>
+  @if (infraError) {
+    <div class="infra-error">{{ infraError }}</div>
+  }
 
   <!-- Banner solo-lectura -->
-  <div *ngIf="!isActiveTask" class="d-readonly">Solo lectura — tarea completada</div>
+  @if (!isActiveTask) {
+    <div class="d-readonly">Solo lectura — tarea completada</div>
+  }
 
   <!-- Banner sin técnico asignado -->
-  <div *ngIf="isActiveTask && isUnassigned" class="d-config-warn">⚠ Asigná un técnico antes de continuar.</div>
+  @if (isActiveTask && isUnassigned) {
+    <div class="d-config-warn">⚠ Asigná un técnico antes de continuar.</div>
+  }
 
   <!-- Banner de configuración faltante -->
-  <div *ngIf="isActiveTask && !isUnassigned && isConfigMissing" class="d-config-warn">⚠ {{ configWarningMessage }}</div>
+  @if (isActiveTask && !isUnassigned && isConfigMissing) {
+    <div class="d-config-warn">⚠ {{ configWarningMessage }}</div>
+  }
 
   <!-- Desvíos detectados, pendientes de confirmación -->
-  <app-card-shell *ngFor="let deviation of pendingDeviations" class="d-card"
-                  [title]="'Desvío detectado: ' + deviationSignalLabel(deviation)"
-                  [subtitle]="'Valor: ' + deviationValueDisplay(deviation)"
-                  state="crit" [collapsible]="false">
-    <div foot class="d-deviation-actions">
-      <button mat-flat-button color="warn" (click)="confirmDeviation(deviation)" [disabled]="isProcessingDeviation(deviation)">
-        <mat-spinner *ngIf="isProcessingDeviation(deviation)" [diameter]="16"></mat-spinner>
-        <span *ngIf="!isProcessingDeviation(deviation)">Confirmar y crear ticket</span>
-      </button>
-      <button mat-stroked-button (click)="dismissDeviation(deviation)" [disabled]="isProcessingDeviation(deviation)">Descartar</button>
-    </div>
-  </app-card-shell>
+  @for (deviation of pendingDeviations; track deviation) {
+    <app-card-shell class="d-card"
+      [title]="'Desvío detectado: ' + deviationSignalLabel(deviation)"
+      [subtitle]="'Valor: ' + deviationValueDisplay(deviation)"
+      state="crit" [collapsible]="false">
+      <div foot class="d-deviation-actions">
+        <button mat-flat-button color="warn" (click)="confirmDeviation(deviation)" [disabled]="isProcessingDeviation(deviation)">
+          @if (isProcessingDeviation(deviation)) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!isProcessingDeviation(deviation)) {
+            <span>Confirmar y crear ticket</span>
+          }
+        </button>
+        <button mat-stroked-button (click)="dismissDeviation(deviation)" [disabled]="isProcessingDeviation(deviation)">Descartar</button>
+      </div>
+    </app-card-shell>
+  }
 
   <!-- Historial de desvíos ya resueltos en esta tarea -->
-  <app-card-shell *ngIf="resolvedDeviations.length" class="d-card" title="Desvíos resueltos"
-                  state="info" [collapsible]="false" [expanded]="true">
-    <div *ngFor="let deviation of resolvedDeviations" class="d-deviation-row">
-      <span>{{ deviationSignalLabel(deviation) }}</span>
-      <a *ngIf="deviationTicketUrl(deviation) as url; else plainStatus" class="badge badge--accent d-deviation-link"
-         [href]="url" target="_blank" rel="noopener">{{ deviationStatusLabel(deviation) }}</a>
-      <ng-template #plainStatus>
-        <span class="badge" [ngClass]="deviation.status === 'CONFIRMED' ? 'badge--accent' : 'badge--neutral'">
-          {{ deviationStatusLabel(deviation) }}
-        </span>
-      </ng-template>
-    </div>
-  </app-card-shell>
+  @if (resolvedDeviations.length) {
+    <app-card-shell class="d-card" title="Desvíos resueltos"
+      state="info" [collapsible]="false" [expanded]="true">
+      @for (deviation of resolvedDeviations; track deviation) {
+        <div class="d-deviation-row">
+          <span>{{ deviationSignalLabel(deviation) }}</span>
+          @if (deviationTicketUrl(deviation); as url) {
+            <a class="badge badge--accent d-deviation-link"
+            [href]="url" target="_blank" rel="noopener">{{ deviationStatusLabel(deviation) }}</a>
+          } @else {
+            <span class="badge" [ngClass]="deviation.status === 'CONFIRMED' ? 'badge--accent' : 'badge--neutral'">
+              {{ deviationStatusLabel(deviation) }}
+            </span>
+          }
+        </div>
+      }
+    </app-card-shell>
+  }
 
   <!-- Detalle del vencimiento -->
-  <ng-container *ngIf="task.type === 'EXPIRATION_CONTROL'">
-    <div *ngIf="loadingExpirationDetail" class="skeleton" style="height:48px;border-radius:var(--radius-sm)"></div>
-    <ng-container *ngIf="!loadingExpirationDetail && expirationDetail as detail">
+  @if (task.type === 'EXPIRATION_CONTROL') {
+    @if (loadingExpirationDetail) {
+      <div class="skeleton" style="height:48px;border-radius:var(--radius-sm)"></div>
+    }
+    @if (!loadingExpirationDetail && expirationDetail; as detail) {
       <div class="sec-label">Vencimiento</div>
       <app-card-shell class="d-card" [title]="detail.itemName ?? 'Ítem ya no vigente en InfraDoc'"
-                      [subtitle]="detail.clientName ?? task.client?.name ?? null"
-                      [state]="expirationCardState" [collapsible]="false" [expanded]="true">
+        [subtitle]="detail.clientName ?? task.client?.name ?? null"
+        [state]="expirationCardState" [collapsible]="false" [expanded]="true">
         <dl class="kv-grid">
           <dt>Vence</dt><dd class="num">{{ detail.expireDate }}</dd>
-          <ng-container *ngIf="detail.daysUntil != null">
+          @if (detail.daysUntil != null) {
             <dt>{{ detail.daysUntil >= 0 ? 'Días restantes' : 'Días vencido' }}</dt>
             <dd class="num">{{ detail.daysUntil >= 0 ? detail.daysUntil : -detail.daysUntil }}</dd>
-          </ng-container>
+          }
         </dl>
       </app-card-shell>
-    </ng-container>
-  </ng-container>
+    }
+  }
 
   <!-- Formulario QNAP -->
-  <app-qnap-form
-    *ngIf="infrastructure && task.type === 'QNAP_MAINTENANCE'"
-    [task]="task"
-    [infrastructure]="infrastructure"
-    [savedPayload]="savedPayload"
-    [readOnly]="formReadOnly"
-    (requestComplete)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (requestNotDone)="onRequestNotDone()">
-  </app-qnap-form>
+  @if (infrastructure && task.type === 'QNAP_MAINTENANCE') {
+    <app-qnap-form
+      [task]="task"
+      [infrastructure]="infrastructure"
+      [savedPayload]="savedPayload"
+      [readOnly]="formReadOnly"
+      (requestComplete)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (requestNotDone)="onRequestNotDone()">
+    </app-qnap-form>
+  }
 
   <!-- Formulario VEEAM BACKUP -->
-  <app-veeam-form
-    *ngIf="infrastructure && task.type === 'VEEAM_BACKUP'"
-    [vms]="veeamVms"
-    [control]="veeamControl"
-    [controlLoading]="loadingVeeamControl"
-    [existingPayload]="veeamPayload"
-    [readOnly]="formReadOnly"
-    (saved)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (cancelled)="drawerClosed.emit()">
-  </app-veeam-form>
+  @if (infrastructure && task.type === 'VEEAM_BACKUP') {
+    <app-veeam-form
+      [vms]="veeamVms"
+      [control]="veeamControl"
+      [controlLoading]="loadingVeeamControl"
+      [existingPayload]="veeamPayload"
+      [readOnly]="formReadOnly"
+      (saved)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (cancelled)="drawerClosed.emit()">
+    </app-veeam-form>
+  }
 
   <!-- Formulario AV_CONTROL -->
-  <app-av-control-form
-    *ngIf="task.type === 'AV_CONTROL' && infrastructure && !loadingLicenses"
-    [licenses]="securityLicenses"
-    [existingPayload]="avPayload"
-    [readOnly]="formReadOnly"
-    (requestComplete)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (requestNotDone)="onRequestNotDone()">
-  </app-av-control-form>
+  @if (task.type === 'AV_CONTROL' && infrastructure && !loadingLicenses) {
+    <app-av-control-form
+      [licenses]="securityLicenses"
+      [existingPayload]="avPayload"
+      [readOnly]="formReadOnly"
+      (requestComplete)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (requestNotDone)="onRequestNotDone()">
+    </app-av-control-form>
+  }
 
   <!-- Formulario UPS_CONTROL -->
-  <app-ups-control-form
-    *ngIf="task.type === 'UPS_CONTROL' && infrastructure && !loadingUpsAssets"
-    [units]="upsAssets"
-    [existingPayload]="upsPayload"
-    [readOnly]="formReadOnly"
-    (requestComplete)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (requestNotDone)="onRequestNotDone()">
-  </app-ups-control-form>
+  @if (task.type === 'UPS_CONTROL' && infrastructure && !loadingUpsAssets) {
+    <app-ups-control-form
+      [units]="upsAssets"
+      [existingPayload]="upsPayload"
+      [readOnly]="formReadOnly"
+      (requestComplete)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (requestNotDone)="onRequestNotDone()">
+    </app-ups-control-form>
+  }
 
   <!-- Formulario SERVER_HOST_MAINTENANCE -->
-  <app-server-host-form
-    *ngIf="infrastructure && task.type === 'SERVER_HOST_MAINTENANCE'"
-    [task]="task"
-    [infrastructure]="infrastructure"
-    [savedPayload]="savedPayload"
-    [readOnly]="formReadOnly"
-    (requestComplete)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (requestNotDone)="onRequestNotDone()">
-  </app-server-host-form>
+  @if (infrastructure && task.type === 'SERVER_HOST_MAINTENANCE') {
+    <app-server-host-form
+      [task]="task"
+      [infrastructure]="infrastructure"
+      [savedPayload]="savedPayload"
+      [readOnly]="formReadOnly"
+      (requestComplete)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (requestNotDone)="onRequestNotDone()">
+    </app-server-host-form>
+  }
 
   <!-- Formulario ROUTER_MAINTENANCE -->
-  <app-router-form
-    *ngIf="infrastructure && task.type === 'ROUTER_MAINTENANCE'"
-    [task]="task"
-    [infrastructure]="infrastructure"
-    [savedPayload]="savedPayload"
-    [readOnly]="formReadOnly"
-    (requestComplete)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (requestNotDone)="onRequestNotDone()">
-  </app-router-form>
+  @if (infrastructure && task.type === 'ROUTER_MAINTENANCE') {
+    <app-router-form
+      [task]="task"
+      [infrastructure]="infrastructure"
+      [savedPayload]="savedPayload"
+      [readOnly]="formReadOnly"
+      (requestComplete)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (requestNotDone)="onRequestNotDone()">
+    </app-router-form>
+  }
 
   <!-- Formulario WINDOWS_DOMAIN_MAINTENANCE + TERMINAL_MAINTENANCE + SITE_VISIT + otros -->
-  <app-maintenance-form
-    *ngIf="infrastructure && task.type !== 'QNAP_MAINTENANCE' && task.type !== 'VEEAM_BACKUP' && task.type !== 'AV_CONTROL' && task.type !== 'UPS_CONTROL' && task.type !== 'SERVER_HOST_MAINTENANCE' && task.type !== 'ROUTER_MAINTENANCE'"
-    [task]="task"
-    [infrastructure]="infrastructure"
-    [savedPayload]="savedPayload"
-    [readOnly]="formReadOnly"
-    (requestComplete)="onRequestComplete($event)"
-    (requestSave)="onRequestSave($event)"
-    (requestNotDone)="onRequestNotDone()">
-  </app-maintenance-form>
+  @if (infrastructure && task.type !== 'QNAP_MAINTENANCE' && task.type !== 'VEEAM_BACKUP' && task.type !== 'AV_CONTROL' && task.type !== 'UPS_CONTROL' && task.type !== 'SERVER_HOST_MAINTENANCE' && task.type !== 'ROUTER_MAINTENANCE') {
+    <app-maintenance-form
+      [task]="task"
+      [infrastructure]="infrastructure"
+      [savedPayload]="savedPayload"
+      [readOnly]="formReadOnly"
+      (requestComplete)="onRequestComplete($event)"
+      (requestSave)="onRequestSave($event)"
+      (requestNotDone)="onRequestNotDone()">
+    </app-maintenance-form>
+  }
 
 
   <!-- ── Footer ────────────────────────────────────────────── -->
   <ng-container ngProjectAs="[drawer-footer]">
 
     <!-- Acciones solo-lectura -->
-    <ng-container *ngIf="!isActiveTask">
+    @if (!isActiveTask) {
       <button mat-stroked-button (click)="drawerClosed.emit()">Cerrar</button>
-    </ng-container>
+    }
 
     <!-- Acciones activas -->
-    <ng-container *ngIf="isActiveTask && canExecute">
-
-      <ng-container *ngIf="task.type === 'WINDOWS_DOMAIN_MAINTENANCE'">
+    @if (isActiveTask && canExecute) {
+      @if (task.type === 'WINDOWS_DOMAIN_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar mantenimiento</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar mantenimiento</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'SERVER_HOST_MAINTENANCE'">
+      }
+      @if (task.type === 'SERVER_HOST_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar mantenimiento</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar mantenimiento</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerServerHostSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'TERMINAL_MAINTENANCE' || task.type === 'SITE_VISIT'">
+      }
+      @if (task.type === 'TERMINAL_MAINTENANCE' || task.type === 'SITE_VISIT') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Marcar visita como realizada</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Marcar visita como realizada</span>
+          }
         </button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'QNAP_MAINTENANCE'">
+      }
+      @if (task.type === 'QNAP_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar mantenimiento</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar mantenimiento</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerQnapSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'VEEAM_BACKUP'">
+      }
+      @if (task.type === 'VEEAM_BACKUP') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar mantenimiento</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar mantenimiento</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="completing || isConfigMissing || loadingVeeamControl" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'ROUTER_MAINTENANCE'">
+      }
+      @if (task.type === 'ROUTER_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar mantenimiento</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar mantenimiento</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerRouterFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'AV_CONTROL'">
+      }
+      @if (task.type === 'AV_CONTROL') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar control</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar control</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerAvSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'UPS_CONTROL'">
+      }
+      @if (task.type === 'UPS_CONTROL') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Completar control</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Completar control</span>
+          }
         </button>
         <button mat-stroked-button (click)="triggerUpsSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'ENDPOINT_INVENTORY'">
+      }
+      @if (task.type === 'ENDPOINT_INVENTORY') {
         <button mat-flat-button color="primary" data-testid="btn-complete" disabled matTooltip="Formulario no disponible para este tipo de tarea">Completar</button>
         <button mat-stroked-button (click)="drawerClosed.emit()">Cerrar</button>
-      </ng-container>
-
-      <ng-container *ngIf="task.type === 'EXPIRATION_CONTROL'">
+      }
+      @if (task.type === 'EXPIRATION_CONTROL') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-                [disabled]="!canComplete || completing"
-                [matTooltip]="canComplete ? '' : configWarningMessage">
-          <mat-spinner *ngIf="completing" [diameter]="16"></mat-spinner>
-          <span *ngIf="!completing">Marcar vencimiento resuelto</span>
+          [disabled]="!canComplete || completing"
+          [matTooltip]="canComplete ? '' : configWarningMessage">
+          @if (completing) {
+            <mat-spinner [diameter]="16"></mat-spinner>
+          }
+          @if (!completing) {
+            <span>Marcar vencimiento resuelto</span>
+          }
         </button>
         <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
-      </ng-container>
-
-      <button *ngIf="canMarkNotDone" mat-stroked-button color="warn"
-              (click)="onRequestNotDone()" [disabled]="completing">
-        No realizada
-      </button>
-
-      <p *ngIf="confirmError" class="d-footer__err">{{ confirmError }}</p>
-      <p *ngIf="saveProgressMsg" class="d-footer__ok">{{ saveProgressMsg }}</p>
-      <p *ngIf="saveProgressError" class="d-footer__err">{{ saveProgressError }}</p>
-    </ng-container>
+      }
+      @if (canMarkNotDone) {
+        <button mat-stroked-button color="warn"
+          (click)="onRequestNotDone()" [disabled]="completing">
+          No realizada
+        </button>
+      }
+      @if (confirmError) {
+        <p class="d-footer__err">{{ confirmError }}</p>
+      }
+      @if (saveProgressMsg) {
+        <p class="d-footer__ok">{{ saveProgressMsg }}</p>
+      }
+      @if (saveProgressError) {
+        <p class="d-footer__err">{{ saveProgressError }}</p>
+      }
+    }
 
   </ng-container>
 

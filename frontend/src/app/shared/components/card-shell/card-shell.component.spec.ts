@@ -1,20 +1,24 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MatButtonModule } from '@angular/material/button';
 import { CardShellComponent, CardState } from './card-shell.component';
 
 @Component({
-  template: `
+    template: `
     <app-card-shell
       [title]="title" [subtitle]="subtitle" [state]="state" [gapCount]="gapCount"
       [readOnlyBadge]="readOnlyBadge" [expanded]="expanded" [collapsible]="collapsible"
       (expandedChange)="changes.push($event)">
       <span badges class="extra-badge">Hyper-V</span>
       <div class="projected-body">cuerpo</div>
-      <div foot *ngIf="withFoot" class="projected-foot">Se resuelve solo</div>
+      @if (withFoot) {
+        <div foot class="projected-foot">Se resuelve solo</div>
+      }
     </app-card-shell>
-  `,
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 class HostComponent {
   title = 'RT-01';

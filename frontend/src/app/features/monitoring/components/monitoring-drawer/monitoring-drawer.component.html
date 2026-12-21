@@ -1,113 +1,148 @@
 <app-drawer-shell [title]="item.clientName" [iconStyle]="iconStyle" (closed)="drawerClosed.emit()">
 
-  <svg drawer-icon *ngIf="item.source === 'BACKUP'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-  <svg drawer-icon *ngIf="item.source === 'NETWORK'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0114 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-  <svg drawer-icon *ngIf="item.source === 'EXPIRATION'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+  @if (item.source === 'BACKUP') {
+    <svg drawer-icon class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+  }
+  @if (item.source === 'NETWORK') {
+    <svg drawer-icon class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0114 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+  }
+  @if (item.source === 'EXPIRATION') {
+    <svg drawer-icon class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+  }
 
-  <svg drawer-icon *ngIf="item.source === 'PRTG'" class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+  @if (item.source === 'PRTG') {
+    <svg drawer-icon class="d-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+  }
 
   <!-- Meta: fuente, severidad, agrupados, ticket Odoo -->
   <ng-container ngProjectAs="[drawer-meta]">
     <span class="src" data-testid="meta-source" [ngClass]="sourceClass(item)">{{ item.provider }}</span>
     <span class="badge" data-testid="meta-severity" [ngClass]="severityClass(item)">{{ severityLabel(item) }}</span>
-    <span class="d-meta__count" *ngIf="item.count > 1">{{ item.count }} agrupados</span>
-    <a *ngIf="ticketLabel && ticketUrl" class="d-odoo-link" [href]="ticketUrl" target="_blank" rel="noopener noreferrer">{{ ticketLabel }}</a>
+    @if (item.count > 1) {
+      <span class="d-meta__count">{{ item.count }} agrupados</span>
+    }
+    @if (ticketLabel && ticketUrl) {
+      <a class="d-odoo-link" [href]="ticketUrl" target="_blank" rel="noopener noreferrer">{{ ticketLabel }}</a>
+    }
   </ng-container>
 
   <!-- ── Body ── -->
   <div data-testid="state-section">
     <div class="sec-label">Estado</div>
     <app-card-shell [title]="item.title" [subtitle]="item.subtitle" [state]="cardState"
-                    [collapsible]="false" [expanded]="true">
+      [collapsible]="false" [expanded]="true">
       <dl class="kv-grid">
         <dt>Desde</dt><dd class="num">{{ sinceLabel }}</dd>
-        <ng-container *ngIf="item.detail.kind === 'BACKUP'">
+        @if (item.detail.kind === 'BACKUP') {
           <dt>Última lectura</dt><dd class="num">{{ item.detail.lastReadAt | date:'HH:mm' }}</dd>
-        </ng-container>
+        }
       </dl>
-      <div foot *ngIf="isActive">Se resuelve solo cuando {{ resolvesWhen }}.</div>
+      @if (isActive) {
+        <div foot>Se resuelve solo cuando {{ resolvesWhen }}.</div>
+      }
     </app-card-shell>
   </div>
 
-  <div *ngIf="showTicket" data-testid="ticket-section">
-    <div class="sec-label">Ticket Odoo</div>
-    <div class="ticket-box" *ngIf="ticketLabel; else noTicket">
-      <div class="ticket-box__t ticket">{{ ticketLabel }}</div>
-      <div class="ticket-box__s">abierto desde InfraOps</div>
+  @if (showTicket) {
+    <div data-testid="ticket-section">
+      <div class="sec-label">Ticket Odoo</div>
+      @if (ticketLabel) {
+        <div class="ticket-box">
+          <div class="ticket-box__t ticket">{{ ticketLabel }}</div>
+          <div class="ticket-box__s">abierto desde InfraOps</div>
+        </div>
+      } @else {
+        <div class="ticket-box ticket-box--none">
+          <div class="ticket-box__t">Sin ticket</div>
+          <div class="ticket-box__s">Nadie lo tomó todavía</div>
+        </div>
+      }
     </div>
-    <ng-template #noTicket>
-      <div class="ticket-box ticket-box--none">
-        <div class="ticket-box__t">Sin ticket</div>
-        <div class="ticket-box__s">Nadie lo tomó todavía</div>
+  }
+
+  @switch (item.detail.kind) {
+    @case ('BACKUP') {
+      <div>
+        @if (item.detail.kind === 'BACKUP' && item.detail; as d) {
+          <div class="sec-label">Jobs · {{ d.jobs.length }}</div>
+          @if (d.jobs.length || d.sources?.length) {
+            <app-backup-jobs-table [jobs]="d.jobs"
+              [sources]="d.sources ?? []" [highlightJobIds]="d.affectedJobIds"
+            [showSummary]="true"></app-backup-jobs-table>
+          } @else {
+            <div class="msg">{{ item.subtitle }}</div>
+          }
+        }
       </div>
-    </ng-template>
-  </div>
+    }
+    @case ('NETWORK') {
+      <div>
+        @if (item.detail.kind === 'NETWORK' && item.detail; as d) {
+          <div class="sec-label">Detalle</div>
+          <dl class="kv-grid kv-grid--card">
+            <dt>Site</dt><dd>{{ d.siteName }}</dd>
+            <dt>Equipo</dt><dd>{{ d.deviceName }}</dd>
+            <dt>Modelo</dt><dd>{{ d.deviceModel }}</dd>
+            <dt>Tipo</dt><dd>{{ d.alertType }}</dd>
+          </dl>
+          <div class="sec-label sec-label--gap">Mensaje de la fuente</div>
+          <div class="msg">{{ d.message }}</div>
+        }
+      </div>
+    }
+    @case ('PRTG') {
+      <div>
+        <app-prtg-item-detail [item]="item"></app-prtg-item-detail>
+      </div>
+    }
+    @case ('EXPIRATION') {
+      <div>
+        @if (item.detail.kind === 'EXPIRATION' && item.detail; as d) {
+          <div class="sec-label">Detalle</div>
+          <dl class="kv-grid kv-grid--card">
+            <dt>Ítem</dt><dd>{{ d.itemName }}</dd>
+            <dt>Vence</dt><dd class="num">{{ d.expireDate | date:'dd/MM/yyyy' }}</dd>
+            <dt>Días</dt><dd class="num">{{ d.daysUntil }}</dd>
+            <dt>Umbral</dt><dd>{{ d.thresholdDays }} días</dd>
+          </dl>
+        }
+      </div>
+    }
+  }
 
-  <ng-container [ngSwitch]="item.detail.kind">
-
-    <div *ngSwitchCase="'BACKUP'">
-      <ng-container *ngIf="item.detail.kind === 'BACKUP' && item.detail as d">
-        <div class="sec-label">Jobs · {{ d.jobs.length }}</div>
-        <app-backup-jobs-table *ngIf="d.jobs.length || d.sources?.length; else noJobs" [jobs]="d.jobs"
-                               [sources]="d.sources ?? []" [highlightJobIds]="d.affectedJobIds"
-                               [showSummary]="true"></app-backup-jobs-table>
-        <ng-template #noJobs><div class="msg">{{ item.subtitle }}</div></ng-template>
-      </ng-container>
-    </div>
-
-    <div *ngSwitchCase="'NETWORK'">
-      <ng-container *ngIf="item.detail.kind === 'NETWORK' && item.detail as d">
-        <div class="sec-label">Detalle</div>
-        <dl class="kv-grid kv-grid--card">
-          <dt>Site</dt><dd>{{ d.siteName }}</dd>
-          <dt>Equipo</dt><dd>{{ d.deviceName }}</dd>
-          <dt>Modelo</dt><dd>{{ d.deviceModel }}</dd>
-          <dt>Tipo</dt><dd>{{ d.alertType }}</dd>
-        </dl>
-        <div class="sec-label sec-label--gap">Mensaje de la fuente</div>
-        <div class="msg">{{ d.message }}</div>
-      </ng-container>
-    </div>
-
-    <div *ngSwitchCase="'PRTG'">
-      <app-prtg-item-detail [item]="item"></app-prtg-item-detail>
-    </div>
-
-    <div *ngSwitchCase="'EXPIRATION'">
-      <ng-container *ngIf="item.detail.kind === 'EXPIRATION' && item.detail as d">
-        <div class="sec-label">Detalle</div>
-        <dl class="kv-grid kv-grid--card">
-          <dt>Ítem</dt><dd>{{ d.itemName }}</dd>
-          <dt>Vence</dt><dd class="num">{{ d.expireDate | date:'dd/MM/yyyy' }}</dd>
-          <dt>Días</dt><dd class="num">{{ d.daysUntil }}</dd>
-          <dt>Umbral</dt><dd>{{ d.thresholdDays }} días</dd>
-        </dl>
-      </ng-container>
-    </div>
-
-  </ng-container>
-
-  <div *ngIf="related.length">
-    <div class="sec-label">Más de {{ item.clientName }}</div>
-    <div class="also">
-      <div class="also__row" *ngFor="let o of related" data-testid="related-row"
-           role="button" tabindex="0" (click)="relatedSelected.emit(o)" (keydown.enter)="relatedSelected.emit(o)">
-        <span class="badge" [ngClass]="severityClass(o)">{{ severityLabel(o) }}</span>
-        <span class="src" [ngClass]="sourceClass(o)">{{ o.provider }}</span>
-        <span class="also__t">{{ o.title }}</span>
-        <span class="ticket also__ticket">{{ o.odooTicketId === null ? '—' : '#' + o.odooTicketId }}</span>
+  @if (related.length) {
+    <div>
+      <div class="sec-label">Más de {{ item.clientName }}</div>
+      <div class="also">
+        @for (o of related; track o) {
+          <div class="also__row" data-testid="related-row"
+            role="button" tabindex="0" (click)="relatedSelected.emit(o)" (keydown.enter)="relatedSelected.emit(o)">
+            <span class="badge" [ngClass]="severityClass(o)">{{ severityLabel(o) }}</span>
+            <span class="src" [ngClass]="sourceClass(o)">{{ o.provider }}</span>
+            <span class="also__t">{{ o.title }}</span>
+            <span class="ticket also__ticket">{{ o.odooTicketId === null ? '—' : '#' + o.odooTicketId }}</span>
+          </div>
+        }
       </div>
     </div>
-  </div>
+  }
 
   <!-- ── Footer: acciones, como en Mis Tareas ── -->
   <ng-container ngProjectAs="[drawer-footer]">
-    <button *ngIf="canOpenTicket" mat-flat-button color="primary" data-testid="open-ticket"
-            [disabled]="creating" (click)="openTicket()">
-      <ng-container *ngIf="!creating">Abrir ticket</ng-container>
-      <span *ngIf="creating" class="btn-busy"><mat-progress-spinner mode="indeterminate" diameter="14"></mat-progress-spinner>Abriendo ticket…</span>
-    </button>
-    <a *ngIf="ticketUrl" mat-stroked-button data-testid="odoo-link" [href]="ticketUrl" target="_blank" rel="noopener">Ver en Odoo ↗</a>
+    @if (canOpenTicket) {
+      <button mat-flat-button color="primary" data-testid="open-ticket"
+        [disabled]="creating" (click)="openTicket()">
+        @if (!creating) {
+          Abrir ticket
+        }
+        @if (creating) {
+          <span class="btn-busy"><mat-progress-spinner mode="indeterminate" diameter="14"></mat-progress-spinner>Abriendo ticket…</span>
+        }
+      </button>
+    }
+    @if (ticketUrl) {
+      <a mat-stroked-button data-testid="odoo-link" [href]="ticketUrl" target="_blank" rel="noopener">Ver en Odoo ↗</a>
+    }
     <button mat-stroked-button data-testid="footer-close" (click)="drawerClosed.emit()">Cerrar</button>
     <span class="d-footer__id">id: {{ item.id }}</span>
   </ng-container>

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { tabIndexFromQuery, writeTabToQuery } from '../../../shared/utils/query-tabs';
 
@@ -6,9 +6,11 @@ const TABS = ['backups', 'red', 'prtg', 'vencimientos'] as const;
 
 /** Admin → Monitoreo: config de tickets/alertas por fuente (Backups, Red, Vencimientos). */
 @Component({
-  selector: 'app-admin-monitoring-config',
-  templateUrl: './monitoring-config.component.html',
-  styleUrl: './monitoring-config.component.scss',
+    selector: 'app-admin-monitoring-config',
+    templateUrl: './monitoring-config.component.html',
+    styleUrl: './monitoring-config.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MonitoringConfigComponent implements OnInit {
   selectedIndex = 0;

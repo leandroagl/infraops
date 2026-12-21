@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NotificationsService } from './notifications.service';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
@@ -9,7 +10,7 @@ describe('NotificationsService', () => {
   const base = `${environment.apiUrl}/notifications`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [HttpClientTestingModule], providers: [NotificationsService] });
+    TestBed.configureTestingModule({ imports: [], providers: [NotificationsService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(NotificationsService);
     http = TestBed.inject(HttpTestingController);
   });

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Input } from '@angular/core';
+import { Component, DestroyRef, Input, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MonitoringItem, PrtgItemDetail } from '../../../../core/models/monitoring.models';
@@ -17,9 +17,11 @@ const STATE_LABEL: Record<PrtgItemDetail['state'], string | null> = {
 
 /** Detalle de un ítem de PRTG en el drawer de Monitoreo: dónde está la alarma, qué absorbe y silenciar. */
 @Component({
-  selector: 'app-prtg-item-detail',
-  templateUrl: './prtg-item-detail.component.html',
-  styleUrl: './prtg-item-detail.component.scss',
+    selector: 'app-prtg-item-detail',
+    templateUrl: './prtg-item-detail.component.html',
+    styleUrl: './prtg-item-detail.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class PrtgItemDetailComponent {
   @Input({ required: true }) item!: MonitoringItem;

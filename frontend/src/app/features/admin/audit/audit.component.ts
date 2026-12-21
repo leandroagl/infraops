@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { tabIndexFromQuery, writeTabToQuery } from '../../../shared/utils/query-tabs';
@@ -11,9 +11,11 @@ const AUDIT_ONLY_TABS = ['tickets'] as const;
  * (registro de tickets que abre InfraOps; también TL y Coordinación).
  */
 @Component({
-  selector: 'app-audit',
-  templateUrl: './audit.component.html',
-  styleUrl: './audit.component.scss',
+    selector: 'app-audit',
+    templateUrl: './audit.component.html',
+    styleUrl: './audit.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AuditComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

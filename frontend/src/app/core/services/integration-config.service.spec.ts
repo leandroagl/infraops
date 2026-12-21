@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { IntegrationConfigService, OdooConfigDto } from './integration-config.service';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('IntegrationConfigService', () => {
   let service: IntegrationConfigService;
@@ -9,7 +10,7 @@ describe('IntegrationConfigService', () => {
   const base = `${environment.apiUrl}/integration-config`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [HttpClientTestingModule], providers: [IntegrationConfigService] });
+    TestBed.configureTestingModule({ imports: [], providers: [IntegrationConfigService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(IntegrationConfigService);
     http = TestBed.inject(HttpTestingController);
   });

@@ -2,24 +2,34 @@
   <span sub class="mono rdc-device-ip">{{ subtitle }}</span>
 
   <div class="ck" [formGroup]="group">
-    <div class="ck-item" *ngFor="let item of items">
-      <span class="ck-q">{{ item.question }}</span>
-      <mat-button-toggle-group class="ck-toggle" [formControlName]="item.control" [attr.aria-label]="item.question">
-        <mat-button-toggle *ngFor="let o of item.options" [value]="o.value" [ngClass]="tone(o.value)">
-          {{ o.label }}
-        </mat-button-toggle>
-      </mat-button-toggle-group>
-      <span class="ck-help" *ngIf="showHelp(item)">↳ {{ item.help }}</span>
+    @for (item of items; track item) {
+      <div class="ck-item">
+        <span class="ck-q">{{ item.question }}</span>
+        <mat-button-toggle-group class="ck-toggle" [formControlName]="item.control" [attr.aria-label]="item.question">
+          @for (o of item.options; track o) {
+            <mat-button-toggle [value]="o.value" [ngClass]="tone(o.value)">
+              {{ o.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        @if (showHelp(item)) {
+          <span class="ck-help">↳ {{ item.help }}</span>
+        }
+        @if (item.control === 'firmware' && firmwareUpdated) {
+          <mat-form-field
+            appearance="outline" subscriptSizing="dynamic" class="ck-version">
+            <mat-label>Versión instalada</mat-label>
+            <input matInput formControlName="firmwareVersion" placeholder="Ej: 7.16.2" />
+          </mat-form-field>
+        }
+        @if (isNegative(item)) {
+          <span class="ck-ticket">✕ {{ ticketReminder }}</span>
+        }
+      </div>
+    }
 
-      <mat-form-field *ngIf="item.control === 'firmware' && firmwareUpdated"
-                      appearance="outline" subscriptSizing="dynamic" class="ck-version">
-        <mat-label>Versión instalada</mat-label>
-        <input matInput formControlName="firmwareVersion" placeholder="Ej: 7.16.2" />
-      </mat-form-field>
-
-      <span class="ck-ticket" *ngIf="isNegative(item)">✕ {{ ticketReminder }}</span>
-    </div>
-
-    <div class="ck-help ck-na" *ngIf="kind === 'unifi'">↳ {{ unifiNotApplicable }}</div>
+    @if (kind === 'unifi') {
+      <div class="ck-help ck-na">↳ {{ unifiNotApplicable }}</div>
+    }
   </div>
 </app-card-shell>

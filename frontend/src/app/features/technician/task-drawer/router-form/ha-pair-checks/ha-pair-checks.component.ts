@@ -1,12 +1,14 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { ChecklistItem, HA_CHECK_ITEMS, NEGATIVE_VALUES, TICKET_REMINDER } from '../router-checklist.constants';
 
 /** Controles del par HA MikroTik (una vez por par): VRRP, prioridad, versión y script de sync. */
 @Component({
-  selector: 'app-ha-pair-checks',
-  templateUrl: './ha-pair-checks.component.html',
-  styleUrl: './ha-pair-checks.component.scss',
+    selector: 'app-ha-pair-checks',
+    templateUrl: './ha-pair-checks.component.html',
+    styleUrl: './ha-pair-checks.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class HaPairChecksComponent {
   @Input({ required: true }) group!: FormGroup;

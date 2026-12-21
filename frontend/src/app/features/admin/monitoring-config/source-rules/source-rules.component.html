@@ -4,29 +4,36 @@
       <h2 class="dr-title">Reglas de {{ ui.label }}</h2>
       <p class="dr-subtitle">Qué señales de {{ ui.label }} están activas y cuáles abren ticket en Odoo automáticamente</p>
     </div>
-    <span *ngIf="saved" class="dr-saved">
-      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
-      Cambios guardados
-    </span>
+    @if (saved) {
+      <span class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
+    }
   </div>
 
-  <div class="cfg-error" *ngIf="loadError">
-    <span>No se pudo cargar la configuración de {{ ui.label }}.</span>
-    <button mat-button (click)="ngOnInit()">Reintentar</button>
-  </div>
+  @if (loadError) {
+    <div class="cfg-error">
+      <span>No se pudo cargar la configuración de {{ ui.label }}.</span>
+      <button mat-button (click)="ngOnInit()">Reintentar</button>
+    </div>
+  }
 
-  <ng-container *ngIf="!loadError && !loading">
+  @if (!loadError && !loading) {
     <div class="dr-route">
       <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
       <span>Los tickets de {{ ui.ticketsOf }} se abren en el equipo</span>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="route__team">
         <mat-select [formControl]="teamCtrl" (selectionChange)="onTeamChange($event.value)" aria-label="Equipo del ticket">
-          <mat-option [value]="DEFAULT_TEAM">Soporte por defecto<ng-container *ngIf="supportTeamName"> · {{ supportTeamName }}</ng-container></mat-option>
-          <mat-option *ngFor="let t of teams" [value]="t.id">{{ t.name }}</mat-option>
+          <mat-option [value]="DEFAULT_TEAM">Soporte por defecto@if (supportTeamName) {
+            · {{ supportTeamName }}
+          }</mat-option>
+          @for (t of teams; track t) {
+            <mat-option [value]="t.id">{{ t.name }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
     </div>
-
     <section class="dr-group">
       <div class="dr-group-hd">
         <span class="dr-dot" [style.background]="ui.color"></span>
@@ -35,24 +42,28 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-tags-field">
           <mat-label>Tags</mat-label>
           <mat-select multiple [formControl]="tagsCtrl" (selectionChange)="onTagsChange($event.value)" aria-label="Tags del ticket">
-            <mat-option *ngFor="let t of tags" [value]="t.id">{{ t.name }}</mat-option>
+            @for (t of tags; track t) {
+              <mat-option [value]="t.id">{{ t.name }}</mat-option>
+            }
           </mat-select>
         </mat-form-field>
       </div>
-
-      <app-signal-rule-row
-        *ngFor="let s of signals; trackBy: trackSignal"
-        [signal]="s"
-        [clients]="clients"
-        [api]="api"
-        [groupLabel]="ui.label"
-        [textVariables]="textVariables"
-        [showAutoTicket]="true"
-        [showOverrides]="source !== 'prtg'"
-        (signalChange)="onSignalChange($event)"
-      ></app-signal-rule-row>
+      @for (s of signals; track trackSignal($index, s)) {
+        <app-signal-rule-row
+          [signal]="s"
+          [clients]="clients"
+          [api]="api"
+          [groupLabel]="ui.label"
+          [textVariables]="textVariables"
+          [showAutoTicket]="true"
+          [showOverrides]="source !== 'prtg'"
+          (signalChange)="onSignalChange($event)"
+        ></app-signal-rule-row>
+      }
     </section>
-  </ng-container>
+  }
 
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
 </div>

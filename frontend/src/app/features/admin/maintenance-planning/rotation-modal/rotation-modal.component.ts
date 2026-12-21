@@ -1,12 +1,14 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { RotationConfig, RotationFrequency, RotationPreview } from '../../../../core/models/schedule.models';
 import { SchedulesService } from '../../../../core/services/schedules.service';
 
 @Component({
-  selector: 'app-rotation-modal',
-  templateUrl: './rotation-modal.component.html',
-  styleUrl: './rotation-modal.component.scss',
+    selector: 'app-rotation-modal',
+    templateUrl: './rotation-modal.component.html',
+    styleUrl: './rotation-modal.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class RotationModalComponent implements OnInit {
   isActive: boolean;

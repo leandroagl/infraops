@@ -1,29 +1,35 @@
 <!-- Tab Accesos de Admin → Auditoría (el header y las tabs viven en AuditComponent). -->
 <div class="dr-page">
-  <div class="dr-route adm-summary au-summary" *ngIf="summary">
-    <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-    <span><b>{{ summary.total }}</b> eventos</span>
-    <span class="adm-sep">·</span><span class="au-ok"><b>{{ summary.loginsOk }}</b> logins</span>
-    <span class="adm-sep">·</span><span class="au-crit"><b>{{ summary.loginsFailed }}</b> fallidos</span>
-    <span class="adm-sep">·</span><span><b>{{ summary.activeUsers }}</b> usuarios</span>
-    <button mat-stroked-button class="au-export" (click)="exportCsv()">
-      <mat-icon>download</mat-icon>
-      Exportar CSV
-    </button>
-  </div>
+  @if (summary) {
+    <div class="dr-route adm-summary au-summary">
+      <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+      <span><b>{{ summary.total }}</b> eventos</span>
+      <span class="adm-sep">·</span><span class="au-ok"><b>{{ summary.loginsOk }}</b> logins</span>
+      <span class="adm-sep">·</span><span class="au-crit"><b>{{ summary.loginsFailed }}</b> fallidos</span>
+      <span class="adm-sep">·</span><span><b>{{ summary.activeUsers }}</b> usuarios</span>
+      <button mat-stroked-button class="au-export" (click)="exportCsv()">
+        <mat-icon>download</mat-icon>
+        Exportar CSV
+      </button>
+    </div>
+  }
 
-  <section class="dr-group au-suspicious" *ngIf="suspicious.length">
-    <div class="dr-group-hd">
-      <span class="dr-dot" style="background: var(--crit)"></span>
-      <span class="dr-group-title">IPs sospechosas</span>
-      <span class="dr-group-count">3 o más logins fallidos en los últimos 10 minutos</span>
-    </div>
-    <div *ngFor="let s of suspicious" class="adm-row au-ip-row">
-      <span class="adm-mono">{{ s.ip }}</span>
-      <span class="au-crit">{{ s.attempts }} intentos</span>
-      <span class="adm-mute">último {{ s.last | date: 'HH:mm' }}</span>
-    </div>
-  </section>
+  @if (suspicious.length) {
+    <section class="dr-group au-suspicious">
+      <div class="dr-group-hd">
+        <span class="dr-dot" style="background: var(--crit)"></span>
+        <span class="dr-group-title">IPs sospechosas</span>
+        <span class="dr-group-count">3 o más logins fallidos en los últimos 10 minutos</span>
+      </div>
+      @for (s of suspicious; track s) {
+        <div class="adm-row au-ip-row">
+          <span class="adm-mono">{{ s.ip }}</span>
+          <span class="au-crit">{{ s.attempts }} intentos</span>
+          <span class="adm-mute">último {{ s.last | date: 'HH:mm' }}</span>
+        </div>
+      }
+    </section>
+  }
 
   <section class="dr-group">
     <div class="dr-group-hd au-filters">
@@ -31,21 +37,27 @@
         <mat-label>Usuario</mat-label>
         <mat-select [(ngModel)]="filters.userId" (selectionChange)="applyFilters()">
           <mat-option [value]="undefined">Todos</mat-option>
-          <mat-option *ngFor="let u of users" [value]="u.id">{{ u.name }}</mat-option>
+          @for (u of users; track u) {
+            <mat-option [value]="u.id">{{ u.name }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-action">
         <mat-label>Acción</mat-label>
         <mat-select [(ngModel)]="filters.action" (selectionChange)="applyFilters()">
           <mat-option [value]="undefined">Todas</mat-option>
-          <mat-option *ngFor="let a of actions" [value]="a">{{ actionLabel(a) }}</mat-option>
+          @for (a of actions; track a) {
+            <mat-option [value]="a">{{ actionLabel(a) }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-result">
         <mat-label>Resultado</mat-label>
         <mat-select [(ngModel)]="filters.result" (selectionChange)="applyFilters()">
           <mat-option [value]="undefined">Todos</mat-option>
-          <mat-option *ngFor="let r of results" [value]="r">{{ resultLabel(r) }}</mat-option>
+          @for (r of results; track r) {
+            <mat-option [value]="r">{{ resultLabel(r) }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-dates">
@@ -62,20 +74,26 @@
       </button>
     </div>
 
-    <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+    @if (loading) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
 
-    <div *ngFor="let it of items; trackBy: trackItem" class="adm-row au-row">
-      <span class="adm-mono au-date">{{ it.createdAt | date: 'dd/MM/yy HH:mm' }}</span>
-      <span class="adm-name">{{ actionLabel(it.action) }}</span>
-      <span><span class="au-badge" [ngClass]="'au-badge--' + resultState(it.result)">{{ resultLabel(it.result) }}</span></span>
-      <span class="au-who">
-        <span class="au-user">{{ it.userName ?? '—' }}</span>
-        <span class="au-email">{{ it.email }}</span>
-      </span>
-      <span class="adm-mono au-ip">{{ it.ip }}</span>
-    </div>
+    @for (it of items; track trackItem($index, it)) {
+      <div class="adm-row au-row">
+        <span class="adm-mono au-date">{{ it.createdAt | date: 'dd/MM/yy HH:mm' }}</span>
+        <span class="adm-name">{{ actionLabel(it.action) }}</span>
+        <span><span class="au-badge" [ngClass]="'au-badge--' + resultState(it.result)">{{ resultLabel(it.result) }}</span></span>
+        <span class="au-who">
+          <span class="au-user">{{ it.userName ?? '—' }}</span>
+          <span class="au-email">{{ it.email }}</span>
+        </span>
+        <span class="adm-mono au-ip">{{ it.ip }}</span>
+      </div>
+    }
 
-    <div class="adm-empty" *ngIf="!loading && !items.length">Sin eventos para estos filtros.</div>
+    @if (!loading && !items.length) {
+      <div class="adm-empty">Sin eventos para estos filtros.</div>
+    }
 
     <div class="au-pager">
       <span class="adm-mute">{{ rangeLabel }}</span>
@@ -98,7 +116,9 @@
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="au-f-purge">
         <mat-label>Registros de más de</mat-label>
         <mat-select [(ngModel)]="purgeMonths">
-          <mat-option *ngFor="let m of purgeOptions" [value]="m">{{ m }} meses</mat-option>
+          @for (m of purgeOptions; track m) {
+            <mat-option [value]="m">{{ m }} meses</mat-option>
+          }
         </mat-select>
       </mat-form-field>
       <span></span>

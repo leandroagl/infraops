@@ -1,8 +1,9 @@
 import { TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AppNotificationsService } from './app-notifications.service';
 import { AppNotification } from '../models/app-notification.models';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 const makeNotif = (id: string): AppNotification => ({
   id,
@@ -17,7 +18,7 @@ describe('AppNotificationsService', () => {
   const url = `${environment.apiUrl}/app-notifications`;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [HttpClientTestingModule] });
+    TestBed.configureTestingModule({ imports: [], providers: [provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(AppNotificationsService);
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -40,7 +41,7 @@ describe('AppNotificationsService', () => {
     tick(60_000);
     httpMock.expectOne(url).flush([]);
     discardPeriodicTasks();
-  }));
+  }, { flush: false }));
 
   it('no lanza un segundo polling si startPolling ya está activo', fakeAsync(() => {
     service.startPolling();
@@ -53,7 +54,7 @@ describe('AppNotificationsService', () => {
     tick(60_000);
     httpMock.expectOne(url).flush([]);
     discardPeriodicTasks();
-  }));
+  }, { flush: false }));
 
   it('stopPolling detiene las requests periódicas', fakeAsync(() => {
     service.startPolling();
@@ -62,7 +63,7 @@ describe('AppNotificationsService', () => {
 
     tick(60_000);
     httpMock.expectNone(url);
-  }));
+  }, { flush: false }));
 
   it('markAsRead filtra la notificación del subject local antes de recibir respuesta HTTP', fakeAsync(() => {
     service.startPolling();
@@ -78,7 +79,7 @@ describe('AppNotificationsService', () => {
     tick(60_000);
     httpMock.expectOne(url).flush([]);
     discardPeriodicTasks();
-  }));
+  }, { flush: false }));
 
   it('markAllAsRead vacía el subject local antes de recibir respuesta HTTP', fakeAsync(() => {
     service.startPolling();
@@ -94,7 +95,7 @@ describe('AppNotificationsService', () => {
     tick(60_000);
     httpMock.expectOne(url).flush([]);
     discardPeriodicTasks();
-  }));
+  }, { flush: false }));
 
   it('unreadCount$ emite el número de notificaciones actuales', fakeAsync(() => {
     service.startPolling();
@@ -107,7 +108,7 @@ describe('AppNotificationsService', () => {
     tick(60_000);
     httpMock.expectOne(url).flush([]);
     discardPeriodicTasks();
-  }));
+  }, { flush: false }));
 
   it('un error HTTP en el poll no rompe la suscripción — próximo tick sigue funcionando', fakeAsync(() => {
     service.startPolling();
@@ -121,5 +122,5 @@ describe('AppNotificationsService', () => {
     httpMock.expectOne(url).flush([makeNotif('n-1')]);
     expect(result!.length).toBe(1);
     discardPeriodicTasks();
-  }));
+  }, { flush: false }));
 });

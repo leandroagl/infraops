@@ -1,4 +1,4 @@
-import { Component, HostBinding, Input } from '@angular/core';
+import { Component, HostBinding, Input, ChangeDetectionStrategy } from '@angular/core';
 
 /**
  * Color del popup según su intención: accent = crear/editar (default) · ok = confirmación positiva ·
@@ -16,9 +16,11 @@ export type DialogIntent = 'accent' | 'ok' | 'warn' | 'crit'
  * Tamaño: lo define el caller con `panelClass: 'dlg-sm' | 'dlg-md' | 'dlg-lg'`.
  */
 @Component({
-  selector: 'app-dialog-shell',
-  templateUrl: './dialog-shell.component.html',
-  styleUrl: './dialog-shell.component.scss',
+    selector: 'app-dialog-shell',
+    templateUrl: './dialog-shell.component.html',
+    styleUrl: './dialog-shell.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DialogShellComponent {
   @Input() title = '';

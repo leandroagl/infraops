@@ -5,7 +5,7 @@ Sistema de orquestación de trabajo interno de ONDRA. Reemplaza planillas Excel 
 ## Stack
 
 - **Backend:** NestJS · TypeORM · PostgreSQL
-- **Frontend:** Angular 17
+- **Frontend:** Angular 22 · Angular Material 22 (tema M2) · Node 24 LTS
 - **Infraestructura:** Docker Compose · nginx
 
 ## Entornos y ramas

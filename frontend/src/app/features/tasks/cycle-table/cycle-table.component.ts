@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { Task, TaskGroup } from '../../../core/models/task.models';
 import { Technician } from '../../../core/models/technician.models';
 import { Client } from '../../../core/models/client.models';
@@ -10,9 +10,11 @@ import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs
 export const TASKS_PREFS_KEY = 'infraops.tasks';
 
 @Component({
-  selector: 'app-cycle-table',
-  templateUrl: './cycle-table.component.html',
-  styleUrl: './cycle-table.component.scss',
+    selector: 'app-cycle-table',
+    templateUrl: './cycle-table.component.html',
+    styleUrl: './cycle-table.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class CycleTableComponent {
   @Input() groups: TaskGroup[] = [];

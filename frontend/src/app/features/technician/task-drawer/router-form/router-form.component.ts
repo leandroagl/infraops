@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -56,9 +57,11 @@ export interface SavedDocCard {
 }
 
 @Component({
-  selector: 'app-router-form',
-  templateUrl: './router-form.component.html',
-  styleUrl: './router-form.component.scss',
+    selector: 'app-router-form',
+    templateUrl: './router-form.component.html',
+    styleUrl: './router-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class RouterFormComponent implements OnChanges {
   @Input() task!: Task;

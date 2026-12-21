@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { AccessProbe, DocField, ServerDoc } from '../../../../../core/models/server-doc.models';
 import { DocCheckEntry } from '../../../../../core/models/maintenance-log.models';
 import { compareVms } from '../../../utils/vm-compare';
@@ -32,9 +32,11 @@ export function buildDocCheckEntry(
 }
 
 @Component({
-  selector: 'app-server-doc-card',
-  templateUrl: './server-doc-card.component.html',
-  styleUrl: './server-doc-card.component.scss',
+    selector: 'app-server-doc-card',
+    templateUrl: './server-doc-card.component.html',
+    styleUrl: './server-doc-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ServerDocCardComponent implements OnChanges {
   @Input() doc: ServerDoc | null = null;

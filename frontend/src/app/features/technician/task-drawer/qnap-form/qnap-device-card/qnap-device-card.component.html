@@ -7,56 +7,74 @@
   <div [formGroup]="group" class="qdc-body">
 
     <!-- Storage fijo de la ficha InfraDoc -->
-    <div *ngIf="fixedStorage" class="qdc-fixed">
-      <div class="qdc-kv"><span class="qdc-kv-k">Bahías</span><span class="qdc-kv-v">{{ fixedStorage.driveBays ?? '—' }}</span></div>
-      <div class="qdc-kv"><span class="qdc-kv-k">Discos</span><span class="qdc-kv-v">{{ fixedStorage.drivesText ?? fixedStorage.drives }}</span></div>
-      <div class="qdc-kv" *ngIf="fixedStorage.rawTb !== null"><span class="qdc-kv-k">Bruto</span><span class="qdc-kv-v">{{ fixedStorage.rawTb }} TB</span></div>
-      <div class="qdc-kv"><span class="qdc-kv-k">Útil</span><span class="qdc-kv-v">{{ fixedStorage.usableTb }} TB</span></div>
-      <div class="qdc-kv"><span class="qdc-kv-k">RAID</span><span class="qdc-kv-v">{{ fixedStorage.raid ?? '—' }}</span></div>
-    </div>
+    @if (fixedStorage) {
+      <div class="qdc-fixed">
+        <div class="qdc-kv"><span class="qdc-kv-k">Bahías</span><span class="qdc-kv-v">{{ fixedStorage.driveBays ?? '—' }}</span></div>
+        <div class="qdc-kv"><span class="qdc-kv-k">Discos</span><span class="qdc-kv-v">{{ fixedStorage.drivesText ?? fixedStorage.drives }}</span></div>
+        @if (fixedStorage.rawTb !== null) {
+          <div class="qdc-kv"><span class="qdc-kv-k">Bruto</span><span class="qdc-kv-v">{{ fixedStorage.rawTb }} TB</span></div>
+        }
+        <div class="qdc-kv"><span class="qdc-kv-k">Útil</span><span class="qdc-kv-v">{{ fixedStorage.usableTb }} TB</span></div>
+        <div class="qdc-kv"><span class="qdc-kv-k">RAID</span><span class="qdc-kv-v">{{ fixedStorage.raid ?? '—' }}</span></div>
+      </div>
+    }
 
-    <div *ngIf="storageLoading && !fixedStorage" class="qdc-loading-hint">Cargando discos y capacidad de InfraDoc…</div>
+    @if (storageLoading && !fixedStorage) {
+      <div class="qdc-loading-hint">Cargando discos y capacidad de InfraDoc…</div>
+    }
 
-    <div *ngIf="showManualStorage && !readOnly" class="qdc-fallback-hint">
-      ⚠ Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.
-    </div>
+    @if (showManualStorage && !readOnly) {
+      <div class="qdc-fallback-hint">
+        ⚠ Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.
+      </div>
+    }
 
     <!-- Almacenamiento -->
     <div class="qdc-section-lbl">Almacenamiento</div>
 
     <div class="qdc-disks-row">
-      <mat-form-field *ngIf="showManualStorage"
-                      appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
-        <mat-label>Cantidad de discos</mat-label>
-        <input matInput formControlName="diskCount" type="number" min="1" placeholder="0" />
-      </mat-form-field>
+      @if (showManualStorage) {
+        <mat-form-field
+          appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
+          <mat-label>Cantidad de discos</mat-label>
+          <input matInput formControlName="diskCount" type="number" min="1" placeholder="0" />
+        </mat-form-field>
+      }
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-field"
-                      [ngClass]="group.get('disksWithError')?.value?.length ? 'qdc-sel--crit' : ''">
+        [ngClass]="group.get('disksWithError')?.value?.length ? 'qdc-sel--crit' : ''">
         <mat-label>Discos con error</mat-label>
         <mat-select formControlName="disksWithError" multiple>
-          <mat-option *ngFor="let slot of diskSlotOptions" [value]="slot">{{ slot }}</mat-option>
+          @for (slot of diskSlotOptions; track slot) {
+            <mat-option [value]="slot">{{ slot }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
     </div>
 
-    <div *ngIf="group.get('disksWithError')?.value?.length" class="qdc-disk-error-chips">
-      <span *ngFor="let disk of group.get('disksWithError')?.value" class="qdc-disk-chip">{{ disk }}</span>
-    </div>
+    @if (group.get('disksWithError')?.value?.length) {
+      <div class="qdc-disk-error-chips">
+        @for (disk of group.get('disksWithError')?.value; track disk) {
+          <span class="qdc-disk-chip">{{ disk }}</span>
+        }
+      </div>
+    }
 
     <div class="qdc-space-row">
-      <mat-form-field *ngIf="showManualStorage"
-                      appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
-        <mat-label>Espacio útil</mat-label>
-        <input matInput formControlName="totalSpaceGB" type="number" min="0" placeholder="0" />
-        <mat-select matSuffix formControlName="totalSpaceUnit" style="width:55px">
-          <mat-option value="GB">GB</mat-option>
-          <mat-option value="TB">TB</mat-option>
-        </mat-select>
-      </mat-form-field>
+      @if (showManualStorage) {
+        <mat-form-field
+          appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff qdc-fallback-ff">
+          <mat-label>Espacio útil</mat-label>
+          <input matInput formControlName="totalSpaceGB" type="number" min="0" placeholder="0" />
+          <mat-select matSuffix formControlName="totalSpaceUnit" style="width:55px">
+            <mat-option value="GB">GB</mat-option>
+            <mat-option value="TB">TB</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-metric-ff"
-                      [ngClass]="metricClass(spaceRatio, 70, 85)">
+        [ngClass]="metricClass(spaceRatio, 70, 85)">
         <mat-label>Espacio utilizado</mat-label>
         <input matInput formControlName="usedSpaceGB" type="number" min="0" placeholder="0" />
         <mat-select matSuffix formControlName="usedSpaceUnit" style="width:55px">
@@ -66,20 +84,24 @@
       </mat-form-field>
     </div>
 
-    <div *ngIf="spaceRatio > 0" class="qdc-progress-wrap">
-      <div class="qdc-progress-bar">
-        <div class="qdc-progress-fill"
-             [ngClass]="metricClass(spaceRatio, 70, 85)"
-             [style.width.%]="spaceRatio"></div>
+    @if (spaceRatio > 0) {
+      <div class="qdc-progress-wrap">
+        <div class="qdc-progress-bar">
+          <div class="qdc-progress-fill"
+            [ngClass]="metricClass(spaceRatio, 70, 85)"
+          [style.width.%]="spaceRatio"></div>
+        </div>
+        <span class="qdc-progress-pct" [ngClass]="metricClass(spaceRatio, 70, 85)">
+          {{ spaceRatio | number:'1.0-0' }}%
+        </span>
+        @if (fixedStorage) {
+          <span class="qdc-progress-of">de {{ fixedStorage.usableTb }} TB útil</span>
+        }
       </div>
-      <span class="qdc-progress-pct" [ngClass]="metricClass(spaceRatio, 70, 85)">
-        {{ spaceRatio | number:'1.0-0' }}%
-      </span>
-      <span *ngIf="fixedStorage" class="qdc-progress-of">de {{ fixedStorage.usableTb }} TB útil</span>
-    </div>
+    }
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qdc-field qdc-raid-field"
-                    [ngClass]="selectClass(group.get('raidStatus')?.value)">
+      [ngClass]="selectClass($safeNavigationMigration(group.get('raidStatus')?.value))">
       <mat-label>Estado RAID</mat-label>
       <mat-select formControlName="raidStatus">
         <mat-option value="ok">OK — saludable</mat-option>
@@ -101,11 +123,13 @@
       </mat-checkbox>
     </div>
 
-    <mat-form-field *ngIf="firmwareUpdated"
-                    appearance="outline" subscriptSizing="dynamic" class="qdc-field qdc-new-version">
-      <mat-label>Nueva versión aplicada</mat-label>
-      <input matInput formControlName="firmwareNewVersion" placeholder="Ej: 5.2.0.2800" />
-    </mat-form-field>
+    @if (firmwareUpdated) {
+      <mat-form-field
+        appearance="outline" subscriptSizing="dynamic" class="qdc-field qdc-new-version">
+        <mat-label>Nueva versión aplicada</mat-label>
+        <input matInput formControlName="firmwareNewVersion" placeholder="Ej: 5.2.0.2800" />
+      </mat-form-field>
+    }
 
   </div>
 </app-card-shell>

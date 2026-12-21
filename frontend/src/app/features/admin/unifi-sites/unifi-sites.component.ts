@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { AlertsService } from '../../../core/services/alerts.service';
@@ -16,10 +16,12 @@ const GROUP_KEY = 'UNIFI';
 
 /** Admin → Sites UniFi: un grupo con una fila por site, formato dr-* (ver _admin-list). */
 @Component({
-  selector: 'app-unifi-sites',
-  templateUrl: './unifi-sites.component.html',
-  styleUrl: './unifi-sites.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-unifi-sites',
+    templateUrl: './unifi-sites.component.html',
+    styleUrl: './unifi-sites.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class UnifiSitesComponent implements OnInit {
   sites: UnifiSiteConfig[] = [];

@@ -76,24 +76,24 @@ mat-form-field.qdc-field {
   width: 100%;
   --mat-form-field-container-height:           32px;
   --mat-form-field-container-vertical-padding: 6px;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
-  --mdc-outlined-text-field-hover-label-text-color: var(--tx-md);
-  --mdc-outlined-text-field-focus-label-text-color: var(--accent);
+  --mat-form-field-outlined-container-color:        var(--elevated);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-label-text-color:       var(--tx-lo);
+  --mat-form-field-outlined-hover-label-text-color: var(--tx-md);
+  --mat-form-field-outlined-focus-label-text-color: var(--accent);
 }
 
 mat-form-field.qdc-metric-ff {
   width: 100%;
   --mat-form-field-container-height:           32px;
   --mat-form-field-container-vertical-padding: 6px;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
+  --mat-form-field-outlined-container-color:        var(--elevated);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-label-text-color:       var(--tx-lo);
 }
 
 mat-form-field.qdc-raid-field { margin-top: 4px; }
@@ -101,36 +101,36 @@ mat-form-field.qdc-new-version { margin-top: 4px; }
 
 // ── Select coloring ────────────────────────────────────────────
 mat-form-field.qdc-sel--ok {
-  --mdc-outlined-text-field-container-color: var(--ok-bg);
-  --mdc-outlined-text-field-outline-color:   var(--ok-bd);
+  --mat-form-field-outlined-container-color: var(--ok-bg);
+  --mat-form-field-outlined-outline-color:   var(--ok-bd);
   --mat-select-trigger-text-color:           var(--ok);
 }
 mat-form-field.qdc-sel--warn {
-  --mdc-outlined-text-field-container-color: var(--warn-bg);
-  --mdc-outlined-text-field-outline-color:   var(--warn-bd);
+  --mat-form-field-outlined-container-color: var(--warn-bg);
+  --mat-form-field-outlined-outline-color:   var(--warn-bd);
   --mat-select-trigger-text-color:           var(--warn);
 }
 mat-form-field.qdc-sel--crit {
-  --mdc-outlined-text-field-container-color: var(--crit-bg);
-  --mdc-outlined-text-field-outline-color:   var(--crit-bd);
+  --mat-form-field-outlined-container-color: var(--crit-bg);
+  --mat-form-field-outlined-outline-color:   var(--crit-bd);
   --mat-select-trigger-text-color:           var(--crit);
 }
 
 // ── Metric coloring en form fields ─────────────────────────────
-mat-form-field.qdc-metric--ok   { --mdc-outlined-text-field-outline-color: var(--ok-bd); }
-mat-form-field.qdc-metric--warn { --mdc-outlined-text-field-outline-color: var(--warn-bd); }
-mat-form-field.qdc-metric--crit { --mdc-outlined-text-field-outline-color: var(--crit-bd); }
+mat-form-field.qdc-metric--ok   { --mat-form-field-outlined-outline-color: var(--ok-bd); }
+mat-form-field.qdc-metric--warn { --mat-form-field-outlined-outline-color: var(--warn-bd); }
+mat-form-field.qdc-metric--crit { --mat-form-field-outlined-outline-color: var(--crit-bd); }
 
 // ── Checkbox ───────────────────────────────────────────────────
 mat-checkbox.qdc-check {
-  --mdc-checkbox-unselected-outline-color:        var(--border);
-  --mdc-checkbox-unselected-hover-outline-color:  var(--accent);
-  --mdc-checkbox-selected-icon-color:             var(--ok-bg);
-  --mdc-checkbox-selected-checkmark-color:        var(--ok);
-  --mdc-checkbox-selected-focus-icon-color:       var(--ok-bg);
-  --mdc-checkbox-selected-hover-icon-color:       var(--ok-bg);
-  --mdc-form-field-label-text-size:  11px;
-  --mdc-form-field-label-text-color: var(--tx-hi);
+  --mat-checkbox-unselected-outline-color:        var(--border);
+  --mat-checkbox-unselected-hover-outline-color:  var(--accent);
+  --mat-checkbox-selected-icon-color:             var(--ok-bg);
+  --mat-checkbox-selected-checkmark-color:        var(--ok);
+  --mat-checkbox-selected-focus-icon-color:       var(--ok-bg);
+  --mat-checkbox-selected-hover-icon-color:       var(--ok-bg);
+  --mat-checkbox-label-text-size:  11px;
+  --mat-checkbox-label-text-color: var(--tx-hi);
   display: block;
 }
 
@@ -170,4 +170,4 @@ mat-checkbox.qdc-check {
 // Respaldo manual: el dato debería venir de InfraDoc.
 .qdc-fallback-hint { font-size: 10px; color: var(--warn); }
 .qdc-loading-hint { font-size: 10px; color: var(--tx-lo); }
-mat-form-field.qdc-fallback-ff { --mdc-outlined-text-field-outline-color: var(--warn-bd); }
+mat-form-field.qdc-fallback-ff { --mat-form-field-outlined-outline-color: var(--warn-bd); }

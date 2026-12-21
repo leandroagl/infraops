@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { NetworkFinding, NetworkRow, RouterDoc } from '../../../../../core/models/router-doc.models';
 import { RouterDocCheck } from '../../../../../core/models/maintenance-log.models';
 import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
@@ -22,9 +22,11 @@ const ERROR_COLUMN: Partial<Record<NetworkFinding['code'], NetworkColumn>> = {
  * En solo lectura muestra las etiquetas guardadas en el docCheck.
  */
 @Component({
-  selector: 'app-network-doc-card',
-  templateUrl: './network-doc-card.component.html',
-  styleUrl: './network-doc-card.component.scss',
+    selector: 'app-network-doc-card',
+    templateUrl: './network-doc-card.component.html',
+    styleUrl: './network-doc-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NetworkDocCardComponent implements OnChanges {
   @Input() doc: RouterDoc | null = null;

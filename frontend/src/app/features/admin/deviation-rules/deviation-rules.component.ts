@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { DeviationRulesService } from '../../../core/services/deviation-rules.service';
 import { ClientsService } from '../../../core/services/clients.service';
@@ -15,9 +15,11 @@ import { deviationRulesApi } from './deviation-rules-api';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
-  selector: 'app-deviation-rules',
-  templateUrl: './deviation-rules.component.html',
-  styleUrl: './deviation-rules.component.scss',
+    selector: 'app-deviation-rules',
+    templateUrl: './deviation-rules.component.html',
+    styleUrl: './deviation-rules.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DeviationRulesComponent implements OnInit {
   readonly textVariables = ['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}'];

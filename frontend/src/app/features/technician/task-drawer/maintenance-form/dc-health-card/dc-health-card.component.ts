@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnDestroy } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -7,9 +7,11 @@ import { DcHealthSnapshot } from '../../../../../core/models/maintenance-log.mod
 import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 
 @Component({
-  selector: 'app-dc-health-card',
-  templateUrl: './dc-health-card.component.html',
-  styleUrl: './dc-health-card.component.scss',
+    selector: 'app-dc-health-card',
+    templateUrl: './dc-health-card.component.html',
+    styleUrl: './dc-health-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DcHealthCardComponent implements OnInit, OnDestroy {
   @Input() dc!: InfraAsset;

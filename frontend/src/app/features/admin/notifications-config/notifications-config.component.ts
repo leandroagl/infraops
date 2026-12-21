@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Subscription, forkJoin } from 'rxjs';
 import { IntegrationConfigService, HelpdeskTeamDto } from '../../../core/services/integration-config.service';
@@ -34,9 +34,11 @@ const TYPE_COLOR: Record<ExpirationType, string> = {
  * Un cambio rechazado no toca `configs`: el template resincroniza el control con la fila vigente.
  */
 @Component({
-  selector: 'app-notifications-config',
-  templateUrl: './notifications-config.component.html',
-  styleUrl: './notifications-config.component.scss',
+    selector: 'app-notifications-config',
+    templateUrl: './notifications-config.component.html',
+    styleUrl: './notifications-config.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationsConfigComponent implements OnInit, OnDestroy {
   configs: ConfigRow[] = [];

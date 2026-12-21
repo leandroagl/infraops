@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, Inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -12,9 +12,11 @@ export interface UserFormDialogData {
 }
 
 @Component({
-  selector: 'app-user-form-dialog',
-  templateUrl: './user-form-dialog.component.html',
-  styleUrl: './user-form-dialog.component.scss',
+    selector: 'app-user-form-dialog',
+    templateUrl: './user-form-dialog.component.html',
+    styleUrl: './user-form-dialog.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class UserFormDialogComponent implements OnInit {
   form!: FormGroup;

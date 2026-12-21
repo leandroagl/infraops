@@ -4,24 +4,32 @@
   </svg>
 
   <div class="dlg-grid">
-    <div class="c12" *ngIf="probesError">
-      <div class="dlg-callout dlg-callout--crit">{{ probesError }}</div>
-    </div>
+    @if (probesError) {
+      <div class="c12">
+        <div class="dlg-callout dlg-callout--crit">{{ probesError }}</div>
+      </div>
+    }
 
     <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
       <mat-label>Probe</mat-label>
       <mat-select [formControl]="form.controls.probeObjid">
-        <mat-option *ngFor="let p of probes" [value]="p.objid" [disabled]="isMapped(p)">
-          {{ p.name }}{{ p.connected ? '' : ' (desconectado)' }}{{ isMapped(p) ? ' · ya mapeado' : '' }}
-        </mat-option>
+        @for (p of probes; track p) {
+          <mat-option [value]="p.objid" [disabled]="isMapped(p)">
+            {{ p.name }}{{ p.connected ? '' : ' (desconectado)' }}{{ isMapped(p) ? ' · ya mapeado' : '' }}
+          </mat-option>
+        }
       </mat-select>
-      <mat-spinner matSuffix *ngIf="loading" diameter="16"></mat-spinner>
+      @if (loading) {
+        <mat-spinner matSuffix diameter="16"></mat-spinner>
+      }
     </mat-form-field>
 
     <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
       <mat-label>Cliente</mat-label>
       <mat-select [formControl]="form.controls.clientId">
-        <mat-option *ngFor="let c of clients" [value]="c.id">{{ c.name }}</mat-option>
+        @for (c of clients; track c) {
+          <mat-option [value]="c.id">{{ c.name }}</mat-option>
+        }
       </mat-select>
     </mat-form-field>
   </div>
@@ -29,8 +37,12 @@
   <ng-container actions>
     <button mat-stroked-button (click)="cancel()">Cancelar</button>
     <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="saving || !isValid">
-      <mat-spinner *ngIf="saving" diameter="14"></mat-spinner>
-      <span *ngIf="!saving">Agregar</span>
+      @if (saving) {
+        <mat-spinner diameter="14"></mat-spinner>
+      }
+      @if (!saving) {
+        <span>Agregar</span>
+      }
     </button>
   </ng-container>
 </app-dialog-shell>

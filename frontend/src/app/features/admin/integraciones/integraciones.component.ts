@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, map } from 'rxjs';
 import { FormBuilder, FormGroup } from '@angular/forms';
@@ -15,9 +15,11 @@ import { ToastService } from '../../../shared/components/toast/toast.service';
 const MASK = '••••••••';
 
 @Component({
-  selector: 'app-integraciones',
-  templateUrl: './integraciones.component.html',
-  styleUrl: './integraciones.component.scss',
+    selector: 'app-integraciones',
+    templateUrl: './integraciones.component.html',
+    styleUrl: './integraciones.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class IntegracionesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

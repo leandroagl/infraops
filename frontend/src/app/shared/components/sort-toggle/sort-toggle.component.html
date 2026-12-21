@@ -1,10 +1,12 @@
 <button mat-stroked-button type="button" class="sort-toggle" [class.sort-toggle--compact]="compact" (click)="toggle()"
-        [matTooltip]="label + ': ordenar ' + (sort === 'asc' ? 'Z→A' : 'A→Z')"
-        [attr.aria-label]="label + ': ' + (sort === 'asc' ? 'A→Z' : 'Z→A')">
+  [matTooltip]="label + ': ordenar ' + (sort === 'asc' ? 'Z→A' : 'A→Z')"
+  [attr.aria-label]="label + ': ' + (sort === 'asc' ? 'A→Z' : 'Z→A')">
   <span class="sort-toggle__body">
-  <svg viewBox="0 0 24 24" [class.sort-toggle__icon--desc]="sort === 'desc'">
-    <path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 12h5M14 18h3" />
-  </svg>
-  <ng-container *ngIf="!compact">{{ label }} </ng-container>{{ sort === 'asc' ? 'A→Z' : 'Z→A' }}
-  </span>
-</button>
+    <svg viewBox="0 0 24 24" [class.sort-toggle__icon--desc]="sort === 'desc'">
+      <path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 12h5M14 18h3" />
+    </svg>
+    @if (!compact) {
+      {{ label }}
+      }{{ sort === 'asc' ? 'A→Z' : 'Z→A' }}
+    </span>
+  </button>

@@ -4,50 +4,58 @@
       <h2 class="dr-title">Reglas de desvío</h2>
       <p class="dr-subtitle">Cuando un control cumple la condición, el drawer sugiere crear un ticket en Odoo</p>
     </div>
-    <span *ngIf="saved" class="dr-saved">
-      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
-      Cambios guardados
-    </span>
+    @if (saved) {
+      <span class="dr-saved">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Cambios guardados
+      </span>
+    }
   </div>
 
-  <ng-container *ngIf="!loading">
-    <div *ngIf="supportTeamName; else noTeam" class="dr-route">
-      <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
-      <span>Los tickets de desvío se abren en el equipo <b>{{ supportTeamName }}</b></span>
-      <a routerLink="/admin/integraciones">Cambiar en Integraciones →</a>
-    </div>
-    <ng-template #noTeam>
+  @if (!loading) {
+    @if (supportTeamName) {
+      <div class="dr-route">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z" /></svg>
+        <span>Los tickets de desvío se abren en el equipo <b>{{ supportTeamName }}</b></span>
+        <a routerLink="/admin/integraciones">Cambiar en Integraciones →</a>
+      </div>
+    } @else {
       <div class="dr-route dr-route--warn">
         <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
         <span>Configurá el equipo de Soporte en Integraciones</span>
         <a routerLink="/admin/integraciones">Ir a Integraciones →</a>
       </div>
-    </ng-template>
+    }
+    @for (g of groups; track trackGroup($index, g)) {
+      <section class="dr-group">
+        <div class="dr-group-hd">
+          <span class="dr-dot" [style.background]="typeColor(g.taskType)"></span>
+          <span class="dr-group-title">{{ typeLabel(g.taskType) }}</span>
+          <span class="dr-group-count">{{ activeCount(g) }} de {{ g.signals.length }} activas</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-tags-field">
+            <mat-label>Tags</mat-label>
+            <mat-select multiple [value]="g.tagIds" (selectionChange)="saveTags(g, $event.value)">
+              @for (t of tags; track t) {
+                <mat-option [value]="t.id">{{ t.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @for (s of g.signals; track trackSignal($index, s)) {
+          <app-signal-rule-row
+            [signal]="s"
+            [clients]="clients"
+            [api]="apis.get(g.taskType)!"
+            [groupLabel]="typeLabel(g.taskType)"
+            [textVariables]="textVariables"
+            (signalChange)="onSignalChange(g, $event)"
+          ></app-signal-rule-row>
+        }
+      </section>
+    }
+  }
 
-    <section *ngFor="let g of groups; trackBy: trackGroup" class="dr-group">
-      <div class="dr-group-hd">
-        <span class="dr-dot" [style.background]="typeColor(g.taskType)"></span>
-        <span class="dr-group-title">{{ typeLabel(g.taskType) }}</span>
-        <span class="dr-group-count">{{ activeCount(g) }} de {{ g.signals.length }} activas</span>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dr-tags-field">
-          <mat-label>Tags</mat-label>
-          <mat-select multiple [value]="g.tagIds" (selectionChange)="saveTags(g, $event.value)">
-            <mat-option *ngFor="let t of tags" [value]="t.id">{{ t.name }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-
-      <app-signal-rule-row
-        *ngFor="let s of g.signals; trackBy: trackSignal"
-        [signal]="s"
-        [clients]="clients"
-        [api]="apis.get(g.taskType)!"
-        [groupLabel]="typeLabel(g.taskType)"
-        [textVariables]="textVariables"
-        (signalChange)="onSignalChange(g, $event)"
-      ></app-signal-rule-row>
-    </section>
-  </ng-container>
-
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
 </div>

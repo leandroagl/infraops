@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { UpsAsset } from '../../../../core/models/infradoc.models';
@@ -16,9 +17,11 @@ import {
 } from '../../../../core/models/maintenance-log.models';
 
 @Component({
-  selector: 'app-ups-control-form',
-  templateUrl: './ups-control-form.component.html',
-  styleUrl: './ups-control-form.component.scss',
+    selector: 'app-ups-control-form',
+    templateUrl: './ups-control-form.component.html',
+    styleUrl: './ups-control-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class UpsControlFormComponent implements OnChanges {
   @Input() units: UpsAsset[] = [];

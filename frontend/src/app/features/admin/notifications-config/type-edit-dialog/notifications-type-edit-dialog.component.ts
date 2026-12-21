@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, Inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { forkJoin, Subscription } from 'rxjs';
@@ -14,9 +14,11 @@ import { TIME_PATTERN, minutesToTime, timeToMinutes } from '../../../../shared/u
 import { expirationTypeLabel } from '../../../../shared/utils/task-labels';
 
 @Component({
-  selector: 'app-notifications-type-edit-dialog',
-  templateUrl: './notifications-type-edit-dialog.component.html',
-  styleUrls: ['./notifications-type-edit-dialog.component.scss'],
+    selector: 'app-notifications-type-edit-dialog',
+    templateUrl: './notifications-type-edit-dialog.component.html',
+    styleUrls: ['./notifications-type-edit-dialog.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
   teams: HelpdeskTeamDto[] = [];

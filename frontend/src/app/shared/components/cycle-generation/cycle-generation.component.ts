@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, inject, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SchedulesService } from '../../../core/services/schedules.service';
 import {
@@ -15,9 +15,11 @@ const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
  * `card` (Admin → Mantenimientos → Planificación) siempre visible; `banner` (/tasks) solo si falta generar.
  */
 @Component({
-  selector: 'app-cycle-generation',
-  templateUrl: './cycle-generation.component.html',
-  styleUrl: './cycle-generation.component.scss',
+    selector: 'app-cycle-generation',
+    templateUrl: './cycle-generation.component.html',
+    styleUrl: './cycle-generation.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class CycleGenerationComponent implements OnInit {
   @Input() variant: 'card' | 'banner' = 'card';

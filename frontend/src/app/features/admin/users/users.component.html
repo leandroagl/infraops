@@ -16,95 +16,109 @@
     </div>
   </div>
 
-  <div *ngIf="error" class="cfg-error">
-    <span>{{ error }}</span>
-    <button mat-button (click)="loadUsers()">Reintentar</button>
-  </div>
+  @if (error) {
+    <div class="cfg-error">
+      <span>{{ error }}</span>
+      <button mat-button (click)="loadUsers()">Reintentar</button>
+    </div>
+  }
 
-  <ng-container *ngIf="!error && !loading">
+  @if (!error && !loading) {
     <div class="dr-route adm-summary">
       <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" /></svg>
       <span><b>{{ summary.total }}</b> usuarios</span>
       <span class="adm-sep">·</span><span><b>{{ summary.active }}</b> {{ summary.active === 1 ? 'activo' : 'activos' }}</span>
-      <ng-container *ngIf="summary.inactive > 0">
+      @if (summary.inactive > 0) {
         <span class="adm-sep">·</span><span class="adm-mute"><b>{{ summary.inactive }}</b> {{ summary.inactive === 1 ? 'inactivo' : 'inactivos' }}</span>
-      </ng-container>
+      }
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search">
         <mat-icon matPrefix>search</mat-icon>
         <input matInput placeholder="Buscar nombre, email o rol" [(ngModel)]="search" aria-label="Buscar usuario" />
       </mat-form-field>
     </div>
-
     <section class="dr-group" @listHost>
       <div class="dr-group-hd">
         <span class="dr-dot" style="background: var(--accent)"></span>
         <span class="dr-group-title">Usuarios</span>
         <span class="dr-group-count">{{ summary.active }} activos de {{ summary.total }}</span>
       </div>
-
-      <div *ngFor="let user of filtered; trackBy: trackUser" @listItem class="adm-row usr-row" [class.usr-row--off]="!user.isActive">
-        <app-user-avatar [name]="user.name" [avatarUrl]="user.avatarUrl" size="sm"></app-user-avatar>
-
-        <span class="usr-info">
-          <span class="usr-name">{{ user.name }}</span>
-          <span class="usr-email">{{ user.email }}</span>
-        </span>
-
-        <span><span class="badge" [ngClass]="roleBadgeClass(user.role)">{{ roleLabel(user.role) }}</span></span>
-
-        <span class="usr-tech">{{ user.technicianId ? 'perfil técnico' : '' }}</span>
-
-        <span>
-          <span class="badge" [ngClass]="user.isActive ? 'badge--ok' : 'badge--neutral'">
-            <span class="usr-dot"></span>{{ user.isActive ? 'Activo' : 'Inactivo' }}
+      @for (user of filtered; track trackUser($index, user)) {
+        <div @listItem class="adm-row usr-row" [class.usr-row--off]="!user.isActive">
+          <app-user-avatar [name]="user.name" [avatarUrl]="user.avatarUrl" size="sm"></app-user-avatar>
+          <span class="usr-info">
+            <span class="usr-name">{{ user.name }}</span>
+            <span class="usr-email">{{ user.email }}</span>
           </span>
-          <span *ngIf="user.lockedUntil" class="badge badge--crit usr-locked"
+          <span><span class="badge" [ngClass]="roleBadgeClass(user.role)">{{ roleLabel(user.role) }}</span></span>
+          <span class="usr-tech">{{ user.technicianId ? 'perfil técnico' : '' }}</span>
+          <span>
+            <span class="badge" [ngClass]="user.isActive ? 'badge--ok' : 'badge--neutral'">
+              <span class="usr-dot"></span>{{ user.isActive ? 'Activo' : 'Inactivo' }}
+            </span>
+            @if (user.lockedUntil) {
+              <span class="badge badge--crit usr-locked"
                 matTooltip="Demasiados intentos fallidos de login">
-            Bloqueado hasta {{ lockedUntilLabel(user.lockedUntil) }}
+                Bloqueado hasta {{ lockedUntilLabel(user.lockedUntil) }}
+              </span>
+            }
           </span>
-        </span>
-
-        <span class="adm-actions">
-          <span *ngIf="isCurrentUser(user)" class="usr-me">vos</span>
-          <ng-container *ngIf="!isCurrentUser(user)">
-            <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Acciones">
-              <mat-icon>more_vert</mat-icon>
-            </button>
-            <mat-menu #menu="matMenu" xPosition="before">
-              <button mat-menu-item *ngIf="!isSeedAdmin(user)" (click)="openEditDialog(user)">
-                <mat-icon>edit</mat-icon>
-                Editar
+          <span class="adm-actions">
+            @if (isCurrentUser(user)) {
+              <span class="usr-me">vos</span>
+            }
+            @if (!isCurrentUser(user)) {
+              <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Acciones">
+                <mat-icon>more_vert</mat-icon>
               </button>
-              <button mat-menu-item *ngIf="!isSeedAdmin(user)" (click)="toggleStatus(user)">
-                <mat-icon>{{ user.isActive ? 'block' : 'check_circle' }}</mat-icon>
-                {{ user.isActive ? 'Desactivar' : 'Activar' }}
-              </button>
-              <button mat-menu-item *ngIf="user.lockedUntil" (click)="unlock(user)">
-                <mat-icon>lock_open</mat-icon>
-                Desbloquear
-              </button>
-              <button mat-menu-item *ngIf="user.isActive" (click)="revokeSessions(user)">
-                <mat-icon>logout</mat-icon>
-                Cerrar sesiones
-              </button>
-              <button mat-menu-item (click)="resetPassword(user)">
-                <mat-icon>lock_reset</mat-icon>
-                Resetear contraseña
-              </button>
-              <button mat-menu-item *ngIf="!isSeedAdmin(user)" class="usr-menu-del" (click)="deleteUser(user)">
-                <mat-icon>delete</mat-icon>
-                Eliminar
-              </button>
-            </mat-menu>
-          </ng-container>
-        </span>
-      </div>
-
-      <div *ngIf="filtered.length === 0" class="adm-empty">
-        {{ users.length === 0 ? 'No hay usuarios registrados.' : 'Ningún usuario coincide con la búsqueda.' }}
-      </div>
+              <mat-menu #menu="matMenu" xPosition="before">
+                @if (!isSeedAdmin(user)) {
+                  <button mat-menu-item (click)="openEditDialog(user)">
+                    <mat-icon>edit</mat-icon>
+                    Editar
+                  </button>
+                }
+                @if (!isSeedAdmin(user)) {
+                  <button mat-menu-item (click)="toggleStatus(user)">
+                    <mat-icon>{{ user.isActive ? 'block' : 'check_circle' }}</mat-icon>
+                    {{ user.isActive ? 'Desactivar' : 'Activar' }}
+                  </button>
+                }
+                @if (user.lockedUntil) {
+                  <button mat-menu-item (click)="unlock(user)">
+                    <mat-icon>lock_open</mat-icon>
+                    Desbloquear
+                  </button>
+                }
+                @if (user.isActive) {
+                  <button mat-menu-item (click)="revokeSessions(user)">
+                    <mat-icon>logout</mat-icon>
+                    Cerrar sesiones
+                  </button>
+                }
+                <button mat-menu-item (click)="resetPassword(user)">
+                  <mat-icon>lock_reset</mat-icon>
+                  Resetear contraseña
+                </button>
+                @if (!isSeedAdmin(user)) {
+                  <button mat-menu-item class="usr-menu-del" (click)="deleteUser(user)">
+                    <mat-icon>delete</mat-icon>
+                    Eliminar
+                  </button>
+                }
+              </mat-menu>
+            }
+          </span>
+        </div>
+      }
+      @if (filtered.length === 0) {
+        <div class="adm-empty">
+          {{ users.length === 0 ? 'No hay usuarios registrados.' : 'Ningún usuario coincide con la búsqueda.' }}
+        </div>
+      }
     </section>
-  </ng-container>
+  }
 
-  <mat-progress-bar *ngIf="loading" mode="indeterminate"></mat-progress-bar>
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
 </div>

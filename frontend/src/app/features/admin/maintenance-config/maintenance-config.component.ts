@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { tabIndexFromQuery, writeTabToQuery } from '../../../shared/utils/query-tabs';
@@ -7,9 +7,11 @@ const TABS = ['planificacion', 'tipos', 'desvio'] as const;
 
 /** Admin → Mantenimientos: planificación bimestral, tipos de tarea y reglas de desvío. */
 @Component({
-  selector: 'app-admin-maintenance-config',
-  templateUrl: './maintenance-config.component.html',
-  styleUrl: './maintenance-config.component.scss',
+    selector: 'app-admin-maintenance-config',
+    templateUrl: './maintenance-config.component.html',
+    styleUrl: './maintenance-config.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MaintenanceConfigComponent implements OnInit {
   selectedIndex = 0;

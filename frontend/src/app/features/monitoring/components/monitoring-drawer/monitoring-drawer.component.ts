@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MonitoringItem, MonitoringSeverity, MonitoringSource } from '../../../../core/models/monitoring.models';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
@@ -29,9 +29,11 @@ const ICON_TOKEN: Record<MonitoringSource, string> = {
 };
 
 @Component({
-  selector: 'app-monitoring-drawer',
-  templateUrl: './monitoring-drawer.component.html',
-  styleUrl: './monitoring-drawer.component.scss',
+    selector: 'app-monitoring-drawer',
+    templateUrl: './monitoring-drawer.component.html',
+    styleUrl: './monitoring-drawer.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MonitoringDrawerComponent implements OnChanges {
   @Input({ required: true }) item!: MonitoringItem;

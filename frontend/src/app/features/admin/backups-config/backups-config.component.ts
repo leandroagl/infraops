@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
@@ -33,10 +33,12 @@ export interface BackupGroup {
 
 /** Admin → Backups: configuraciones por cliente agrupadas por proveedor, formato dr-* (ver _rules-layout). */
 @Component({
-  selector: 'app-backups-config',
-  templateUrl: './backups-config.component.html',
-  styleUrl: './backups-config.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-backups-config',
+    templateUrl: './backups-config.component.html',
+    styleUrl: './backups-config.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class BackupsConfigComponent implements OnInit {
   configs: BackupConfig[] = [];

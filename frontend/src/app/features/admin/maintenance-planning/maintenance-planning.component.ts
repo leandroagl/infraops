@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
@@ -51,10 +51,12 @@ const MARKS_NONE = marks(() => false);
  * historial del año (tira de 12 meses), ciclo del mes (app-cycle-generation) y rotación.
  */
 @Component({
-  selector: 'app-maintenance-planning',
-  templateUrl: './maintenance-planning.component.html',
-  styleUrl: './maintenance-planning.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-maintenance-planning',
+    templateUrl: './maintenance-planning.component.html',
+    styleUrl: './maintenance-planning.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class MaintenancePlanningComponent implements OnInit {
   rows: ClientSchedule[] = [];

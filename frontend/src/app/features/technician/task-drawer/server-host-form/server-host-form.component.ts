@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { Task } from '../../../../core/models/task.models';
@@ -31,9 +32,11 @@ interface WindowsHostControls {
 }
 
 @Component({
-  selector: 'app-server-host-form',
-  templateUrl: './server-host-form.component.html',
-  styleUrl: './server-host-form.component.scss',
+    selector: 'app-server-host-form',
+    templateUrl: './server-host-form.component.html',
+    styleUrl: './server-host-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ServerHostFormComponent implements OnChanges {
   @Input() task!: Task;

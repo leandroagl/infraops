@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import {
   CreateDeviationOverridePayload,
   DeviationOverrideView,
@@ -9,9 +9,11 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
 
 /** Excepciones por cliente de una señal: otro umbral o "no aplicar". */
 @Component({
-  selector: 'app-signal-overrides-panel',
-  templateUrl: './signal-overrides-panel.component.html',
-  styleUrl: './signal-overrides-panel.component.scss',
+    selector: 'app-signal-overrides-panel',
+    templateUrl: './signal-overrides-panel.component.html',
+    styleUrl: './signal-overrides-panel.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class SignalOverridesPanelComponent {
   @Input() signal!: SignalRuleView;

@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TaskConfigService } from '../../../../core/services/task-config.service';
@@ -8,9 +8,11 @@ import { typeIntent, typeLabelLong } from '../../../../shared/utils/task-labels'
 import { DialogIntent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 
 @Component({
-  selector: 'app-task-edit-dialog',
-  templateUrl: './task-edit-dialog.component.html',
-  styleUrls: ['./task-edit-dialog.component.scss'],
+    selector: 'app-task-edit-dialog',
+    templateUrl: './task-edit-dialog.component.html',
+    styleUrls: ['./task-edit-dialog.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class TaskEditDialogComponent implements OnInit {
   availableTags: OdooHelpdeskTagDto[] = [];

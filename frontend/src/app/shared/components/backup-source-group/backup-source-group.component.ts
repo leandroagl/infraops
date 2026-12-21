@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import type { VeeamTroubleshoot } from '../../utils/veeam-troubleshoot';
 
 /**
@@ -6,9 +6,11 @@ import type { VeeamTroubleshoot } from '../../utils/veeam-troubleshoot';
  * el aviso "Revisar configuración" si no respondió, y los jobs proyectados debajo.
  */
 @Component({
-  selector: 'app-backup-source-group',
-  templateUrl: './backup-source-group.component.html',
-  styleUrl: './backup-source-group.component.scss',
+    selector: 'app-backup-source-group',
+    templateUrl: './backup-source-group.component.html',
+    styleUrl: './backup-source-group.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class BackupSourceGroupComponent {
   @Input() title = '';

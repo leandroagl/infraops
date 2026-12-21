@@ -13,7 +13,7 @@
 
 // Toggles compactos con color semántico del valor elegido
 .ck-toggle {
-  --mat-standard-button-toggle-height: 24px;
+  --mat-button-toggle-height: 24px;
   font-size: 10.5px;
 
   .mat-button-toggle-checked.tg-ok   { background: var(--ok-bg);   color: var(--ok);   font-weight: 600; }

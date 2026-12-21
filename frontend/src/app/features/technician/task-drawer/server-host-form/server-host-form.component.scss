@@ -9,13 +9,13 @@ mat-form-field.shf-form-field {
   width: 100%;
   --mat-form-field-container-height:           32px;
   --mat-form-field-container-vertical-padding: 6px;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
-  --mdc-outlined-text-field-hover-label-text-color: var(--tx-md);
-  --mdc-outlined-text-field-focus-label-text-color: var(--accent);
+  --mat-form-field-outlined-container-color:        var(--elevated);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-label-text-color:       var(--tx-lo);
+  --mat-form-field-outlined-hover-label-text-color: var(--tx-md);
+  --mat-form-field-outlined-focus-label-text-color: var(--accent);
   --mat-select-trigger-text-color:                  var(--tx-hi);
   --mat-select-placeholder-text-color:              var(--tx-lo);
   --mat-select-arrow-foreground-color:              var(--tx-lo);
@@ -26,52 +26,52 @@ mat-form-field.shf-metric-ff {
   width: 100%;
   --mat-form-field-container-height:           32px;
   --mat-form-field-container-vertical-padding: 6px;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
-  --mdc-outlined-text-field-focus-label-text-color: var(--accent);
+  --mat-form-field-outlined-container-color:        var(--elevated);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-label-text-color:       var(--tx-lo);
+  --mat-form-field-outlined-focus-label-text-color: var(--accent);
   --mat-select-trigger-text-size:                   11px;
 }
 
 mat-form-field.shf-alertlogs-ff {
-  --mdc-outlined-text-field-container-color:        var(--crit-bg);
-  --mdc-outlined-text-field-outline-color:          var(--crit-bd);
-  --mdc-outlined-text-field-hover-outline-color:    var(--crit-bd);
-  --mdc-outlined-text-field-focus-outline-color:    var(--crit);
-  --mdc-outlined-text-field-label-text-color:       var(--crit);
-  --mdc-outlined-text-field-focus-label-text-color: var(--crit);
-  --mdc-outlined-text-field-input-text-color:       var(--crit);
+  --mat-form-field-outlined-container-color:        var(--crit-bg);
+  --mat-form-field-outlined-outline-color:          var(--crit-bd);
+  --mat-form-field-outlined-hover-outline-color:    var(--crit-bd);
+  --mat-form-field-outlined-focus-outline-color:    var(--crit);
+  --mat-form-field-outlined-label-text-color:       var(--crit);
+  --mat-form-field-outlined-focus-label-text-color: var(--crit);
+  --mat-form-field-outlined-input-text-color:       var(--crit);
 }
 
 mat-form-field {
   &.shf-sel--ok {
-    --mdc-outlined-text-field-container-color: var(--ok-bg);
-    --mdc-outlined-text-field-outline-color:   var(--ok-bd);
+    --mat-form-field-outlined-container-color: var(--ok-bg);
+    --mat-form-field-outlined-outline-color:   var(--ok-bd);
     --mat-select-trigger-text-color:           var(--ok);
   }
   &.shf-sel--warn {
-    --mdc-outlined-text-field-container-color: var(--warn-bg);
-    --mdc-outlined-text-field-outline-color:   var(--warn-bd);
+    --mat-form-field-outlined-container-color: var(--warn-bg);
+    --mat-form-field-outlined-outline-color:   var(--warn-bd);
     --mat-select-trigger-text-color:           var(--warn);
   }
   &.shf-sel--crit {
-    --mdc-outlined-text-field-container-color: var(--crit-bg);
-    --mdc-outlined-text-field-outline-color:   var(--crit-bd);
+    --mat-form-field-outlined-container-color: var(--crit-bg);
+    --mat-form-field-outlined-outline-color:   var(--crit-bd);
     --mat-select-trigger-text-color:           var(--crit);
   }
   &.mf-inp--ok {
-    --mdc-outlined-text-field-container-color: var(--ok-bg);
-    --mdc-outlined-text-field-outline-color:   var(--ok-bd);
+    --mat-form-field-outlined-container-color: var(--ok-bg);
+    --mat-form-field-outlined-outline-color:   var(--ok-bd);
   }
   &.mf-inp--warn {
-    --mdc-outlined-text-field-container-color: var(--warn-bg);
-    --mdc-outlined-text-field-outline-color:   var(--warn-bd);
+    --mat-form-field-outlined-container-color: var(--warn-bg);
+    --mat-form-field-outlined-outline-color:   var(--warn-bd);
   }
   &.mf-inp--crit {
-    --mdc-outlined-text-field-container-color: var(--crit-bg);
-    --mdc-outlined-text-field-outline-color:   var(--crit-bd);
+    --mat-form-field-outlined-container-color: var(--crit-bg);
+    --mat-form-field-outlined-outline-color:   var(--crit-bd);
   }
 }
 
@@ -139,10 +139,10 @@ mat-form-field.shf-win-ff {
 
   --mat-form-field-container-height:           28px;
   --mat-form-field-container-vertical-padding: 4px;
-  --mdc-outlined-text-field-container-color:        var(--card);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-container-color:        var(--card);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
   --mat-select-trigger-text-color:                  var(--tx-hi);
   --mat-select-trigger-text-size:                   10px;
 }
@@ -153,10 +153,10 @@ mat-form-field.shf-win-rs-ff {
 
   --mat-form-field-container-height:           28px;
   --mat-form-field-container-vertical-padding: 4px;
-  --mdc-outlined-text-field-container-color:        var(--card);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-container-color:        var(--card);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
   --mat-select-trigger-text-color:                  var(--tx-hi);
   --mat-select-trigger-text-size:                   10px;
 }
@@ -220,15 +220,15 @@ mat-form-field.shf-win-rs-ff {
 }
 
 mat-checkbox.shf-cl-mat {
-  --mdc-checkbox-unselected-outline-color:        var(--border);
-  --mdc-checkbox-unselected-hover-outline-color:  var(--accent);
-  --mdc-checkbox-selected-icon-color:             var(--ok-bg);
-  --mdc-checkbox-selected-checkmark-color:        var(--ok);
-  --mdc-checkbox-selected-focus-icon-color:       var(--ok-bg);
-  --mdc-checkbox-selected-hover-icon-color:       var(--ok-bg);
-  --mdc-checkbox-selected-pressed-icon-color:     var(--ok-bg);
-  --mdc-form-field-label-text-size:  11px;
-  --mdc-form-field-label-text-color: var(--tx-hi);
+  --mat-checkbox-unselected-outline-color:        var(--border);
+  --mat-checkbox-unselected-hover-outline-color:  var(--accent);
+  --mat-checkbox-selected-icon-color:             var(--ok-bg);
+  --mat-checkbox-selected-checkmark-color:        var(--ok);
+  --mat-checkbox-selected-focus-icon-color:       var(--ok-bg);
+  --mat-checkbox-selected-hover-icon-color:       var(--ok-bg);
+  --mat-checkbox-selected-pressed-icon-color:     var(--ok-bg);
+  --mat-checkbox-label-text-size:  11px;
+  --mat-checkbox-label-text-color: var(--tx-hi);
 
   background: var(--card);
   border: 1px solid var(--border-lo);

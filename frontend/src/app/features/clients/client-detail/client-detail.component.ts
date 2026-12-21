@@ -1,12 +1,14 @@
-import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { ClientsService } from '../../../core/services/clients.service';
 import { SidenavContextService } from '../../../core/services/sidenav-context.service';
 
 @Component({
-  selector: 'app-client-detail',
-  templateUrl: './client-detail.component.html',
+    selector: 'app-client-detail',
+    templateUrl: './client-detail.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class ClientDetailComponent implements OnInit, OnDestroy {
   loadError = false;

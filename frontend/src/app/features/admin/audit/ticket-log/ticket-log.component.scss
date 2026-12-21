@@ -15,17 +15,17 @@
 .tl-auto b { color: var(--accent); }
 .tl-origins { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 12px; }
 .tl-origin {
-  --mdc-outlined-button-container-height: 24px;
-  --mdc-outlined-button-outline-color: var(--c-bd);
-  --mdc-outlined-button-label-text-color: var(--tx-md);
-  --mdc-outlined-button-label-text-size: 11.5px;
+  --mat-button-outlined-container-height: 24px;
+  --mat-button-outlined-outline-color: var(--c-bd);
+  --mat-button-outlined-label-text-color: var(--tx-md);
+  --mat-button-outlined-label-text-size: 11.5px;
   padding: 0 10px;
   min-width: 0;
   b { color: var(--c); margin-left: 4px; font-family: var(--font-mono); }
 }
 .tl-origin--on {
-  --mdc-outlined-button-outline-color: var(--c);
-  --mdc-outlined-button-label-text-color: var(--c);
+  --mat-button-outlined-outline-color: var(--c);
+  --mat-button-outlined-label-text-color: var(--c);
   background: var(--c-bg);
 }
 .tl-export { margin-left: auto; }

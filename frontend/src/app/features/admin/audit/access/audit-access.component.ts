@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -19,9 +19,11 @@ import { auditActionLabel, auditResultLabel, auditResultState } from '../../../.
 const PAGE_SIZE = 50;
 
 @Component({
-  selector: 'app-audit-access',
-  templateUrl: './audit-access.component.html',
-  styleUrl: './audit-access.component.scss',
+    selector: 'app-audit-access',
+    templateUrl: './audit-access.component.html',
+    styleUrl: './audit-access.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AuditAccessComponent implements OnInit {
   private readonly auditLogs = inject(AuditLogsService);

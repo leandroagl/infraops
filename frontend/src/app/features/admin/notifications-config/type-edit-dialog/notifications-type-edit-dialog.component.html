@@ -19,18 +19,30 @@
           <mat-label>Equipo Odoo</mat-label>
           <mat-select formControlName="helpdeskTeamId">
             <mat-option [value]="null">— Sin equipo —</mat-option>
-            <mat-option *ngFor="let team of teams" [value]="team.id">{{ team.name }}</mat-option>
+            @for (team of teams; track team) {
+              <mat-option [value]="team.id">{{ team.name }}</mat-option>
+            }
           </mat-select>
-          <mat-hint *ngIf="loading">Cargando equipos desde Odoo…</mat-hint>
+          @if (loading) {
+            <mat-hint>Cargando equipos desde Odoo…</mat-hint>
+          }
         </mat-form-field>
-        <div *ngIf="form.value.helpdeskTeamId" class="ted-sla">
-          <span *ngIf="loadingSlas">Cargando SLAs del equipo…</span>
-          <ng-container *ngIf="!loadingSlas && teamSlas.length">
-            SLA
-            <span *ngFor="let sla of teamSlas" class="badge badge--neutral">{{ sla.name }} · {{ sla.time_hours }}h hábiles</span>
-          </ng-container>
-          <ng-container *ngIf="!loadingSlas && !teamSlas.length">Sin SLAs configurados en Odoo para este equipo.</ng-container>
-        </div>
+        @if (form.value.helpdeskTeamId) {
+          <div class="ted-sla">
+            @if (loadingSlas) {
+              <span>Cargando SLAs del equipo…</span>
+            }
+            @if (!loadingSlas && teamSlas.length) {
+              SLA
+              @for (sla of teamSlas; track sla) {
+                <span class="badge badge--neutral">{{ sla.name }} · {{ sla.time_hours }}h hábiles</span>
+              }
+            }
+            @if (!loadingSlas && !teamSlas.length) {
+              Sin SLAs configurados en Odoo para este equipo.
+            }
+          </div>
+        }
       </div>
 
       <div class="c3">
@@ -44,7 +56,9 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Tiempo (HH:MM)</mat-label>
           <input matInput formControlName="time" placeholder="00:30">
-          <mat-error *ngIf="form.controls.time.invalid">Formato HH:MM</mat-error>
+          @if (form.controls.time.invalid) {
+            <mat-error>Formato HH:MM</mat-error>
+          }
         </mat-form-field>
       </div>
 
@@ -57,9 +71,13 @@
       <mat-form-field class="c12" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Tags de Odoo</mat-label>
         <mat-select formControlName="tagIds" multiple>
-          <mat-option *ngFor="let tag of tags" [value]="tag.id">{{ tag.name }}</mat-option>
+          @for (tag of tags; track tag) {
+            <mat-option [value]="tag.id">{{ tag.name }}</mat-option>
+          }
         </mat-select>
-        <mat-hint *ngIf="loading">Cargando tags desde Odoo…</mat-hint>
+        @if (loading) {
+          <mat-hint>Cargando tags desde Odoo…</mat-hint>
+        }
       </mat-form-field>
     </div>
 
@@ -79,7 +97,9 @@
     </div>
   </ng-container>
 
-  <span foot-note *ngIf="form.dirty">Cambios sin guardar</span>
+  @if (form.dirty) {
+    <span foot-note>Cambios sin guardar</span>
+  }
 
   <ng-container actions>
     <button mat-stroked-button (click)="cancel()" [disabled]="saving">Cancelar</button>

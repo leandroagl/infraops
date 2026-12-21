@@ -4,6 +4,7 @@ import {
   Input,
   OnChanges,
   Output,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { VeeamBackupPayload, VeeamRestoreTest, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
@@ -64,9 +65,11 @@ const norm = (name: string) => name.trim().toUpperCase();
  * (solo lectura); el técnico elige la cobertura de las VMs fuera de jobs. Sin Veeam, todo a mano como antes.
  */
 @Component({
-  selector: 'app-veeam-form',
-  templateUrl: './veeam-form.component.html',
-  styleUrl: './veeam-form.component.scss',
+    selector: 'app-veeam-form',
+    templateUrl: './veeam-form.component.html',
+    styleUrl: './veeam-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class VeeamFormComponent implements OnChanges {
   /** null = cargando o sin respuesta del endpoint (modo manual con `vms`). */

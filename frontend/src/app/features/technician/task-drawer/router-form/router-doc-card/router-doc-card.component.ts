@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { HaPairDoc, RouterDocEntry, RouterDocField, RouterProbe } from '../../../../../core/models/router-doc.models';
 import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 import { haSameIp } from '../router-doc-check';
@@ -8,9 +8,11 @@ import { haSameIp } from '../router-doc-check';
  * En solo lectura muestra las etiquetas guardadas en el docCheck (`savedLabels`).
  */
 @Component({
-  selector: 'app-router-doc-card',
-  templateUrl: './router-doc-card.component.html',
-  styleUrl: './router-doc-card.component.scss',
+    selector: 'app-router-doc-card',
+    templateUrl: './router-doc-card.component.html',
+    styleUrl: './router-doc-card.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class RouterDocCardComponent implements OnChanges {
   @Input() entry: RouterDocEntry | null = null;

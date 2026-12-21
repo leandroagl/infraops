@@ -70,8 +70,8 @@
 
 .toast__close {
   flex: none;
-  --mdc-icon-button-state-layer-size: 28px;
-  --mdc-icon-button-icon-color: var(--tx-md);
+  --mat-icon-button-state-layer-size: 28px;
+  --mat-icon-button-icon-color: var(--tx-md);
   padding: 6px;
 
   svg { width: 14px; height: 14px; }

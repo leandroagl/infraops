@@ -5,6 +5,7 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { SecurityLicense } from '../../../../core/models/infradoc.models';
@@ -22,9 +23,11 @@ const MAX_PCT = 100;
 const MIN_PCT = 70;
 
 @Component({
-  selector: 'app-av-control-form',
-  templateUrl: './av-control-form.component.html',
-  styleUrl: './av-control-form.component.scss',
+    selector: 'app-av-control-form',
+    templateUrl: './av-control-form.component.html',
+    styleUrl: './av-control-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AvControlFormComponent implements OnChanges {
   @Input() licenses: SecurityLicense[] = [];

@@ -7,58 +7,72 @@
   </svg>
 
   <!-- EDIT MODE: solo isEnabled -->
-  <ng-container *ngIf="isEdit">
+  @if (isEdit) {
     <mat-checkbox [formControl]="form.controls.isEnabled">Habilitado</mat-checkbox>
-  </ng-container>
+  }
 
   <!-- CREATE MODE: cliente + sites disponibles -->
-  <ng-container *ngIf="!isEdit">
+  @if (!isEdit) {
     <div class="ns-form">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Cliente</mat-label>
         <mat-select [formControl]="form.controls.clientId">
-          <mat-option *ngFor="let c of clients" [value]="c.id">{{ c.name }}</mat-option>
+          @for (c of clients; track c) {
+            <mat-option [value]="c.id">{{ c.name }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
-
       <div class="ns-sites-label">
         Sites disponibles
-        <span *ngIf="selectedCount > 0" class="ns-count">{{ selectedCount }} seleccionado{{ selectedCount !== 1 ? 's' : '' }}</span>
+        @if (selectedCount > 0) {
+          <span class="ns-count">{{ selectedCount }} seleccionado{{ selectedCount !== 1 ? 's' : '' }}</span>
+        }
       </div>
-
-      <div *ngIf="loadingSites" class="ns-loading">
-        <mat-spinner diameter="20"></mat-spinner>
-        <span>Cargando sites desde UniFi…</span>
-      </div>
-
-      <div *ngIf="sitesError" class="dlg-callout dlg-callout--crit">{{ sitesError }}</div>
-
-      <div *ngIf="!loadingSites && !sitesError" class="ns-sites-list">
-        <div *ngIf="availableSites.length === 0" class="ns-empty">No hay sites disponibles</div>
-        <div
-          *ngFor="let site of availableSites"
-          class="ns-site-row"
-          [class.ns-site-row--configured]="isAlreadyConfigured(site.siteId)"
-          (click)="toggleSite(site.siteId)">
-          <mat-checkbox
-            [checked]="isSiteSelected(site.siteId)"
-            [disabled]="isAlreadyConfigured(site.siteId)"
-            (click)="$event.stopPropagation()">
-          </mat-checkbox>
-          <span class="ns-site-name">{{ site.siteName }}</span>
-          <span *ngIf="isAlreadyConfigured(site.siteId)" class="ns-configured-badge">ya configurado</span>
+      @if (loadingSites) {
+        <div class="ns-loading">
+          <mat-spinner diameter="20"></mat-spinner>
+          <span>Cargando sites desde UniFi…</span>
         </div>
-      </div>
-
+      }
+      @if (sitesError) {
+        <div class="dlg-callout dlg-callout--crit">{{ sitesError }}</div>
+      }
+      @if (!loadingSites && !sitesError) {
+        <div class="ns-sites-list">
+          @if (availableSites.length === 0) {
+            <div class="ns-empty">No hay sites disponibles</div>
+          }
+          @for (site of availableSites; track site) {
+            <div
+              class="ns-site-row"
+              [class.ns-site-row--configured]="isAlreadyConfigured(site.siteId)"
+              (click)="toggleSite(site.siteId)">
+              <mat-checkbox
+                [checked]="isSiteSelected(site.siteId)"
+                [disabled]="isAlreadyConfigured(site.siteId)"
+                (click)="$event.stopPropagation()">
+              </mat-checkbox>
+              <span class="ns-site-name">{{ site.siteName }}</span>
+              @if (isAlreadyConfigured(site.siteId)) {
+                <span class="ns-configured-badge">ya configurado</span>
+              }
+            </div>
+          }
+        </div>
+      }
       <mat-checkbox [formControl]="form.controls.isEnabled" class="ns-enabled-check">Habilitado</mat-checkbox>
     </div>
-  </ng-container>
+  }
 
   <ng-container actions>
     <button mat-stroked-button (click)="cancel()">Cancelar</button>
     <button mat-flat-button class="dlg-primary" (click)="save()" [disabled]="saving || !isValid">
-      <mat-spinner *ngIf="saving" diameter="14"></mat-spinner>
-      <span *ngIf="!saving">{{ isEdit ? 'Guardar' : 'Agregar' }}</span>
+      @if (saving) {
+        <mat-spinner diameter="14"></mat-spinner>
+      }
+      @if (!saving) {
+        <span>{{ isEdit ? 'Guardar' : 'Agregar' }}</span>
+      }
     </button>
   </ng-container>
 </app-dialog-shell>

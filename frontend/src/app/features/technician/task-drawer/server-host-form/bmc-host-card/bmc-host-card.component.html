@@ -1,6 +1,10 @@
 <app-card-shell [title]="host.name" [state]="cardState" [collapsible]="false" [expanded]="true">
-  <span sub *ngIf="host.bmcIp" class="mono bhc-ip">{{ host.bmcIp }}</span>
-  <span badges *ngIf="bmcTypeLabel" class="badge badge--bmc">{{ bmcTypeLabel }}</span>
+  @if (host.bmcIp) {
+    <span sub class="mono bhc-ip">{{ host.bmcIp }}</span>
+  }
+  @if (bmcTypeLabel) {
+    <span badges class="badge badge--bmc">{{ bmcTypeLabel }}</span>
+  }
 
   <!-- Estado hardware -->
   <div class="bhc-section-lbl">Estado hardware</div>
@@ -14,43 +18,48 @@
   </mat-form-field>
 
   <!-- Detalle de alertas -->
-  <ng-container *ngIf="showAlertDetails">
+  @if (showAlertDetails) {
     <div class="bhc-section-lbl">Categorías</div>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Categorías afectadas</mat-label>
       <mat-select multiple [formControl]="categoriesCtrl">
-        <mat-option *ngFor="let cat of allCategories" [value]="cat">{{ cat }}</mat-option>
+        @for (cat of allCategories; track cat) {
+          <mat-option [value]="cat">{{ cat }}</mat-option>
+        }
       </mat-select>
     </mat-form-field>
-
     <div class="bhc-section-lbl">Detalle</div>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Descripción de la alerta</mat-label>
       <textarea matInput [formControl]="alertLogsCtrl" rows="2"
-                placeholder="Ej: Fan 3 running at reduced speed…"></textarea>
+      placeholder="Ej: Fan 3 running at reduced speed…"></textarea>
     </mat-form-field>
-  </ng-container>
+  }
 
   <!-- Firmware -->
   <div class="bhc-section-lbl">Firmware</div>
 
   <div class="bhc-fw-row">
     <mat-checkbox [formControl]="firmwareUpdatedCtrl">Firmware BMC actualizado</mat-checkbox>
-    <mat-form-field *ngIf="firmwareUpdatedCtrl.value"
-                    appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
-      <mat-label>Versión</mat-label>
-      <input matInput [formControl]="firmwareVersionCtrl" class="mono"
-             placeholder="ej. 6.10.30.20" />
-    </mat-form-field>
-  </div>
+    @if (firmwareUpdatedCtrl.value) {
+      <mat-form-field
+        appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
+        <mat-label>Versión</mat-label>
+        <input matInput [formControl]="firmwareVersionCtrl" class="mono"
+          placeholder="ej. 6.10.30.20" />
+        </mat-form-field>
+      }
+    </div>
 
-  <div class="bhc-fw-row">
-    <mat-checkbox [formControl]="biosUpdatedCtrl">BIOS / UEFI actualizado</mat-checkbox>
-    <mat-form-field *ngIf="biosUpdatedCtrl.value"
-                    appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
-      <mat-label>Versión</mat-label>
-      <input matInput [formControl]="biosVersionCtrl" class="mono"
-             placeholder="ej. 2.20.1" />
-    </mat-form-field>
-  </div>
-</app-card-shell>
+    <div class="bhc-fw-row">
+      <mat-checkbox [formControl]="biosUpdatedCtrl">BIOS / UEFI actualizado</mat-checkbox>
+      @if (biosUpdatedCtrl.value) {
+        <mat-form-field
+          appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
+          <mat-label>Versión</mat-label>
+          <input matInput [formControl]="biosVersionCtrl" class="mono"
+            placeholder="ej. 2.20.1" />
+          </mat-form-field>
+        }
+      </div>
+    </app-card-shell>

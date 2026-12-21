@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
@@ -7,10 +7,18 @@ import { AuditComponent } from './audit.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserRole } from '../../../core/models/auth.models';
 
-@Component({ selector: 'app-audit-access', template: 'accesos' })
+@Component({
+    selector: 'app-audit-access', template: 'accesos',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
+})
 class StubAccessComponent {}
 
-@Component({ selector: 'app-ticket-log', template: 'tickets' })
+@Component({
+    selector: 'app-ticket-log', template: 'tickets',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
+})
 class StubTicketLogComponent {}
 
 describe('AuditComponent (Admin → Auditoría)', () => {

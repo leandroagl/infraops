@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
@@ -34,9 +34,11 @@ interface StoredTaskFilters {
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
 @Component({
-  selector: 'app-tasks-unified',
-  templateUrl: './tasks-unified.component.html',
-  styleUrl: './tasks-unified.component.scss',
+    selector: 'app-tasks-unified',
+    templateUrl: './tasks-unified.component.html',
+    styleUrl: './tasks-unified.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class TasksUnifiedComponent implements OnInit {
   tasks: Task[] = [];

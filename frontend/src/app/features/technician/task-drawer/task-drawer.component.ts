@@ -6,6 +6,7 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
@@ -58,9 +59,11 @@ import { OdooUrlService } from '../../../core/services/odoo-url.service';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
-  selector: 'app-task-drawer',
-  templateUrl: './task-drawer.component.html',
-  styleUrl: './task-drawer.component.scss',
+    selector: 'app-task-drawer',
+    templateUrl: './task-drawer.component.html',
+    styleUrl: './task-drawer.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class TaskDrawerComponent implements OnChanges {
   @Input() task!: Task;
