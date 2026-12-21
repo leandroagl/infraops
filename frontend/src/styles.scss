@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use 'sass:meta';
 
 // ── Google Fonts ──────────────────────────────────────────────
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
@@ -180,19 +181,19 @@ $infraops-theme: mat.m2-define-dark-theme((
 }
 
 // ── Tokens de diseño ──────────────────────────────────────────
-@import 'styles/tokens';
+@include meta.load-css('styles/tokens');
 
 // ── Reset ─────────────────────────────────────────────────────
-@import 'styles/reset';
+@include meta.load-css('styles/reset');
 
 // ── Tipografía ────────────────────────────────────────────────
-@import 'styles/typography';
+@include meta.load-css('styles/typography');
 
 // ── Componentes globales ──────────────────────────────────────
-@import 'styles/components';
+@include meta.load-css('styles/components');
 
 // ── Contenido de drawers: .sec-label, .kv-grid ───────────────
-@import 'app/shared/styles/drawer-cards';
+@include meta.load-css('app/shared/styles/drawer-cards');
 
 // ── Docs: estilos de contenido markdown ──────────────────────
 // Necesita estar en el scope global porque ngx-markdown inyecta
