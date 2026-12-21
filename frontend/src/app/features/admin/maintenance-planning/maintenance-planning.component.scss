@@ -51,13 +51,13 @@
 
 .mp-grp {
   font-size: 11px;
-  --mat-standard-button-toggle-height: 28px;
-  --mat-standard-button-toggle-background-color: transparent;
-  --mat-standard-button-toggle-divider-color: var(--border);
-  --mat-standard-button-toggle-text-color: var(--tx-lo);
+  --mat-button-toggle-height: 28px;
+  --mat-button-toggle-background-color: transparent;
+  --mat-button-toggle-divider-color: var(--border);
+  --mat-button-toggle-text-color: var(--tx-lo);
   // Seleccionado con el color del grupo de la card donde está la fila.
-  --mat-standard-button-toggle-selected-state-background-color: var(--grp-bg);
-  --mat-standard-button-toggle-selected-state-text-color: var(--grp);
+  --mat-button-toggle-selected-state-background-color: var(--grp-bg);
+  --mat-button-toggle-selected-state-text-color: var(--grp);
   justify-self: start;
 }
 
@@ -70,7 +70,7 @@
 
 .mp-tech { width: 210px; }
 mat-form-field.mp-tech--empty {
-  --mdc-outlined-text-field-container-color: var(--warn-bg);
+  --mat-form-field-outlined-container-color: var(--warn-bg);
   --mat-select-placeholder-text-color: var(--warn);
 }
 .mp-trigger { display: inline-flex; align-items: center; gap: 8px; }

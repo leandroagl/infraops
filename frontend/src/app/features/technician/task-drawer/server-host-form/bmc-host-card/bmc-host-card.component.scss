@@ -23,12 +23,12 @@
 
 // Coloring semántico en el select de estado
 mat-form-field.mf-bmc--ok {
-  --mdc-outlined-text-field-outline-color: var(--ok-bd);
+  --mat-form-field-outlined-outline-color: var(--ok-bd);
   --mat-select-trigger-text-color: var(--ok);
 }
 
 mat-form-field.mf-bmc--crit {
-  --mdc-outlined-text-field-outline-color: var(--crit-bd);
+  --mat-form-field-outlined-outline-color: var(--crit-bd);
   --mat-select-trigger-text-color: var(--crit);
 }
 

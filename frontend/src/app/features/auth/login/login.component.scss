@@ -83,20 +83,20 @@
   display: block;
   margin-bottom: 8px;
 
-  --mdc-outlined-text-field-container-color:            var(--card);
-  --mdc-outlined-text-field-outline-color:              var(--border);
-  --mdc-outlined-text-field-hover-outline-color:        var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:        var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:           var(--tx-lo);
-  --mdc-outlined-text-field-hover-label-text-color:     var(--tx-md);
-  --mdc-outlined-text-field-focus-label-text-color:     var(--accent);
-  --mdc-outlined-text-field-input-text-color:           var(--tx-hi);
-  --mdc-outlined-text-field-input-text-size:            12px;
-  --mdc-outlined-text-field-label-text-size:            12px;
-  --mdc-outlined-text-field-caret-color:                var(--accent);
-  --mdc-outlined-text-field-error-outline-color:        var(--crit-bd);
-  --mdc-outlined-text-field-error-focus-outline-color:  var(--crit);
-  --mdc-outlined-text-field-error-label-text-color:     var(--crit);
+  --mat-form-field-outlined-container-color:            var(--card);
+  --mat-form-field-outlined-outline-color:              var(--border);
+  --mat-form-field-outlined-hover-outline-color:        var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:        var(--accent-bd);
+  --mat-form-field-outlined-label-text-color:           var(--tx-lo);
+  --mat-form-field-outlined-hover-label-text-color:     var(--tx-md);
+  --mat-form-field-outlined-focus-label-text-color:     var(--accent);
+  --mat-form-field-outlined-input-text-color:           var(--tx-hi);
+  --mat-form-field-outlined-input-text-size:            12px;
+  --mat-form-field-outlined-label-text-size:            12px;
+  --mat-form-field-outlined-caret-color:                var(--accent);
+  --mat-form-field-outlined-error-outline-color:        var(--crit-bd);
+  --mat-form-field-outlined-error-focus-outline-color:  var(--crit);
+  --mat-form-field-outlined-error-label-text-color:     var(--crit);
   --mat-form-field-error-text-color:                    var(--crit);
 }
 

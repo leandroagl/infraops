@@ -72,19 +72,19 @@
 
 // ── Chips de fuente: seleccionado = color de la fuente (mismos que .src), apagado = neutro ──
 .src-chips mat-chip-option {
-  --mdc-chip-container-height: 28px;
-  --mdc-chip-outline-width: 1px;
-  --mdc-chip-outline-color: var(--border);
-  --mdc-chip-elevated-container-color: var(--card);
-  --mdc-chip-label-text-color: var(--tx-lo);
-  --mdc-chip-label-text-size: 11px;
-  --mdc-chip-flat-selected-outline-width: 1px;
+  --mat-chip-container-height: 28px;
+  --mat-chip-outline-width: 1px;
+  --mat-chip-outline-color: var(--border);
+  --mat-chip-elevated-container-color: var(--card);
+  --mat-chip-label-text-color: var(--tx-lo);
+  --mat-chip-label-text-size: 11px;
+  --mat-chip-flat-selected-outline-width: 1px;
 }
 @mixin src-chip($c) {
-  --mdc-chip-elevated-selected-container-color: var(--#{$c}-bg);
-  --mdc-chip-selected-label-text-color: var(--#{$c});
-  --mdc-chip-with-icon-selected-icon-color: var(--#{$c});
-  &.mat-mdc-chip-selected { --mdc-chip-outline-color: var(--#{$c}-bd); .n { color: var(--#{$c}); } }
+  --mat-chip-elevated-selected-container-color: var(--#{$c}-bg);
+  --mat-chip-selected-label-text-color: var(--#{$c});
+  --mat-chip-with-icon-selected-icon-color: var(--#{$c});
+  &.mat-mdc-chip-selected { --mat-chip-outline-color: var(--#{$c}-bd); .n { color: var(--#{$c}); } }
 }
 .src-chips mat-chip-option.src-chip--bkp { @include src-chip(bkp); }
 .src-chips mat-chip-option.src-chip--net { @include src-chip(net); }
@@ -95,7 +95,7 @@
   font-size: 10px; color: var(--tx-lo); font-family: var(--font-mono);
   display: flex; align-items: center; gap: 8px;
 }
-.active-filters__clear { --mdc-text-button-label-text-color: var(--accent); min-width: 0; padding: 0 6px; }
+.active-filters__clear { --mat-button-text-label-text-color: var(--accent); min-width: 0; padding: 0 6px; }
 
 .loading { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--tx-lo); }
 .loading__saved { margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--border-lo); }
@@ -187,4 +187,4 @@
   svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--purple); }
   b { color: var(--tx-hi); }
 }
-.footer-note__link { --mdc-text-button-label-text-color: var(--accent); margin-left: auto; }
+.footer-note__link { --mat-button-text-label-text-color: var(--accent); margin-left: auto; }

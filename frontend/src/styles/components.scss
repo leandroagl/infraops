@@ -194,7 +194,7 @@
 .mat-mdc-form-field {
   --mat-form-field-container-height: var(--field-h);
   --mat-form-field-container-vertical-padding: var(--field-pad);
-  --mdc-outlined-text-field-container-shape: var(--field-radius);
+  --mat-form-field-outlined-container-shape: var(--field-radius);
 }
 
 // El toggle del datepicker es un icon-button de 48px (Material 17, sin token de tamaño): sin esto
@@ -337,10 +337,10 @@
 
 // Toggle de filtro — mismo sistema de color en todas las vistas
 .grp-filter {
-  --mat-standard-button-toggle-height: 36px;
-  --mat-standard-button-toggle-background-color: transparent;
-  --mat-standard-button-toggle-divider-color: var(--border);
-  --mat-standard-button-toggle-text-color: var(--tx-md);
+  --mat-button-toggle-height: 36px;
+  --mat-button-toggle-background-color: transparent;
+  --mat-button-toggle-divider-color: var(--border);
+  --mat-button-toggle-text-color: var(--tx-md);
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-sm) !important;
   overflow: hidden;
@@ -390,8 +390,8 @@
 
 // Botón primario del pie (mat-flat-button) con el color de la intención.
 .mat-mdc-unelevated-button.dlg-primary:not(:disabled) {
-  --mdc-filled-button-container-color: var(--dlg-btn, var(--accent));
-  --mdc-filled-button-label-text-color: var(--dlg-btn-tx, var(--base));
+  --mat-button-filled-container-color: var(--dlg-btn, var(--accent));
+  --mat-button-filled-label-text-color: var(--dlg-btn-tx, var(--base));
 }
 
 // Grilla de 12 columnas para campos: cada campo ocupa lo que necesita.
@@ -492,9 +492,9 @@
 // ── Toast (ToastService) ──────────────────────────────────────
 // Contenedor del snackbar: superficie opaca; el color de la intención lo pinta app-toast encima.
 .mat-mdc-snack-bar-container.toast-panel {
-  --mdc-snackbar-container-color: var(--dialog);
-  --mdc-snackbar-supporting-text-color: var(--tx-hi);
-  --mdc-snackbar-container-shape: var(--radius);
+  --mat-snack-bar-container-color: var(--dialog);
+  --mat-snack-bar-supporting-text-color: var(--tx-hi);
+  --mat-snack-bar-container-shape: var(--radius);
   margin: 16px;
 
   .mdc-snackbar__surface {
