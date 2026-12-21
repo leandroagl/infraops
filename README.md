@@ -55,11 +55,11 @@ cd infraops
 
 # Variables de entorno para docker-compose
 cp .env.example .env
-nano .env   # setear DB_PASSWORD (y SERVER_IP solo en producción)
+nano .env   # setear DB_PASSWORD, APP_DB_PASSWORD (y DOMAIN solo en producción)
 
 # Variables del backend
 cp backend/.env.example backend/.env
-nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
+nano backend/.env   # DB_PASSWORD = APP_DB_PASSWORD del .env raíz, JWT_SECRET y resto
 ```
 
 ### Variables requeridas
@@ -68,7 +68,8 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 
 | Variable | Descripción | Ejemplo |
 |---|---|---|
-| `DB_PASSWORD` | Password de PostgreSQL | cadena aleatoria larga |
+| `DB_PASSWORD` | Password del superusuario `infraops` (solo administración, el backend no lo usa) | cadena aleatoria larga |
+| `APP_DB_PASSWORD` | Password del rol `infraops_app` con el que conecta el backend (sin superusuario) | otra cadena aleatoria larga |
 | `SERVER_IP` | Solo producción: IP interna del servidor | `192.168.1.50` |
 
 **`backend/.env`:**
@@ -78,8 +79,8 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 | `DB_HOST` | Nombre del servicio DB en compose (`db`) |
 | `DB_PORT` | Puerto PostgreSQL (`5432`) |
 | `DB_NAME` | Nombre de la base (`infraops`) |
-| `DB_USER` | Usuario PostgreSQL (`infraops`) |
-| `DB_PASSWORD` | Debe coincidir con el `.env` raíz |
+| `DB_USER` | Rol PostgreSQL de la app (`infraops_app`, sin superusuario) |
+| `DB_PASSWORD` | Igual a `APP_DB_PASSWORD` del `.env` raíz |
 | `JWT_SECRET` | Secreto del access token. Mínimo 32 caracteres; el backend **no arranca** si es corto o el valor de ejemplo |
 | `JWT_REFRESH_SECRET` | Secreto del refresh token. Mismas reglas y **distinto** de `JWT_SECRET`. Generar: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `JWT_ACCESS_EXPIRES_IN` | *Opcional.* Duración del access token (default `15m`). Vive en memoria del front y se renueva solo |
@@ -156,6 +157,26 @@ docker compose up --build -d
 ```
 
 Las migraciones de base de datos corren automáticamente al reiniciar el backend.
+
+### Pasar el backend al rol sin superusuario (una sola vez por servidor)
+
+Las bases creadas antes de `db/init/10-app-role.sh` tienen todo a nombre del superusuario `infraops`, y el
+backend conectaba con él (una SQL injection podría ejecutar comandos en el contenedor con `COPY … PROGRAM`).
+En una instalación nueva el rol se crea solo; en un servidor existente (test y producción):
+
+```bash
+# 1. .env raíz: agregar APP_DB_PASSWORD=<cadena aleatoria larga>
+# 2. Recrear la db para que tome la variable y el script montado
+docker compose up -d db            # prod: con -f docker-compose.yml -f docker-compose.prod.yml
+# 3. Crear el rol y pasarle la base (idempotente; repetirlo también rota la contraseña)
+docker compose exec db sh /docker-entrypoint-initdb.d/10-app-role.sh
+# 4. backend/.env: DB_USER=infraops_app y DB_PASSWORD=<el mismo APP_DB_PASSWORD>
+docker compose up -d backend
+docker compose ps                  # backend tiene que quedar (healthy)
+```
+
+Vuelta atrás: `DB_USER=infraops` + la password del superusuario en `backend/.env` y `docker compose up -d backend`
+(el superusuario sigue pudiendo todo).
 
 ---
 
@@ -318,8 +339,15 @@ docker compose exec backend npm run migration:show
 
 1. Verificar logs: `docker compose logs backend`
 2. Verificar que `backend/.env` existe y tiene todas las variables
-3. Verificar que la DB está up: `docker compose ps db`
+3. Verificar que la DB está up y sana: `docker compose ps db` (el backend espera a que esté `healthy`)
 4. Verificar conexión: `docker compose exec backend sh -c "nc -zv db 5432"`
+5. `password authentication failed for user "infraops_app"`: falta correr el paso del rol sin superusuario
+   (arriba) o `DB_PASSWORD` del backend no coincide con `APP_DB_PASSWORD`
+
+Los contenedores corren sin capabilities (`cap_drop: ALL` + solo las que cada imagen necesita para arrancar) y con
+`no-new-privileges`. El backend tiene healthcheck en `GET /health` (la base responde); el frontend arranca recién
+cuando el backend está `healthy`. En producción la red `backend_net` (backend ↔ db) es interna: la db no tiene
+salida a internet y el frontend no la ve.
 
 ### nginx devuelve 502 Bad Gateway en `/api/`
 
