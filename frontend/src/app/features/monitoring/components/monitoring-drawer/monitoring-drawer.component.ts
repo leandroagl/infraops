@@ -29,9 +29,10 @@ const ICON_TOKEN: Record<MonitoringSource, string> = {
 };
 
 @Component({
-  selector: 'app-monitoring-drawer',
-  templateUrl: './monitoring-drawer.component.html',
-  styleUrl: './monitoring-drawer.component.scss',
+    selector: 'app-monitoring-drawer',
+    templateUrl: './monitoring-drawer.component.html',
+    styleUrl: './monitoring-drawer.component.scss',
+    standalone: false
 })
 export class MonitoringDrawerComponent implements OnChanges {
   @Input({ required: true }) item!: MonitoringItem;

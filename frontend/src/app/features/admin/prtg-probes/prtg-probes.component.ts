@@ -20,10 +20,11 @@ type ApiError = { error?: { message?: string } };
 
 /** Admin → PRTG: probe → cliente (auto-ticket por probe) y sensores silenciados. Formato dr-* (ver _admin-list). */
 @Component({
-  selector: 'app-prtg-probes',
-  templateUrl: './prtg-probes.component.html',
-  styleUrl: './prtg-probes.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-prtg-probes',
+    templateUrl: './prtg-probes.component.html',
+    styleUrl: './prtg-probes.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    standalone: false
 })
 export class PrtgProbesComponent implements OnInit {
   probes: PrtgProbeMapping[] = [];

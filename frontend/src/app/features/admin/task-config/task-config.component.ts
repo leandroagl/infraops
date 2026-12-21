@@ -14,9 +14,10 @@ export interface TaskConfigSummary {
 }
 
 @Component({
-  selector: 'app-task-config',
-  templateUrl: './task-config.component.html',
-  styleUrl: './task-config.component.scss',
+    selector: 'app-task-config',
+    templateUrl: './task-config.component.html',
+    styleUrl: './task-config.component.scss',
+    standalone: false
 })
 export class TaskConfigComponent implements OnInit {
   configs: TaskTypeConfigDto[] = [];

@@ -3,11 +3,12 @@ import { Component } from '@angular/core';
 import { BackupSourceGroupComponent } from './backup-source-group.component';
 
 @Component({
-  template: `
+    template: `
     <app-backup-source-group [title]="title" [subtitle]="sub" [state]="state" [badge]="badge"
                              [troubleshoot]="trouble" [error]="error">
       <div class="row-x">job</div>
     </app-backup-source-group>`,
+    standalone: false
 })
 class HostComponent {
   title = 'Veeam';

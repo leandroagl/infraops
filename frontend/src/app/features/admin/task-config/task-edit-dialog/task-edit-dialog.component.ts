@@ -8,9 +8,10 @@ import { typeIntent, typeLabelLong } from '../../../../shared/utils/task-labels'
 import { DialogIntent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 
 @Component({
-  selector: 'app-task-edit-dialog',
-  templateUrl: './task-edit-dialog.component.html',
-  styleUrls: ['./task-edit-dialog.component.scss'],
+    selector: 'app-task-edit-dialog',
+    templateUrl: './task-edit-dialog.component.html',
+    styleUrls: ['./task-edit-dialog.component.scss'],
+    standalone: false
 })
 export class TaskEditDialogComponent implements OnInit {
   availableTags: OdooHelpdeskTagDto[] = [];

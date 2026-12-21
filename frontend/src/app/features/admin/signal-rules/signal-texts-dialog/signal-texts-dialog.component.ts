@@ -14,9 +14,10 @@ export interface SignalTextsDialogData {
 
 /** Título y descripción del ticket de una señal; vacío = texto predeterminado. */
 @Component({
-  selector: 'app-signal-texts-dialog',
-  templateUrl: './signal-texts-dialog.component.html',
-  styleUrl: './signal-texts-dialog.component.scss',
+    selector: 'app-signal-texts-dialog',
+    templateUrl: './signal-texts-dialog.component.html',
+    styleUrl: './signal-texts-dialog.component.scss',
+    standalone: false
 })
 export class SignalTextsDialogComponent {
   saving = false;

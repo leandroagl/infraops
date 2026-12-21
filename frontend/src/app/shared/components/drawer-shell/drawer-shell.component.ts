@@ -8,9 +8,10 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
  * `<ng-container ngProjectAs="[drawer-meta]">`.
  */
 @Component({
-  selector: 'app-drawer-shell',
-  templateUrl: './drawer-shell.component.html',
-  styleUrl: './drawer-shell.component.scss',
+    selector: 'app-drawer-shell',
+    templateUrl: './drawer-shell.component.html',
+    styleUrl: './drawer-shell.component.scss',
+    standalone: false
 })
 export class DrawerShellComponent {
   @Input({ required: true }) title!: string;

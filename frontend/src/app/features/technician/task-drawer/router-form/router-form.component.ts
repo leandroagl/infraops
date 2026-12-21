@@ -56,9 +56,10 @@ export interface SavedDocCard {
 }
 
 @Component({
-  selector: 'app-router-form',
-  templateUrl: './router-form.component.html',
-  styleUrl: './router-form.component.scss',
+    selector: 'app-router-form',
+    templateUrl: './router-form.component.html',
+    styleUrl: './router-form.component.scss',
+    standalone: false
 })
 export class RouterFormComponent implements OnChanges {
   @Input() task!: Task;

@@ -12,9 +12,10 @@ export type CardState = 'ok' | 'warn' | 'crit' | 'info' | 'ha' | 'err';
  * visible siempre; si no se proyecta nada no se renderiza).
  */
 @Component({
-  selector: 'app-card-shell',
-  templateUrl: './card-shell.component.html',
-  styleUrl: './card-shell.component.scss',
+    selector: 'app-card-shell',
+    templateUrl: './card-shell.component.html',
+    styleUrl: './card-shell.component.scss',
+    standalone: false
 })
 export class CardShellComponent {
   @Input() title = '';

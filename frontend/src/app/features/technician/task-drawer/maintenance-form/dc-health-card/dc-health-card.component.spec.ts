@@ -11,7 +11,10 @@ import { CardShellComponent } from '../../../../../shared/components/card-shell/
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { DcHealthSnapshot } from '../../../../../core/models/maintenance-log.models';
 
-@Pipe({ name: 'localDate' })
+@Pipe({
+    name: 'localDate',
+    standalone: false
+})
 class MockLocalDatePipe implements PipeTransform {
   transform(value: string): string { return value; }
 }

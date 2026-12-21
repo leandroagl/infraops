@@ -9,9 +9,10 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
 
 /** Excepciones por cliente de una señal: otro umbral o "no aplicar". */
 @Component({
-  selector: 'app-signal-overrides-panel',
-  templateUrl: './signal-overrides-panel.component.html',
-  styleUrl: './signal-overrides-panel.component.scss',
+    selector: 'app-signal-overrides-panel',
+    templateUrl: './signal-overrides-panel.component.html',
+    styleUrl: './signal-overrides-panel.component.scss',
+    standalone: false
 })
 export class SignalOverridesPanelComponent {
   @Input() signal!: SignalRuleView;

@@ -12,9 +12,10 @@ export interface UserFormDialogData {
 }
 
 @Component({
-  selector: 'app-user-form-dialog',
-  templateUrl: './user-form-dialog.component.html',
-  styleUrl: './user-form-dialog.component.scss',
+    selector: 'app-user-form-dialog',
+    templateUrl: './user-form-dialog.component.html',
+    styleUrl: './user-form-dialog.component.scss',
+    standalone: false
 })
 export class UserFormDialogComponent implements OnInit {
   form!: FormGroup;

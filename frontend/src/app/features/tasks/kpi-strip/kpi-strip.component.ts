@@ -3,9 +3,10 @@ import { CycleStats } from '../../../core/models/task.models';
 import { daysUntilCycleClose, urgencyLabel } from '../../../shared/utils/urgency';
 
 @Component({
-  selector: 'app-kpi-strip',
-  templateUrl: './kpi-strip.component.html',
-  styleUrl: './kpi-strip.component.scss',
+    selector: 'app-kpi-strip',
+    templateUrl: './kpi-strip.component.html',
+    styleUrl: './kpi-strip.component.scss',
+    standalone: false
 })
 export class KpiStripComponent {
   @Input() stats!: CycleStats;

@@ -4,9 +4,10 @@ import { DocSection, DOCS_SECTIONS } from './data/docs-sections';
 import { UserRole } from '../../core/models/auth.models';
 
 @Component({
-  selector: 'app-docs',
-  templateUrl: './docs.component.html',
-  styleUrl: './docs.component.scss',
+    selector: 'app-docs',
+    templateUrl: './docs.component.html',
+    styleUrl: './docs.component.scss',
+    standalone: false
 })
 export class DocsComponent implements OnInit {
   visibleSections: DocSection[] = [];

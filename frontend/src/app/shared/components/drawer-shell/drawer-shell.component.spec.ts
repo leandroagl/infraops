@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { DrawerShellComponent } from './drawer-shell.component';
 
 @Component({
-  template: `
+    template: `
     <app-drawer-shell [title]="title" [iconStyle]="iconStyle" (closed)="closed = closed + 1">
       <svg drawer-icon class="projected-icon"></svg>
       <ng-container ngProjectAs="[drawer-meta]"><span class="projected-meta">meta</span></ng-container>
@@ -14,6 +14,7 @@ import { DrawerShellComponent } from './drawer-shell.component';
       <ng-container ngProjectAs="[drawer-footer]"><span class="projected-footer">acciones</span></ng-container>
     </app-drawer-shell>
   `,
+    standalone: false
 })
 class HostComponent {
   title = 'Acme';

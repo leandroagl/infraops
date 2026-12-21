@@ -6,9 +6,10 @@ const TABS = ['backups', 'red', 'prtg', 'vencimientos'] as const;
 
 /** Admin → Monitoreo: config de tickets/alertas por fuente (Backups, Red, Vencimientos). */
 @Component({
-  selector: 'app-admin-monitoring-config',
-  templateUrl: './monitoring-config.component.html',
-  styleUrl: './monitoring-config.component.scss',
+    selector: 'app-admin-monitoring-config',
+    templateUrl: './monitoring-config.component.html',
+    styleUrl: './monitoring-config.component.scss',
+    standalone: false
 })
 export class MonitoringConfigComponent implements OnInit {
   selectedIndex = 0;

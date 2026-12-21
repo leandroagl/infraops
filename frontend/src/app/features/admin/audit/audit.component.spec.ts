@@ -7,10 +7,16 @@ import { AuditComponent } from './audit.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserRole } from '../../../core/models/auth.models';
 
-@Component({ selector: 'app-audit-access', template: 'accesos' })
+@Component({
+    selector: 'app-audit-access', template: 'accesos',
+    standalone: false
+})
 class StubAccessComponent {}
 
-@Component({ selector: 'app-ticket-log', template: 'tickets' })
+@Component({
+    selector: 'app-ticket-log', template: 'tickets',
+    standalone: false
+})
 class StubTicketLogComponent {}
 
 describe('AuditComponent (Admin → Auditoría)', () => {

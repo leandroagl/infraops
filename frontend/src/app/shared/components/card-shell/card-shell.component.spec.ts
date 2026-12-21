@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { CardShellComponent, CardState } from './card-shell.component';
 
 @Component({
-  template: `
+    template: `
     <app-card-shell
       [title]="title" [subtitle]="subtitle" [state]="state" [gapCount]="gapCount"
       [readOnlyBadge]="readOnlyBadge" [expanded]="expanded" [collapsible]="collapsible"
@@ -15,6 +15,7 @@ import { CardShellComponent, CardState } from './card-shell.component';
       <div foot *ngIf="withFoot" class="projected-foot">Se resuelve solo</div>
     </app-card-shell>
   `,
+    standalone: false
 })
 class HostComponent {
   title = 'RT-01';

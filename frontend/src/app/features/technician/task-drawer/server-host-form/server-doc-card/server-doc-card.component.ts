@@ -32,9 +32,10 @@ export function buildDocCheckEntry(
 }
 
 @Component({
-  selector: 'app-server-doc-card',
-  templateUrl: './server-doc-card.component.html',
-  styleUrl: './server-doc-card.component.scss',
+    selector: 'app-server-doc-card',
+    templateUrl: './server-doc-card.component.html',
+    styleUrl: './server-doc-card.component.scss',
+    standalone: false
 })
 export class ServerDocCardComponent implements OnChanges {
   @Input() doc: ServerDoc | null = null;

@@ -16,10 +16,11 @@ const GROUP_KEY = 'UNIFI';
 
 /** Admin → Sites UniFi: un grupo con una fila por site, formato dr-* (ver _admin-list). */
 @Component({
-  selector: 'app-unifi-sites',
-  templateUrl: './unifi-sites.component.html',
-  styleUrl: './unifi-sites.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-unifi-sites',
+    templateUrl: './unifi-sites.component.html',
+    styleUrl: './unifi-sites.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    standalone: false
 })
 export class UnifiSitesComponent implements OnInit {
   sites: UnifiSiteConfig[] = [];

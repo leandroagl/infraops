@@ -34,9 +34,10 @@ const TYPE_COLOR: Record<ExpirationType, string> = {
  * Un cambio rechazado no toca `configs`: el template resincroniza el control con la fila vigente.
  */
 @Component({
-  selector: 'app-notifications-config',
-  templateUrl: './notifications-config.component.html',
-  styleUrl: './notifications-config.component.scss',
+    selector: 'app-notifications-config',
+    templateUrl: './notifications-config.component.html',
+    styleUrl: './notifications-config.component.scss',
+    standalone: false
 })
 export class NotificationsConfigComponent implements OnInit, OnDestroy {
   configs: ConfigRow[] = [];

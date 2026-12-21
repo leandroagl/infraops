@@ -16,10 +16,11 @@ const SEED_ADMIN_EMAIL = 'admininfraops@ondra.com.ar';
 
 /** Admin → Usuarios: una card con una fila por usuario, formato dr-* (ver _admin-list). */
 @Component({
-  selector: 'app-users',
-  templateUrl: './users.component.html',
-  styleUrl: './users.component.scss',
-  animations: [listHost, listItem],
+    selector: 'app-users',
+    templateUrl: './users.component.html',
+    styleUrl: './users.component.scss',
+    animations: [listHost, listItem],
+    standalone: false
 })
 export class UsersComponent implements OnInit {
   users: User[] = [];

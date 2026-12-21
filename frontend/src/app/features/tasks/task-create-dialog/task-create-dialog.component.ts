@@ -14,9 +14,10 @@ import { InfradocService } from '../../../core/services/infradoc.service';
 import { TaskConfigService } from '../../../core/services/task-config.service';
 
 @Component({
-  selector: 'app-task-create-dialog',
-  templateUrl: './task-create-dialog.component.html',
-  styleUrls: ['./task-create-dialog.component.scss'],
+    selector: 'app-task-create-dialog',
+    templateUrl: './task-create-dialog.component.html',
+    styleUrls: ['./task-create-dialog.component.scss'],
+    standalone: false
 })
 export class TaskCreateDialogComponent implements OnInit, OnDestroy {
   form!: FormGroup;

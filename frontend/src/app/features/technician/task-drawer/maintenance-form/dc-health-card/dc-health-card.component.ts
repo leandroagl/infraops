@@ -7,9 +7,10 @@ import { DcHealthSnapshot } from '../../../../../core/models/maintenance-log.mod
 import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 
 @Component({
-  selector: 'app-dc-health-card',
-  templateUrl: './dc-health-card.component.html',
-  styleUrl: './dc-health-card.component.scss',
+    selector: 'app-dc-health-card',
+    templateUrl: './dc-health-card.component.html',
+    styleUrl: './dc-health-card.component.scss',
+    standalone: false
 })
 export class DcHealthCardComponent implements OnInit, OnDestroy {
   @Input() dc!: InfraAsset;

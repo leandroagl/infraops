@@ -12,7 +12,7 @@ import { IntegrationPanelComponent } from './integration-panel.component';
 import { CardState, initCard } from '../integration-card-state';
 
 @Component({
-  template: `
+    template: `
     <app-integration-panel
       code="OD" iconClass="odoo" heading="Odoo" description="Gestión de tickets"
       [state]="state" [okLabel]="okLabel"
@@ -21,6 +21,7 @@ import { CardState, initCard } from '../integration-card-state';
       <span panelActions class="projected-action">accion</span>
     </app-integration-panel>
   `,
+    standalone: false
 })
 class HostComponent {
   state: CardState = initCard();

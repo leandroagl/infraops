@@ -21,9 +21,10 @@ import { FixedStorage } from './qnap-device-card/qnap-device-card.component';
 import { buildNasDocCheckEntry } from './nas-doc-card/nas-doc-card.component';
 
 @Component({
-  selector: 'app-qnap-form',
-  templateUrl: './qnap-form.component.html',
-  styleUrl: './qnap-form.component.scss',
+    selector: 'app-qnap-form',
+    templateUrl: './qnap-form.component.html',
+    styleUrl: './qnap-form.component.scss',
+    standalone: false
 })
 export class QnapFormComponent implements OnChanges {
   @Input() task!: Task;

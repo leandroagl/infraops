@@ -5,9 +5,10 @@ import { UsersService } from '../../core/services/users.service';
 import { AuthUser } from '../../core/models/auth.models';
 
 @Component({
-  selector: 'app-profile',
-  templateUrl: './profile.component.html',
-  styleUrls: ['./profile.component.scss'],
+    selector: 'app-profile',
+    templateUrl: './profile.component.html',
+    styleUrls: ['./profile.component.scss'],
+    standalone: false
 })
 export class ProfileComponent {
   user: AuthUser | null;

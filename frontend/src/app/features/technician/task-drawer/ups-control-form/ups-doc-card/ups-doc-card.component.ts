@@ -12,9 +12,10 @@ const FIELD_LABELS: Record<UpsDocField, string> = {
 
 /** Ficha InfraDoc de una UPS — mismo formato que la de NAS (app-nas-doc-card). */
 @Component({
-  selector: 'app-ups-doc-card',
-  templateUrl: './ups-doc-card.component.html',
-  styleUrl: './ups-doc-card.component.scss',
+    selector: 'app-ups-doc-card',
+    templateUrl: './ups-doc-card.component.html',
+    styleUrl: './ups-doc-card.component.scss',
+    standalone: false
 })
 export class UpsDocCardComponent implements OnChanges {
   @Input() unit!: UpsAsset;

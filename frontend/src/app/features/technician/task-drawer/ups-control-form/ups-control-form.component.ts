@@ -16,9 +16,10 @@ import {
 } from '../../../../core/models/maintenance-log.models';
 
 @Component({
-  selector: 'app-ups-control-form',
-  templateUrl: './ups-control-form.component.html',
-  styleUrl: './ups-control-form.component.scss',
+    selector: 'app-ups-control-form',
+    templateUrl: './ups-control-form.component.html',
+    styleUrl: './ups-control-form.component.scss',
+    standalone: false
 })
 export class UpsControlFormComponent implements OnChanges {
   @Input() units: UpsAsset[] = [];

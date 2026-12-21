@@ -5,8 +5,9 @@ import { ClientsService } from '../../../core/services/clients.service';
 import { SidenavContextService } from '../../../core/services/sidenav-context.service';
 
 @Component({
-  selector: 'app-client-detail',
-  templateUrl: './client-detail.component.html',
+    selector: 'app-client-detail',
+    templateUrl: './client-detail.component.html',
+    standalone: false
 })
 export class ClientDetailComponent implements OnInit, OnDestroy {
   loadError = false;

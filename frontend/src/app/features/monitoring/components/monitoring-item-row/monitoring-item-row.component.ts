@@ -11,9 +11,10 @@ const SEVERITY_CLASS: Record<MonitoringSeverity, string> = {
 };
 
 @Component({
-  selector: 'app-monitoring-item-row',
-  templateUrl: './monitoring-item-row.component.html',
-  styleUrl: './monitoring-item-row.component.scss',
+    selector: 'app-monitoring-item-row',
+    templateUrl: './monitoring-item-row.component.html',
+    styleUrl: './monitoring-item-row.component.scss',
+    standalone: false
 })
 export class MonitoringItemRowComponent {
   @Input({ required: true }) item!: MonitoringItem;

@@ -16,9 +16,10 @@ export type DialogIntent = 'accent' | 'ok' | 'warn' | 'crit'
  * Tamaño: lo define el caller con `panelClass: 'dlg-sm' | 'dlg-md' | 'dlg-lg'`.
  */
 @Component({
-  selector: 'app-dialog-shell',
-  templateUrl: './dialog-shell.component.html',
-  styleUrl: './dialog-shell.component.scss',
+    selector: 'app-dialog-shell',
+    templateUrl: './dialog-shell.component.html',
+    styleUrl: './dialog-shell.component.scss',
+    standalone: false
 })
 export class DialogShellComponent {
   @Input() title = '';

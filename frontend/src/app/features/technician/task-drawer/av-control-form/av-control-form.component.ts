@@ -22,9 +22,10 @@ const MAX_PCT = 100;
 const MIN_PCT = 70;
 
 @Component({
-  selector: 'app-av-control-form',
-  templateUrl: './av-control-form.component.html',
-  styleUrl: './av-control-form.component.scss',
+    selector: 'app-av-control-form',
+    templateUrl: './av-control-form.component.html',
+    styleUrl: './av-control-form.component.scss',
+    standalone: false
 })
 export class AvControlFormComponent implements OnChanges {
   @Input() licenses: SecurityLicense[] = [];

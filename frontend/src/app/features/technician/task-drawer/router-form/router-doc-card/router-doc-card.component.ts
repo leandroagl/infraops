@@ -8,9 +8,10 @@ import { haSameIp } from '../router-doc-check';
  * En solo lectura muestra las etiquetas guardadas en el docCheck (`savedLabels`).
  */
 @Component({
-  selector: 'app-router-doc-card',
-  templateUrl: './router-doc-card.component.html',
-  styleUrl: './router-doc-card.component.scss',
+    selector: 'app-router-doc-card',
+    templateUrl: './router-doc-card.component.html',
+    styleUrl: './router-doc-card.component.scss',
+    standalone: false
 })
 export class RouterDocCardComponent implements OnChanges {
   @Input() entry: RouterDocEntry | null = null;

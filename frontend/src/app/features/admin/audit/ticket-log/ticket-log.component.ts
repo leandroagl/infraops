@@ -26,9 +26,10 @@ const PAGE_SIZE = 50;
 
 /** Admin → Auditoría → Tickets Odoo: registro de los tickets que InfraOps abrió en Odoo. */
 @Component({
-  selector: 'app-ticket-log',
-  templateUrl: './ticket-log.component.html',
-  styleUrl: './ticket-log.component.scss',
+    selector: 'app-ticket-log',
+    templateUrl: './ticket-log.component.html',
+    styleUrl: './ticket-log.component.scss',
+    standalone: false
 })
 export class TicketLogComponent implements OnInit {
   private readonly ticketLog = inject(TicketLogService);

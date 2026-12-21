@@ -58,9 +58,10 @@ import { OdooUrlService } from '../../../core/services/odoo-url.service';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
-  selector: 'app-task-drawer',
-  templateUrl: './task-drawer.component.html',
-  styleUrl: './task-drawer.component.scss',
+    selector: 'app-task-drawer',
+    templateUrl: './task-drawer.component.html',
+    styleUrl: './task-drawer.component.scss',
+    standalone: false
 })
 export class TaskDrawerComponent implements OnChanges {
   @Input() task!: Task;

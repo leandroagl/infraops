@@ -10,7 +10,8 @@ const job = (lastResult: BackupJobResult | null, jobId = String(Math.random())):
 });
 
 @Component({
-  template: `<app-backup-jobs-summary [jobs]="jobs"><span class="extra">lectura en vivo</span></app-backup-jobs-summary>`,
+    template: `<app-backup-jobs-summary [jobs]="jobs"><span class="extra">lectura en vivo</span></app-backup-jobs-summary>`,
+    standalone: false
 })
 class HostComponent {
   jobs: BackupJobStatus[] = [];

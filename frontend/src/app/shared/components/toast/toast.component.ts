@@ -16,9 +16,10 @@ export interface ToastData {
 
 /** Contenido del toast; se abre siempre vía ToastService (que define posición, duración y panel). */
 @Component({
-  selector: 'app-toast',
-  templateUrl: './toast.component.html',
-  styleUrl: './toast.component.scss',
+    selector: 'app-toast',
+    templateUrl: './toast.component.html',
+    styleUrl: './toast.component.scss',
+    standalone: false
 })
 export class ToastComponent {
   constructor(

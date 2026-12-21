@@ -22,9 +22,10 @@ const sameList = (a: number[], b: number[]): boolean =>
  * (botón Guardar). "Enviar ahora" solo en desarrollo: build sin production y backend que lo habilita.
  */
 @Component({
-  selector: 'app-sla-digest-config',
-  templateUrl: './sla-digest-config.component.html',
-  styleUrl: './sla-digest-config.component.scss',
+    selector: 'app-sla-digest-config',
+    templateUrl: './sla-digest-config.component.html',
+    styleUrl: './sla-digest-config.component.scss',
+    standalone: false
 })
 export class SlaDigestConfigComponent implements OnInit {
   readonly weekdayOptions = WEEKDAYS;

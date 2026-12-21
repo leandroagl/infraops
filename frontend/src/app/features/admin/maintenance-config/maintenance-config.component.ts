@@ -7,9 +7,10 @@ const TABS = ['planificacion', 'tipos', 'desvio'] as const;
 
 /** Admin → Mantenimientos: planificación bimestral, tipos de tarea y reglas de desvío. */
 @Component({
-  selector: 'app-admin-maintenance-config',
-  templateUrl: './maintenance-config.component.html',
-  styleUrl: './maintenance-config.component.scss',
+    selector: 'app-admin-maintenance-config',
+    templateUrl: './maintenance-config.component.html',
+    styleUrl: './maintenance-config.component.scss',
+    standalone: false
 })
 export class MaintenanceConfigComponent implements OnInit {
   selectedIndex = 0;

@@ -6,9 +6,10 @@ import { AppNotificationsService } from '../../services/app-notifications.servic
 import { AppNotification } from '../../models/app-notification.models';
 
 @Component({
-  selector: 'app-notification-bell',
-  templateUrl: './notification-bell.component.html',
-  styleUrl: './notification-bell.component.scss',
+    selector: 'app-notification-bell',
+    templateUrl: './notification-bell.component.html',
+    styleUrl: './notification-bell.component.scss',
+    standalone: false
 })
 export class NotificationBellComponent {
   readonly notifications$: Observable<AppNotification[]>;

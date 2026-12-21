@@ -5,9 +5,10 @@ import { resolveVmwareUri } from '../../../utils/vmware-uri';
 import { CardState } from '../../../../../shared/components/card-shell/card-shell.component';
 
 @Component({
-  selector: 'app-esxi-host-card',
-  templateUrl: './esxi-host-card.component.html',
-  styleUrl: './esxi-host-card.component.scss',
+    selector: 'app-esxi-host-card',
+    templateUrl: './esxi-host-card.component.html',
+    styleUrl: './esxi-host-card.component.scss',
+    standalone: false
 })
 export class EsxiHostCardComponent {
   @Input() host!: InfraAsset;

@@ -25,9 +25,10 @@ export const SIDEBAR_COLLAPSED_KEY = 'infraops.sidebar.collapsed';
 export const SIDEBAR_ANIMATION_MS = 300;
 
 @Component({
-  selector: 'app-shell',
-  templateUrl: './shell.component.html',
-  styleUrl: './shell.component.scss',
+    selector: 'app-shell',
+    templateUrl: './shell.component.html',
+    styleUrl: './shell.component.scss',
+    standalone: false
 })
 export class ShellComponent implements OnInit {
   readonly navGroups: NavGroup[] = [

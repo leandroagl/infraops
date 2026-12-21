@@ -11,9 +11,10 @@ import { ToastService } from '../../../../shared/components/toast/toast.service'
 
 /** Fila de una señal: toggle, umbral, excepciones por cliente y textos del ticket. Guarda vía `api`. */
 @Component({
-  selector: 'app-signal-rule-row',
-  templateUrl: './signal-rule-row.component.html',
-  styleUrl: './signal-rule-row.component.scss',
+    selector: 'app-signal-rule-row',
+    templateUrl: './signal-rule-row.component.html',
+    styleUrl: './signal-rule-row.component.scss',
+    standalone: false
 })
 export class SignalRuleRowComponent {
   @Input() signal!: SignalRuleView;

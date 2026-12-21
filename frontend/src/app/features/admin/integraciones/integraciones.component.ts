@@ -15,9 +15,10 @@ import { ToastService } from '../../../shared/components/toast/toast.service';
 const MASK = '••••••••';
 
 @Component({
-  selector: 'app-integraciones',
-  templateUrl: './integraciones.component.html',
-  styleUrl: './integraciones.component.scss',
+    selector: 'app-integraciones',
+    templateUrl: './integraciones.component.html',
+    styleUrl: './integraciones.component.scss',
+    standalone: false
 })
 export class IntegracionesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

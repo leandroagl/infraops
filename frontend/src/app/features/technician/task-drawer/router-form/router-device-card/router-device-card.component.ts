@@ -9,9 +9,10 @@ import {
 
 /** Checklist de red de un router: firmware, backup, VPN/NAT (MikroTik) y proveedores. */
 @Component({
-  selector: 'app-router-device-card',
-  templateUrl: './router-device-card.component.html',
-  styleUrl: './router-device-card.component.scss',
+    selector: 'app-router-device-card',
+    templateUrl: './router-device-card.component.html',
+    styleUrl: './router-device-card.component.scss',
+    standalone: false
 })
 export class RouterDeviceCardComponent {
   @Input() device!: InfraAsset;

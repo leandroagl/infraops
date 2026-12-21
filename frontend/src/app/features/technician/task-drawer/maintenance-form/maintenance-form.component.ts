@@ -20,9 +20,10 @@ import {
 type ServerRowState = 'ok' | 'warn' | 'crit';
 
 @Component({
-  selector: 'app-maintenance-form',
-  templateUrl: './maintenance-form.component.html',
-  styleUrl: './maintenance-form.component.scss',
+    selector: 'app-maintenance-form',
+    templateUrl: './maintenance-form.component.html',
+    styleUrl: './maintenance-form.component.scss',
+    standalone: false
 })
 export class MaintenanceFormComponent implements OnChanges {
   @Input() task!: Task;

@@ -9,9 +9,10 @@ const PILLS: { result: BackupJobResult; cls: string }[] = [
 
 /** Barra de conteo de jobs por resultado (drawers de Backups y Monitoreo). El contenido proyectado va a la derecha. */
 @Component({
-  selector: 'app-backup-jobs-summary',
-  templateUrl: './backup-jobs-summary.component.html',
-  styleUrl: './backup-jobs-summary.component.scss',
+    selector: 'app-backup-jobs-summary',
+    templateUrl: './backup-jobs-summary.component.html',
+    styleUrl: './backup-jobs-summary.component.scss',
+    standalone: false
 })
 export class BackupJobsSummaryComponent {
   @Input() jobs: BackupJobStatus[] = [];

@@ -13,9 +13,10 @@ import type {
 type ApiError = { error?: { message?: string } };
 
 @Component({
-  selector: 'app-backups-config-dialog',
-  templateUrl: './backups-config-dialog.component.html',
-  styleUrl: './backups-config-dialog.component.scss',
+    selector: 'app-backups-config-dialog',
+    templateUrl: './backups-config-dialog.component.html',
+    styleUrl: './backups-config-dialog.component.scss',
+    standalone: false
 })
 export class BackupsConfigDialogComponent implements OnInit {
   saving      = false;

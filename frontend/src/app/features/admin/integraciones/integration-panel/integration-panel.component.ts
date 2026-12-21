@@ -2,9 +2,10 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CardState } from '../integration-card-state';
 
 @Component({
-  selector: 'app-integration-panel',
-  templateUrl: './integration-panel.component.html',
-  styleUrl: './integration-panel.component.scss',
+    selector: 'app-integration-panel',
+    templateUrl: './integration-panel.component.html',
+    styleUrl: './integration-panel.component.scss',
+    standalone: false
 })
 export class IntegrationPanelComponent {
   @Input({ required: true }) code!: string;

@@ -22,9 +22,10 @@ const ERROR_COLUMN: Partial<Record<NetworkFinding['code'], NetworkColumn>> = {
  * En solo lectura muestra las etiquetas guardadas en el docCheck.
  */
 @Component({
-  selector: 'app-network-doc-card',
-  templateUrl: './network-doc-card.component.html',
-  styleUrl: './network-doc-card.component.scss',
+    selector: 'app-network-doc-card',
+    templateUrl: './network-doc-card.component.html',
+    styleUrl: './network-doc-card.component.scss',
+    standalone: false
 })
 export class NetworkDocCardComponent implements OnChanges {
   @Input() doc: RouterDoc | null = null;

@@ -4,12 +4,13 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { expandCollapse, listHost, listItem, MOTION, prefersReducedMotion } from './motion';
 
 @Component({
-  template: `
+    template: `
     <div [@.disabled]="noMotion" @listHost>
       <div *ngIf="open" @expandCollapse class="body">cuerpo</div>
       <div *ngFor="let r of rows" @listItem class="row">{{ r }}</div>
     </div>`,
-  animations: [expandCollapse, listHost, listItem],
+    animations: [expandCollapse, listHost, listItem],
+    standalone: false
 })
 class HostComponent {
   open = false;

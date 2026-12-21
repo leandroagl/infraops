@@ -26,9 +26,10 @@ export function buildNasDocCheckEntry(doc: NasDoc, probe: NasProbe | null, check
 
 /** Ficha InfraDoc de un NAS — ver docs/mockups/nas-doc-check-v1.html. */
 @Component({
-  selector: 'app-nas-doc-card',
-  templateUrl: './nas-doc-card.component.html',
-  styleUrl: './nas-doc-card.component.scss',
+    selector: 'app-nas-doc-card',
+    templateUrl: './nas-doc-card.component.html',
+    styleUrl: './nas-doc-card.component.scss',
+    standalone: false
 })
 export class NasDocCardComponent implements OnChanges {
   @Input() doc: NasDoc | null = null;

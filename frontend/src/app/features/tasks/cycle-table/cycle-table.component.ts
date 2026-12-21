@@ -10,9 +10,10 @@ import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs
 export const TASKS_PREFS_KEY = 'infraops.tasks';
 
 @Component({
-  selector: 'app-cycle-table',
-  templateUrl: './cycle-table.component.html',
-  styleUrl: './cycle-table.component.scss',
+    selector: 'app-cycle-table',
+    templateUrl: './cycle-table.component.html',
+    styleUrl: './cycle-table.component.scss',
+    standalone: false
 })
 export class CycleTableComponent {
   @Input() groups: TaskGroup[] = [];

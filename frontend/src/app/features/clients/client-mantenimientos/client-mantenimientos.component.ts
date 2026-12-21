@@ -7,9 +7,10 @@ import { TasksService } from '../../../core/services/tasks.service';
 import { statusLabel } from '../../../shared/utils/task-labels';
 
 @Component({
-  selector: 'app-client-mantenimientos',
-  templateUrl: './client-mantenimientos.component.html',
-  styleUrl: './client-mantenimientos.component.scss',
+    selector: 'app-client-mantenimientos',
+    templateUrl: './client-mantenimientos.component.html',
+    styleUrl: './client-mantenimientos.component.scss',
+    standalone: false
 })
 export class ClientMantenimientosComponent implements OnInit {
   tasks: Task[] = [];

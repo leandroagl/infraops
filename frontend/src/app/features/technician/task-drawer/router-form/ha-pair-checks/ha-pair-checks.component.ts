@@ -4,9 +4,10 @@ import { ChecklistItem, HA_CHECK_ITEMS, NEGATIVE_VALUES, TICKET_REMINDER } from 
 
 /** Controles del par HA MikroTik (una vez por par): VRRP, prioridad, versión y script de sync. */
 @Component({
-  selector: 'app-ha-pair-checks',
-  templateUrl: './ha-pair-checks.component.html',
-  styleUrl: './ha-pair-checks.component.scss',
+    selector: 'app-ha-pair-checks',
+    templateUrl: './ha-pair-checks.component.html',
+    styleUrl: './ha-pair-checks.component.scss',
+    standalone: false
 })
 export class HaPairChecksComponent {
   @Input({ required: true }) group!: FormGroup;

@@ -20,9 +20,10 @@ export const SOURCE_LABEL: Record<MonitoringSource, string> = {
 };
 
 @Component({
-  selector: 'app-monitoring',
-  templateUrl: './monitoring.component.html',
-  styleUrl: './monitoring.component.scss',
+    selector: 'app-monitoring',
+    templateUrl: './monitoring.component.html',
+    styleUrl: './monitoring.component.scss',
+    standalone: false
 })
 export class MonitoringComponent implements OnInit, OnDestroy {
   readonly sources = ALL_SOURCES;

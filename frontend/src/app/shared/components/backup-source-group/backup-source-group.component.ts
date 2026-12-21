@@ -6,9 +6,10 @@ import type { VeeamTroubleshoot } from '../../utils/veeam-troubleshoot';
  * el aviso "Revisar configuración" si no respondió, y los jobs proyectados debajo.
  */
 @Component({
-  selector: 'app-backup-source-group',
-  templateUrl: './backup-source-group.component.html',
-  styleUrl: './backup-source-group.component.scss',
+    selector: 'app-backup-source-group',
+    templateUrl: './backup-source-group.component.html',
+    styleUrl: './backup-source-group.component.scss',
+    standalone: false
 })
 export class BackupSourceGroupComponent {
   @Input() title = '';

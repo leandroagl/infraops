@@ -14,9 +14,10 @@ import { TIME_PATTERN, minutesToTime, timeToMinutes } from '../../../../shared/u
 import { expirationTypeLabel } from '../../../../shared/utils/task-labels';
 
 @Component({
-  selector: 'app-notifications-type-edit-dialog',
-  templateUrl: './notifications-type-edit-dialog.component.html',
-  styleUrls: ['./notifications-type-edit-dialog.component.scss'],
+    selector: 'app-notifications-type-edit-dialog',
+    templateUrl: './notifications-type-edit-dialog.component.html',
+    styleUrls: ['./notifications-type-edit-dialog.component.scss'],
+    standalone: false
 })
 export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
   teams: HelpdeskTeamDto[] = [];

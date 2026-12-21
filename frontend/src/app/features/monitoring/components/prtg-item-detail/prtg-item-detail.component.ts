@@ -17,9 +17,10 @@ const STATE_LABEL: Record<PrtgItemDetail['state'], string | null> = {
 
 /** Detalle de un ítem de PRTG en el drawer de Monitoreo: dónde está la alarma, qué absorbe y silenciar. */
 @Component({
-  selector: 'app-prtg-item-detail',
-  templateUrl: './prtg-item-detail.component.html',
-  styleUrl: './prtg-item-detail.component.scss',
+    selector: 'app-prtg-item-detail',
+    templateUrl: './prtg-item-detail.component.html',
+    styleUrl: './prtg-item-detail.component.scss',
+    standalone: false
 })
 export class PrtgItemDetailComponent {
   @Input({ required: true }) item!: MonitoringItem;

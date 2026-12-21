@@ -6,7 +6,7 @@ import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dial
 import { DialogIntent, DialogShellComponent } from './dialog-shell.component';
 
 @Component({
-  template: `
+    template: `
     <app-dialog-shell [title]="title" [subtitle]="subtitle" [intent]="intent" [closable]="closable">
       <svg icon class="projected-icon"></svg>
       <div class="projected-body">cuerpo</div>
@@ -14,6 +14,7 @@ import { DialogIntent, DialogShellComponent } from './dialog-shell.component';
       <ng-container actions><span class="projected-action">Guardar</span></ng-container>
     </app-dialog-shell>
   `,
+    standalone: false
 })
 class HostComponent {
   title = 'Licencias';
@@ -96,7 +97,7 @@ describe('DialogShellComponent', () => {
 });
 
 @Component({
-  template: `
+    template: `
     <app-dialog-shell title="Nuevo usuario">
       <input class="first-field" />
       <ng-container actions>
@@ -105,6 +106,7 @@ describe('DialogShellComponent', () => {
       </ng-container>
     </app-dialog-shell>
   `,
+    standalone: false
 })
 class RealDialogComponent {}
 

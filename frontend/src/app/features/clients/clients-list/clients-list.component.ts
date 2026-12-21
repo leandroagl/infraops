@@ -21,9 +21,10 @@ const MONTH_NAMES = [
 ];
 
 @Component({
-  selector: 'app-clients-list',
-  templateUrl: './clients-list.component.html',
-  styleUrls: ['./clients-list.component.scss'],
+    selector: 'app-clients-list',
+    templateUrl: './clients-list.component.html',
+    styleUrls: ['./clients-list.component.scss'],
+    standalone: false
 })
 export class ClientsListComponent implements OnInit {
   allClients: ClientWithHoursAndServices[] = [];

@@ -51,10 +51,11 @@ const MARKS_NONE = marks(() => false);
  * historial del año (tira de 12 meses), ciclo del mes (app-cycle-generation) y rotación.
  */
 @Component({
-  selector: 'app-maintenance-planning',
-  templateUrl: './maintenance-planning.component.html',
-  styleUrl: './maintenance-planning.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-maintenance-planning',
+    templateUrl: './maintenance-planning.component.html',
+    styleUrl: './maintenance-planning.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    standalone: false
 })
 export class MaintenancePlanningComponent implements OnInit {
   rows: ClientSchedule[] = [];

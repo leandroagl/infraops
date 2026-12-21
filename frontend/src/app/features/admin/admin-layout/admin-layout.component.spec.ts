@@ -9,7 +9,10 @@ import { adminRoutes } from '../admin-routing.module';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserRole } from '../../../core/models/auth.models';
 
-@Component({ template: '' })
+@Component({
+    template: '',
+    standalone: false
+})
 class StubPageComponent {}
 
 /** Rutas reales del admin, con cada página reemplazada por un stub. */

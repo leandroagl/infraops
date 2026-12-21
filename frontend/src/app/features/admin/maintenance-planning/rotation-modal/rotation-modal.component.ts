@@ -4,9 +4,10 @@ import { RotationConfig, RotationFrequency, RotationPreview } from '../../../../
 import { SchedulesService } from '../../../../core/services/schedules.service';
 
 @Component({
-  selector: 'app-rotation-modal',
-  templateUrl: './rotation-modal.component.html',
-  styleUrl: './rotation-modal.component.scss',
+    selector: 'app-rotation-modal',
+    templateUrl: './rotation-modal.component.html',
+    styleUrl: './rotation-modal.component.scss',
+    standalone: false
 })
 export class RotationModalComponent implements OnInit {
   isActive: boolean;

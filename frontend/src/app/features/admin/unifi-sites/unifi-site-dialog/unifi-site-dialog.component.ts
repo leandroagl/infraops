@@ -14,9 +14,10 @@ export interface UnifiSiteDialogData {
 }
 
 @Component({
-  selector: 'app-unifi-site-dialog',
-  templateUrl: './unifi-site-dialog.component.html',
-  styleUrl: './unifi-site-dialog.component.scss',
+    selector: 'app-unifi-site-dialog',
+    templateUrl: './unifi-site-dialog.component.html',
+    styleUrl: './unifi-site-dialog.component.scss',
+    standalone: false
 })
 export class UnifiSiteDialogComponent implements OnInit {
   saving = false;

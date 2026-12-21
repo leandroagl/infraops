@@ -15,9 +15,10 @@ const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
  * `card` (Admin → Mantenimientos → Planificación) siempre visible; `banner` (/tasks) solo si falta generar.
  */
 @Component({
-  selector: 'app-cycle-generation',
-  templateUrl: './cycle-generation.component.html',
-  styleUrl: './cycle-generation.component.scss',
+    selector: 'app-cycle-generation',
+    templateUrl: './cycle-generation.component.html',
+    styleUrl: './cycle-generation.component.scss',
+    standalone: false
 })
 export class CycleGenerationComponent implements OnInit {
   @Input() variant: 'card' | 'banner' = 'card';

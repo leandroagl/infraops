@@ -33,10 +33,11 @@ export interface BackupGroup {
 
 /** Admin → Backups: configuraciones por cliente agrupadas por proveedor, formato dr-* (ver _rules-layout). */
 @Component({
-  selector: 'app-backups-config',
-  templateUrl: './backups-config.component.html',
-  styleUrl: './backups-config.component.scss',
-  animations: [expandCollapse, listHost, listItem],
+    selector: 'app-backups-config',
+    templateUrl: './backups-config.component.html',
+    styleUrl: './backups-config.component.scss',
+    animations: [expandCollapse, listHost, listItem],
+    standalone: false
 })
 export class BackupsConfigComponent implements OnInit {
   configs: BackupConfig[] = [];

@@ -15,9 +15,10 @@ import { deviationRulesApi } from './deviation-rules-api';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
-  selector: 'app-deviation-rules',
-  templateUrl: './deviation-rules.component.html',
-  styleUrl: './deviation-rules.component.scss',
+    selector: 'app-deviation-rules',
+    templateUrl: './deviation-rules.component.html',
+    styleUrl: './deviation-rules.component.scss',
+    standalone: false
 })
 export class DeviationRulesComponent implements OnInit {
   readonly textVariables = ['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}'];

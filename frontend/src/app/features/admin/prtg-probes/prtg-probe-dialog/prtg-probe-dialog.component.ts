@@ -13,8 +13,9 @@ export interface PrtgProbeDialogData {
 }
 
 @Component({
-  selector: 'app-prtg-probe-dialog',
-  templateUrl: './prtg-probe-dialog.component.html',
+    selector: 'app-prtg-probe-dialog',
+    templateUrl: './prtg-probe-dialog.component.html',
+    standalone: false
 })
 export class PrtgProbeDialogComponent implements OnInit {
   saving = false;

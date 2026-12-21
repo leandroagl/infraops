@@ -22,9 +22,10 @@ export interface BackupJobGroup {
  * filas con franja de estado, encabezado de columnas y (opcional) pills de resumen.
  */
 @Component({
-  selector: 'app-backup-jobs-table',
-  templateUrl: './backup-jobs-table.component.html',
-  styleUrl: './backup-jobs-table.component.scss',
+    selector: 'app-backup-jobs-table',
+    templateUrl: './backup-jobs-table.component.html',
+    styleUrl: './backup-jobs-table.component.scss',
+    standalone: false
 })
 export class BackupJobsTableComponent {
   @Input() jobs: BackupJobStatus[] = [];

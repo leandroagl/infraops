@@ -19,9 +19,10 @@ import { auditActionLabel, auditResultLabel, auditResultState } from '../../../.
 const PAGE_SIZE = 50;
 
 @Component({
-  selector: 'app-audit-access',
-  templateUrl: './audit-access.component.html',
-  styleUrl: './audit-access.component.scss',
+    selector: 'app-audit-access',
+    templateUrl: './audit-access.component.html',
+    styleUrl: './audit-access.component.scss',
+    standalone: false
 })
 export class AuditAccessComponent implements OnInit {
   private readonly auditLogs = inject(AuditLogsService);
