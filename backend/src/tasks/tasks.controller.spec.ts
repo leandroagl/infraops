@@ -39,12 +39,17 @@ describe('TasksController', () => {
     primaryAddress: null,
     notes: null,
     isActive: true,
+    isInternal: false,
     lastSyncedAt: null,
+    odooPartnerId: null,
+    odooSyncedAt: null,
+    odooSaleLineId: null,
     createdAt: new Date('2026-01-01'),
   };
 
   const mockTechnician: Technician = {
     id: 'tech-1',
+    user: {} as Technician['user'],
     createdAt: new Date('2026-01-01'),
   };
 
@@ -60,6 +65,7 @@ describe('TasksController', () => {
     completedDate: null,
     expirationType: null,
     odooTicketId: null,
+    docGapCount: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -226,7 +232,7 @@ describe('TasksController', () => {
       const result = await controller.updateStatus('task-1', {
         status: TaskStatus.NOT_DONE,
         reason: 'Cliente canceló',
-      } as UpdateTaskStatusDto);
+      });
 
       expect(tasksService.updateStatus).toHaveBeenCalledWith('task-1', TaskStatus.NOT_DONE, {
         timeSpentMinutes: undefined,

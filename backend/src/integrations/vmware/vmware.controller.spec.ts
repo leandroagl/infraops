@@ -8,12 +8,12 @@ import { UserRole } from '../../users/user-role.enum';
 const MOCK_RESULT: VmwareHealthResult = {
   host: {
     name: 'esxi01', esxiVersion: 'VMware ESXi 7.0.3', uptimeHours: 100,
-    cpuUsagePct: 20, memUsagePct: 50, memOvercommitRatio: 1.2,
+    cpuUsagePct: 20, memUsagePct: 50,
     overallStatus: 'green', hardwareAlerts: [],
   },
   datastores: [],
-  vms: { poweredOn: 3, poweredOff: 1, suspended: 0, snapshots: [], toolsNotOk: 0 },
-  network: { vswitchErrors: [], nicsFailed: [] },
+  vms: { poweredOn: 3, poweredOff: 1, suspended: 0, snapshotTotal: 0, snapshots: [], toolsNotOk: 0 },
+  network: { vswitchErrors: [], nicsFailed: [], nicsOnline: [] },
   collectedAt: '2026-06-29T00:00:00.000Z',
 };
 

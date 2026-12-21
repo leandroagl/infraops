@@ -38,6 +38,7 @@ describe('InfrastructureService', () => {
     asset_model: 'ProLiant DL380 Gen10',
     asset_uri: null,
     asset_uri_2: null,
+    asset_archived_at: null,
     ...override,
   });
 

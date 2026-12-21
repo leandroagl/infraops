@@ -31,7 +31,7 @@ describe('UnifiSitesController', () => {
   it('create delegates to service', async () => {
     const dto = { clientId: 'c1', clientName: 'ACME', siteId: 'site-b', siteName: 'Oficina' };
     svc.create.mockResolvedValue({ ...dto, id: 'new-uuid', isEnabled: true, createdAt: new Date() });
-    const result = await controller.create(dto as never);
+    const result = await controller.create(dto);
     expect(result.siteId).toBe('site-b');
     expect(svc.create).toHaveBeenCalledWith(dto);
   });
@@ -61,7 +61,7 @@ describe('UnifiSitesController', () => {
     const dto = { clientId: 'c1', clientName: 'ACME', sites: [{ siteId: 'site-1', siteName: 'Oficina' }] };
     const created = [{ id: 'uuid-1', ...dto.sites[0], clientId: 'c1', clientName: 'ACME', isEnabled: true, createdAt: new Date() }];
     svc.createBulk.mockResolvedValue(created);
-    const result = await controller.createBulk(dto as never);
+    const result = await controller.createBulk(dto);
     expect(result).toEqual(created);
     expect(svc.createBulk).toHaveBeenCalledWith(dto);
   });

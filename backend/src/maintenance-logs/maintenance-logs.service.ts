@@ -86,8 +86,7 @@ export class MaintenanceLogsService {
     if (dto.payload !== undefined) updateData.payload = dto.payload;
     if (dto.notes !== undefined) updateData.notes = dto.notes;
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await this.logRepository.update(log.id, updateData as any);
+    await this.logRepository.update(log.id, updateData);
     if (dto.payload !== undefined) await this.syncDocGapCount(taskId, dto.payload);
     const loaded = await this.loadLog(log.id);
     if (dto.payload !== undefined) {

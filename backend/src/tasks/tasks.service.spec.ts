@@ -55,7 +55,7 @@ describe('TasksService', () => {
 
   const infraWithWindows: ClientInfrastructureDto = {
     ...emptyInfra,
-    windowsVMs: [{ assetId: 1, name: 'WS-01', ip: null, bmcIp: null, bmcType: null, os: 'Windows Server 2019', model: null, uri1: null, uri2: null }],
+    windowsVMs: [{ assetId: 1, name: 'WS-01', ip: null, bmcIp: null, bmcType: null, os: 'Windows Server 2019', make: null, model: null, uri1: null, uri2: null }],
   };
 
   const mockUserWithOdooId = { id: 'user-1' };
@@ -76,6 +76,7 @@ describe('TasksService', () => {
     primaryAddress: null,
     notes: null,
     isActive: true,
+    isInternal: false,
     lastSyncedAt: null,
     odooPartnerId: null,
     odooSyncedAt: null,
@@ -101,6 +102,7 @@ describe('TasksService', () => {
     completedDate: null,
     odooTicketId: null,
     expirationType: null,
+    docGapCount: null,
     createdAt: new Date('2026-05-01'),
   };
 

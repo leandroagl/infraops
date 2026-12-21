@@ -141,7 +141,7 @@ describe('PrtgApiService', () => {
   describe('errors', () => {
     it('rejects with readable message on HTTP error without leaking the token', async () => {
       mockedGet.mockRejectedValue({ message: 'Request failed with SECRET-TOKEN', response: { status: 401 } });
-      const err = await service.getProbes().catch((e) => e as Error);
+      const err = (await service.getProbes().catch((e: unknown) => e)) as Error;
       expect(err).toBeInstanceOf(Error);
       expect(err.message).toContain('401');
       expect(err.message).not.toContain('SECRET-TOKEN');

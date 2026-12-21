@@ -13,8 +13,16 @@ export interface AuditCsvRow {
  * Celda entre comillas. Excel/LibreOffice ejecutan como fórmula lo que empieza con = + - @:
  * se antepone ' para que quede como texto (un email o un nombre podría traer una fórmula).
  */
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  return JSON.stringify(value) ?? '';
+}
+
 export function escapeCsvCell(value: unknown): string {
-  const s = value === null || value === undefined ? '' : value instanceof Date ? value.toISOString() : String(value);
+  const s = cellText(value);
   const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
 }

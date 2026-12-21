@@ -115,7 +115,7 @@ export function buildControl(input: {
       vmName: name,
       inInfradoc: inI.has(key),
       inVmware: vmwareOf(name),
-      previousCoverage: prev ? (prev.coverage as OutsideVm['previousCoverage']) : null,
+      previousCoverage: prev ? (prev.coverage) : null,
       previousExcludedReason: prev?.excludedReason ?? null,
     });
   }

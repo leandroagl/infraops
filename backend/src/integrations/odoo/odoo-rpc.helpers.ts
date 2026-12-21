@@ -38,6 +38,8 @@ function singleCall<T>(client: xmlrpc.Client, method: string, params: unknown[],
     );
     client.methodCall(method, params as any[], (err: any, value: unknown) => {
       clearTimeout(timer);
+      // El error de xmlrpc (fault de Odoo) se propaga tal cual: los callers leen faultString/faultCode.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       if (err) reject(err);
       else resolve(value as T);
     });

@@ -39,7 +39,7 @@ function row(itemId: string, odooTicketId: number, over: Partial<MonitoringTicke
   return {
     id: `row-${itemId}`, itemId, clientId: CLIENT, odooTicketId, createdAt: minAgo(42), resolvedAt: null,
     recoveredAt: null, label: label(), ...over,
-  } as MonitoringTicket;
+  };
 }
 
 /** Alarmas crudas de PRTG en la lectura (sensores 4/5/13/14, sus devices, probes desconectadas). */

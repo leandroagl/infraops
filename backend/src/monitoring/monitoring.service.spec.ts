@@ -628,7 +628,7 @@ describe('MonitoringService', () => {
           signalKey: 'prtg.sensor_warning', level: 'sensor', absorbedItemIds: [], probeObjid: 100, deviceObjid: 11,
         },
         ...over,
-      } as MonitoringTicket;
+      };
     }
 
     beforeEach(() => {

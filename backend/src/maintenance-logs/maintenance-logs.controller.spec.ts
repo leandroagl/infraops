@@ -13,6 +13,7 @@ import { Technician } from '../technicians/technician.entity';
 import { UserRole } from '../users/user-role.enum';
 import { CreateLogDto } from './dto/create-log.dto';
 import { UpdateLogDto } from './dto/update-log.dto';
+import type { MaintenancePayload } from './log-item.interface';
 import { MaintenanceLog } from './maintenance-log.entity';
 import { MaintenanceLogsController } from './maintenance-logs.controller';
 import { MaintenanceLogsService } from './maintenance-logs.service';
@@ -27,6 +28,7 @@ describe('MaintenanceLogsController', () => {
 
   const mockTechnician: Technician = {
     id: 'tech-1',
+    user: {} as Technician['user'],
     createdAt: new Date('2026-01-01'),
   };
 
@@ -42,6 +44,7 @@ describe('MaintenanceLogsController', () => {
     completedDate: null,
     expirationType: null,
     odooTicketId: null,
+    docGapCount: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -51,7 +54,8 @@ describe('MaintenanceLogsController', () => {
     task: mockTask,
     technicianId: 'tech-1',
     technician: mockTechnician,
-    payload: [{ item: 'WinServer', result: 'ok' }],
+    // Contenido opaco para el controller: solo se verifica que pase tal cual.
+    payload: [{ item: 'WinServer', result: 'ok' }] as unknown as MaintenancePayload,
     notes: null,
     registeredAt: new Date('2026-06-01'),
   };
@@ -82,7 +86,7 @@ describe('MaintenanceLogsController', () => {
 
   describe('create', () => {
     const dto: CreateLogDto = {
-      payload: [{ item: 'WinServer', result: 'ok' }],
+      payload: [{ item: 'WinServer', result: 'ok' }] as unknown as MaintenancePayload,
     };
 
     it('llama a maintenanceLogsService.create con taskId, dto y userId, devuelve el log', async () => {

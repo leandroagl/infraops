@@ -10,7 +10,7 @@ export class AddRouterMaintenanceTaskType1782604800000 implements MigrationInter
     );
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
+  public async down(_queryRunner: QueryRunner): Promise<void> {
     // PostgreSQL no permite eliminar valores de un enum
   }
 }

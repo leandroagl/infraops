@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import type { UnifiInternetIssue } from './unifi-wan-issues';
-import type { UnifiApiDevice, UnifiApiDeviceGroup, UnifiApiDevicesResponse, UnifiApiHost, UnifiApiListResponse, UnifiApiSite } from './dto/unifi-api.dto';
+import type { UnifiApiDevice, UnifiApiDevicesResponse, UnifiApiHost, UnifiApiListResponse, UnifiApiSite } from './dto/unifi-api.dto';
 
 @Injectable()
 export class UnifiService {

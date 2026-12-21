@@ -129,11 +129,11 @@ export class AuthService {
 
   // Incremento atómico en SQL (evita perder intentos con requests concurrentes). Siempre tira.
   private async registerFailedAttempt(userId: string): Promise<never> {
-    const [rows] = (await this.userRepository.query(
+    const [rows] = await this.userRepository.query<[{ failed_attempts: number; lock_count: number }[], number]>(
       `UPDATE "users" SET "failed_attempts" = "failed_attempts" + 1 WHERE "id" = $1
        RETURNING "failed_attempts", "lock_count"`,
       [userId],
-    )) as [{ failed_attempts: number; lock_count: number }[], number];
+    );
     const { failed_attempts: attempts, lock_count: lockCount } = rows[0];
 
     if (attempts >= MAX_FAILED_ATTEMPTS) {

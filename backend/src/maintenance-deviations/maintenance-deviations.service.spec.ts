@@ -36,7 +36,7 @@ function deviation(overrides: Partial<MaintenanceDeviation> = {}): MaintenanceDe
     resolvedByUserId: null,
     odooTicketId: null,
     ...overrides,
-  } as MaintenanceDeviation;
+  };
 }
 
 function task(overrides: Partial<Task> = {}): Task {
@@ -45,13 +45,14 @@ function task(overrides: Partial<Task> = {}): Task {
     clientId: 'client-1',
     client: { id: 'client-1', name: 'ACME' } as any,
     technicianId: 'tech-1',
-    technician: null as any,
+    technician: null,
     type: TaskType.QNAP_MAINTENANCE,
     status: TaskStatus.IN_PROGRESS,
     scheduledDate: '2026-06-01',
     completedDate: null,
     expirationType: null,
     odooTicketId: null,
+    docGapCount: null,
     createdAt: new Date('2026-05-01'),
     ...overrides,
   };

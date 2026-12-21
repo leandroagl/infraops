@@ -32,7 +32,7 @@ describe('SchedulesController', () => {
 
   it('upsert calls service.upsert with clientId and dto', async () => {
     const dto = { scheduleGroup: null, technicianId: null };
-    await controller.upsert('abc-uuid', dto as any);
+    await controller.upsert('abc-uuid', dto);
     expect(mockService.upsert).toHaveBeenCalledWith('abc-uuid', dto);
   });
 

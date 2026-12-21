@@ -30,6 +30,7 @@ describe('SchedulesService', () => {
     findOne: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
+    update?: jest.Mock;
   };
   let rotationRepo: {
     findOne: jest.Mock;

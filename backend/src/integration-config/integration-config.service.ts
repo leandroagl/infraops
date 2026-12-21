@@ -262,8 +262,8 @@ export class IntegrationConfigService {
     return { username: row.username ?? '', password: row.password ? decrypt(row.password, this.encryptKey) : '' };
   }
 
-  async testVmware(): Promise<{ ok: boolean; message: string }> {
-    return { ok: true, message: 'Credenciales guardadas. Se verificarán en el próximo health check de ESXi.' };
+  testVmware(): Promise<{ ok: boolean; message: string }> {
+    return Promise.resolve({ ok: true, message: 'Credenciales guardadas. Se verificarán en el próximo health check de ESXi.' });
   }
 
   // ── VEEAM ──
@@ -296,8 +296,8 @@ export class IntegrationConfigService {
     return { username: row.username ?? '', password: row.password ? decrypt(row.password, this.encryptKey) : '' };
   }
 
-  async testVeeam(): Promise<{ ok: boolean; message: string }> {
-    return { ok: true, message: 'Credenciales guardadas. Se verificarán al conectar con los servidores Veeam de clientes.' };
+  testVeeam(): Promise<{ ok: boolean; message: string }> {
+    return Promise.resolve({ ok: true, message: 'Credenciales guardadas. Se verificarán al conectar con los servidores Veeam de clientes.' });
   }
 
   // ── JETBACKUP ──

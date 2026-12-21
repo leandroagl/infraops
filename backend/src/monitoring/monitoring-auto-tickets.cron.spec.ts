@@ -9,7 +9,7 @@ const after = new Date('2026-12-07T00:00:00Z');
 const item = (id: string, over: Partial<MonitoringItemDto> = {}) =>
   ({ id, source: 'BACKUP', signalKey: 'backup.failed', severity: 'CRIT', odooTicketId: null, clientId: 'c1', ...over }) as MonitoringItemDto;
 const fs = (itemId: string, windowStartAt: Date | null, autoTicketedAt: Date | null = null) =>
-  ({ itemId, firstSeenAt: after, autoTicketedAt, windowStartAt }) as MonitoringItemFirstSeen;
+  ({ itemId, firstSeenAt: after, autoTicketedAt, windowStartAt });
 
 describe('MonitoringAutoTicketsCron', () => {
   let monitoring: { readActiveItems: jest.Mock; openTicketForItem: jest.Mock };

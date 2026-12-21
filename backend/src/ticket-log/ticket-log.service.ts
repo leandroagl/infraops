@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { OdooTicketLog, TicketLogSource, TicketLogTrigger } from './odoo-ticket-log.entity';
 
 /** Quién abre un ticket: una persona desde la UI o un cron. */
@@ -41,7 +40,7 @@ export class TicketLogService {
         clientId: entry.clientId,
         title: entry.title ?? null,
         sourceRef: entry.sourceRef ?? null,
-      } as QueryDeepPartialEntity<OdooTicketLog>)
+      })
       .catch((err: unknown) => {
         this.logger.error(
           `No se pudo registrar el ticket Odoo ${entry.odooTicketId} (${entry.source}): ${err instanceof Error ? err.message : String(err)}`,

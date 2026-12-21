@@ -143,7 +143,7 @@ export class SchedulesService {
           technicianId: t.id,
           name: t.user?.name ?? t.id,
           clientCount: assigned.length,
-          clients: assigned.map((d) => (d.client as ClientSchedule['client'])?.name ?? d.clientId),
+          clients: assigned.map((d) => (d.client)?.name ?? d.clientId),
         };
       }),
     };
@@ -259,12 +259,12 @@ export class SchedulesService {
     const unfinished = await this.taskRepo.find({
       where: [
         {
-          scheduledDate: Between(firstDay, lastDay) as unknown as string,
+          scheduledDate: Between(firstDay, lastDay),
           status: TaskStatus.PENDING,
           type: Not(In(NON_CYCLICAL_TASK_TYPES)),
         },
         {
-          scheduledDate: Between(firstDay, lastDay) as unknown as string,
+          scheduledDate: Between(firstDay, lastDay),
           status: TaskStatus.IN_PROGRESS,
           type: Not(In(NON_CYCLICAL_TASK_TYPES)),
         },

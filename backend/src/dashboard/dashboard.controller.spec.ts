@@ -5,9 +5,14 @@ import { DashboardService } from './dashboard.service';
 import { DashboardStatsDto } from './dto/dashboard-stats.dto';
 
 const mockStats: DashboardStatsDto = {
-  kpi: { createdToday: 2, closedToday: 1, unassigned: 0, slaResolutionPct: 90 },
+  kpi: { createdToday: 2, createdThisMonth: 30, closedToday: 1, closedThisMonth: 25, unassigned: 0, slaResolutionPct: 90 },
   hours: { consumed: 50, contracted: 100, topClients: [] },
-  satisfaction: { avg: 4.5, total: 10, distribution: [], prevMonthAvg: 4.0 },
+  satisfaction: {
+    satisfactionPct: 80,
+    total: 10,
+    faces: { happy: { count: 8, pct: 80 }, neutral: { count: 1, pct: 10 }, unhappy: { count: 1, pct: 10 } },
+  },
+  openByStage: { total: 0, stages: [] },
   slaFirstResponse: { compliancePct: 95, onTime: 19, closedOverdue: 1, openOverdue: 0 },
   slaResolution: { compliancePct: 90, onTime: 18, closedOverdue: 2, openOverdue: 1 },
   unassignedOverdue: [],

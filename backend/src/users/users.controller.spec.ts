@@ -5,7 +5,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UsersController } from './users.controller';
-import { UsersService } from './users.service';
+import { UsersService, UserResponse } from './users.service';
 import { Request } from 'express';
 import { AuditAction, AuditResult } from '../audit/audit-action.enum';
 import { AuditService } from '../audit/audit.service';
@@ -23,6 +23,8 @@ describe('UsersController', () => {
     remove: jest.Mock;
     unlock: jest.Mock;
     revokeSessions: jest.Mock;
+    getMe: jest.Mock;
+    uploadAvatar: jest.Mock;
   };
 
   const currentUser: JwtPayload = {
@@ -182,11 +184,10 @@ describe('UsersController', () => {
         odooSyncedAt: null,
         odooEmployeeId: null,
         avatarUrl: null,
+        lockedUntil: null,
         createdAt: new Date(),
       };
-      const getMeSpy = jest
-        .spyOn(usersService, 'getMe')
-        .mockResolvedValue(mockUser);
+      const getMeSpy = usersService.getMe.mockResolvedValue(mockUser);
 
       const result = await controller.getMe(currentUser);
 
@@ -209,9 +210,10 @@ describe('UsersController', () => {
         odooSyncedAt: null,
         odooEmployeeId: null,
         avatarUrl: '/avatars/new-uuid.jpg',
+        lockedUntil: null,
         createdAt: new Date(),
       };
-      const uploadSpy = jest.spyOn(usersService, 'uploadAvatar').mockResolvedValue(mockResponse);
+      const uploadSpy = usersService.uploadAvatar.mockResolvedValue(mockResponse);
       const mockFile = { buffer: Buffer.from('data'), originalname: 'photo.jpg' } as Express.Multer.File;
       const mockJwt: JwtPayload = { sub: 'uuid-1', email: 'test@test.com', role: UserRole.ADMIN, mustChangePassword: false };
 
@@ -241,7 +243,7 @@ describe('UsersController', () => {
     it('update → USER_UPDATED con los nombres de campo cambiados (sin valores)', async () => {
       usersService.update.mockResolvedValue(target);
 
-      await controller.update('user-1', currentUser, { role: UserRole.TL, name: 'V' } as UpdateUserDto, req);
+      await controller.update('user-1', currentUser, { role: UserRole.TL, name: 'V' }, req);
 
       expect(audit.log).toHaveBeenCalledWith({
         ...base,

@@ -96,7 +96,7 @@ export class MonitoringSignalRulesService {
 
   async getCatalog(source: CatalogSource): Promise<MonitoringCatalogSignal[]> {
     if (source !== 'BACKUP' && source !== 'NETWORK' && source !== 'PRTG') {
-      throw new BadRequestException(`La fuente ${source} no tiene catálogo de señales`);
+      throw new BadRequestException(`La fuente ${String(source)} no tiene catálogo de señales`);
     }
     const [rules, overrides] = await Promise.all([
       this.ruleRepo.find(),

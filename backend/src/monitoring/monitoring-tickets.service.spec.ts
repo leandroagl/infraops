@@ -71,8 +71,8 @@ describe('MonitoringTicketsService', () => {
 
   it('con onlyClientId solo resuelve filas de ese cliente (lectura de un solo cliente)', async () => {
     rows = [
-      { ...makeRow('BACKUP:c1:backup.failed', 1), clientId: 'c1' } as MonitoringTicket,
-      { ...makeRow('BACKUP:c2:backup.failed', 2), clientId: 'c2' } as MonitoringTicket,
+      { ...makeRow('BACKUP:c1:backup.failed', 1), clientId: 'c1' },
+      { ...makeRow('BACKUP:c2:backup.failed', 2), clientId: 'c2' },
     ];
 
     await service.attachOpenTickets([], true, new Set(), 'c1');
