@@ -11,7 +11,8 @@ import { DocsComponent } from './docs.component';
   imports: [
     CommonModule,
     DocsRoutingModule,
-    MarkdownModule.forChild(),
+    // forRoot acá (no en AppModule): ngx-markdown + marked quedan en el chunk lazy de /docs
+    MarkdownModule.forRoot(),
     MatButtonModule,
   ],
 })
