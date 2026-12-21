@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, GatewayTimeoutException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, GatewayTimeoutException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { spawn } from 'child_process';
 import { join } from 'path';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
@@ -7,9 +7,22 @@ import { classifyUrls } from '../infradoc/server-doc/server-doc.rules';
 import { VmwareHealthResult } from './dto/vmware-health-result.dto';
 
 const TIMEOUT_MS = 30_000;
+const GENERIC_ERROR = 'Error al ejecutar el health check de VMware';
+
+/**
+ * Mensaje para el cliente a partir del stderr del script: sus errores controlados son una línea
+ * (ej. "Error conectando a host:puerto — …"); un traceback (rutas, código) nunca sale de la API.
+ */
+export function clientErrorFromStderr(stderr: string): string {
+  if (stderr.includes('Traceback')) return GENERIC_ERROR;
+  const lines = stderr.split('\n').map((l) => l.trim()).filter(Boolean);
+  return lines.at(-1)?.slice(0, 300) ?? GENERIC_ERROR;
+}
 
 @Injectable()
 export class VmwareService {
+  private readonly logger = new Logger(VmwareService.name);
+
   constructor(
     private readonly integrationConfigService: IntegrationConfigService,
     private readonly assetsService: InfradocAssetsService,
@@ -48,7 +61,11 @@ export class VmwareService {
       }, timeoutMs);
       proc.on('close', (code: number | null) => {
         clearTimeout(timer);
-        if (code !== 0) { reject(new BadGatewayException(stderr.trim() || 'Error al ejecutar el health check de VMware')); return; }
+        if (code !== 0) {
+          this.logger.warn(`Health check VMware ${host}:${port} salió con código ${code}: ${stderr.trim()}`);
+          reject(new BadGatewayException(clientErrorFromStderr(stderr)));
+          return;
+        }
         try { resolve(JSON.parse(stdout) as VmwareHealthResult); }
         catch { reject(new BadGatewayException('Respuesta inválida del script Python')); }
       });

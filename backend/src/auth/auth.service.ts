@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
@@ -29,6 +29,20 @@ export function lockoutDurationMs(lockCount: number): number {
   if (lockCount === 0) return 5 * 60_000;
   if (lockCount === 1) return 15 * 60_000;
   return 60 * 60_000;
+}
+
+/**
+ * Reglas de la contraseña nueva que dependen del usuario (el largo y los tipos de caracteres los
+ * valida ChangePasswordDto). Se llama con la actual ya verificada, por eso se compara en texto plano.
+ */
+function assertPasswordPolicy(dto: ChangePasswordDto, email: string): void {
+  if (dto.newPassword === dto.currentPassword) {
+    throw new BadRequestException('La contraseña nueva tiene que ser distinta de la actual');
+  }
+  const username = email.split('@')[0].toLowerCase();
+  if (username.length >= 3 && dto.newPassword.toLowerCase().includes(username)) {
+    throw new BadRequestException('La contraseña no puede contener tu usuario');
+  }
 }
 
 @Injectable()
@@ -165,6 +179,7 @@ export class AuthService {
     if (!passwordValid) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
+    assertPasswordPolicy(dto, user.email);
 
     const newHash = await bcrypt.hash(dto.newPassword, 10);
 

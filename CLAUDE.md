@@ -106,7 +106,8 @@ ADMIN | TL | TECHNICIAN | COORDINATOR | DISPLAY
 cuando le quedan < 24 h; reusar uno ya rotado (pasados 30 s de gracia) revoca todas las sesiones del usuario y audita
 `TOKEN_REUSE`. El `JwtInterceptor` renueva ante un 401 (un único refresh en vuelo, reintenta una vez) y `initAuth`
 (APP_INITIALIZER) pide un access al recargar. Logout = solo ese dispositivo; desactivar, cambiar rol, resetear o cambiar
-contraseña y "Cerrar sesiones" (`POST /users/:id/revoke-sessions`) cortan todos. Login con bloqueo (10 fallos → 5/15/60 min)
+contraseña y "Cerrar sesiones" (`POST /users/:id/revoke-sessions`) cortan todos. `mustChangePassword` (usuario nuevo / reseteado) se exige en backend: `JwtAuthGuard` responde 403 `PASSWORD_CHANGE_REQUIRED` salvo en endpoints `@PasswordChangeAllowed()` (hoy solo `change-password`). Política: ≥10 caracteres con letra y número (`ChangePasswordDto`), distinta de la actual y sin la parte local del email (`AuthService`); el front replica las dos primeras.
+Login con bloqueo (10 fallos → 5/15/60 min)
 y rate limit; todo queda en `audit_logs` (Admin → Auditoría).
 
 **`DISPLAY` (pantallas/teles):** mismo esquema, pero su refresh no vence; revocable desactivando el usuario o con "Cerrar sesiones".

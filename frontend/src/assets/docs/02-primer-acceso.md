@@ -12,4 +12,6 @@ Además, desde una misma conexión se permiten como máximo 10 intentos de login
 
 ## 2. Cambio de contraseña obligatorio
 
-En el primer ingreso el sistema pide cambiar la contraseña. La nueva contraseña queda guardada y es la que se usa de ahí en adelante.
+En el primer ingreso el sistema pide cambiar la contraseña. La nueva contraseña queda guardada y es la que se usa de ahí en adelante. Hasta cambiarla no se puede usar nada más del sistema.
+
+La contraseña nueva tiene que tener **al menos 10 caracteres, con letras y números**, ser distinta de la actual y no contener tu usuario (lo que va antes de la @ de tu email).

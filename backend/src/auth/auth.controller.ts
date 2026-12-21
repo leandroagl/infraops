@@ -21,6 +21,7 @@ import { clearRefreshCookie, REFRESH_COOKIE, setRefreshCookie } from './refresh-
 import type { JwtPayload } from './auth.types';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { DisplayAllowed } from './decorators/display-allowed.decorator';
+import { PasswordChangeAllowed } from './decorators/password-change-allowed.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
@@ -126,6 +127,7 @@ export class AuthController {
   /** Cambia la contraseña: cierra las demás sesiones y devuelve una nueva para este dispositivo. */
   @UseGuards(JwtAuthGuard)
   @DisplayAllowed()
+  @PasswordChangeAllowed()
   @HttpCode(HttpStatus.OK)
   @Post('change-password')
   async changePassword(

@@ -1,7 +1,13 @@
 import { Component } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+
+// Misma política que ChangePasswordDto del backend: 10+ caracteres, al menos una letra y un número.
+// El backend además rechaza repetir la actual o contener el usuario del email.
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_PATTERN = /^(?=.*\p{L})(?=.*\d)/u;
 
 @Component({
   selector: 'app-change-password',
@@ -21,7 +27,11 @@ export class ChangePasswordComponent {
     this.form = this.fb.group(
       {
         currentPassword: ['', Validators.required],
-        newPassword:     ['', [Validators.required, Validators.minLength(8)]],
+        newPassword:     ['', [
+          Validators.required,
+          Validators.minLength(PASSWORD_MIN_LENGTH),
+          Validators.pattern(PASSWORD_PATTERN),
+        ]],
         confirmPassword: ['', Validators.required],
       },
       { validators: this.passwordsMatch },
@@ -47,10 +57,17 @@ export class ChangePasswordComponent {
         this.loading = false;
         this.router.navigate(['/dashboard']);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.loading = false;
-        this.errorMessage = 'La contraseña actual es incorrecta. Intentá de nuevo.';
+        this.errorMessage = this.messageFor(err);
       },
     });
+  }
+
+  /** 400 = la política rechazó la contraseña nueva (mensaje del backend); el resto, la actual es incorrecta. */
+  private messageFor(err: HttpErrorResponse): string {
+    const msg: unknown = err.error?.message;
+    if (err.status === 400 && msg) return Array.isArray(msg) ? String(msg[0]) : String(msg);
+    return 'La contraseña actual es incorrecta. Intentá de nuevo.';
   }
 }

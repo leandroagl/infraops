@@ -141,6 +141,22 @@ describe('VmwareService', () => {
       .rejects.toThrow('Authentication failed');
   });
 
+  it('no devuelve un traceback de Python al cliente: mensaje genérico', async () => {
+    makeProc({
+      stderr: 'Traceback (most recent call last):\n  File "/app/collectors/vmware/vmware_health.py", line 9\nKeyError: \'x\'',
+      exitCode: 1,
+    });
+    const err = await service.runHealthCheck('192.168.1.10:344').catch((e: Error) => e);
+    expect(err).toBeInstanceOf(BadGatewayException);
+    expect((err as Error).message).toBe('Error al ejecutar el health check de VMware');
+  });
+
+  it('devuelve solo la última línea del stderr', async () => {
+    makeProc({ stderr: 'warning: algo\nError conectando a esx:344 — timeout\n', exitCode: 1 });
+    await expect(service.runHealthCheck('192.168.1.10:344'))
+      .rejects.toThrow(/^Error conectando a esx:344 — timeout$/);
+  });
+
   it('lanza BadGatewayException cuando stdout no es JSON válido', async () => {
     makeProc({ stdout: 'no es json', exitCode: 0 });
     await expect(service.runHealthCheck('192.168.1.10:344'))

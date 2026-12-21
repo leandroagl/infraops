@@ -10,6 +10,7 @@ import { REFRESH_COOKIE } from './refresh-cookie';
 import { AuthService } from './auth.service';
 import { JwtPayload } from './auth.types';
 import { DISPLAY_ALLOWED_KEY } from './decorators/display-allowed.decorator';
+import { PASSWORD_CHANGE_ALLOWED_KEY } from './decorators/password-change-allowed.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
@@ -241,6 +242,12 @@ describe('AuthController', () => {
         ),
       ).toBe(true);
     });
+  });
+
+  it('change-password está habilitado con la contraseña pendiente de cambio', () => {
+    expect(
+      Reflect.getMetadata(PASSWORD_CHANGE_ALLOWED_KEY, AuthController.prototype.changePassword),
+    ).toBe(true);
   });
 
   describe('changePassword', () => {
