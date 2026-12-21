@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
+import { fromBuffer } from 'file-type';
 import * as fs from 'fs/promises';
 import { join } from 'path';
 import { Not, QueryFailedError, Repository } from 'typeorm';
@@ -255,8 +256,6 @@ export class UsersService {
   }
 
   async uploadAvatar(userId: string, file: Express.Multer.File): Promise<UserResponse> {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { fromBuffer } = require('file-type');
     const detected = await fromBuffer(file.buffer);
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
 

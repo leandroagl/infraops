@@ -22,24 +22,38 @@ describe('InfrastructureController', () => {
   let nasDocService: { getForClient: jest.Mock };
 
   const makeInfrastructure = (): ClientInfrastructureDto => ({
-    servers: [
+    esxiHosts: [
       {
         assetId: 1,
-        name: 'SRV-DC01',
+        name: 'ESXI-01',
         ip: '10.0.1.5',
-        os: 'Windows Server 2019',
-        model: 'Dell R640',
+        bmcIp: null,
+        bmcType: null,
+        os: 'VMware ESXi 7.0',
+        make: 'Dell',
+        model: 'R640',
+        uri1: null,
+        uri2: null,
       },
     ],
-    vms: [{ assetId: 2, name: 'VM-DC01', ip: null, os: null, model: null }],
+    windowsVMs: [],
+    domainControllers: [
+      { assetId: 2, name: 'VM-DC01', ip: null, bmcIp: null, bmcType: null, os: 'Windows Server 2019', make: null, model: null, uri1: null, uri2: null },
+    ],
+    linuxVMs: [],
     nas: [],
     routers: [
       {
         assetId: 3,
         name: 'MikroTik-01',
         ip: '10.0.1.1',
+        bmcIp: null,
+        bmcType: null,
         os: null,
+        make: 'MikroTik',
         model: 'CCR1009',
+        uri1: null,
+        uri2: null,
       },
     ],
   });

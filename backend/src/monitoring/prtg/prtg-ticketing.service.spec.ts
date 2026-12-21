@@ -55,7 +55,7 @@ function openRow(itemId: string, odooTicketId: number, over: Partial<MonitoringT
   return {
     id: `row-${itemId}`, itemId, clientId: CLIENT, odooTicketId, createdAt: minAgo(30), resolvedAt: null, recoveredAt: null,
     label: labelFor({}), ...over,
-  } as MonitoringTicket;
+  };
 }
 
 describe('PrtgTicketingService', () => {

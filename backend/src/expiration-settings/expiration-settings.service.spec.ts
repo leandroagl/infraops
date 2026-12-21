@@ -19,7 +19,7 @@ function row(overrides: Partial<ExpirationTypeSetting> = {}): ExpirationTypeSett
     autoTicketSince: null,
     updatedAt: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
-  } as ExpirationTypeSetting;
+  };
 }
 
 function entry(overrides: Partial<ExpirationTypeSettingsEntry> = {}): ExpirationTypeSettingsEntry {

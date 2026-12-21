@@ -105,7 +105,7 @@ describe('SlaDigestService', () => {
       }),
     } as unknown as jest.Mocked<IntegrationConfigService>;
     settings = { get: jest.fn().mockResolvedValue(digestCfg()), markSent: jest.fn().mockResolvedValue(undefined) };
-    rpc.callKw.mockImplementation(dispatcher() as never);
+    rpc.callKw.mockImplementation(dispatcher());
 
     const module = await Test.createTestingModule({
       providers: [
@@ -173,7 +173,7 @@ describe('SlaDigestService', () => {
   it('ignora chats encontrados que no son 1 a 1 con el técnico', async () => {
     rpc.callKw.mockImplementation(dispatcher({
       chats: { 50: [{ id: 501, channel_member_ids: [901] }] }, // solo el bot: no es el chat con Enzo
-    }) as never);
+    }));
 
     await svc.sendDigests(NOW);
 
@@ -185,7 +185,7 @@ describe('SlaDigestService', () => {
     rpc.callKw.mockImplementation(dispatcher({
       users: [{ id: 5, partner_id: [BOT_PARTNER, 'ondrabot'], notification_type: 'inbox' }, { id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' }],
       chats: { [BOT_PARTNER]: [{ id: 800, channel_member_ids: [901] }] },
-    }) as never);
+    }));
 
     await svc.sendDigests(NOW);
 
@@ -195,7 +195,7 @@ describe('SlaDigestService', () => {
   it('publica el resumen en el chat como comentario HTML con el título', async () => {
     await svc.sendDigests(NOW);
 
-    const kwargs = posts()[0][3] as Record<string, unknown>;
+    const kwargs = posts()[0][3];
     expect(kwargs).toMatchObject({
       body_is_html: true,
       message_type: 'comment',
@@ -218,7 +218,7 @@ describe('SlaDigestService', () => {
   });
 
   it('sin tickets no lee usuarios ni toca chats', async () => {
-    rpc.callKw.mockImplementation(dispatcher({ tickets: [] }) as never);
+    rpc.callKw.mockImplementation(dispatcher({ tickets: [] }));
 
     const result = await svc.sendDigests(NOW);
 
@@ -229,7 +229,7 @@ describe('SlaDigestService', () => {
   it('si falla el post de un técnico, el otro igual recibe el suyo', async () => {
     rpc.callKw.mockImplementation(dispatcher({
       postError: (channelId) => (channelId === 500 ? new Error('boom') : null),
-    }) as never);
+    }));
 
     const result = await svc.sendDigests(NOW);
 
@@ -238,7 +238,7 @@ describe('SlaDigestService', () => {
   });
 
   it('técnico sin partner se saltea y los demás reciben', async () => {
-    rpc.callKw.mockImplementation(dispatcher({ users: [{ id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' }] }) as never);
+    rpc.callKw.mockImplementation(dispatcher({ users: [{ id: 6, partner_id: [60, 'Valen'], notification_type: 'inbox' }] }));
 
     const result = await svc.sendDigests(NOW);
 
@@ -254,7 +254,7 @@ describe('SlaDigestService', () => {
     const mails = () => calls('res.partner', 'message_post');
 
     it('además del chat, postea en su res.partner dirigido a él (Odoo lo manda por mail)', async () => {
-      rpc.callKw.mockImplementation(dispatcher({ users: emailUsers }) as never);
+      rpc.callKw.mockImplementation(dispatcher({ users: emailUsers }));
 
       const result = await svc.sendDigests(NOW);
 
@@ -262,7 +262,7 @@ describe('SlaDigestService', () => {
       expect(posts()).toHaveLength(2);
       expect(mails()).toHaveLength(1);
       expect(mails()[0][2]).toEqual([[50]]);
-      const kwargs = mails()[0][3] as Record<string, unknown>;
+      const kwargs = mails()[0][3];
       expect(kwargs).toMatchObject({
         subject: 'Tus vencimientos SLA de hoy',
         partner_ids: [50],
@@ -284,7 +284,7 @@ describe('SlaDigestService', () => {
       rpc.callKw.mockImplementation(dispatcher({
         users: emailUsers.map(u => ({ ...u, notification_type: 'email' })),
         mailError: (p) => (p === 50 ? new Error('smtp') : null),
-      }) as never);
+      }));
 
       const result = await svc.sendDigests(NOW);
 
@@ -296,7 +296,7 @@ describe('SlaDigestService', () => {
       rpc.callKw.mockImplementation(dispatcher({
         users: emailUsers,
         postError: (channelId) => (channelId === 500 ? new Error('boom') : null),
-      }) as never);
+      }));
 
       const result = await svc.sendDigests(NOW);
 
@@ -306,14 +306,14 @@ describe('SlaDigestService', () => {
   });
 
   it('sin usuario de sistema en Odoo falla la corrida sin postear', async () => {
-    rpc.callKw.mockImplementation(dispatcher({ systemUser: [] }) as never);
+    rpc.callKw.mockImplementation(dispatcher({ systemUser: [] }));
 
     await expect(svc.sendDigests(NOW)).rejects.toThrow();
     expect(posts()).toHaveLength(0);
   });
 
   it('si falla helpdesk.sla.status, envía igual sin etiqueta de tipo', async () => {
-    rpc.callKw.mockImplementation(dispatcher({ slaStatus: new Error('sin permiso') }) as never);
+    rpc.callKw.mockImplementation(dispatcher({ slaStatus: new Error('sin permiso') }));
 
     const result = await svc.sendDigests(NOW);
 
@@ -328,7 +328,7 @@ describe('SlaDigestService', () => {
         { ticket_id: [1, 'Caída VPN'], sla_id: [22, 'Resolución'], deadline: '2026-12-23 13:00:00' },
         { ticket_id: [2, 'Impresora'], sla_id: [22, 'Resolución'], deadline: '2026-12-21 18:00:00' },
       ],
-    }) as never);
+    }));
 
     await svc.sendDigests(NOW);
 

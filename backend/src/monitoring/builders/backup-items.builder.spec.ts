@@ -26,12 +26,12 @@ const build = (statuses: ClientBackupStatusDto[], resolve: SignalResolver = defa
 
 function job(over: Partial<BackupJobStatusDto> = {}): BackupJobStatusDto {
   return {
-    provider: 'VEEAM' as BackupProvider,
+    provider: 'VEEAM',
     jobId: 'j1',
     jobName: 'FS',
     jobType: 'Backup',
     isRunning: false,
-    lastResult: 'Success' as JobResult,
+    lastResult: 'Success',
     lastMessage: null,
     lastRunAt: '2026-12-08T01:00:00.000Z',
     hoursAgo: 5,

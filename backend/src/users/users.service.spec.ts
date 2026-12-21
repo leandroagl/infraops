@@ -686,6 +686,6 @@ function buildMockUser(overrides: Partial<User> = {}): User {
     createdAt: new Date(),
     technician: null,
     ...overrides,
-  } as User;
+  };
 }
 

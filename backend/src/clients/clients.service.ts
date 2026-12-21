@@ -12,7 +12,6 @@ import { Repository } from 'typeorm';
 import { Client } from './client.entity';
 import {
   InfradocClient,
-  InfradocLocation,
   InfradocService,
 } from './infradoc/infradoc.service';
 

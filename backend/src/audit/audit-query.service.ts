@@ -63,7 +63,7 @@ export class AuditQueryService {
     const { sql: where, params } = buildAuditWhere(q);
 
     // El resumen trae el total: no hace falta un COUNT aparte para paginar.
-    const [s] = (await this.ds.query(
+    const [s] = await this.ds.query<{ total: number; logins_ok: number; logins_failed: number; active_users: number }[]>(
       `SELECT
          COUNT(*)::int AS total,
          COUNT(*) FILTER (WHERE al.action = 'LOGIN')::int AS logins_ok,
@@ -71,10 +71,10 @@ export class AuditQueryService {
          COUNT(DISTINCT al.user_id) FILTER (WHERE al.action = 'LOGIN')::int AS active_users
        FROM audit_logs al ${where}`,
       params,
-    )) as { total: number; logins_ok: number; logins_failed: number; active_users: number }[];
+    );
 
     const n = params.length;
-    const rows = (await this.ds.query(
+    const rows = await this.ds.query<{ id: string; created_at: Date; action: string; result: string; email: string | null; user_id: string | null; user_name: string | null; ip: string; detail: Record<string, unknown> | null; }[]>(
       `SELECT al.id, al.created_at, al.action, al.result, al.email, al.user_id,
               u.name AS user_name, al.ip, al.detail
        FROM audit_logs al
@@ -83,17 +83,7 @@ export class AuditQueryService {
        ORDER BY al.created_at DESC
        LIMIT $${n + 1} OFFSET $${n + 2}`,
       [...params, q.limit, (q.page - 1) * q.limit],
-    )) as {
-      id: string;
-      created_at: Date;
-      action: string;
-      result: string;
-      email: string | null;
-      user_id: string | null;
-      user_name: string | null;
-      ip: string;
-      detail: Record<string, unknown> | null;
-    }[];
+    );
 
     return {
       total: s.total,
@@ -119,7 +109,7 @@ export class AuditQueryService {
 
   /** IPs con 3 o más logins fallidos en los últimos 10 minutos. */
   async suspiciousIps(): Promise<SuspiciousIp[]> {
-    const rows = (await this.ds.query(
+    const rows = await this.ds.query<{ ip: string; attempts: number; last: Date }[]>(
       `SELECT ip, COUNT(*)::int AS attempts, MAX(created_at) AS last
        FROM audit_logs
        WHERE action = 'LOGIN_FAILED' AND created_at >= NOW() - INTERVAL '10 minutes'
@@ -127,13 +117,13 @@ export class AuditQueryService {
        HAVING COUNT(*) >= 3
        ORDER BY attempts DESC
        LIMIT 100`,
-    )) as { ip: string; attempts: number; last: Date }[];
+    );
     return rows.map((r) => ({ ip: r.ip, attempts: r.attempts, last: new Date(r.last).toISOString() }));
   }
 
   async exportCsv(f: AuditFiltersDto): Promise<string> {
     const { sql: where, params } = buildAuditWhere(f);
-    const rows = (await this.ds.query(
+    const rows = await this.ds.query<{ created_at: Date; action: string; result: string; email: string | null; user_name: string | null; ip: string }[]>(
       `SELECT al.created_at, al.action, al.result, al.email, u.name AS user_name, al.ip
        FROM audit_logs al
        LEFT JOIN users u ON u.id = al.user_id
@@ -141,7 +131,7 @@ export class AuditQueryService {
        ORDER BY al.created_at DESC
        LIMIT ${CSV_MAX_ROWS}`,
       params,
-    )) as { created_at: Date; action: string; result: string; email: string | null; user_name: string | null; ip: string }[];
+    );
     return toCsv(
       rows.map((r) => ({
         createdAt: new Date(r.created_at),
@@ -156,10 +146,7 @@ export class AuditQueryService {
 
   /** Borra los registros anteriores a `before` (YYYY-MM-DD). Devuelve cuántos borró. */
   async purge(before: string): Promise<number> {
-    const [, count] = (await this.ds.query('DELETE FROM audit_logs WHERE created_at < $1', [before])) as [
-      unknown,
-      number,
-    ];
+    const [, count] = await this.ds.query<[ unknown, number]>('DELETE FROM audit_logs WHERE created_at < $1', [before]);
     return count ?? 0;
   }
 }

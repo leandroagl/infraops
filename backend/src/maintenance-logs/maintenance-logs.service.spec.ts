@@ -33,6 +33,7 @@ describe('MaintenanceLogsService', () => {
 
   const mockTechnician: Technician = {
     id: 'tech-1',
+    user: {} as Technician['user'],
     createdAt: new Date('2026-01-01'),
   };
 
@@ -48,6 +49,7 @@ describe('MaintenanceLogsService', () => {
     completedDate: null,
     expirationType: null,
     odooTicketId: null,
+    docGapCount: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -62,6 +64,13 @@ describe('MaintenanceLogsService', () => {
     isActive: true,
     technicianId: 'tech-1',
     technician: mockTechnician,
+    failedAttempts: 0,
+    lockedUntil: null,
+    lockCount: 0,
+    odooUserId: null,
+    odooSyncedAt: null,
+    odooEmployeeId: null,
+    avatarPath: null,
     createdAt: new Date('2026-01-01'),
   };
 
@@ -313,7 +322,7 @@ describe('MaintenanceLogsService', () => {
       logRepository.create.mockReturnValue(mockLog);
       logRepository.save.mockResolvedValue(mockLog);
 
-      await service.create('task-1', { payload: serverPayload } as CreateLogDto, 'user-1');
+      await service.create('task-1', { payload: serverPayload }, 'user-1');
 
       expect(taskRepository.update).toHaveBeenCalledWith('task-1', { docGapCount: 5 });
     });
@@ -335,7 +344,7 @@ describe('MaintenanceLogsService', () => {
       logRepository.findOne.mockResolvedValueOnce(mockLog).mockResolvedValueOnce(mockLog);
       logRepository.update.mockResolvedValue({ affected: 1 });
 
-      await service.update('task-1', { payload: serverPayload } as UpdateLogDto);
+      await service.update('task-1', { payload: serverPayload });
 
       expect(taskRepository.update).toHaveBeenCalledWith('task-1', { docGapCount: 5 });
     });

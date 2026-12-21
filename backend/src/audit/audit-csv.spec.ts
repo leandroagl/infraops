@@ -5,6 +5,10 @@ describe('escapeCsvCell', () => {
     expect(escapeCsvCell(v)).toBe(`"'${v}"`);
   });
 
+  it('serializa objetos como JSON (no [object Object])', () => {
+    expect(escapeCsvCell({ a: 1 })).toBe('"{""a"":1}"');
+  });
+
   it('duplica las comillas dobles', () => {
     expect(escapeCsvCell('a "b" c')).toBe('"a ""b"" c"');
   });

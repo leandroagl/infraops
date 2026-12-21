@@ -108,50 +108,50 @@ export class TicketLogQueryService {
 
   async list(q: TicketLogListQueryDto): Promise<TicketLogListResult> {
     const summaryWhere = buildTicketLogWhere(q, { ignoreSource: true });
-    const counts = (await this.ds.query(
+    const counts = await this.ds.query<{ source: TicketLogSource; trigger: TicketLogTrigger | null; count: number }[]>(
       `SELECT tl.source, tl.trigger, COUNT(*)::int AS count
        FROM odoo_ticket_log tl ${summaryWhere.sql}
        GROUP BY tl.source, tl.trigger`,
       summaryWhere.params,
-    )) as { source: TicketLogSource; trigger: TicketLogTrigger | null; count: number }[];
+    );
 
     const { sql: where, params } = buildTicketLogWhere(q);
-    const [{ total }] = (await this.ds.query(
+    const [{ total }] = await this.ds.query<{ total: number }[]>(
       `SELECT COUNT(*)::int AS total FROM odoo_ticket_log tl ${where}`,
       params,
-    )) as { total: number }[];
+    );
 
     const n = params.length;
-    const rows = (await this.ds.query(
+    const rows = await this.ds.query<TicketLogRow[]>(
       `${SELECT_ROWS}
        ${where}
        ORDER BY tl.created_at DESC
        LIMIT $${n + 1} OFFSET $${n + 2}`,
       [...params, q.limit, (q.page - 1) * q.limit],
-    )) as TicketLogRow[];
+    );
 
     return { items: rows.map(toItem), total, summary: this.summarize(counts) };
   }
 
   /** Usuarios que abrieron algún ticket (para el filtro "Abierto por"). */
   async openers(): Promise<TicketLogOpener[]> {
-    return (await this.ds.query(
+    return await this.ds.query<TicketLogOpener[]>(
       `SELECT DISTINCT u.id, u.name
        FROM odoo_ticket_log tl
        JOIN users u ON u.id = tl.user_id
        ORDER BY u.name`,
-    )) as TicketLogOpener[];
+    );
   }
 
   async exportCsv(f: TicketLogFiltersDto): Promise<string> {
     const { sql: where, params } = buildTicketLogWhere(f);
-    const rows = (await this.ds.query(
+    const rows = await this.ds.query<TicketLogRow[]>(
       `${SELECT_ROWS}
        ${where}
        ORDER BY tl.created_at DESC
        LIMIT ${CSV_MAX_ROWS}`,
       params,
-    )) as TicketLogRow[];
+    );
 
     const header = 'fecha,ticket,origen,apertura,abierto_por,cliente,titulo';
     const lines = rows.map((r) =>

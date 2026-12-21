@@ -19,7 +19,7 @@ function rule(overrides: Partial<DeviationRule> = {}): DeviationRule {
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
-  } as DeviationRule;
+  };
 }
 
 function override(overrides: Partial<DeviationRuleClientOverride> = {}): DeviationRuleClientOverride {
@@ -33,7 +33,7 @@ function override(overrides: Partial<DeviationRuleClientOverride> = {}): Deviati
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
-  } as DeviationRuleClientOverride;
+  };
 }
 
 describe('DeviationRulesService', () => {
