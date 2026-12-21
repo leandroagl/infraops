@@ -28,7 +28,7 @@
           [loading]="loadingHosts.has(host.assetId)"
           [error]="hostErrors.get(host.assetId) ?? null"
           [readOnly]="readOnly"
-          (runCheck)="onRunCheck($event, host.assetId)"
+          (runCheck)="onRunCheck(host.assetId)"
         ></app-esxi-host-card>
       </ng-container>
 

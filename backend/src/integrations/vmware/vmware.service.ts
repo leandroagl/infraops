@@ -1,14 +1,28 @@
-import { BadGatewayException, GatewayTimeoutException, Injectable } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, GatewayTimeoutException, Injectable, NotFoundException } from '@nestjs/common';
 import { spawn } from 'child_process';
 import { join } from 'path';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { InfradocAssetsService } from '../infradoc/infradoc-assets.service';
+import { classifyUrls } from '../infradoc/server-doc/server-doc.rules';
 import { VmwareHealthResult } from './dto/vmware-health-result.dto';
 
 const TIMEOUT_MS = 30_000;
 
 @Injectable()
 export class VmwareService {
-  constructor(private readonly integrationConfigService: IntegrationConfigService) {}
+  constructor(
+    private readonly integrationConfigService: IntegrationConfigService,
+    private readonly assetsService: InfradocAssetsService,
+  ) {}
+
+  /** Health check del ESXi de un asset: la URL de VMware (344–348) sale de InfraDoc, nunca del cliente. */
+  async runHealthCheckForAsset(assetId: number, timeoutMs = TIMEOUT_MS): Promise<VmwareHealthResult> {
+    const asset = await this.assetsService.getAsset(assetId);
+    if (!asset) throw new NotFoundException('Asset no encontrado en InfraDoc');
+    const { vmwareUrl } = classifyUrls(asset.asset_uri, asset.asset_uri_2);
+    if (!vmwareUrl) throw new BadRequestException('El asset no tiene URL de VMware en InfraDoc');
+    return this.runHealthCheck(`${new URL(vmwareUrl.url).hostname}:${vmwareUrl.port}`, timeoutMs);
+  }
 
   /** timeoutMs: 30 s por defecto (mantenimiento de servidores); el control Veeam usa menos para no frenar el drawer. */
   async runHealthCheck(hostUri: string, timeoutMs = TIMEOUT_MS): Promise<VmwareHealthResult> {
@@ -19,10 +33,11 @@ export class VmwareService {
     const creds = await this.integrationConfigService.getVmwareConfigDecrypted();
 
     return new Promise<VmwareHealthResult>((resolve, reject) => {
-      const proc = spawn('python3', [
-        script, '--host', host, '--port', port,
-        '--user', creds.username, '--pass', creds.password,
-      ]);
+      // Formato --opt=valor: un host que empiece con "-" no se interpreta como otra opción.
+      // Las credenciales van por entorno: en los argumentos las vería cualquiera que liste procesos.
+      const proc = spawn('python3', [script, `--host=${host}`, `--port=${port}`], {
+        env: { ...process.env, VMWARE_USER: creds.username, VMWARE_PASSWORD: creds.password },
+      });
       let stdout = '';
       let stderr = '';
       proc.stdout.on('data', (c: Buffer) => { stdout += c.toString(); });

@@ -120,10 +120,10 @@ export class ServerHostFormComponent implements OnChanges {
     return 'ok';
   }
 
-  onRunCheck(uri: string, assetId: number): void {
+  onRunCheck(assetId: number): void {
     this.loadingHosts.add(assetId);
     this.hostErrors.delete(assetId);
-    this.vmwareApiService.healthCheck(uri).subscribe({
+    this.vmwareApiService.healthCheck(assetId).subscribe({
       next: (result) => {
         this.vmwareResults.set(assetId, result);
         this.loadingHosts.delete(assetId);

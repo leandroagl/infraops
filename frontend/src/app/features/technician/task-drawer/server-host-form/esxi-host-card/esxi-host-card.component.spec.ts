@@ -67,12 +67,12 @@ describe('EsxiHostCardComponent', () => {
   });
 
   describe('onRunClick', () => {
-    it('emite la URI VMware via runCheck', () => {
+    it('emite runCheck cuando hay URI VMware (el padre manda el assetId, no la URL)', () => {
       component.host = makeHost('esxi.cliente.com:344', null);
-      let emitted: string | undefined;
-      component.runCheck.subscribe((v: string) => (emitted = v));
+      let emitted = false;
+      component.runCheck.subscribe(() => (emitted = true));
       component.onRunClick();
-      expect(emitted).toBe('esxi.cliente.com:344');
+      expect(emitted).toBe(true);
     });
 
     it('no emite cuando no hay URI VMware', () => {

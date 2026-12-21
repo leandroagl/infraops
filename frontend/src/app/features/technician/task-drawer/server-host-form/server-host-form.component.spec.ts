@@ -288,13 +288,13 @@ describe('ServerHostFormComponent', () => {
   describe('onRunCheck()', () => {
     it('agrega assetId a loadingHosts mientras espera respuesta', () => {
       mockVmwareApi.healthCheck.and.returnValue(new Subject());
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.loadingHosts.has(1)).toBe(true);
     });
 
     it('almacena resultado en vmwareResults y elimina de loadingHosts al tener éxito', () => {
       mockVmwareApi.healthCheck.and.returnValue(of(MOCK_RESULT));
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.vmwareResults.get(1)).toEqual(MOCK_RESULT);
       expect(component.loadingHosts.has(1)).toBe(false);
     });
@@ -303,15 +303,21 @@ describe('ServerHostFormComponent', () => {
       mockVmwareApi.healthCheck.and.returnValue(
         throwError(() => ({ error: { message: 'Host inaccesible' } })),
       );
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.hostErrors.get(1)).toBe('Host inaccesible');
       expect(component.loadingHosts.has(1)).toBe(false);
+    });
+
+    it('pide el control por assetId (la URL la resuelve el backend desde InfraDoc)', () => {
+      mockVmwareApi.healthCheck.and.returnValue(new Subject());
+      component.onRunCheck(7);
+      expect(mockVmwareApi.healthCheck).toHaveBeenCalledWith(7);
     });
 
     it('limpia error previo al re-ejecutar', () => {
       component.hostErrors.set(1, 'error anterior');
       mockVmwareApi.healthCheck.and.returnValue(new Subject());
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.hostErrors.has(1)).toBe(false);
     });
   });

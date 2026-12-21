@@ -15,7 +15,7 @@ export class EsxiHostCardComponent {
   @Input() loading = false;
   @Input() error: string | null = null;
   @Input() readOnly = false;
-  @Output() runCheck = new EventEmitter<string>();
+  @Output() runCheck = new EventEmitter<void>();
 
   get vmwareUri(): string | null {
     return resolveVmwareUri(this.host);
@@ -48,8 +48,7 @@ export class EsxiHostCardComponent {
   }
 
   onRunClick(): void {
-    const uri = this.vmwareUri;
-    if (uri) this.runCheck.emit(uri);
+    if (this.vmwareUri) this.runCheck.emit();
   }
 
   statusBadgeClass(status: 'green' | 'yellow' | 'red'): string {

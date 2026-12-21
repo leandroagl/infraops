@@ -1,0 +1,2 @@
+# Scripts que corren dentro de contenedores Linux: siempre LF (con CRLF el shebang falla)
+*.sh text eol=lf

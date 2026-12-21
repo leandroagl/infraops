@@ -84,11 +84,12 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 | `JWT_REFRESH_SECRET` | Secreto del refresh token. Mismas reglas y **distinto** de `JWT_SECRET`. Generar: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `JWT_ACCESS_EXPIRES_IN` | *Opcional.* Duración del access token (default `15m`). Vive en memoria del front y se renueva solo |
 | `JWT_REFRESH_EXPIRES_IN` | *Opcional.* Duración del refresh token (default `7d`; rota cuando le quedan < 24 h). La tele (DISPLAY) no vence |
-| `COOKIE_SECURE` | `true` en prod (HTTPS): la cookie del refresh solo viaja por HTTPS |
+| `COOKIE_SECURE` | `true` en prod (HTTPS): la cookie del refresh solo viaja por HTTPS. Con `NODE_ENV=production` el backend **no arranca** si no es `true` |
 | `COOKIE_PATH` | Path de la cookie del refresh. Prod: `/api/auth` (nginx sirve la API bajo `/api`). Dev: `/auth` (default) |
 | `CORS_ORIGIN` | *Opcional.* Origen permitido del front (default `http://localhost:4200`). En prod: la URL pública |
 | `THROTTLE_GLOBAL_LIMIT` | *Opcional.* Requests por IP cada 15 min (default `1000`). Login: 10 cada 10 min, fijo |
 | `PORT` | Puerto del backend (`3000`) |
+| `INTEGRATIONS_ENCRYPT_KEY` | Clave AES-256 de las credenciales de integraciones: 64 caracteres hex. El backend **no arranca** sin una válida. Generar: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Va en el backup de la VM junto con la base: perderla obliga a recargar todas las credenciales |
 | `INFRADOC_URL` | *Opcional.* Solo valor inicial: se usa hasta que se guarde la config en **Admin → Integraciones → InfraDoc** |
 | `INFRADOC_API_KEY` | *Opcional.* Ídem. La URL y la API key se administran desde la UI (la key se guarda cifrada); cambiarlas **no** requiere tocar el `.env` ni redeployar |
 

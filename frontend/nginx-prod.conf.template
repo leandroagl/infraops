@@ -26,6 +26,9 @@ server {
     ssl_prefer_server_ciphers off;
 
     root /usr/share/nginx/html;
+    server_tokens off;
+    # Avatares hasta 2 MB (límite de multer) + margen del multipart; el default de nginx es 1 MB.
+    client_max_body_size 3m;
     index index.html;
 
     # Avatares de usuarios: proxy al backend
@@ -44,6 +47,8 @@ server {
     location ~* "-[a-z0-9]{8,}\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$" {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Strict-Transport-Security "max-age=31536000" always;
         try_files $uri =404;
     }
 
@@ -51,6 +56,8 @@ server {
     # ^~ gana sobre el regex de arriba.
     location ^~ /assets/ {
         add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Strict-Transport-Security "max-age=31536000" always;
         try_files $uri =404;
     }
 
@@ -66,6 +73,8 @@ server {
 
     # SPA fallback
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Strict-Transport-Security "max-age=31536000" always;
         try_files $uri $uri/ /index.html;
     }
 }
