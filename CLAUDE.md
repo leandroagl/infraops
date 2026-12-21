@@ -37,7 +37,7 @@ que hoy se coordina manualmente en planillas.
 ```
 Backend:   NestJS · REST · TypeORM · PostgreSQL
 Frontend:  Angular · Angular Material · Ag-Grid (sin standalone components salvo necesidad real)
-Deploy:    Docker Compose · VMware ESXi (autohosteado ONDRA) — contenedores sin caps (`x-hardening`), backend → DB con rol `infraops_app` sin superusuario (`db/init/10-app-role.sh`), healthcheck `GET /health`
+Deploy:    Docker Compose · VMware ESXi (autohosteado ONDRA) — contenedores sin caps (`x-hardening`), backend → DB con rol `infraops_app` sin superusuario (`db/init/10-app-role.sh`), healthcheck `GET /health`, `pg_dump` nocturno (`db-backup`, 03:00, 14 días en `./backups/db`)
 Auth:      JWT · Guards por rol
 TDD:       Jest (backend) · Angular Testing Library (frontend)
 ```
