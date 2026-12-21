@@ -1,4 +1,4 @@
-import { HttpException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -518,6 +518,35 @@ describe('AuthService', () => {
       await expect(service.changePassword('user-1', dto)).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+
+    it('rechaza una contraseña nueva igual a la actual', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      await expect(
+        service.changePassword('user-1', { currentPassword: 'oldpass1234', newPassword: 'oldpass1234' }),
+      ).rejects.toThrow(new BadRequestException('La contraseña nueva tiene que ser distinta de la actual'));
+      expect(userRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza una contraseña nueva que contiene el usuario del email (sin importar mayúsculas)', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser); // lea@ondra.com
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      await expect(
+        service.changePassword('user-1', { currentPassword: 'oldpass', newPassword: 'MiLEA2026xx' }),
+      ).rejects.toThrow(new BadRequestException('La contraseña no puede contener tu usuario'));
+      expect(userRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('no valida contra el email si la contraseña actual es incorrecta (401 primero)', async () => {
+      userRepository.findOne.mockResolvedValue(mockUser);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      await expect(
+        service.changePassword('user-1', { currentPassword: 'x', newPassword: 'lea12345678' }),
+      ).rejects.toThrow(UnauthorizedException);
     });
 
     it('lanza UnauthorizedException si el usuario no existe', async () => {
