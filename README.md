@@ -178,6 +178,31 @@ docker compose ps                  # backend tiene que quedar (healthy)
 Vuelta atrás: `DB_USER=infraops` + la password del superusuario en `backend/.env` y `docker compose up -d backend`
 (el superusuario sigue pudiendo todo).
 
+### Backup de la base (nocturno)
+
+El servicio `db-backup` hace un `pg_dump` (formato custom) **todos los días a las 03:00** y uno al arrancar si no hay
+ninguno de las últimas 24 h. Los deja en **`./backups/db/`** del host (`infraops_AAAA-MM-DD_HHMM.dump`, permisos 600) y
+borra los de **más de 14 días** (`BACKUP_HOUR` / `BACKUP_KEEP_DAYS` en `docker-compose.yml`). Esa carpeta entra en el
+backup de la VM: así hay copia fuera del servidor.
+
+- `docker compose ps` muestra `db-backup` como **healthy** si hay un dump de las últimas 26 h.
+- `docker compose logs db-backup` → una línea `OK …` por backup (o `ERROR pg_dump falló`).
+- No crear `./backups/db` a mano con otro dueño: el contenedor corre como root **sin capabilities** y solo puede escribir
+  si la carpeta es de root (Docker la crea así).
+- Los dumps tienen las credenciales de integraciones **cifradas**: para usarlos en otro servidor hace falta la misma
+  `INTEGRATIONS_ENCRYPT_KEY`.
+
+**Restaurar** (pisa la base actual; frenar el backend antes):
+
+```bash
+docker compose stop backend
+docker compose exec db-backup sh -c 'ls /backups'          # elegir el dump
+docker compose exec db-backup sh -c 'pg_restore -h db -U infraops -d infraops --clean --if-exists /backups/infraops_AAAA-MM-DD_HHMM.dump'
+docker compose start backend
+```
+
+Para revisar un dump sin tocar la base real, restaurarlo en una base aparte (`createdb … restoretest` y `-d restoretest --no-owner`).
+
 ---
 
 ## Producción

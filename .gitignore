@@ -16,3 +16,6 @@ infraops-obsidian/
 # Python
 __pycache__/
 *.pyc
+
+# Dumps nocturnos de la base (servicio db-backup)
+backups/
