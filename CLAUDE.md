@@ -36,10 +36,11 @@ que hoy se coordina manualmente en planillas.
 
 ```
 Backend:   NestJS · REST · TypeORM · PostgreSQL
-Frontend:  Angular · Angular Material · Ag-Grid (sin standalone components salvo necesidad real)
+Frontend:  Angular 22 · Angular Material 22 (tema M2, sin M3) · NgModules con `standalone: false` · control flow `@if/@for` ·
+           zone.js (`ChangeDetectionStrategy.Eager`) · Node 24 LTS (Angular 22 pide ^22.22.3 || ^24.15) · Ag-Grid no instalado
 Deploy:    Docker Compose · VMware ESXi (autohosteado ONDRA) — contenedores sin caps (`x-hardening`), backend → DB con rol `infraops_app` sin superusuario (`db/init/10-app-role.sh`), healthcheck `GET /health`, `pg_dump` nocturno (`db-backup`, 03:00, 14 días en `./backups/db`)
 Auth:      JWT · Guards por rol
-TDD:       Jest (backend) · Angular Testing Library (frontend)
+TDD:       Jest (backend) · Karma + Jasmine (frontend, builder `@angular/build:karma`)
 ```
 
 ---
@@ -344,7 +345,9 @@ Nunca usar `<input>`, `<select>`, `<textarea>`, `<button>` nativos en templates 
 
 <!-- Multi-select -->
 <mat-select multiple formControlName="field">
-  <mat-option *ngFor="let item of items" [value]="item.id">{{ item.name }}</mat-option>
+  @for (item of items; track item.id) {
+    <mat-option [value]="item.id">{{ item.name }}</mat-option>
+  }
 </mat-select>
 
 <!-- Checkbox -->
@@ -378,10 +381,22 @@ No usar `appearance="fill"` ni `appearance="legacy"`.
 Usar CSS custom properties con `[ngClass]`, nunca `::ng-deep`:
 
 ```scss
-mat-form-field.mf-sel--ok   { --mdc-outlined-text-field-container-color: var(--ok-bg);   --mat-select-trigger-text-color: var(--ok);   }
-mat-form-field.mf-sel--warn { --mdc-outlined-text-field-container-color: var(--warn-bg); --mat-select-trigger-text-color: var(--warn); }
-mat-form-field.mf-sel--crit { --mdc-outlined-text-field-container-color: var(--crit-bg); --mat-select-trigger-text-color: var(--crit); }
+mat-form-field.mf-sel--ok   { --mat-form-field-outlined-outline-color: var(--ok);   --mat-select-enabled-trigger-text-color: var(--ok);   }
+mat-form-field.mf-sel--warn { --mat-form-field-outlined-outline-color: var(--warn); --mat-select-enabled-trigger-text-color: var(--warn); }
+mat-form-field.mf-sel--crit { --mat-form-field-outlined-outline-color: var(--crit); --mat-select-enabled-trigger-text-color: var(--crit); }
 ```
+
+- Material 22 solo tiene tokens `--mat-*` (los `--mdc-*` ya no existen). Antes de usar un token, verificar que exista en
+  `node_modules/@angular/material` (`grep -r "var(--mat-<nombre>"`): un token inexistente no da error, simplemente no aplica.
+- El form field outlined **no tiene token de fondo**. Los `--mat-form-field-outlined-container-color` y
+  `--mat-select-trigger-text-color` que hay en el código nunca aplicaron (tampoco en v17): pendiente de un fix aparte.
+
+### Control flow — `@for` y `track`
+
+Templates con `@if/@for/@switch` (sin `*ngIf`/`*ngFor` nuevos). En `@for`, `track` por **clave estable** (`id`, `key`,
+`name`…) cuando el iterable es un getter o método que arma objetos nuevos en cada llamada: con `track item` (identidad)
+se recrea toda la lista en cada change detection (`NG0100` en dev, DOM recreado y foco perdido en prod). `track item`
+solo sirve para primitivos o arrays de objetos estables.
 
 ### Tablas
 
@@ -458,7 +473,7 @@ Tokens `--dur-fast` 140ms · `--dur` 200ms · `--ease-out` (`tokens.scss`); los 
 `shared/animations/motion.ts` (Angular animations no lee CSS vars). `prefers-reduced-motion` apaga todo (regla en `reset.scss`
 + `@.disabled` en `AdminLayoutComponent`).
 - **Sección/tab de Admin:** fade + 4px por CSS (`components.scss`, acotado a `app-admin-layout`); tabs siguen con `animationDuration="0"`.
-- **Card colapsable:** cuerpo `<div *ngIf="open" @expandCollapse>` (no `ng-container`).
+- **Card colapsable:** cuerpo `@if (open) { <div @expandCollapse>…</div> }` (la animación va en un elemento real, no `ng-container`).
 - **Lista filtrable:** contenedor `@listHost` (fade al aparecer y bloquea la animación fila por fila en la carga) + filas `@listItem`.
 - **Specs:** las filas que salen se quitan al terminar su `:leave` → `await fixture.whenStable(); fixture.detectChanges();` antes de contar.
 
@@ -604,4 +619,4 @@ Design system completo en `docs/mockups/design-system.md`.
 
 **Íconos:** SVG inline únicamente — stroke (no fill), `currentColor`, 15×15px sidebar / 14×14px cards.
 
-**Estructura de estilos Angular:** `tokens.scss` → `reset.scss` → `typography.scss` → `components.scss` → `ag-grid.scss`, todos importados en `styles.scss`.
+**Estructura de estilos Angular:** `tokens.scss` → `reset.scss` → `typography.scss` → `components.scss`, todos importados en `styles.scss`.
