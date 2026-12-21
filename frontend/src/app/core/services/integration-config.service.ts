@@ -11,7 +11,7 @@ export interface OdooConfigDto {
   updatedAt: Date | null; updatedBy: string | null;
 }
 export interface InfraDocConfigDto {
-  url: string; apiKey: string; updatedAt: Date | null; updatedBy: string | null;
+  url: string; apiKey: string; rejectUnauthorized: boolean; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface VmwareConfigDto {
   username: string; password: string; updatedAt: Date | null; updatedBy: string | null;
@@ -20,7 +20,7 @@ export interface VeeamIntegrationConfigDto {
   username: string; password: string; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface JetbackupIntegrationConfigDto {
-  url: string; username: string; apiKey: string; updatedAt: Date | null; updatedBy: string | null;
+  url: string; username: string; apiKey: string; rejectUnauthorized: boolean; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface AcronisIntegrationConfigDto {
   baseUrl: string; clientId: string; clientSecret: string; updatedAt: Date | null; updatedBy: string | null;

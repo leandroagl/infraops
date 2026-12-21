@@ -2,8 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 import { JetbackupService } from './jetbackup.service';
+import { tlsAgent } from '../../common/http/tls-agent';
 
-const CONN = { url: 'https://whm.test:2087/', username: 'root', apiKey: 'tok' };
+const CONN = { url: 'https://whm.test:2087/', username: 'root', apiKey: 'tok', rejectUnauthorized: true };
 const hoursAgoIso = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
 
 const JOB_PSQ: { _id: string; name: string; type: number; disabled: number; running: number | null } =
@@ -32,6 +33,13 @@ describe('JetbackupService', () => {
       providers: [JetbackupService, { provide: HttpService, useValue: { post } }],
     }).compile();
     service = module.get(JetbackupService);
+  });
+
+  it('usa el agente TLS según la config del WHM', async () => {
+    handlers['listBackupJobs'] = () => ok({ jobs: [], total: 0 });
+    await service.listJobs(CONN);
+    await service.listJobs({ ...CONN, rejectUnauthorized: false });
+    expect(post.mock.calls.map(([, , opts]) => opts.httpsAgent)).toEqual([tlsAgent(true), tlsAgent(false)]);
   });
 
   describe('listJobs', () => {

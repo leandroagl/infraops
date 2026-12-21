@@ -22,10 +22,10 @@ import { ToastService } from '../../../shared/components/toast/toast.service';
 const MASK = '••••••••';
 
 const odooBase     = { url: 'https://odoo.test', db: 'db', username: 'bot@test.com', apiKey: MASK, helpdeskTeamId: 7, supportHelpdeskTeamId: null, stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho', updatedAt: null, updatedBy: null };
-const infradocBase = { url: 'https://id.test', apiKey: MASK, updatedAt: null, updatedBy: null };
+const infradocBase = { url: 'https://id.test', apiKey: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
 const vmwareBase   = { username: 'ondra-read', password: MASK, updatedAt: null, updatedBy: null };
 const veeamBase    = { username: 'ondra-veeam', password: MASK, updatedAt: null, updatedBy: null };
-const jetbackupBase = { url: 'https://whm.test:2087', username: 'root', apiKey: MASK, updatedAt: null, updatedBy: null };
+const jetbackupBase = { url: 'https://whm.test:2087', username: 'root', apiKey: MASK, rejectUnauthorized: true, updatedAt: null, updatedBy: null };
 const acronisBase = { baseUrl: 'https://eu2-cloud.acronis.com', clientId: MASK, clientSecret: MASK, updatedAt: null, updatedBy: null };
 const unifiBase = { apiKey: MASK, updatedAt: null, updatedBy: null };
 const prtgBase = { url: 'https://prtg.test', apiToken: MASK, rejectUnauthorized: true, updatedAt: null, updatedBy: null };
@@ -140,6 +140,25 @@ describe('IntegracionesComponent', () => {
     fixture.detectChanges();
     expect(badgeOf(0).classList.contains('ok')).toBe(true);
     expect(badgeOf(0).textContent?.trim()).toBe('Conectado');
+  });
+
+  describe('verificación TLS de InfraDoc y JetBackup', () => {
+    it('el check "Aceptar certificado autofirmado" es el inverso de rejectUnauthorized al cargar', () => {
+      expect(comp.infradocForm.get('acceptSelfSigned')?.value).toBe(true);
+      expect(comp.jetbackupForm.get('acceptSelfSigned')?.value).toBe(false);
+    });
+
+    it('guardar envía rejectUnauthorized según el check', () => {
+      comp.infradocForm.patchValue({ acceptSelfSigned: false });
+      comp.jetbackupForm.patchValue({ acceptSelfSigned: true });
+      expect(comp.buildInfraDocPatchDto()).toEqual({ url: 'https://id.test', rejectUnauthorized: true });
+      expect(comp.buildJetbackupPatchDto()).toEqual({ url: 'https://whm.test:2087', username: 'root', rejectUnauthorized: false });
+    });
+
+    it('muestra el check en los paneles de InfraDoc y JetBackup', () => {
+      const checks = fixture.nativeElement.querySelectorAll('mat-checkbox[formcontrolname="acceptSelfSigned"]');
+      expect(checks.length).toBe(3);
+    });
   });
 
   describe('PRTG', () => {

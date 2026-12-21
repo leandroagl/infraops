@@ -266,6 +266,8 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 | PRTG | Lectura (API) | Sensores en alarma y probes (fuente PRTG de Monitoreo), poll cada 1 min; URL y token de API en Integraciones, mapeo probe↔cliente en Admin → PRTG. Ver `docs/prtg/api.md` |
 | JetBackup | Lectura (API) | Estado de jobs de backup de hosting; un único WHM global (URL/usuario/token en Integraciones), los jobs se asignan a cada cliente en Admin → Backups. Ver `docs/jetbackup/api.md` |
 
+**TLS de integraciones:** agente por request con `tlsAgent(rejectUnauthorized)` (`common/http/tls-agent.ts`), nunca `HttpModule.register` con agente inseguro. InfraDoc, JetBackup y PRTG: check "Aceptar certificado autofirmado" en Integraciones (columna `reject_unauthorized`). Sin verificar a propósito: Veeam, UniFi local y el probe de BMC/ESXi (equipos de clientes autofirmados).
+
 ---
 
 ## UI — Patrones aprobados

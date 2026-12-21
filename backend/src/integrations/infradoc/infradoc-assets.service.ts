@@ -3,6 +3,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 import { RawInfradocLocation, RawInfradocNetwork } from './router-doc/router-doc.types';
+import { tlsAgent } from '../../common/http/tls-agent';
 
 export interface RawInfradocAsset {
   asset_id: string;
@@ -43,7 +44,7 @@ export class InfradocAssetsService {
   ) {}
 
   async getAssets(infradocClientId: number): Promise<RawInfradocAsset[]> {
-    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!baseUrl || !apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
     }
@@ -51,6 +52,7 @@ export class InfradocAssetsService {
     const response = await firstValueFrom(
       this.httpService.get(url, {
         headers: { 'X-API-Key': apiKey },
+        httpsAgent: tlsAgent(rejectUnauthorized),
         params: { client_id: infradocClientId, limit: 500 },
       }),
     );
@@ -67,13 +69,14 @@ export class InfradocAssetsService {
   }
 
   async getAsset(assetId: number): Promise<RawInfradocAsset | null> {
-    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!baseUrl || !apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
     }
     const response = await firstValueFrom(
       this.httpService.get(`${baseUrl}/api/v1/assets/read.php`, {
         headers: { 'X-API-Key': apiKey },
+        httpsAgent: tlsAgent(rejectUnauthorized),
         params: { asset_id: assetId, limit: 1 },
       }),
     );
@@ -91,13 +94,14 @@ export class InfradocAssetsService {
   // assets/read solo trae la interfaz primaria (y ninguna si se filtra por asset_id).
   // Las demás (ej. la del BMC) solo llegan por asset_interfaces/read (26.12).
   async getInterfaces(assetId: number): Promise<RawInfradocInterface[]> {
-    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!baseUrl || !apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
     }
     const response = await firstValueFrom(
       this.httpService.get(`${baseUrl}/api/v1/asset_interfaces/read.php`, {
         headers: { 'X-API-Key': apiKey },
+        httpsAgent: tlsAgent(rejectUnauthorized),
         params: { asset_id: assetId, limit: 50 },
       }),
     );
@@ -122,13 +126,14 @@ export class InfradocAssetsService {
 
   /** `<endpoint>/read.php?client_id=X`; 'No resource' → []; otro error → 503. */
   private async readClientList<T>(endpoint: string, infradocClientId: number): Promise<T[]> {
-    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!baseUrl || !apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
     }
     const response = await firstValueFrom(
       this.httpService.get(`${baseUrl}/api/v1/${endpoint}/read.php`, {
         headers: { 'X-API-Key': apiKey },
+        httpsAgent: tlsAgent(rejectUnauthorized),
         params: { client_id: infradocClientId, limit: 500 },
       }),
     );

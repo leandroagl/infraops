@@ -1,9 +1,9 @@
-import * as https from 'https';
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { ExpirationItemDto, ExpirationType } from './dto/expiration-item.dto';
 import { IntegrationConfigService } from '../integration-config/integration-config.service';
+import { tlsAgent } from '../common/http/tls-agent';
 
 interface RawClient     { client_id: string; client_name: string; }
 interface RawAsset      { asset_id: string; asset_name: string; asset_make: string | null; asset_model: string | null; asset_serial: string | null; asset_warranty_expire: string | null; asset_client_id: string; asset_archived_at: string | null; }
@@ -24,12 +24,12 @@ export class NotificationsService {
   ) {}
 
   async getExpirations(days?: number): Promise<ExpirationItemDto[]> {
-    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!baseUrl || !apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
     }
 
-    const agent = new https.Agent({ rejectUnauthorized: false });
+    const agent = tlsAgent(rejectUnauthorized);
     const get = <T>(module: string) =>
       firstValueFrom(
         this.httpService.get<InfradocResponse<T>>(

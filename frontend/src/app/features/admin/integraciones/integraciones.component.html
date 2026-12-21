@@ -86,6 +86,10 @@
           </mat-form-field>
           <span class="field-hint">Token de autenticación para la API de InfraDoc. Dejar vacío para no modificar.</span>
         </div>
+        <div class="field full">
+          <mat-checkbox formControlName="acceptSelfSigned">Aceptar certificado autofirmado</mat-checkbox>
+          <span class="field-hint">Destildar si InfraDoc tiene un certificado válido: así se verifica y nadie en el medio puede leer la API key.</span>
+        </div>
       </div>
       <!-- Clientes y partners de Odoo se sincronizan solos cada 4h; esto fuerza la corrida -->
       <button panelActions mat-stroked-button class="sync-now-btn" type="button"
@@ -183,6 +187,10 @@
               </button>
             </mat-form-field>
             <span class="field-hint">Token generado en WHM → Manage API Tokens. Dejar sin cambios para no modificar.</span>
+          </div>
+          <div class="field full">
+            <mat-checkbox formControlName="acceptSelfSigned">Aceptar certificado autofirmado</mat-checkbox>
+            <span class="field-hint">Destildar si el WHM tiene un certificado válido (AutoSSL en el hostname): así se verifica y nadie en el medio puede leer el token.</span>
           </div>
         </div>
       </div>

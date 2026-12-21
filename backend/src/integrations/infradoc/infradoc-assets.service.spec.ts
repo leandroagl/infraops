@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HttpService } from '@nestjs/axios';
+import { tlsAgent } from '../../common/http/tls-agent';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { AxiosHeaders, AxiosResponse } from 'axios';
 import { of } from 'rxjs';
@@ -45,6 +46,19 @@ describe('InfradocAssetsService', () => {
     }).compile();
 
     service = module.get<InfradocAssetsService>(InfradocAssetsService);
+  });
+
+  it('todas las lecturas usan el agente TLS según la config de InfraDoc', async () => {
+    integrationConfigService.getInfraDocConfigDecrypted.mockResolvedValue({ url: 'https://doc', apiKey: 'k', rejectUnauthorized: true });
+    httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 0, data: [] })));
+
+    await service.getAssets(1);
+    await service.getAsset(1);
+    await service.getInterfaces(1);
+    await service.getNetworks(1);
+
+    const agents = httpService.get.mock.calls.map(([, opts]) => opts.httpsAgent);
+    expect(agents).toEqual([tlsAgent(true), tlsAgent(true), tlsAgent(true), tlsAgent(true)]);
   });
 
   it('devuelve los assets crudos de ITFlow para el cliente', async () => {
