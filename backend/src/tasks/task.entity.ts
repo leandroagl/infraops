@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -16,6 +17,7 @@ export class Task {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Index('IDX_tasks_client_id')
   @Column({ name: 'client_id', type: 'uuid' })
   clientId: string;
 
@@ -23,6 +25,7 @@ export class Task {
   @JoinColumn({ name: 'client_id' })
   client: Client;
 
+  @Index('IDX_tasks_technician_id')
   @Column({ name: 'technician_id', type: 'uuid', nullable: true })
   technicianId: string | null;
 

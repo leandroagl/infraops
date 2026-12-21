@@ -1,36 +1,76 @@
+# Hardening común: sin escalar privilegios y sin capabilities salvo las que cada imagen
+# necesita para arrancar (todas arrancan como root y bajan a su usuario).
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
 services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    <<: *hardening
+    # nginx: el master abre el 80/443 y baja los workers al usuario nginx
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID, NET_BIND_SERVICE]
     ports:
       - "80:80"
     volumes:
       - ./certbot/www:/var/www/certbot:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   backend:
     build: ./backend
     restart: unless-stopped
+    <<: *hardening
+    # docker-entrypoint.sh: chown del volumen de avatares y su-exec a "node"
+    cap_add: [CHOWN, SETGID, SETUID]
     env_file: ./backend/.env
     environment:
       - TZ=America/Argentina/Buenos_Aires
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     volumes:
       - avatars_data:/app/uploads/avatars
+    networks: [default, backend_net]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # arranca corriendo migraciones
+      start_period: 90s
 
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    <<: *hardening
+    # entrypoint de postgres: permisos del data dir y su-exec a "postgres"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     ports:
     - "5432:5432"
     environment:
       POSTGRES_DB: infraops
       POSTGRES_USER: infraops
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # Rol sin superusuario con el que conecta el backend (db/init/10-app-role.sh)
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # Solo en la red interna: el frontend no la ve. En prod es internal (sin salida).
+    networks: [backend_net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infraops -d infraops"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  backend_net:
 
 volumes:
   pgdata:

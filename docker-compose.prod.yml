@@ -15,6 +15,8 @@ services:
 
   certbot:
     image: certbot/certbot
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
@@ -29,3 +31,9 @@ services:
   db:
     # En producción no exponer PostgreSQL al host
     ports: !reset []
+
+networks:
+  # Sin salida a internet ni acceso desde el host: solo backend ↔ db.
+  # (En dev no es internal para poder publicar el 5432.)
+  backend_net:
+    internal: true
