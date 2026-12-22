@@ -19,7 +19,7 @@ export class RotationModalComponent implements OnInit {
   maxCount = 1;
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) private data: RotationConfig,
+    @Inject(MAT_DIALOG_DATA) data: RotationConfig,
     private ref: MatDialogRef<RotationModalComponent>,
     private schedulesService: SchedulesService,
   ) {

@@ -22,7 +22,6 @@ import { NotificationsService } from '../../../core/services/notifications.servi
 import {
   AvControlPayload,
   MaintenancePayload,
-  RouterMaintenancePayload,
   UpsControlPayload,
   VeeamBackupPayload,
   WindowsDomainPayload,

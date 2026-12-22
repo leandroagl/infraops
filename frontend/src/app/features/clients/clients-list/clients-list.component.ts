@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { ClientsService } from '../../../core/services/clients.service';
-import { AuthService } from '../../../core/services/auth.service';
 import {
   ClientActiveServices,
   ClientSubscriptionHours,
@@ -49,7 +48,6 @@ export class ClientsListComponent implements OnInit {
 
   constructor(
     private readonly clientsService: ClientsService,
-    private readonly authService: AuthService,
     private readonly router: Router,
   ) {
     const now     = new Date();

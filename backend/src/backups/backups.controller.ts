@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { BackupsService } from './backups.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -37,14 +37,14 @@ export class BackupsController {
   @Patch('configs/jetbackup/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  updateJetbackupConfig(@Param('id') id: string, @Body() dto: UpdateJetbackupConfigDto) {
+  updateJetbackupConfig(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateJetbackupConfigDto) {
     return this.svc.updateJetbackupConfig(id, dto);
   }
 
   @Delete('configs/jetbackup/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  deleteJetbackupConfig(@Param('id') id: string) {
+  deleteJetbackupConfig(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.deleteJetbackupConfig(id);
   }
 
@@ -65,14 +65,14 @@ export class BackupsController {
   @Patch('configs/acronis/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  updateAcronisConfig(@Param('id') id: string, @Body() dto: UpdateAcronisConfigDto) {
+  updateAcronisConfig(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAcronisConfigDto) {
     return this.svc.updateAcronisConfig(id, dto);
   }
 
   @Delete('configs/acronis/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  deleteAcronisConfig(@Param('id') id: string) {
+  deleteAcronisConfig(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.deleteAcronisConfig(id);
   }
 
@@ -86,21 +86,21 @@ export class BackupsController {
   @Patch('configs/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  updateConfig(@Param('id') id: string, @Body() dto: UpdateVeeamConfigDto) {
+  updateConfig(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateVeeamConfigDto) {
     return this.svc.updateConfig(id, dto);
   }
 
   @Delete('configs/:id')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  deleteConfig(@Param('id') id: string) {
+  deleteConfig(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.deleteConfig(id);
   }
 
   @Post('configs/:id/test')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)
-  testConnection(@Param('id') id: string) {
+  testConnection(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.testConnection(id);
   }
 }

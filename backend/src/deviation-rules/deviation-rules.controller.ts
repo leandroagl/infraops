@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseEnumPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -43,12 +43,12 @@ export class DeviationRulesController {
   }
 
   @Patch('overrides/:id')
-  updateOverride(@Param('id') id: string, @Body() dto: UpdateDeviationOverrideDto): Promise<DeviationOverrideView> {
+  updateOverride(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateDeviationOverrideDto): Promise<DeviationOverrideView> {
     return this.deviationRulesService.updateOverride(id, dto);
   }
 
   @Delete('overrides/:id')
-  removeOverride(@Param('id') id: string): Promise<void> {
+  removeOverride(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.deviationRulesService.removeOverride(id);
   }
 
