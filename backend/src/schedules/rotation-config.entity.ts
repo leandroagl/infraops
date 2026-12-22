@@ -23,6 +23,6 @@ export class RotationConfig {
   @Column({ name: 'generations_since_last_rotation', type: 'int', default: 0 })
   generationsSinceLastRotation: number;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 }

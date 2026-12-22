@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, ForeignKey, PrimaryGeneratedColumn } from 'typeorm';
+import { Client } from '../../clients/client.entity';
 
 @Entity('prtg_probe_clients')
 export class PrtgProbeClient {
@@ -10,6 +11,8 @@ export class PrtgProbeClient {
 
   @Column({ name: 'probe_name', type: 'varchar' })
   probeName: string;
+
+  @ForeignKey(() => Client, { name: 'FK_prtg_probe_clients_client', onDelete: 'CASCADE' })
 
   @Column({ name: 'client_id', type: 'uuid' })
   clientId: string;

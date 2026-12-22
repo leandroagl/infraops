@@ -15,7 +15,7 @@ export class AcronisConfig {
   @Column({ name: 'client_secret', type: 'varchar', nullable: true })
   clientSecret: string | null = null;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
   @Column({ name: 'updated_by', type: 'varchar', nullable: true })

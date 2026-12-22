@@ -39,7 +39,7 @@ export class OdooTicketLog {
   userId: string | null;
 
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
-  @JoinColumn({ name: 'user_id' })
+  @JoinColumn({ name: 'user_id', foreignKeyConstraintName: 'FK_odoo_ticket_log_user' })
   user?: User | null;
 
   @Index('IDX_odoo_ticket_log_client')
@@ -47,7 +47,7 @@ export class OdooTicketLog {
   clientId: string | null;
 
   @ManyToOne(() => Client, { onDelete: 'SET NULL', nullable: true })
-  @JoinColumn({ name: 'client_id' })
+  @JoinColumn({ name: 'client_id', foreignKeyConstraintName: 'FK_odoo_ticket_log_client' })
   client?: Client | null;
 
   @Column({ type: 'text', nullable: true })

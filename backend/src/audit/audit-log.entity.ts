@@ -21,7 +21,7 @@ export class AuditLog {
   userId: string | null;
 
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
-  @JoinColumn({ name: 'user_id' })
+  @JoinColumn({ name: 'user_id', foreignKeyConstraintName: 'FK_audit_logs_user' })
   user?: User | null;
 
   @Column({ type: 'varchar', nullable: true })

@@ -10,7 +10,7 @@ export class MonitoringSourceSettings {
   @Column({ name: 'helpdesk_team_id', type: 'int', nullable: true })
   helpdeskTeamId: number | null = null;
 
-  @Column({ name: 'tag_ids', type: 'int', array: true, default: () => 'ARRAY[]::int[]' })
+  @Column({ name: 'tag_ids', type: 'int', array: true, default: '{}' })
   tagIds: number[] = [];
 
   /** Último sync exitoso de first-seen de la fuente (ventana de protección del backlog). */

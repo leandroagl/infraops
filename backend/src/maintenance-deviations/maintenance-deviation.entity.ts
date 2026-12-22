@@ -2,9 +2,14 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  ForeignKey,
   PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
+import { User } from '../users/user.entity';
+import { DeviationRule } from '../deviation-rules/deviation-rule.entity';
+import { Task } from '../tasks/task.entity';
+import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { TaskType } from '../tasks/task-type.enum';
 import { DeviationOperator } from '../deviation-rules/deviation-operator.enum';
 import { MaintenanceDeviationStatus } from './maintenance-deviation-status.enum';
@@ -20,22 +25,28 @@ export class MaintenanceDeviation {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @ForeignKey(() => MaintenanceLog, { name: 'FK_maintenance_deviations_log', onDelete: 'CASCADE' })
+
   @Column({ name: 'log_id', type: 'uuid' })
   logId: string;
+
+  @ForeignKey(() => Task, { name: 'FK_maintenance_deviations_task', onDelete: 'CASCADE' })
 
   @Column({ name: 'task_id', type: 'uuid' })
   taskId: string;
 
+  @ForeignKey(() => DeviationRule, { name: 'FK_maintenance_deviations_rule', onDelete: 'SET NULL' })
+
   @Column({ name: 'rule_id', type: 'uuid', nullable: true, default: null })
   ruleId: string | null;
 
-  @Column({ type: 'enum', enum: TaskType, name: 'task_type' })
+  @Column({ type: 'enum', enum: TaskType, enumName: 'tasks_type_enum', name: 'task_type' })
   taskType: TaskType;
 
   @Column({ name: 'signal_key' })
   signalKey: string;
 
-  @Column({ type: 'enum', enum: DeviationOperator })
+  @Column({ type: 'enum', enum: DeviationOperator, enumName: 'deviation_rules_operator_enum' })
   operator: DeviationOperator;
 
   @Column({
@@ -86,6 +97,8 @@ export class MaintenanceDeviation {
 
   @Column({ name: 'resolved_at', type: 'timestamptz', nullable: true, default: null })
   resolvedAt: Date | null;
+
+  @ForeignKey(() => User, { name: 'FK_maintenance_deviations_resolved_by', onDelete: 'SET NULL' })
 
   @Column({ name: 'resolved_by_user_id', type: 'uuid', nullable: true, default: null })
   resolvedByUserId: string | null;

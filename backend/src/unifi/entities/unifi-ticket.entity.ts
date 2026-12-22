@@ -1,6 +1,7 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 @Entity('unifi_tickets')
+@Unique('unifi_tickets_alert_id_key', ['alertId'])
 export class UnifiTicket {
   @PrimaryGeneratedColumn('uuid')
   id: string;

@@ -12,7 +12,7 @@ export class RefreshToken {
   userId: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'user_id' })
+  @JoinColumn({ name: 'user_id', foreignKeyConstraintName: 'FK_refresh_tokens_user' })
   user?: User;
 
   @Column({ name: 'token_hash', type: 'varchar', length: 64, unique: true })
