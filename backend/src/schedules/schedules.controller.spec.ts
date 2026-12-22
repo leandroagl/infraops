@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import type { JwtPayload } from '../auth/auth.types';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SchedulesController } from './schedules.controller';
@@ -55,5 +56,13 @@ describe('SchedulesController', () => {
   it('getMonthlyPreview calls service.getMonthlyPreview with parsed ints', async () => {
     await controller.getMonthlyPreview('2026', '8');
     expect(mockService.getMonthlyPreview).toHaveBeenCalledWith(2026, 8);
+  });
+
+  it('getMonthlyPreview rechaza año/mes inválidos sin llamar al service (sin mes, el filtro de grupo se perdía)', () => {
+    mockService.getMonthlyPreview.mockClear();
+    for (const [year, month] of [['2026', 'x'], ['2026', '0'], ['2026', '13'], ['abc', '8'], ['2026', '8.5']]) {
+      expect(() => controller.getMonthlyPreview(year, month)).toThrow(BadRequestException);
+    }
+    expect(mockService.getMonthlyPreview).not.toHaveBeenCalled();
   });
 });

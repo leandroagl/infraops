@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -43,7 +43,12 @@ export class SchedulesController {
     @Query('year') year: string,
     @Query('month') month: string,
   ) {
-    return this.schedulesService.getMonthlyPreview(parseInt(year, 10), parseInt(month, 10));
+    const y = Number(year);
+    const m = Number(month);
+    if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12) {
+      throw new BadRequestException('year y month deben ser enteros (month 1-12)');
+    }
+    return this.schedulesService.getMonthlyPreview(y, m);
   }
 
   @Post('generate')

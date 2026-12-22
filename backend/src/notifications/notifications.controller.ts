@@ -1,4 +1,4 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ExpirationTicketsService } from './expiration-tickets.service';
 import { ExpirationDetailDto } from './dto/expiration-item.dto';
@@ -10,7 +10,7 @@ export class NotificationsController {
   constructor(private readonly expirationTicketsService: ExpirationTicketsService) {}
 
   @Get('expiration-tickets/by-task/:taskId')
-  getExpirationByTaskId(@Param('taskId') taskId: string): Promise<ExpirationDetailDto | null> {
+  getExpirationByTaskId(@Param('taskId', ParseUUIDPipe) taskId: string): Promise<ExpirationDetailDto | null> {
     return this.expirationTicketsService.getExpirationByTaskId(taskId);
   }
 }

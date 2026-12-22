@@ -7,6 +7,7 @@ import type { JwtPayload } from '../auth/auth.types';
 import { UserRole } from '../users/user-role.enum';
 import { UpdateDeviationStatusDto } from './dto/update-deviation-status.dto';
 import { MaintenanceDeviation } from './maintenance-deviation.entity';
+import { isUUID } from 'class-validator';
 import { MaintenanceDeviationsService } from './maintenance-deviations.service';
 
 @Controller('maintenance-deviations')
@@ -18,6 +19,7 @@ export class MaintenanceDeviationsController {
   async findByTaskIds(@Query('taskIds') taskIds?: string): Promise<MaintenanceDeviation[]> {
     if (!taskIds) throw new BadRequestException('taskIds es requerido');
     const ids = taskIds.split(',').map(id => id.trim()).filter(Boolean);
+    if (ids.some(id => !isUUID(id))) throw new BadRequestException('taskIds debe ser una lista de UUIDs');
     return this.maintenanceDeviationsService.findByTaskIds(ids);
   }
 

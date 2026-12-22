@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -27,12 +27,12 @@ export class MonitoringSignalRulesController {
   }
 
   @Patch('overrides/:id')
-  updateOverride(@Param('id') id: string, @Body() dto: UpdateMonitoringOverrideDto): Promise<MonitoringOverrideView> {
+  updateOverride(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMonitoringOverrideDto): Promise<MonitoringOverrideView> {
     return this.svc.updateOverride(id, dto);
   }
 
   @Delete('overrides/:id')
-  removeOverride(@Param('id') id: string): Promise<void> {
+  removeOverride(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.svc.removeOverride(id);
   }
 
