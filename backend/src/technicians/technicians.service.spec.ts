@@ -72,7 +72,7 @@ describe('TechniciansService', () => {
 
       expect(userRepository.find).toHaveBeenCalledWith({
         where: { technicianId: Not(IsNull()) },
-        relations: ['technician'],
+        relations: { technician: true },
         order: { name: 'ASC' },
       });
       expect(result).toHaveLength(1);

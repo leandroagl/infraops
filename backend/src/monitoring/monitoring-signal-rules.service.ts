@@ -100,7 +100,9 @@ export class MonitoringSignalRulesService {
     }
     const [rules, overrides] = await Promise.all([
       this.ruleRepo.find(),
-      this.overrideRepo.find({ relations: ['client'] }),
+      this.overrideRepo.find({ relations: {
+        client: true,
+      } }),
     ]);
     return getCatalogSignals(source).map((signal) =>
       this.toCatalogSignal(
@@ -146,7 +148,9 @@ export class MonitoringSignalRulesService {
     if (dto.ticketDescription !== undefined) rule.ticketDescription = this.emptyToNull(dto.ticketDescription);
 
     const saved = await this.ruleRepo.save(rule);
-    const overrides = await this.overrideRepo.find({ where: { signalKey }, relations: ['client'] });
+    const overrides = await this.overrideRepo.find({ where: { signalKey }, relations: {
+      client: true,
+    } });
     return this.toCatalogSignal(signal, signal.source as CatalogSource, saved, overrides);
   }
 
@@ -230,7 +234,9 @@ export class MonitoringSignalRulesService {
   }
 
   private async findOverrideOrFail(id: string): Promise<MonitoringSignalClientOverride> {
-    const found = await this.overrideRepo.findOne({ where: { id }, relations: ['client'] });
+    const found = await this.overrideRepo.findOne({ where: { id }, relations: {
+      client: true,
+    } });
     if (!found) throw new NotFoundException('Excepción no encontrada');
     return found;
   }

@@ -70,7 +70,9 @@ export class MaintenanceDeviationsService {
     deviation: MaintenanceDeviation,
     userId: string,
   ): Promise<MaintenanceDeviation> {
-    const task = await this.taskRepo.findOne({ where: { id: deviation.taskId }, relations: ['client'] });
+    const task = await this.taskRepo.findOne({ where: { id: deviation.taskId }, relations: {
+      client: true,
+    } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
 
     const { supportHelpdeskTeamId } = await this.integrationConfigService.getOdooConfigDecrypted();

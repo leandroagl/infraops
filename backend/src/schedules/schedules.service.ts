@@ -86,7 +86,10 @@ export class SchedulesService {
 
   findAll(): Promise<ClientSchedule[]> {
     return this.scheduleRepo.find({
-      relations: ['client', 'technician'],
+      relations: {
+        client: true,
+        technician: true,
+      },
       order: { client: { name: 'ASC' } },
     });
   }
@@ -101,7 +104,12 @@ export class SchedulesService {
     await this.scheduleRepo.save(rule);
     return this.scheduleRepo.findOne({
       where: { clientId },
-      relations: ['client', 'technician', 'technician.user'],
+      relations: {
+        client: true,
+        technician: {
+          user: true,
+        },
+      },
     }) as Promise<ClientSchedule>;
   }
 
@@ -126,10 +134,14 @@ export class SchedulesService {
     const [rules, technicians] = await Promise.all([
       this.scheduleRepo.find({
         where: { isActive: true },
-        relations: ['client'],
+        relations: {
+          client: true,
+        },
         order: { clientId: 'ASC' },
       }),
-      this.techRepo.find({ relations: ['user'] }),
+      this.techRepo.find({ relations: {
+        user: true,
+      } }),
     ]);
 
     if (technicians.length === 0) return { technicians: [] };
@@ -193,7 +205,12 @@ export class SchedulesService {
     const group = MONTH_TO_GROUP[month];
     const all = await this.scheduleRepo.find({
       where: { isActive: true, scheduleGroup: group },
-      relations: ['client', 'technician', 'technician.user'],
+      relations: {
+        client: true,
+        technician: {
+          user: true,
+        },
+      },
     });
 
     const clients: MonthlyPreviewClientDto[] = all.map(r => ({
@@ -212,7 +229,11 @@ export class SchedulesService {
         scheduledDate: Between(firstDay, lastDay) as unknown as string,
         type: Not(In(NON_CYCLICAL_TASK_TYPES)),
       },
-      select: ['id', 'status', 'clientId'],
+      select: {
+        id: true,
+        status: true,
+        clientId: true,
+      },
     });
 
     const wasGenerated = tasks.length > 0;
@@ -269,7 +290,9 @@ export class SchedulesService {
           type: Not(In(NON_CYCLICAL_TASK_TYPES)),
         },
       ],
-      select: ['id'],
+      select: {
+        id: true,
+      },
     });
 
     for (const task of unfinished) {
@@ -302,7 +325,10 @@ export class SchedulesService {
     const group = MONTH_TO_GROUP[month];
     const rules = await this.scheduleRepo.find({
       where: { isActive: true, scheduleGroup: group },
-      relations: ['client', 'technician'],
+      relations: {
+        client: true,
+        technician: true,
+      },
     });
 
     const firstDay = `${year}-${String(month).padStart(2, '0')}-01`;

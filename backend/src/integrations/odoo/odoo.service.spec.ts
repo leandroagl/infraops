@@ -1966,7 +1966,7 @@ describe('OdooService', () => {
 
       expect(technicianRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'tech-uuid-1' },
-        relations: ['user'],
+        relations: { user: true },
       });
       expect(odooRpc.callKw).toHaveBeenCalledWith(
         'helpdesk.ticket',

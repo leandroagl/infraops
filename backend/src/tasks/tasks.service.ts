@@ -130,13 +130,21 @@ export class TasksService {
 
     const tasks = await this.taskRepository.find({
       where,
-      relations: ['client', 'technician', 'technician.user'],
+      relations: {
+        client: true,
+        technician: {
+          user: true,
+        },
+      },
       order: { scheduledDate: 'ASC' },
     });
 
     const taskIds = tasks.map(t => t.id);
     const logs = taskIds.length
-      ? await this.logRepository.find({ where: { taskId: In(taskIds) }, select: ['taskId', 'notes'] })
+      ? await this.logRepository.find({ where: { taskId: In(taskIds) }, select: {
+      taskId: true,
+      notes: true,
+    } })
       : [];
     const notesMap = new Map(logs.map(l => [l.taskId, l.notes]));
 
@@ -256,7 +264,11 @@ export class TasksService {
   ): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
-      relations: ['technician', 'technician.user'],
+      relations: {
+        technician: {
+          user: true,
+        },
+      },
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
 
@@ -378,10 +390,18 @@ export class TasksService {
   private async loadTask(id: string): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
-      relations: ['client', 'technician', 'technician.user'],
+      relations: {
+        client: true,
+        technician: {
+          user: true,
+        },
+      },
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
-    const log = await this.logRepository.findOne({ where: { taskId: id }, select: ['taskId', 'notes'] });
+    const log = await this.logRepository.findOne({ where: { taskId: id }, select: {
+      taskId: true,
+      notes: true,
+    } });
     const result = this.withAvatarUrl(task);
     (result as any).notes = log?.notes ?? null;
     return result;

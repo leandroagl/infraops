@@ -137,7 +137,7 @@ describe('MaintenanceDeviationsService', () => {
       expect(odooService.createDeviationTicket).toHaveBeenCalledWith(
         'client-1', 2, [3], expect.any(String), expect.any(String),
       );
-      expect(taskRepo.findOne).toHaveBeenCalledWith({ where: { id: 'task-1' }, relations: ['client'] });
+      expect(taskRepo.findOne).toHaveBeenCalledWith({ where: { id: 'task-1' }, relations: { client: true } });
       expect(result.status).toBe(MaintenanceDeviationStatus.CONFIRMED);
       expect(result.odooTicketId).toBe(555);
       expect(result.resolvedByUserId).toBe('user-1');
