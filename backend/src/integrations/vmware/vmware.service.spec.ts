@@ -91,6 +91,19 @@ describe('VmwareService', () => {
     expect(opts.env.VMWARE_USER).toBe('ondra-read');
   });
 
+  it('error de pyVmomi en varias líneas: el mensaje es la línea "Error conectando…", no la última ("}")', async () => {
+    const stderr = [
+      'Error conectando a esx.cliente.com:344 — (vim.fault.InvalidLogin) {',
+      '   dynamicType = <unset>,',
+      "   msg = 'Cannot complete login due to an incorrect user name or password.',",
+      '}',
+    ].join('\n');
+    makeProc({ stderr, exitCode: 1 });
+    await expect(service.runHealthCheck('esx.cliente.com:344')).rejects.toThrow(
+      'Error conectando a esx.cliente.com:344 — (vim.fault.InvalidLogin) {',
+    );
+  });
+
   describe('runHealthCheckForAsset', () => {
     it('lee la URL de VMware del asset en InfraDoc y corre el control contra ese host', async () => {
       assets.getAsset.mockResolvedValue({ asset_uri: 'https://esxi.cliente.com:344', asset_uri_2: 'https://bmc.cliente.com:694' });

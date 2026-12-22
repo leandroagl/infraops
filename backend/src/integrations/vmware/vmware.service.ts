@@ -12,11 +12,13 @@ const GENERIC_ERROR = 'Error al ejecutar el health check de VMware';
 /**
  * Mensaje para el cliente a partir del stderr del script: sus errores controlados son una línea
  * (ej. "Error conectando a host:puerto — …"); un traceback (rutas, código) nunca sale de la API.
+ * Si el error viene en varias líneas (fault de pyVmomi), se toma la que lo encabeza, no la última.
  */
 export function clientErrorFromStderr(stderr: string): string {
   if (stderr.includes('Traceback')) return GENERIC_ERROR;
   const lines = stderr.split('\n').map((l) => l.trim()).filter(Boolean);
-  return lines.at(-1)?.slice(0, 300) ?? GENERIC_ERROR;
+  const line = lines.find((l) => /^(Error|Faltan)/.test(l)) ?? lines.at(-1);
+  return line?.slice(0, 300) ?? GENERIC_ERROR;
 }
 
 @Injectable()
