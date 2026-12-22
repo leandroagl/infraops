@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, Injectable, NotFoundException } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UnifiSiteConfig } from './entities/unifi-site-config.entity';
@@ -71,6 +72,21 @@ export class UnifiSitesService {
 
   async getAvailableSites(): Promise<AvailableUnifiSiteDto[]> {
     const { apiKey } = await this.integrationCfg.getUnifiDecrypted();
-    return this.unifiSvc.getAvailableSites(apiKey);
+    try {
+      return await this.unifiSvc.getAvailableSites(apiKey);
+    } catch (err) {
+      throw unifiError(err);
+    }
   }
+}
+
+/** Mensaje accionable para lo que el admin puede resolver; el resto sigue al filtro global (502 genérico). */
+function unifiError(err: unknown): unknown {
+  if (!isAxiosError(err)) return err;
+  const status = err.response?.status;
+  if (status === 401 || status === 403) {
+    return new BadGatewayException('UniFi rechazó la API key: revisala en Admin → Integraciones');
+  }
+  if (!err.response) return new BadGatewayException('UniFi no responde');
+  return err;
 }

@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { UpstreamHttpErrorFilter } from '../filters/upstream-http-error.filter';
 
 // Middleware y seguridad HTTP comunes a toda la app. Separado de main.ts para poder testearlo.
 export function configureApp(app: NestExpressApplication, env: NodeJS.ProcessEnv): void {
@@ -27,4 +28,7 @@ export function configureApp(app: NestExpressApplication, env: NodeJS.ProcessEnv
       transform: true,
     }),
   );
+
+  // Error de axios sin atrapar (integración caída o credencial rechazada) → 502, no 500.
+  app.useGlobalFilters(new UpstreamHttpErrorFilter());
 }
