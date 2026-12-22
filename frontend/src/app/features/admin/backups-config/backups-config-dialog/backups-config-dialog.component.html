@@ -25,8 +25,13 @@
         [matTooltip]="isEdit ? 'No se puede cambiar el cliente de una configuración existente' : ''">
         <mat-label>Cliente</mat-label>
         <mat-select formControlName="clientId" (selectionChange)="onClientChange($event.value)">
-          @for (c of clients; track c) {
-            <mat-option [value]="c.id">{{ c.name }}</mat-option>
+          @for (c of clients; track c.id) {
+            <mat-option [value]="c.id">
+              {{ c.name }}
+              @if (provider === 'VEEAM' && veeamServersOf(c.id); as servers) {
+                <span class="job-note">· ya tiene Veeam ({{ servers }})</span>
+              }
+            </mat-option>
           }
         </mat-select>
         @if (form.controls.clientId.invalid) {
@@ -61,6 +66,16 @@
           }
         </mat-form-field>
       </div>
+      @if (!isEdit && veeamServersOf(form.controls.clientId.value); as servers) {
+        <div class="c12 dlg-callout dlg-callout--warn">
+          Este cliente ya tiene Veeam: {{ servers }}. Agregá otro solo si es un servidor distinto.
+        </div>
+      }
+      @if (duplicateServer) {
+        <div class="c12 dlg-callout dlg-callout--crit">
+          {{ duplicateServer }} ya está configurado{{ duplicateServerClient ? ' (' + duplicateServerClient + ')' : '' }}.
+        </div>
+      }
     }
 
     <!-- JetBackup: jobs del WHM compartido -->
