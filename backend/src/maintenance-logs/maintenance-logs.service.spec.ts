@@ -211,7 +211,7 @@ describe('MaintenanceLogsService', () => {
       });
       expect(logRepository.findOne).toHaveBeenCalledWith({
         where: { taskId: 'task-1' },
-        relations: ['task', 'technician'],
+        relations: { task: true, technician: true },
       });
       expect(result.id).toBe('log-1');
     });

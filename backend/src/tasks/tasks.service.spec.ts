@@ -160,7 +160,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: {},
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
       expect(result).toHaveLength(1);
@@ -199,7 +199,7 @@ describe('TasksService', () => {
 
       expect(logRepository.find).toHaveBeenCalledWith({
         where: { taskId: In(['task-1']) },
-        select: ['taskId', 'notes'],
+        select: { taskId: true, notes: true },
       });
       expect((result[0] as any).notes).toBe('Se reinició el servicio.');
     });
@@ -228,7 +228,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { status: TaskStatus.PENDING },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -240,7 +240,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { clientId: 'client-1' },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -252,7 +252,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { technicianId: 'tech-1' },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -266,7 +266,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { type: TaskType.WINDOWS_DOMAIN_MAINTENANCE },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });

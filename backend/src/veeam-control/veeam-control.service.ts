@@ -125,7 +125,9 @@ export class VeeamControlService {
   private async lastServerLog(task: Task): Promise<MaintenanceLog | null> {
     return this.logRepo.findOne({
       where: { task: { clientId: task.clientId, type: TaskType.SERVER_HOST_MAINTENANCE, scheduledDate: LessThanOrEqual(task.scheduledDate) } },
-      relations: ['task'],
+      relations: {
+        task: true,
+      },
       order: { task: { scheduledDate: 'DESC' } },
     });
   }
@@ -134,7 +136,9 @@ export class VeeamControlService {
   private async restoreHistory(task: Task) {
     const logs = await this.logRepo.find({
       where: { task: { clientId: task.clientId, type: TaskType.VEEAM_BACKUP, id: Not(task.id), scheduledDate: LessThanOrEqual(task.scheduledDate) } },
-      relations: ['task'],
+      relations: {
+        task: true,
+      },
       order: { task: { scheduledDate: 'DESC' } },
       take: 36,
     });
@@ -147,7 +151,9 @@ export class VeeamControlService {
   private async previousChoices(task: Task): Promise<PreviousVmChoice[]> {
     const log = await this.logRepo.findOne({
       where: { task: { clientId: task.clientId, type: TaskType.VEEAM_BACKUP, id: Not(task.id), scheduledDate: LessThanOrEqual(task.scheduledDate) } },
-      relations: ['task'],
+      relations: {
+        task: true,
+      },
       order: { task: { scheduledDate: 'DESC' } },
     });
     const vms = (log?.payload as { vms?: { vmName: string; coverage: PreviousVmChoice['coverage']; excludedReason?: string | null }[] } | undefined)?.vms ?? [];

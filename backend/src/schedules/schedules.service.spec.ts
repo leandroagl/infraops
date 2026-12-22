@@ -83,7 +83,7 @@ describe('SchedulesService', () => {
       const result = await service.findAll();
       expect(result).toBe(rules);
       expect(scheduleRepo.find).toHaveBeenCalledWith({
-        relations: ['client', 'technician'],
+        relations: { client: true, technician: true },
         order: { client: { name: 'ASC' } },
       });
     });

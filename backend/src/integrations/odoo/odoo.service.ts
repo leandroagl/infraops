@@ -761,7 +761,9 @@ export class OdooService {
 
     const technician = await this.technicianRepo.findOne({
       where: { id: technicianId },
-      relations: ['user'],
+      relations: {
+        user: true,
+      },
     });
     if (!technician) {
       throw new BadRequestException(`Técnico ${technicianId} no encontrado`);
@@ -817,7 +819,9 @@ export class OdooService {
   async assignTechnicianToTicket(odooTicketId: number, technicianId: string): Promise<void> {
     const technician = await this.technicianRepo.findOne({
       where: { id: technicianId },
-      relations: ['user'],
+      relations: {
+        user: true,
+      },
     });
     if (!technician) {
       throw new BadRequestException(`Técnico ${technicianId} no encontrado`);

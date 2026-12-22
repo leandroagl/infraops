@@ -63,7 +63,10 @@ export class MaintenanceLogsService {
 
     const log = await this.logRepository.findOne({
       where: { taskId },
-      relations: ['task', 'technician'],
+      relations: {
+        task: true,
+        technician: true,
+      },
     });
     if (!log) throw new NotFoundException('Esta tarea no tiene log registrado');
     return log;
@@ -104,7 +107,10 @@ export class MaintenanceLogsService {
   private async loadLog(id: string): Promise<MaintenanceLog> {
     const log = await this.logRepository.findOne({
       where: { id },
-      relations: ['task', 'technician'],
+      relations: {
+        task: true,
+        technician: true,
+      },
     });
     if (!log) throw new NotFoundException('Log no encontrado');
     return log;

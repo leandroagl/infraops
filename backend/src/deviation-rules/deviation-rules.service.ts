@@ -121,7 +121,9 @@ export class DeviationRulesService {
     const [rules, settings, overrides] = await Promise.all([
       this.ruleRepo.find(),
       this.typeRepo.find(),
-      this.overrideRepo.find({ relations: ['client'] }),
+      this.overrideRepo.find({ relations: {
+        client: true,
+      } }),
     ]);
 
     return getDeviationTaskTypes().map((taskType) => ({
@@ -158,7 +160,9 @@ export class DeviationRulesService {
     if (dto.ticketDescription !== undefined) rule.ticketDescription = this.emptyToNull(dto.ticketDescription);
 
     const saved = await this.ruleRepo.save(rule);
-    const overrides = await this.overrideRepo.find({ where: { taskType, signalKey }, relations: ['client'] });
+    const overrides = await this.overrideRepo.find({ where: { taskType, signalKey }, relations: {
+      client: true,
+    } });
     return this.toCatalogSignal(signal, saved, overrides);
   }
 
@@ -248,7 +252,9 @@ export class DeviationRulesService {
   }
 
   private async findOverrideOrFail(id: string): Promise<DeviationRuleClientOverride> {
-    const found = await this.overrideRepo.findOne({ where: { id }, relations: ['client'] });
+    const found = await this.overrideRepo.findOne({ where: { id }, relations: {
+      client: true,
+    } });
     if (!found) throw new NotFoundException('Excepción no encontrada');
     return found;
   }

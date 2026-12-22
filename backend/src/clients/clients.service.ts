@@ -63,7 +63,9 @@ export class ClientsService implements OnModuleInit {
   async findInfradocId(id: string): Promise<number | null> {
     const client = await this.clientRepository.findOne({
       where: { id },
-      select: ['infradocId'],
+      select: {
+        infradocId: true,
+      },
     });
     return client?.infradocId ?? null;
   }
@@ -73,7 +75,11 @@ export class ClientsService implements OnModuleInit {
   ): Promise<{ isInternal: boolean; infradocId: number | null } | null> {
     const client = await this.clientRepository.findOne({
       where: { id },
-      select: ['id', 'isInternal', 'infradocId'],
+      select: {
+        id: true,
+        isInternal: true,
+        infradocId: true,
+      },
     });
     if (!client) return null;
     return { isInternal: client.isInternal, infradocId: client.infradocId };
