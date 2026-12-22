@@ -230,7 +230,7 @@ registeredAt, notes?
    VMware de InfraDoc, timeout 10 s; si falla, nombres del último log de servidores). **Prueba de restore** opcional:
    `payload.restoreTest` (`done:false` = sin prueba ese mes), ciclo por cliente calculado de los logs Veeam anteriores
    (completo cuando todas las VMs respaldadas tienen prueba OK); señales de desvío `restoreTestDone` (para cargar el
-   tiempo) y `restoreTestWithProblems`. Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
+   tiempo) y `restoreTestWithProblems`; `minFullsInMonth` (numérica, `LT` 2: alguna VM job/agent con 0 o 1 full en el mes). Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
    acotada) → `doc_gap_count`. API documentada en `docs/veeam/api.md` (`npm run veeam:explore`).
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb

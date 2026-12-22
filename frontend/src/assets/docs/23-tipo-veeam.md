@@ -37,6 +37,8 @@ De arriba hacia abajo:
     el ticket con el tiempo (y **"Prueba de restore con Warning o Error"** si no salió bien). Las dos señales se
     activan en Reglas de desvío.
   - Si no se hace, el log queda marcado "Sin prueba" ese mes, sin desvío.
+- **Desvío por fulls:** si alguna VM (por job o Agent) tiene **menos de 2 fulls** en el mes (0 o 1), al guardar genera el
+  desvío **"Alguna VM con menos de 2 fulls en el mes"**. El umbral se ajusta (y se apaga por cliente) en Reglas de desvío.
 - **Mientras lee Veeam** (puede tardar): el form muestra "Leyendo Veeam y ESXi…" y Completar / Guardar progreso quedan deshabilitados.
 - **Si un servidor no responde y otro sí:** el control sigue automático con los jobs del que respondió. Las VMs del caído
   quedan en **VMs fuera de jobs** con la opción **Job** habilitada (viene marcada si el mes pasado estaban en un job) y

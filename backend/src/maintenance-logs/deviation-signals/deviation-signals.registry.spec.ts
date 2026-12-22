@@ -11,7 +11,14 @@ describe('deviation signals registry', () => {
 
   it('devuelve las señales de Veeam esperadas', () => {
     const keys = getDeviationSignals(TaskType.VEEAM_BACKUP).map((s) => s.key);
-    expect(keys).toEqual(['anyVmWithoutBackup', 'restoreTestDone', 'restoreTestWithProblems']);
+    expect(keys).toEqual(['anyVmWithoutBackup', 'minFullsInMonth', 'restoreTestDone', 'restoreTestWithProblems']);
+  });
+
+  it('minFullsInMonth de Veeam es numérica, LT, umbral 2 por defecto', () => {
+    const s = getDeviationSignals(TaskType.VEEAM_BACKUP).find((x) => x.key === 'minFullsInMonth');
+    expect(s?.valueType).toBe('number');
+    expect(s?.operator).toBe(DeviationOperator.LT);
+    expect(s?.defaultThreshold).toBe(2);
   });
 
   it('devuelve las señales de Windows Domain con sus keys esperadas', () => {

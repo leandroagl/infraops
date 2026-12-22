@@ -15,7 +15,7 @@ import {
   anyUpsCommDown,
   anyUpsOverloaded,
 } from './ups.signals';
-import { anyVmWithoutBackup, restoreTestDone, restoreTestWithProblems } from './veeam.signals';
+import { anyVmWithoutBackup, minFullsInMonth, restoreTestDone, restoreTestWithProblems } from './veeam.signals';
 import {
   anyDcWithDnsIssue,
   anyDcWithReplIssue,
@@ -48,6 +48,15 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       label: 'Alguna VM sin backup',
       valueType: 'boolean',
       compute: (payload: VeeamBackupPayload) => anyVmWithoutBackup(payload),
+    },
+    {
+      key: 'minFullsInMonth',
+      label: 'Fulls del mes por VM (mínimo entre VMs)',
+      valueType: 'number',
+      operator: DeviationOperator.LT,
+      phrase: { before: 'Alguna VM con menos de', after: 'fulls en el mes' },
+      defaultThreshold: 2,
+      compute: (payload: VeeamBackupPayload) => minFullsInMonth(payload),
     },
     {
       key: 'restoreTestDone',
