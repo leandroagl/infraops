@@ -23,7 +23,7 @@ export class DeviationRule {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'enum', enum: TaskType, name: 'task_type' })
+  @Column({ type: 'enum', enum: TaskType, enumName: 'tasks_type_enum', name: 'task_type' })
   taskType: TaskType;
 
   @Column({ name: 'signal_key' })

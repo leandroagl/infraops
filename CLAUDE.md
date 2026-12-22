@@ -57,6 +57,9 @@ TDD:       Jest (backend) · Karma + Jasmine (frontend, builder `@angular/build:
 - **Simplicidad sobre over-engineering:** soluciones mantenibles por cualquier técnico del equipo
 - **Sin standalone components** en Angular salvo que haya una razón técnica concreta
 - **Componentes reutilizables:** antes de implementar cualquier componente, revisar si la lógica ya existe o puede extraerse a `shared/` — no duplicar
+- **Entidades = base real:** las migraciones se escriben a mano; la entidad tiene que describir exactamente lo que crea la
+  migración (nombres de FK/UQ/CK/índices, `timestamptz`, `enumName` de enums compartidos, `@ForeignKey` si no hay relación).
+  Después de tocar una entidad o una migración, `cd backend && npm run migration:check` tiene que salir sin drift (exit 0)
 
 ---
 

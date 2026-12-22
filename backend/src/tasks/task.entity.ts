@@ -33,6 +33,8 @@ export class Task {
   @JoinColumn({ name: 'technician_id' })
   technician: Technician | null;
 
+  // Sin enumName a propósito: el nombre por defecto ya es "tasks_type_enum" (el que comparten las demás tablas
+  // con enumName explícito); declararlo hace que migration:generate vea drift.
   @Column({ type: 'enum', enum: TaskType })
   type: TaskType;
 

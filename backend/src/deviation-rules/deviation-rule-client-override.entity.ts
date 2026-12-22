@@ -19,7 +19,7 @@ export class DeviationRuleClientOverride {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'enum', enum: TaskType, name: 'task_type' })
+  @Column({ type: 'enum', enum: TaskType, enumName: 'tasks_type_enum', name: 'task_type' })
   taskType: TaskType;
 
   @Column({ name: 'signal_key' })
@@ -29,7 +29,7 @@ export class DeviationRuleClientOverride {
   clientId: string;
 
   @ManyToOne(() => Client, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'client_id' })
+  @JoinColumn({ name: 'client_id', foreignKeyConstraintName: 'FK_deviation_overrides_client' })
   client?: Client;
 
   @Column({ default: true })

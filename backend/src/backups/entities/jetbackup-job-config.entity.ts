@@ -1,7 +1,8 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 // Una fila por job de JetBackup asignado a un cliente (un cliente puede tener varios).
 @Entity('jetbackup_job_configs')
+@Index('idx_jetbackup_job_configs_client', ['clientId'])
 export class JetbackupJobConfig {
   @PrimaryGeneratedColumn('uuid')
   id: string;

@@ -1,6 +1,8 @@
-import { Entity, PrimaryColumn, Column, UpdateDateColumn } from 'typeorm';
+import { Check, Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('odoo_config')
+// Una sola fila de configuración (id = 1).
+@Check('CK_odoo_config_single', '"id" = 1')
 export class OdooConfig {
   @PrimaryColumn({ type: 'int', default: 1 })
   id: number = 1;
@@ -37,7 +39,7 @@ export class OdooConfig {
   @Column({ name: 'support_stage_done_name', type: 'varchar', nullable: true })
   supportStageDoneName: string | null = null;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
   @Column({ name: 'updated_by', type: 'varchar', nullable: true })

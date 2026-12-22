@@ -25,7 +25,7 @@ export class MonitoringSignalClientOverride {
   clientId: string;
 
   @ManyToOne(() => Client, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'client_id' })
+  @JoinColumn({ name: 'client_id', foreignKeyConstraintName: 'FK_monitoring_overrides_client' })
   client?: Client;
 
   @Column({ default: true })
