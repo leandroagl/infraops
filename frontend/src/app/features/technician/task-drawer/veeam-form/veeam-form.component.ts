@@ -134,6 +134,11 @@ export class VeeamFormComponent implements OnChanges {
 
   trackGroup = (_: number, g: ServerGroup): string => g.key;
 
+  /** El control respondió pero el cliente no tiene ningún servidor Veeam en Admin → Backups. */
+  get notConfigured(): boolean {
+    return !!this.control && !this.controlLoading && !this.readOnly && this.servers.length === 0;
+  }
+
   get unreachableCount(): number {
     return this.servers.filter((s) => !s.reachable).length;
   }
