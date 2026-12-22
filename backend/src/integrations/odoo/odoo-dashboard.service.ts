@@ -173,9 +173,11 @@ export class OdooDashboardService {
         [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', monthStart], ['close_date', '<', nextMonthStart]]], {}),
       openStageIds.length > 0
         ? this.systemRpc.callKw<Array<{ stage_id: [number, string] | false; __count: number }>>(
-            'helpdesk.ticket', 'read_group',
-            [[['team_id', 'in', teamIds], ['stage_id', 'in', openStageIds]], [], ['stage_id']],
-            { lazy: false })
+            // Odoo 20: read_group ya no acepta `lazy` (y exige agregado explícito); formatted_read_group
+            // devuelve la misma forma ({ stage_id: [id, nombre], __count }).
+            'helpdesk.ticket', 'formatted_read_group',
+            [[['team_id', 'in', teamIds], ['stage_id', 'in', openStageIds]], ['stage_id'], ['__count']],
+            {})
         : Promise.resolve([]),
     ]);
 

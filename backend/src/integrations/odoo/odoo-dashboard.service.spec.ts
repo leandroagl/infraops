@@ -35,7 +35,7 @@ function baseMockDispatch(model: string, method: string, args: unknown[]): unkno
   }
   if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
   if (model === 'helpdesk.sla.status') return [];
-  if (method === 'read_group') return [];
+  if (method === 'formatted_read_group') return [];
   if (method === 'search_count') return 0;
   if (method === 'search_read') return [];
   return 0;
@@ -335,7 +335,7 @@ describe('OdooDashboardService', () => {
       if (model === 'rating.rating' && method === 'search_read') return [
         { rating: 5 }, { rating: 5 }, { rating: 4 }, { rating: 3 }, { rating: 1 },
       ];
-      if (method === 'read_group') return [];
+      if (method === 'formatted_read_group') return [];
       if (method === 'search_count') return 0;
       if (method === 'search_read') return [];
       return 0;
@@ -511,7 +511,7 @@ describe('OdooDashboardService', () => {
           { id: 200, name: 'Cerrado Plegado', sequence: 99, fold: true },
         ];
       }
-      if (model === 'helpdesk.ticket' && method === 'read_group') {
+      if (model === 'helpdesk.ticket' && method === 'formatted_read_group') {
         return [
           { stage_id: [8, 'Espera de cliente'], __count: 11 },
           { stage_id: [5, 'En curso'], __count: 23 },
@@ -527,11 +527,31 @@ describe('OdooDashboardService', () => {
     expect(result.openByStage.stages[1]).toEqual({ name: 'Espera de cliente', count: 11 });
   });
 
+  it('openByStage agrupa con formatted_read_group (Odoo 20 ya no acepta read_group con lazy)', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.stage') {
+        return [{ id: 5, name: 'En curso', sequence: 5, fold: false }];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const groupCalls = rpc.callKw.mock.calls.filter(([m, method]) => m === 'helpdesk.ticket' && String(method).includes('read_group'));
+    expect(groupCalls).toHaveLength(1);
+    const [, method, args, kwargs] = groupCalls[0];
+    expect(method).toBe('formatted_read_group');
+    expect((args as unknown[])[1]).toEqual(['stage_id']);
+    expect((args as unknown[])[2]).toEqual(['__count']);
+    expect(kwargs ?? {}).not.toHaveProperty('lazy');
+  });
+
   it('openByStage filtra filas con stage_id false', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
 
     rpc.callKw.mockImplementation(async (model, method, args) => {
-      if (model === 'helpdesk.ticket' && method === 'read_group') {
+      if (model === 'helpdesk.ticket' && method === 'formatted_read_group') {
         return [
           { stage_id: false, __count: 4 },
           { stage_id: [5, 'En curso'], __count: 2 },
