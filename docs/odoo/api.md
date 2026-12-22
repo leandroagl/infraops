@@ -61,8 +61,8 @@ Código: `backend/src/scripts/odoo-explore*.ts`. Llamadas reales del backend: `o
 8. **Agrupar: `formatted_read_group`, no `read_group`.** En Odoo 20 `read_group(..., {lazy: false})` falla
    (`unexpected keyword argument 'lazy'`) y sin `lazy` exige agregado explícito (`Aggregate method is mandatory`).
    Usar `formatted_read_group(domain, ['stage_id'], ['__count'])`: devuelve `{ stage_id: [id, nombre], __count,
-   __extra_domain }`, igual que antes. Verificado contra la instancia de prueba de Odoo 20 (`ondra-test-20-1221`,
-   2026-12-22).
+   __extra_domain }`, igual que antes. Verificado en Odoo 19 (`ondra-32`) y en la prueba de Odoo 20
+   (`ondra-test-20-1221`) el 2026-12-22: conteos iguales a `search_count` por etapa.
 
 ## Modelos
 
