@@ -1,5 +1,5 @@
 import { VeeamBackupPayload } from '../log-item.interface';
-import { anyVmWithoutBackup, restoreTestDone, restoreTestWithProblems } from './veeam.signals';
+import { anyVmWithoutBackup, minFullsInMonth, restoreTestDone, restoreTestWithProblems } from './veeam.signals';
 
 describe('veeam deviation signals', () => {
   describe('anyVmWithoutBackup', () => {
@@ -31,6 +31,32 @@ describe('veeam deviation signals', () => {
     it('es false si no hay VMs registradas', () => {
       const payload: VeeamBackupPayload = { type: 'VEEAM_BACKUP', notes: null, vms: [] };
       expect(anyVmWithoutBackup(payload)).toBe(false);
+    });
+  });
+
+  describe('minFullsInMonth', () => {
+    const payload = (vms: VeeamBackupPayload['vms']): VeeamBackupPayload => ({ type: 'VEEAM_BACKUP', notes: null, vms });
+
+    it('devuelve el mínimo de fulls entre VMs con job o agent', () => {
+      expect(minFullsInMonth(payload([
+        { vmName: 'VM1', coverage: 'job', fullsInMonth: 3 },
+        { vmName: 'VM2', coverage: 'agent', fullsInMonth: 1 },
+      ]))).toBe(1);
+      expect(minFullsInMonth(payload([{ vmName: 'VM1', coverage: 'job', fullsInMonth: 0 }]))).toBe(0);
+    });
+
+    it('ignora excluidas, sin backup y fulls desconocidos (null)', () => {
+      expect(minFullsInMonth(payload([
+        { vmName: 'VM1', coverage: 'job', fullsInMonth: 2 },
+        { vmName: 'VM2', coverage: 'excluded', fullsInMonth: 0 },
+        { vmName: 'VM3', coverage: 'no_backup', fullsInMonth: 0 },
+        { vmName: 'VM4', coverage: 'job', fullsInMonth: null },
+      ]))).toBe(2);
+    });
+
+    it('null si no queda ninguna VM que cuente', () => {
+      expect(minFullsInMonth(payload([]))).toBeNull();
+      expect(minFullsInMonth(payload([{ vmName: 'VM1', coverage: 'job', fullsInMonth: null }]))).toBeNull();
     });
   });
 
