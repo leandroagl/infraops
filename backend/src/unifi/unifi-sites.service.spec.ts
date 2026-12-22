@@ -1,4 +1,6 @@
+import { BadGatewayException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { AxiosError, AxiosHeaders, AxiosResponse } from 'axios';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { UnifiSitesService } from './unifi-sites.service';
 import { UnifiSiteConfig } from './entities/unifi-site-config.entity';
@@ -105,5 +107,35 @@ describe('UnifiSitesService', () => {
     expect(unifiSvc.getAvailableSites).toHaveBeenCalledWith('key-123');
     expect(result).toHaveLength(2);
     expect(result[0].siteId).toBe('site-1');
+  });
+
+  describe('getAvailableSites con UniFi fallando', () => {
+    const axiosErr = (status?: number, code?: string) => {
+      const config = { headers: new AxiosHeaders() };
+      const response = status ? ({ status, data: {}, headers: {}, statusText: '', config } as AxiosResponse) : undefined;
+      return new AxiosError('boom', code, config, undefined, response);
+    };
+
+    beforeEach(() => integrationCfg.getUnifiDecrypted.mockResolvedValue({ apiKey: 'key-123' }));
+
+    it.each([401, 403])('HTTP %i → 502 diciendo que UniFi rechazó la API key', async (status) => {
+      unifiSvc.getAvailableSites.mockRejectedValue(axiosErr(status));
+      const err = await service.getAvailableSites().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(BadGatewayException);
+      expect((err as BadGatewayException).message).toBe('UniFi rechazó la API key: revisala en Admin → Integraciones');
+    });
+
+    it('sin respuesta (timeout) → 502 "UniFi no responde"', async () => {
+      unifiSvc.getAvailableSites.mockRejectedValue(axiosErr(undefined, 'ECONNABORTED'));
+      const err = await service.getAvailableSites().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(BadGatewayException);
+      expect((err as BadGatewayException).message).toBe('UniFi no responde');
+    });
+
+    it('otro status se propaga tal cual (lo resuelve el filtro global)', async () => {
+      const original = axiosErr(500);
+      unifiSvc.getAvailableSites.mockRejectedValue(original);
+      await expect(service.getAvailableSites()).rejects.toBe(original);
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
@@ -61,8 +62,8 @@ export class UnifiSiteDialogComponent implements OnInit {
     this.sitesError = '';
     this.svc.getAvailableSites().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: sites => { this.availableSites = sites; this.loadingSites = false; },
-      error: () => {
-        this.sitesError = 'No se pudieron cargar los sites de UniFi. Verificá la API key en Integraciones.';
+      error: (err: HttpErrorResponse) => {
+        this.sitesError = err.error?.message ?? 'No se pudieron cargar los sites de UniFi. Verificá la API key en Integraciones.';
         this.loadingSites = false;
       },
     });

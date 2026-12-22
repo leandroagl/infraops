@@ -1,4 +1,5 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { UpstreamHttpErrorFilter } from '../filters/upstream-http-error.filter';
 import { configureApp } from './configure-app';
 
 describe('configureApp', () => {
@@ -7,6 +8,7 @@ describe('configureApp', () => {
     set: jest.Mock;
     enableCors: jest.Mock;
     useGlobalPipes: jest.Mock;
+    useGlobalFilters: jest.Mock;
   };
 
   const run = (env: NodeJS.ProcessEnv): void =>
@@ -18,6 +20,7 @@ describe('configureApp', () => {
       set: jest.fn(),
       enableCors: jest.fn(),
       useGlobalPipes: jest.fn(),
+      useGlobalFilters: jest.fn(),
     };
   });
 
@@ -55,5 +58,10 @@ describe('configureApp', () => {
   it('registra el ValidationPipe global', () => {
     run({});
     expect(app.useGlobalPipes).toHaveBeenCalledTimes(1);
+  });
+
+  it('registra el filtro global de errores de integraciones (axios → 502)', () => {
+    run({});
+    expect(app.useGlobalFilters).toHaveBeenCalledWith(expect.any(UpstreamHttpErrorFilter));
   });
 });
