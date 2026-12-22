@@ -35,5 +35,24 @@ class CollectVmsTest(unittest.TestCase):
         self.assertEqual(result["snapshotTotal"], 0)
 
 
+class ConnectErrorMessageTest(unittest.TestCase):
+    def test_login_invalido_mensaje_claro_en_una_linea(self):
+        err = vim.fault.InvalidLogin(msg="Cannot complete login due to an incorrect user name or password.")
+        msg = vmware_health.connect_error_message("esx.cliente.com", 344, err)
+        self.assertNotIn("\n", msg)
+        self.assertTrue(msg.startswith("Error conectando a esx.cliente.com:344 — "))
+        self.assertIn("usuario o contraseña de VMware incorrectos", msg)
+        self.assertIn("Admin → Integraciones", msg)
+
+    def test_otro_fault_usa_su_msg_en_una_linea(self):
+        err = vim.fault.HostConnectFault(msg="algo\nmultilínea")
+        msg = vmware_health.connect_error_message("h", 443, err)
+        self.assertEqual(msg, "Error conectando a h:443 — algo multilínea")
+
+    def test_excepcion_comun_usa_str_en_una_linea(self):
+        msg = vmware_health.connect_error_message("h", 443, OSError("timed out\n  detalle"))
+        self.assertEqual(msg, "Error conectando a h:443 — timed out detalle")
+
+
 if __name__ == "__main__":
     unittest.main()

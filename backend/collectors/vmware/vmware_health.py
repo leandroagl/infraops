@@ -28,6 +28,16 @@ def connect(host: str, port: int, user: str, password: str):
     return SmartConnect(host=host, port=port, user=user, pwd=password, sslContext=ctx)
 
 
+def connect_error_message(host: str, port: int, err: Exception) -> str:
+    """Una sola línea para la API: el str() de un fault de pyVmomi ocupa varias líneas."""
+    if isinstance(err, vim.fault.InvalidLogin):
+        detail = "usuario o contraseña de VMware incorrectos (Admin → Integraciones)"
+    else:
+        detail = getattr(err, "msg", None) or str(err)
+    detail = " ".join(str(detail).split())
+    return f"Error conectando a {host}:{port} — {detail}"
+
+
 def overall_to_str(status) -> str:
     mapping = {
         vim.ManagedEntity.Status.green:  "green",
@@ -217,7 +227,7 @@ def main():
     try:
         si = connect(host, args.port, args.user, args.password)
     except Exception as e:
-        print(f"Error conectando a {host}:{args.port} — {e}", file=sys.stderr)
+        print(connect_error_message(host, args.port, e), file=sys.stderr)
         sys.exit(1)
 
     try:
