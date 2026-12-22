@@ -35,7 +35,9 @@ que hoy se coordina manualmente en planillas.
 ## Stack técnico
 
 ```
-Backend:   NestJS · REST · TypeORM · PostgreSQL
+Backend:   NestJS 12 · REST · TypeORM 1.x · PostgreSQL · TypeScript 6 — los paquetes de Nest son ESM-only y la app sigue
+           en CommonJS (require(esm), Node 24): Jest corre con `--experimental-vm-modules` → usar `npm test -- <filtro>`,
+           nunca `npx jest` a secas (falla con "Must use import to load ES Module")
 Frontend:  Angular 22 · Angular Material 22 (tema M2, sin M3) · NgModules con `standalone: false` · control flow `@if/@for` ·
            zone.js (`ChangeDetectionStrategy.Eager`) · Node 24 LTS (Angular 22 pide ^22.22.3 || ^24.15) · Ag-Grid no instalado
 Deploy:    Docker Compose · VMware ESXi (autohosteado ONDRA) — contenedores sin caps (`x-hardening`), backend → DB con rol `infraops_app` sin superusuario (`db/init/10-app-role.sh`), healthcheck `GET /health`, `pg_dump` nocturno (`db-backup`, 03:00, 14 días en `./backups/db`)
