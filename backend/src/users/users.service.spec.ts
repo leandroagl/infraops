@@ -7,7 +7,6 @@ import {
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import * as fileType from 'file-type';
 import { QueryFailedError } from 'typeorm';
 import * as passwordUtil from '../common/utils/password.util';
 import { Technician } from '../technicians/technician.entity';
@@ -19,7 +18,6 @@ import { UsersService } from './users.service';
 import { RefreshTokensService } from '../auth/sessions/refresh-tokens.service';
 
 jest.mock('bcrypt');
-jest.mock('file-type');
 jest.mock('../common/utils/password.util');
 
 describe('UsersService', () => {
@@ -608,27 +606,22 @@ describe('UsersService', () => {
   });
 
   describe('uploadAvatar', () => {
-    const mockPngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47]); // magic bytes PNG
+    const mockPngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); // magic bytes PNG
+    const mockJpegBuffer = Buffer.from([0xff, 0xd8, 0xff, 0xe0]); // magic bytes JPEG
 
-    it('lanza BadRequestException si el tipo detectado no está en la whitelist', async () => {
-      (fileType.fromBuffer as jest.Mock).mockResolvedValue({ mime: 'application/pdf', ext: 'pdf' });
-
-      const file = { buffer: Buffer.from('fake'), originalname: 'doc.pdf' } as Express.Multer.File;
+    it('lanza BadRequestException si el archivo no es PNG/JPEG/WebP', async () => {
+      const file = { buffer: Buffer.from('%PDF-1.7'), originalname: 'doc.pdf' } as Express.Multer.File;
 
       await expect(service.uploadAvatar('uuid-1', file)).rejects.toThrow(BadRequestException);
     });
 
-    it('lanza BadRequestException si file-type no reconoce el archivo', async () => {
-      (fileType.fromBuffer as jest.Mock).mockResolvedValue(undefined);
-
+    it('lanza BadRequestException aunque la extensión diga imagen', async () => {
       const file = { buffer: Buffer.from('not-an-image'), originalname: 'x.png' } as Express.Multer.File;
 
       await expect(service.uploadAvatar('uuid-1', file)).rejects.toThrow(BadRequestException);
     });
 
     it('guarda el archivo y retorna UserResponse con avatarUrl actualizado', async () => {
-      (fileType.fromBuffer as jest.Mock).mockResolvedValue({ mime: 'image/png', ext: 'png' });
-
       const mockUser = buildMockUser({ id: 'uuid-1', avatarPath: null });
       jest.spyOn(repo, 'findOne').mockResolvedValue(mockUser);
       jest.spyOn(repo, 'update').mockResolvedValue({ affected: 1 } as any);
@@ -646,8 +639,6 @@ describe('UsersService', () => {
     });
 
     it('elimina el avatar anterior antes de guardar el nuevo', async () => {
-      (fileType.fromBuffer as jest.Mock).mockResolvedValue({ mime: 'image/jpeg', ext: 'jpg' });
-
       const mockUser = buildMockUser({ id: 'uuid-1', avatarPath: 'old-uuid.jpg' });
       jest.spyOn(repo, 'findOne').mockResolvedValue(mockUser);
       jest.spyOn(repo, 'update').mockResolvedValue({ affected: 1 } as any);
@@ -656,7 +647,7 @@ describe('UsersService', () => {
       jest.spyOn(require('fs/promises'), 'mkdir').mockResolvedValue(undefined);
       jest.spyOn(require('fs/promises'), 'writeFile').mockResolvedValue(undefined);
 
-      const file = { buffer: Buffer.from('jpg-data'), originalname: 'new.jpg' } as Express.Multer.File;
+      const file = { buffer: mockJpegBuffer, originalname: 'new.jpg' } as Express.Multer.File;
       await service.uploadAvatar('uuid-1', file);
 
       expect(rmSpy).toHaveBeenCalledWith(expect.stringContaining('old-uuid.jpg'), { force: true });

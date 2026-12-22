@@ -8,10 +8,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
-import { fromBuffer } from 'file-type';
 import * as fs from 'fs/promises';
 import { join } from 'path';
 import { Not, QueryFailedError, Repository } from 'typeorm';
+import { detectImageType } from '../common/utils/image-type.util';
 import { generateRandomPassword } from '../common/utils/password.util';
 import { RefreshTokensService } from '../auth/sessions/refresh-tokens.service';
 import { Technician } from '../technicians/technician.entity';
@@ -256,10 +256,8 @@ export class UsersService {
   }
 
   async uploadAvatar(userId: string, file: Express.Multer.File): Promise<UserResponse> {
-    const detected = await fromBuffer(file.buffer);
-    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-
-    if (!detected || !allowedMimes.includes(detected.mime)) {
+    const detected = detectImageType(file.buffer);
+    if (!detected) {
       throw new BadRequestException('Tipo de archivo no permitido');
     }
 

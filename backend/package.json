@@ -50,7 +50,6 @@
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.0.0",
-    "file-type": "^16.5.4",
     "helmet": "^9.0.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
