@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { MaintenancePayload, ServerMaintenancePayload, TerminalPayload } from '../models/maintenance-log.models';
+import { MaintenancePayload } from '../models/maintenance-log.models';
 
 export type LogResult = 'ok' | 'warn' | 'error';
 
