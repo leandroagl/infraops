@@ -26,6 +26,19 @@
 
   <!-- Mientras lee Veeam no hay nada editable: el control que llega reconstruye el form. -->
   @if (!controlLoading) {
+    @if (notConfigured) {
+      <app-card-shell
+        class="vc-not-configured"
+        title="Veeam sin configurar"
+        state="warn"
+        [collapsible]="false"
+        [expanded]="true">
+        <div class="vc-manual-note">
+          Este cliente no tiene servidor Veeam en Admin → Backups. Se carga a mano; pedile a un admin que lo configure.
+        </div>
+      </app-card-shell>
+    }
+
     <!-- ── Jobs por servidor Veeam ───────────────────── -->
     @if (servers.length) {
       <div class="sec-label">{{ servers.length > 1 ? 'Servidores Veeam' : 'Servidor Veeam' }}</div>

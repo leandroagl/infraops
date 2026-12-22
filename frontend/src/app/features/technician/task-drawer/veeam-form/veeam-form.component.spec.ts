@@ -80,6 +80,42 @@ describe('VeeamFormComponent', () => {
     component = fixture.componentInstance;
   });
 
+  describe('aviso de Veeam sin configurar', () => {
+    const notice = () => el.querySelector<HTMLElement>('.vc-not-configured');
+
+    it('cliente sin servidores en Admin → Backups: muestra el aviso', () => {
+      init({ control: control({ servers: [], jobs: [] }) });
+      expect(component.notConfigured).toBeTrue();
+      expect(notice()).toBeTruthy();
+      expect(notice()!.textContent).toContain('Admin → Backups');
+    });
+
+    it('con servidor configurado no se muestra', () => {
+      init({ control: control() });
+      expect(notice()).toBeNull();
+    });
+
+    it('con servidor configurado pero caído no se muestra (tiene su propio aviso)', () => {
+      init({ control: control({ servers: [{ key: 'VEEAM:v1', host: 'h', port: 9419, version: null, reachable: false, error: 'timeout', errorKind: 'timeout' }], jobs: [] }) });
+      expect(notice()).toBeNull();
+    });
+
+    it('sin respuesta del endpoint (control null) no se muestra', () => {
+      init({ control: null });
+      expect(notice()).toBeNull();
+    });
+
+    it('mientras carga no se muestra', () => {
+      init({ control: null, loading: true });
+      expect(notice()).toBeNull();
+    });
+
+    it('en solo lectura no se muestra', () => {
+      init({ control: control({ servers: [], jobs: [] }), readOnly: true });
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('con Veeam conectado', () => {
     it('card del servidor: conectado en ok y sin mención a ficha InfraDoc', () => {
       init({ control: control() });
