@@ -43,11 +43,12 @@ describe('BackupsConfigDialogComponent', () => {
   let mockInfradocSvc: jasmine.SpyObj<InfradocService>;
   let mockDialogRef: jasmine.SpyObj<MatDialogRef<BackupsConfigDialogComponent>>;
 
-  async function setup(data: any = null, clients = mockClients) {
+  async function setup(data: any = null, clients = mockClients, configs: any[] = []) {
     mockSvc        = jasmine.createSpyObj('BackupsService',  [
       'createConfig', 'updateConfig', 'listJetbackupJobs', 'createJetbackupConfigs', 'updateJetbackupConfig',
-      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig',
+      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig', 'listConfigs',
     ]);
+    mockSvc.listConfigs.and.returnValue(of(configs));
     mockSvc.listAcronisPlans.and.returnValue(of({ plans: mockPlans, partial: false }));
     mockSvc.listJetbackupJobs.and.returnValue(of(mockJobs));
     mockClientsSvc = jasmine.createSpyObj('ClientsService',  ['getAll']);
@@ -91,6 +92,74 @@ describe('BackupsConfigDialogComponent', () => {
     expect(el.querySelector('.dlg-grid > .c9 input[formControlName="host"]')).not.toBeNull();
     expect(el.querySelector('.dlg-grid > .c3 input[formControlName="port"]')).not.toBeNull();
     expect(el.querySelector('.dlg-primary')).not.toBeNull();
+  });
+
+  describe('Veeam ya configurado', () => {
+    const veeam = (id: string, clientId: string, host: string, port = 9419) => ({
+      provider: 'VEEAM' as const, id, clientId, clientName: clientId, host, port, isEnabled: true, lastConnectedAt: null,
+    });
+    const existing = [
+      veeam('v1', 'c1', 'acme.ondravirtual.com.ar'),
+      { provider: 'JETBACKUP' as const, id: 'j1', clientId: 'c2', clientName: 'Otra', jobId: 'x', jobName: 'X', isEnabled: true },
+    ];
+
+    it('marca en el select a los clientes con Veeam (host:puerto), sin deshabilitarlos', async () => {
+      const { comp } = await setup(null, mockClients, existing);
+      expect(comp.veeamServersOf('c1')).toBe('acme.ondravirtual.com.ar:9419');
+      expect(comp.veeamServersOf('c2')).toBe('');
+    });
+
+    it('la nota se muestra en la opción del cliente con Veeam', async () => {
+      const { fixture } = await setup(null, mockClients, existing);
+      const trigger = fixture.nativeElement.querySelector('mat-select[formControlName="clientId"] .mat-mdc-select-trigger') as HTMLElement;
+      trigger.click();
+      fixture.detectChanges();
+      const options = Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+      const acme = options.find((o) => o.textContent!.includes('ACME'))!;
+      const otra = options.find((o) => o.textContent!.includes('Otra Empresa'))!;
+      expect(acme.textContent).toContain('ya tiene Veeam (acme.ondravirtual.com.ar:9419)');
+      expect(acme.getAttribute('aria-disabled')).not.toBe('true');
+      expect(otra.textContent).not.toContain('ya tiene Veeam');
+    });
+
+    it('cliente elegido con Veeam → aviso warn', async () => {
+      const { fixture, comp } = await setup(null, mockClients, existing);
+      comp.form.controls.clientId.setValue('c1');
+      fixture.detectChanges();
+      const warn = fixture.nativeElement.querySelector('.dlg-callout--warn') as HTMLElement;
+      expect(warn.textContent).toContain('ya tiene Veeam: acme.ondravirtual.com.ar:9419');
+    });
+
+    it('con JetBackup no marca ni avisa', async () => {
+      const { fixture, comp } = await setup(null, mockClients, existing);
+      comp.onProviderChange('JETBACKUP');
+      comp.form.controls.clientId.setValue('c1');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.dlg-callout--warn')).toBeNull();
+    });
+
+    it('host:puerto ya configurado (cualquier cliente) → aviso crit y no deja guardar', async () => {
+      const { fixture, comp } = await setup(null, mockClients, existing);
+      comp.form.patchValue({ clientId: 'c2', host: 'ACME.ondravirtual.com.ar ', port: 9419 });
+      fixture.detectChanges();
+      expect(comp.duplicateServer).toBe('acme.ondravirtual.com.ar:9419');
+      expect(comp.isValid).toBeFalse();
+      const crit = fixture.nativeElement.querySelector('.dlg-callout--crit') as HTMLElement;
+      expect(crit.textContent).toContain('ya está configurado');
+    });
+
+    it('mismo host con otro puerto no es duplicado', async () => {
+      const { comp } = await setup(null, mockClients, existing);
+      comp.form.patchValue({ clientId: 'c1', host: 'acme.ondravirtual.com.ar', port: 9420 });
+      expect(comp.duplicateServer).toBe('');
+      expect(comp.isValid).toBeTrue();
+    });
+
+    it('al editar, la propia config no cuenta como duplicada', async () => {
+      const { comp } = await setup(existing[0], mockClients, existing);
+      expect(comp.duplicateServer).toBe('');
+      expect(comp.isValid).toBeTrue();
+    });
   });
 
   it('auto-popula el host con el hostname de uri1 (sin puerto) al seleccionar cliente', async () => {
@@ -273,8 +342,9 @@ describe('BackupsConfigDialogComponent · tipo Acronis', () => {
   async function setup(data: any = null) {
     mockSvc = jasmine.createSpyObj('BackupsService', [
       'createConfig', 'updateConfig', 'listJetbackupJobs', 'createJetbackupConfigs', 'updateJetbackupConfig',
-      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig',
+      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig', 'listConfigs',
     ]);
+    mockSvc.listConfigs.and.returnValue(of([]));
     mockSvc.listAcronisPlans.and.returnValue(of({ plans: mockPlans, partial: false }));
     const clientsSvc = jasmine.createSpyObj('ClientsService', ['getAll']);
     clientsSvc.getAll.and.returnValue(of(mockClients));
