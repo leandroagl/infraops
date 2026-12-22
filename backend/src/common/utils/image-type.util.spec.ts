@@ -2,7 +2,9 @@ import { detectImageType } from './image-type.util';
 
 describe('detectImageType', () => {
   it('detecta PNG', () => {
-    const buf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const buf = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00,
+    ]);
     expect(detectImageType(buf)).toEqual({ mime: 'image/png', ext: 'png' });
   });
 
@@ -12,12 +14,20 @@ describe('detectImageType', () => {
   });
 
   it('detecta WebP', () => {
-    const buf = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0x00, 0x00, 0x00]), Buffer.from('WEBPVP8 ')]);
+    const buf = Buffer.concat([
+      Buffer.from('RIFF'),
+      Buffer.from([0x24, 0x00, 0x00, 0x00]),
+      Buffer.from('WEBPVP8 '),
+    ]);
     expect(detectImageType(buf)).toEqual({ mime: 'image/webp', ext: 'webp' });
   });
 
   it('rechaza un RIFF que no es WebP (ej. WAV/AVI)', () => {
-    const buf = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0x00, 0x00, 0x00]), Buffer.from('WAVEfmt ')]);
+    const buf = Buffer.concat([
+      Buffer.from('RIFF'),
+      Buffer.from([0x24, 0x00, 0x00, 0x00]),
+      Buffer.from('WAVEfmt '),
+    ]);
     expect(detectImageType(buf)).toBeNull();
   });
 

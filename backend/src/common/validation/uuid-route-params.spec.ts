@@ -1,4 +1,9 @@
-import { ParseIntPipe, ParseUUIDPipe, PipeTransform, Type } from '@nestjs/common';
+import {
+  ParseIntPipe,
+  ParseUUIDPipe,
+  PipeTransform,
+  Type,
+} from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { readdirSync, statSync } from 'fs';
@@ -41,9 +46,11 @@ function unvalidatedIdParams(): string[] {
       if (typeof exported !== 'function') continue;
       const proto = (exported as { prototype: object }).prototype;
       for (const method of Object.getOwnPropertyNames(proto)) {
-        const args = Reflect.getMetadata(ROUTE_ARGS_METADATA, exported, method) as
-          | Record<string, RouteArg>
-          | undefined;
+        const args = Reflect.getMetadata(
+          ROUTE_ARGS_METADATA,
+          exported,
+          method,
+        ) as Record<string, RouteArg> | undefined;
         if (!args) continue;
         for (const [key, arg] of Object.entries(args)) {
           const isParam = key.startsWith(`${RouteParamtypes.PARAM}:`);
