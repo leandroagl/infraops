@@ -2,6 +2,16 @@
   <div class="page-header">
     <h1 class="page-title">Monitoreo</h1>
     <p class="page-sub">Tickets y alertas por fuente de la bandeja de Monitoreo</p>
+    @if (schedules) {
+      <p class="page-sub sched" data-testid="auto-schedules">
+        Tickets automáticos
+        @for (s of schedules; track s.source) { · {{ sourceName(s) }} {{ s.label }} }
+      </p>
+      <p class="page-sub sched sched--last" data-testid="auto-last-runs">
+        Última corrida
+        @for (s of schedules; track s.source) { · {{ sourceName(s) }} <span class="mono">{{ lastRun(s) }}</span> }
+      </p>
+    }
   </div>
 
   <mat-tab-group animationDuration="0" mat-stretch-tabs="false"

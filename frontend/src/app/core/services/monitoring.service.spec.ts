@@ -33,6 +33,14 @@ describe('MonitoringService', () => {
     req.flush(res);
   });
 
+  it('getAutoTicketSchedules hace GET a /monitoring/settings/schedules', () => {
+    const mock = [{ source: 'NETWORK', label: 'cada 10 min L–V 9–18', lastSyncedAt: null }];
+    service.getAutoTicketSchedules().subscribe(r => expect(r).toEqual(mock as never));
+    const req = http.expectOne(`${base}/settings/schedules`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mock);
+  });
+
   it('getSettings hace GET a /monitoring/settings/backup', () => {
     const mock = { source: 'BACKUP', helpdeskTeamId: 3, tagIds: [1, 2] };
     service.getSettings('backup').subscribe(r => expect(r).toEqual(mock as never));
