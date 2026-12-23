@@ -43,6 +43,16 @@ function site(over: Partial<UnifiSiteConfig> = {}): UnifiSiteConfig {
 }
 
 describe('buildNetworkItems', () => {
+  it('copia en curso y ticket cerrado de la alerta', () => {
+    const [item] = build([alert({ ongoing: false, closedTicketId: 99 })], []);
+    expect(item.detail).toMatchObject({ ongoing: false, closedTicketId: 99 });
+  });
+
+  it('el ítem "Red sin alertas" no está en curso ni tiene ticket cerrado', () => {
+    const [ok] = build([], [site()]);
+    expect(ok.detail).toMatchObject({ ongoing: false, closedTicketId: null });
+  });
+
   it('wan_down -> CRIT with site/device subtitle and ticket copied', () => {
     const [item] = build([alert({ odooTicketId: 321 })], []);
     expect(item).toMatchObject({
@@ -67,6 +77,8 @@ describe('buildNetworkItems', () => {
       deviceModel: 'UDM Pro',
       alertType: 'wan_down',
       message: 'WAN down',
+      ongoing: true,
+      closedTicketId: null,
     });
   });
 

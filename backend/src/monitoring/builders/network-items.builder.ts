@@ -45,6 +45,8 @@ export function buildNetworkItems(
         deviceModel: alert.deviceModel,
         alertType: alert.type,
         message: alert.message,
+        ongoing: alert.ongoing,
+        closedTicketId: alert.closedTicketId,
       },
     });
   }
@@ -78,6 +80,8 @@ export function buildNetworkItems(
         deviceModel: '',
         alertType: 'ok',
         message: '',
+        ongoing: false,
+        closedTicketId: null,
       },
     });
   }

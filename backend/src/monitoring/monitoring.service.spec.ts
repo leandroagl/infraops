@@ -19,7 +19,7 @@ function item(id: string, source: MonitoringItemDto['source']): MonitoringItemDt
   return {
     id, source, signalKey: 'k', provider: 'p', severity: 'CRIT', clientId: 'c1', clientName: 'C',
     title: 't', subtitle: 's', count: 1, since: null, odooTicketId: null,
-    detail: { kind: 'NETWORK', siteId: '', siteName: '', deviceName: '', deviceModel: '', alertType: '', message: '' },
+    detail: { kind: 'NETWORK', siteId: '', siteName: '', deviceName: '', deviceModel: '', alertType: '', message: '', ongoing: true, closedTicketId: null },
   };
 }
 
@@ -505,7 +505,7 @@ describe('MonitoringService', () => {
       signalKey: 'network.wan_down',
       clientName: 'Acme',
       title: 'WAN caída',
-      detail: { kind: 'NETWORK', siteId: 's1', siteName: 'Sede', deviceName: 'UDM', deviceModel: '', alertType: 'wan_down', message: 'WAN down' },
+      detail: { kind: 'NETWORK', siteId: 's1', siteName: 'Sede', deviceName: 'UDM', deviceModel: '', alertType: 'wan_down', message: 'WAN down', ongoing: true, closedTicketId: null },
       ...over,
     });
 
