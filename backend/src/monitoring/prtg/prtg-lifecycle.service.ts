@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { hhmmArt } from '../../common/utils/local-time.util';
 import { OdooService } from '../../integrations/odoo/odoo.service';
 import type { MonitoringItemDto } from '../dto/monitoring-item.dto';
 import type { MonitoringTicket } from '../entities/monitoring-ticket.entity';
@@ -36,14 +37,10 @@ function stillAlarming(row: MonitoringTicket, raw: PrtgRawAlarms): boolean {
   }
 }
 
-const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 /** Recuperaciones en una sola corrida a partir de las cuales (y si son más de la mitad) se sospecha de la lectura. */
 const MASS_RECOVERY_MIN = 3;
 
-function hhmm(at: Date): string {
-  return new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE })
-    .format(at);
-}
+const hhmm = hhmmArt;
 
 /**
  * Ciclo de vida de los tickets PRTG con una lectura OK: recuperación, rebote y Warning → Down se anotan en el
