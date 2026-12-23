@@ -26,7 +26,6 @@ import { buildExpirationItems } from './builders/expiration-items.builder';
 import type {
   BackupItemDetail,
   ExpirationItemDetail,
-  NetworkItemDetail,
   MonitoringItemDto,
   MonitoringSource,
   MonitoringSourceResultDto,
@@ -40,6 +39,7 @@ import { PrtgSnapshotStore } from './prtg/prtg-snapshot.store';
 import { PrtgTicketingService } from './prtg/prtg-ticketing.service';
 import { firstSeenKey } from './prtg/prtg-ticketing.rules';
 import { buildPrtgView } from './prtg/prtg-view';
+import { NetworkTicketingService, NetworkTicketResult } from './network/network-ticketing.service';
 
 /** Validar un ítem de Red contra una lectura de hace menos que esto evita releer toda la cloud de UniFi. */
 const NETWORK_LOOKUP_TTL_MS = 120_000;
@@ -92,6 +92,7 @@ export class MonitoringService {
     private readonly prtgTicketing: PrtgTicketingService,
     private readonly firstSeen: MonitoringFirstSeenService,
     private readonly prtgMutes: PrtgMutesService,
+    private readonly networkTicketing: NetworkTicketingService,
   ) {}
 
   /** Una fuente que falla responde ok:false con items vacíos; nunca propaga. */
@@ -268,20 +269,37 @@ export class MonitoringService {
     return found;
   }
 
-  /** Abre el ticket de Odoo de un ítem activo (validaciones de la acción manual). Nunca crea un segundo ticket. */
-  async createTicket(itemId: string, userId: string): Promise<{ odooTicketId: number }> {
+  /**
+   * Abre el ticket de Odoo de un ítem activo (validaciones de la acción manual). Nunca crea un segundo ticket.
+   * Red: agrupa con las demás alertas del cliente o se suma a su ticket abierto (itemIds = todos los afectados).
+   */
+  async createTicket(itemId: string, userId: string): Promise<NetworkTicketResult> {
     const { item, expiration } = await this.lookupItem(itemId);
+    const single = ({ odooTicketId }: { odooTicketId: number }): NetworkTicketResult =>
+      ({ odooTicketId, itemIds: [itemId], joined: false });
     if (item.source === 'PRTG') {
-      return this.prtgTicketing.openManual(item, await this.signalRules.getEffective(), userId);
+      return single(await this.prtgTicketing.openManual(item, await this.signalRules.getEffective(), userId));
     }
     if (item.odooTicketId != null) throw new ConflictException('Este ítem ya tiene un ticket de Odoo');
     if (item.severity !== 'CRIT' && item.severity !== 'WARN') {
       throw new BadRequestException('Solo se abren tickets de ítems activos');
     }
     if (!item.clientId) throw new BadRequestException('El cliente no está vinculado en InfraOps');
-    return this.openTicketForItem(
-      item, await this.signalRules.getEffective(), expiration, { trigger: 'MANUAL', userId },
-    );
+    const rules = await this.signalRules.getEffective();
+    if (item.source === 'NETWORK') {
+      return this.networkTicketing.openManual(item, await this.networkClientItems(item), rules, userId);
+    }
+    return single(await this.openTicketForItem(item, rules, expiration, { trigger: 'MANUAL', userId }));
+  }
+
+  /** Alertas activas del mismo cliente sin ticket abierto (lectura reciente si la hay, si no en vivo). */
+  private async networkClientItems(item: MonitoringItemDto): Promise<MonitoringItemDto[]> {
+    const recent = this.lastNetworkRead;
+    const items = recent && Date.now() - recent.at < NETWORK_LOOKUP_TTL_MS
+      ? recent.items
+      : (await this.getSource('NETWORK')).items;
+    return items.filter((i) => i.clientId === item.clientId && i.odooTicketId == null
+      && (i.severity === 'CRIT' || i.severity === 'WARN'));
   }
 
   /**
@@ -297,7 +315,8 @@ export class MonitoringService {
       case 'BACKUP':
         return this.createBackupTicket(item, item.clientId, rules, actor);
       case 'NETWORK':
-        return this.createNetworkTicket(item, item.clientId, rules, actor);
+        // Agrupación por cliente: el manual va por createTicket y el automático por la corrida de Red.
+        throw new BadRequestException('Los tickets automáticos de Red los abre su corrida');
       case 'EXPIRATION':
         return this.createExpirationTicket(item, actor, expiration);
       case 'PRTG':
@@ -369,22 +388,6 @@ export class MonitoringService {
     }
     this.recordTicket(item, clientId, odooTicketId, title, actor);
     return { odooTicketId };
-  }
-
-  private async createNetworkTicket(
-    item: MonitoringItemDto, clientId: string, rules: EffectiveMonitoringRules, actor: TicketActor,
-  ): Promise<{ odooTicketId: number }> {
-    const route = await this.settings.get('NETWORK');
-    const teamId = route.helpdeskTeamId ?? (await this.supportTeamId('NETWORK'));
-    const detail = item.detail as NetworkItemDetail;
-    const detalle = `Site: ${detail.siteName}\nDispositivo: ${detail.deviceName}\nMensaje: ${detail.message}`;
-    const { title, description } = this.ticketTexts(item, 'NETWORK', rules, detalle);
-    const result = await this.unifiAlerts.createTicketForAlerts(
-      [{ alertId: item.id.slice('NETWORK:'.length), siteId: detail.siteId, label: `${item.title} · ${detail.siteName} · ${detail.deviceName}` }],
-      clientId, teamId, route.tagIds, title, description,
-    );
-    this.recordTicket(item, clientId, result.odooTicketId, title, actor);
-    return result;
   }
 
   // Sin el vencimiento crudo (cron), se lee InfraDoc en vivo (sin cache) para pasar el ExpirationItemDto

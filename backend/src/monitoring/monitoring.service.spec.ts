@@ -40,6 +40,7 @@ describe('MonitoringService', () => {
   let prtgTicketing: { openManual: jest.Mock };
   let firstSeen: { findByIds: jest.Mock };
   let prtgMutes: { mute: jest.Mock };
+  let networkTicketing: { openManual: jest.Mock };
   let service: MonitoringService;
 
   beforeEach(() => {
@@ -70,11 +71,12 @@ describe('MonitoringService', () => {
     prtgTicketing = { openManual: jest.fn().mockResolvedValue({ odooTicketId: 999 }) };
     firstSeen = { findByIds: jest.fn().mockResolvedValue([]) };
     prtgMutes = { mute: jest.fn().mockResolvedValue({}) };
+    networkTicketing = { openManual: jest.fn().mockResolvedValue({ odooTicketId: 777, itemIds: ['NETWORK:a1'], joined: false }) };
     service = new MonitoringService(
       backups as never, alerts as never, sites as never, expirations as never,
       integrationConfig as never, tickets as never, clientRepo as never,
       settings as never, odoo as never, signalRules as never, expirationSettings as never,
-      ticketLog as never, prtgStore, prtgTicketing as never, firstSeen as never, prtgMutes as never,
+      ticketLog as never, prtgStore, prtgTicketing as never, firstSeen as never, prtgMutes as never, networkTicketing as never,
     );
     jest.restoreAllMocks();
   });
@@ -430,7 +432,7 @@ describe('MonitoringService', () => {
     it('BACKUP uses route team and tags, lists affected jobs, saves the row', async () => {
       mockItem(backupItem());
       settings.get.mockResolvedValue({ source: 'BACKUP', helpdeskTeamId: 12, tagIds: [4, 5] });
-      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).resolves.toEqual({ odooTicketId: 555 });
+      await expect(service.createTicket('BACKUP:c1:veeam.failed', 'user-1')).resolves.toEqual({ odooTicketId: 555, itemIds: ['BACKUP:c1:veeam.failed'], joined: false });
       expect(odoo.createDeviationTicket).toHaveBeenCalledWith(
         'c1', 12, [4, 5], '[Backup] Acme: Jobs fallidos', 'Job A — Failed — sin espacio',
       );
@@ -509,40 +511,33 @@ describe('MonitoringService', () => {
       ...over,
     });
 
-    it('NETWORK uses NETWORK settings team/tags and the rendered default title', async () => {
-      mockItem(netItem());
-      settings.get.mockResolvedValue({ source: 'NETWORK', helpdeskTeamId: 8, tagIds: [2] });
-      await expect(service.createTicket('NETWORK:a1', 'user-1')).resolves.toEqual({ odooTicketId: 777 });
-      expect(settings.get).toHaveBeenCalledWith('NETWORK');
-      expect(alerts.createTicketForAlerts).toHaveBeenCalledWith(
-        [expect.objectContaining({ alertId: 'a1', siteId: 's1' })], 'c1', 8, [2], '[UniFi] Acme: WAN caída', 'Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
-      );
-    });
-
-    it('NETWORK registra el ticket con el título y el ítem como referencia', async () => {
-      mockItem(netItem());
-      await service.createTicket('NETWORK:a1', 'user-1');
-      expect(ticketLog.record).toHaveBeenCalledWith({
-        odooTicketId: 777,
-        source: 'NETWORK',
-        trigger: 'MANUAL',
-        userId: 'user-1',
-        clientId: 'c1',
-        title: '[UniFi] Acme: WAN caída',
-        sourceRef: 'NETWORK:a1',
+    it('NETWORK delega en NetworkTicketing con las alertas activas del cliente sin ticket', async () => {
+      const dto = (alertId: string, over: Record<string, unknown> = {}) => ({
+        alertId, siteId: 's1', siteName: 'Sede', clientId: 'c1', clientName: 'Acme', severity: 'high', type: 'device_offline',
+        message: 'm', deviceName: alertId, deviceModel: '', hostId: 'h', lastSeen: 'x', odooTicketId: null,
+        closedTicketId: null, ongoing: true, ...over,
       });
+      alerts.getAlerts.mockResolvedValue([
+        dto('a1'), dto('a2'), dto('a3', { odooTicketId: 50 }), dto('b1', { clientId: 'c2' }),
+      ]);
+      clientRepo.find.mockResolvedValue([{ id: 'c1', isActive: true }, { id: 'c2', isActive: true }]);
+      await expect(service.createTicket('NETWORK:a1', 'user-1'))
+        .resolves.toEqual({ odooTicketId: 777, itemIds: ['NETWORK:a1'], joined: false });
+      const [it, clientItems, , userId] = networkTicketing.openManual.mock.calls[0];
+      expect(it.id).toBe('NETWORK:a1');
+      expect(clientItems.map((i: MonitoringItemDto) => i.id)).toEqual(['NETWORK:a1', 'NETWORK:a2']);
+      expect(userId).toBe('user-1');
     });
 
-    it('400 with label Red when no team resolves (network)', async () => {
-      mockItem(netItem());
-      integrationConfig.getOdoo.mockResolvedValue({ supportHelpdeskTeamId: null });
-      await expect(service.createTicket('NETWORK:a1', 'user-1')).rejects.toThrow('No hay equipo de Odoo configurado para Red');
+    it('NETWORK con ticket ya abierto da 409 sin llamar a NetworkTicketing', async () => {
+      mockItem(netItem({ odooTicketId: 50 }));
+      await expect(service.createTicket('NETWORK:a1', 'user-1')).rejects.toBeInstanceOf(ConflictException);
+      expect(networkTicketing.openManual).not.toHaveBeenCalled();
     });
 
-    it('NETWORK falls back to Support team', async () => {
-      mockItem(netItem());
-      await service.createTicket('NETWORK:a1', 'user-1');
-      expect(alerts.createTicketForAlerts).toHaveBeenCalledWith([expect.objectContaining({ alertId: 'a1', siteId: 's1' })], 'c1', 3, [], expect.any(String), expect.any(String));
+    it('openTicketForItem(NETWORK) automático se rechaza: los abre la corrida de Red', async () => {
+      await expect(service.openTicketForItem(netItem(), new EffectiveMonitoringRules([], []), undefined, { trigger: 'AUTO' }))
+        .rejects.toThrow('Los tickets automáticos de Red los abre su corrida');
     });
 
     it('BACKUP renders the default title and the rule texts when set', async () => {
@@ -571,17 +566,6 @@ describe('MonitoringService', () => {
       );
     });
 
-    it('NETWORK renders rule texts', async () => {
-      mockItem(netItem());
-      signalRules.getEffective.mockResolvedValue(new EffectiveMonitoringRules(
-        [textRule('network.wan_down', { ticketTitle: 'Caída {cliente}', ticketDescription: '{señal}: {detalle}' })], [],
-      ));
-      await service.createTicket('NETWORK:a1', 'user-1');
-      expect(alerts.createTicketForAlerts).toHaveBeenCalledWith(
-        [expect.objectContaining({ alertId: 'a1', siteId: 's1' })], 'c1', 3, [], 'Caída Acme', 'WAN caída: Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
-      );
-    });
-
     it('EXPIRATION re-reads the InfraDoc item and calls createTicketForItem', async () => {
       const exp = {
         ...item('EXPIRATION:domain:d1:2026-12-20', 'EXPIRATION'),
@@ -590,14 +574,14 @@ describe('MonitoringService', () => {
       mockItem(exp);
       const raw = { sourceId: 'd1', type: 'domain', clientId: 1, clientName: 'C', itemName: 'a.com', expireDate: '2026-12-20', daysUntil: 5 };
       expirations.getExpirationsWithTickets.mockResolvedValue([{ ...raw, sourceId: 'other' }, raw]);
-      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888 });
+      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888, itemIds: ['EXPIRATION:domain:d1:2026-12-20'], joined: false });
       expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw, { trigger: 'MANUAL', userId: 'user-1' });
     });
 
     it('EXPIRATION lee InfraDoc una sola vez (valida y arma el ticket con la misma lectura)', async () => {
       const raw = { sourceId: 'd1', type: 'domain', clientId: 7, clientName: 'C', itemName: 'a.com', expireDate: '2026-12-20', daysUntil: -1 };
       expirations.getExpirationsWithTickets.mockResolvedValue([raw]);
-      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888 });
+      await expect(service.createTicket('EXPIRATION:domain:d1:2026-12-20', 'user-1')).resolves.toEqual({ odooTicketId: 888, itemIds: ['EXPIRATION:domain:d1:2026-12-20'], joined: false });
       expect(expirations.getExpirationsWithTickets).toHaveBeenCalledTimes(1);
       expect(expirations.createTicketForItem).toHaveBeenCalledWith(raw, { trigger: 'MANUAL', userId: 'user-1' });
     });
@@ -706,7 +690,7 @@ describe('MonitoringService', () => {
     it('createTicket(PRTG) busca el ítem en la foto y delega en openManual', async () => {
       const it1 = prtgItem('PRTG:c1:sensor:1', 'c1');
       prtgStore.set([it1], READ_AT);
-      await expect(service.createTicket(it1.id, 'user-1')).resolves.toEqual({ odooTicketId: 999 });
+      await expect(service.createTicket(it1.id, 'user-1')).resolves.toEqual({ odooTicketId: 999, itemIds: [it1.id], joined: false });
       expect(prtgTicketing.openManual).toHaveBeenCalledWith(it1, expect.any(EffectiveMonitoringRules), 'user-1');
     });
 
