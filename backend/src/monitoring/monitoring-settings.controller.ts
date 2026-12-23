@@ -14,6 +14,12 @@ import type { MonitoringSource } from './dto/monitoring-item.dto';
 export class MonitoringSettingsController {
   constructor(private readonly svc: MonitoringSettingsService) {}
 
+  // Antes de ':source': si no, Nest toma "schedules" como fuente.
+  @Get('schedules')
+  schedules() {
+    return this.svc.getSchedules();
+  }
+
   @Get(':source')
   get(@Param('source') source: string) {
     return this.svc.get(this.parseSource(source));

@@ -28,6 +28,7 @@ import type {
   ExpirationItemDetail,
   MonitoringItemDto,
   MonitoringSource,
+  NetworkItemDetail,
   MonitoringSourceResultDto,
   BackupSnapshotResultDto,
 } from './dto/monitoring-item.dto';
@@ -292,14 +293,16 @@ export class MonitoringService {
     return single(await this.openTicketForItem(item, rules, expiration, { trigger: 'MANUAL', userId }));
   }
 
-  /** Alertas activas del mismo cliente sin ticket abierto (lectura reciente si la hay, si no en vivo). */
+  /** Alertas activas en curso del mismo cliente sin ticket abierto (lectura reciente si la hay, si no en vivo). */
   private async networkClientItems(item: MonitoringItemDto): Promise<MonitoringItemDto[]> {
     const recent = this.lastNetworkRead;
     const items = recent && Date.now() - recent.at < NETWORK_LOOKUP_TTL_MS
       ? recent.items
       : (await this.getSource('NETWORK')).items;
+    // Una WAN ya recuperada solo entra si es la elegida: no arrastrar cortes viejos al ticket agrupado.
     return items.filter((i) => i.clientId === item.clientId && i.odooTicketId == null
-      && (i.severity === 'CRIT' || i.severity === 'WARN'));
+      && (i.severity === 'CRIT' || i.severity === 'WARN')
+      && (i.id === item.id || (i.detail as NetworkItemDetail).ongoing));
   }
 
   /**

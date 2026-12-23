@@ -519,6 +519,7 @@ describe('MonitoringService', () => {
       });
       alerts.getAlerts.mockResolvedValue([
         dto('a1'), dto('a2'), dto('a3', { odooTicketId: 50 }), dto('b1', { clientId: 'c2' }),
+        dto('w1', { type: 'wan_down', ongoing: false }),
       ]);
       clientRepo.find.mockResolvedValue([{ id: 'c1', isActive: true }, { id: 'c2', isActive: true }]);
       await expect(service.createTicket('NETWORK:a1', 'user-1'))
@@ -527,6 +528,15 @@ describe('MonitoringService', () => {
       expect(it.id).toBe('NETWORK:a1');
       expect(clientItems.map((i: MonitoringItemDto) => i.id)).toEqual(['NETWORK:a1', 'NETWORK:a2']);
       expect(userId).toBe('user-1');
+    });
+
+    it('NETWORK: la alerta elegida entra aunque ya esté recuperada', async () => {
+      alerts.getAlerts.mockResolvedValue([
+        { alertId: 'w1', siteId: 's1', siteName: 'Sede', clientId: 'c1', clientName: 'Acme', severity: 'critical', type: 'wan_down',
+          message: 'm', deviceName: 'WAN', deviceModel: '', hostId: 'h', lastSeen: 'x', odooTicketId: null, closedTicketId: null, ongoing: false },
+      ]);
+      await service.createTicket('NETWORK:w1', 'user-1');
+      expect(networkTicketing.openManual.mock.calls[0][1].map((i: MonitoringItemDto) => i.id)).toEqual(['NETWORK:w1']);
     });
 
     it('NETWORK con ticket ya abierto da 409 sin llamar a NetworkTicketing', async () => {

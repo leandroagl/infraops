@@ -47,4 +47,13 @@ describe('MonitoringSettingsService', () => {
     expect(await service.patch('BACKUP', { tagIds: [3] })).toEqual({ source: 'BACKUP', helpdeskTeamId: 7, tagIds: [3] });
     expect(await service.patch('BACKUP', { helpdeskTeamId: null })).toEqual({ source: 'BACKUP', helpdeskTeamId: null, tagIds: [3] });
   });
+
+  it('getSchedules: horario de las 3 fuentes con su última corrida', async () => {
+    rows.set('NETWORK', { source: 'NETWORK', lastSyncedAt: new Date('2026-12-23T13:10:00Z') } as MonitoringSourceSettings);
+    await expect(service.getSchedules()).resolves.toEqual([
+      { source: 'BACKUP', label: 'diario 07:30', lastSyncedAt: null },
+      { source: 'NETWORK', label: 'cada 10 min L–V 9–18', lastSyncedAt: '2026-12-23T13:10:00.000Z' },
+      { source: 'EXPIRATION', label: 'diario 08:00', lastSyncedAt: null },
+    ]);
+  });
 });
