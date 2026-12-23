@@ -24,8 +24,17 @@ export class UnifiAlertsService {
   ) {}
 
   async getAlerts(): Promise<AlertWithTicketDto[]> {
+    return (await this.getAlertsRead()).alerts;
+  }
+
+  /**
+   * Alertas + hosts que no se pudieron leer en esta lectura (sin datos de dispositivos o API local caída):
+   * sus alertas faltan, pero no se recuperaron (el ciclo de vida y el first-seen no deben tocarlas).
+   */
+  async getAlertsRead(): Promise<{ alerts: AlertWithTicketDto[]; unreadableHostIds: string[] }> {
     const sites = await this.sitesSvc.findEnabled();
-    if (sites.length === 0) return [];
+    if (sites.length === 0) return { alerts: [], unreadableHostIds: [] };
+    const unreadable = new Set<string>();
 
     const { apiKey } = await this.integrationCfg.getUnifiDecrypted();
     const [siteHostMap, allDevices, internetIssues] = await Promise.all([
@@ -80,7 +89,10 @@ export class UnifiAlertsService {
         if (!localCfg.url) continue;
         try {
           const localSiteId = await this.unifiLocalSvc.findLocalSiteByName(localCfg.url, localCfg.apiKey, site.siteName);
-          if (!localSiteId) continue;
+          if (!localSiteId) {
+            unreadable.add(hostId);
+            continue;
+          }
           const offlineDevices = await this.unifiLocalSvc.getSiteDevices(localCfg.url, localCfg.apiKey, localSiteId);
           for (const device of offlineDevices) {
             alerts.push({
@@ -102,13 +114,17 @@ export class UnifiAlertsService {
             });
           }
         } catch {
-          // si la API local falla para este site, lo saltamos silenciosamente
+          // si la API local falla para este site, lo saltamos (y queda como ilegible)
+          unreadable.add(hostId);
         }
         continue;
       }
 
       const hostData = allDevices.get(hostId);
-      if (!hostData) continue;
+      if (!hostData) {
+        unreadable.add(hostId);
+        continue;
+      }
 
       for (const device of hostData.devices) {
         if (device.status !== 'offline') continue;
@@ -138,7 +154,7 @@ export class UnifiAlertsService {
     const tickets = await this.ticketRepo.find();
     const rowByAlertId = new Map(tickets.map(t => [t.alertId, t]));
 
-    return alerts.map(a => {
+    const withTickets = alerts.map(a => {
       const row = rowByAlertId.get(a.alertId);
       const closed = row?.closedAt != null;
       return {
@@ -147,6 +163,7 @@ export class UnifiAlertsService {
         closedTicketId: row && closed ? row.odooTicketId : null,
       };
     });
+    return { alerts: withTickets, unreadableHostIds: [...unreadable] };
   }
 
   /**

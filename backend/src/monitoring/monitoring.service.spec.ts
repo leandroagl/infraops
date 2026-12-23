@@ -25,7 +25,7 @@ function item(id: string, source: MonitoringItemDto['source']): MonitoringItemDt
 
 describe('MonitoringService', () => {
   let backups: { getAllClientStatuses: jest.Mock };
-  let alerts: { getAlerts: jest.Mock; createTicketForAlerts?: jest.Mock };
+  let alerts: { getAlerts: jest.Mock; getAlertsRead?: jest.Mock; createTicketForAlerts?: jest.Mock };
   let sites: { findEnabled: jest.Mock };
   let expirations: { getExpirationsWithTickets: jest.Mock; createTicketForItem?: jest.Mock };
   let integrationConfig: { getOdoo: jest.Mock };
@@ -46,6 +46,7 @@ describe('MonitoringService', () => {
   beforeEach(() => {
     backups = { getAllClientStatuses: jest.fn().mockResolvedValue([]) };
     alerts = { getAlerts: jest.fn().mockResolvedValue([]) };
+    alerts.getAlertsRead = jest.fn(async () => ({ alerts: await alerts.getAlerts(), unreadableHostIds: [] }));
     sites = { findEnabled: jest.fn().mockResolvedValue([]) };
     expirations = { getExpirationsWithTickets: jest.fn().mockResolvedValue([]) };
     integrationConfig = { getOdoo: jest.fn().mockResolvedValue({ supportHelpdeskTeamId: 3 }) };
@@ -303,6 +304,11 @@ describe('MonitoringService', () => {
     });
   });
   describe('readActiveItems', () => {
+    it('NETWORK informa los hosts de UniFi que no se pudieron leer', async () => {
+      alerts.getAlertsRead = jest.fn().mockResolvedValue({ alerts: [], unreadableHostIds: ['host-X'] });
+      expect((await service.readActiveItems('NETWORK')).unreadableNetworkHosts).toEqual(['host-X']);
+    });
+
     it('devuelve solo ítems de clientes activos y las reglas usadas, leyendo en vivo', async () => {
       const built = [item('BACKUP:c1:backup.failed', 'BACKUP'), { ...item('BACKUP:c9:backup.failed', 'BACKUP'), clientId: 'c9' }];
       const spy = jest.spyOn(backupBuilder, 'buildBackupItems').mockReturnValue(built);

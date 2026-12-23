@@ -72,12 +72,6 @@ describe('UnifiTicketLifecycleService', () => {
     expect(repo.update).toHaveBeenCalledWith(['r1'], { recoveredAt: null });
   });
 
-  it('sin etiqueta usa el título de la alerta activa', async () => {
-    repo.find.mockResolvedValue([row({ label: null })]);
-    await service.sync([{ alertId: 'a1', ongoing: false, title: 'WAN caída' }], NOW);
-    expect(odoo.postSystemNote).toHaveBeenCalledWith(10, 'Recuperado 10:10 — WAN caída');
-  });
-
   it('un ticket cerrado no recibe notas', async () => {
     repo.find.mockResolvedValue([row({ id: 'r1', closedAt: new Date('2026-12-23T12:40:00Z') })]);
     await service.sync([{ alertId: 'a1', ongoing: false, title: 'x' }], NOW);
@@ -100,10 +94,27 @@ describe('UnifiTicketLifecycleService', () => {
     expect(repo.delete).toHaveBeenCalledWith(['r1']);
   });
 
-  it('si falla la nota igual marca recoveredAt (no reintenta en loop)', async () => {
-    repo.find.mockResolvedValue([row({ id: 'r1' })]);
-    odoo.postSystemNote.mockRejectedValue(new Error('odoo down'));
+  it('si falla la nota de un ticket no marca sus filas (se reintenta la próxima corrida); las de otro ticket sí', async () => {
+    repo.find.mockResolvedValue([row({ id: 'r1', odooTicketId: 10 }), row({ id: 'r2', alertId: 'a2', odooTicketId: 11 })]);
+    odoo.postSystemNote.mockImplementation(async (ticketId: number) => { if (ticketId === 10) throw new Error('odoo down'); });
     await service.sync([], NOW);
-    expect(repo.update).toHaveBeenCalledWith(['r1'], { recoveredAt: NOW });
+    expect(repo.update).toHaveBeenCalledWith(['r2'], { recoveredAt: NOW });
+    expect(repo.update).not.toHaveBeenCalledWith(expect.arrayContaining(['r1']), { recoveredAt: NOW });
+  });
+
+  it('filas de hosts que no se pudieron leer: sin notas ni borrado', async () => {
+    repo.find.mockResolvedValue([
+      row({ id: 'r1', alertId: 'host-X:DEV1:offline' }),
+      row({ id: 'r2', alertId: 'host-X:DEV2:offline', closedAt: new Date('2026-12-23T12:40:00Z') }),
+    ]);
+    await service.sync([], NOW, ['host-X']);
+    expect(odoo.postSystemNote).not.toHaveBeenCalled();
+    expect(repo.delete).not.toHaveBeenCalled();
+  });
+
+  it('filas previas al cambio (sin etiqueta) no reciben notas de recuperado', async () => {
+    repo.find.mockResolvedValue([row({ id: 'r1', label: null })]);
+    await service.sync([], NOW);
+    expect(odoo.postSystemNote).not.toHaveBeenCalled();
   });
 });

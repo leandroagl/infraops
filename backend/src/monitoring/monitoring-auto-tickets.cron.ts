@@ -101,19 +101,23 @@ export class MonitoringAutoTicketsCron {
     if (!read) return;
 
     const active = read.items.filter(isActive);
-    const seen = await this.firstSeen.sync('NETWORK', active.map((i) => i.id), now, []);
+    // Hosts ilegibles: sus alertas faltan pero no se recuperaron (no borrar first-seen ni escribir "Recuperado").
+    const hosts = read.unreadableNetworkHosts ?? [];
+    const seen = await this.firstSeen.sync('NETWORK', active.map((i) => i.id), now, hosts.map((h) => `NETWORK:${h}:`));
     const ongoing = (i: MonitoringItemDto): boolean => (i.detail as NetworkItemDetail).ongoing;
 
     // Antes de tiquetear: "se suma" nunca debe apuntar a un ticket que se acaba de cerrar en Odoo.
     try {
       await this.lifecycle.sync(
-        active.map((i) => ({ alertId: i.id.slice('NETWORK:'.length), ongoing: ongoing(i), title: i.title })), now,
+        active.map((i) => ({ alertId: i.id.slice('NETWORK:'.length), ongoing: ongoing(i), title: i.title })), now, hosts,
       );
     } catch (err) {
       this.logger.error(`Ciclo de vida de tickets de Red FAIL — ${(err as Error).message}`);
     }
 
-    const eligible = active.filter((i) => this.isEligible(i, seen.get(i.id), read));
+    // Un ticket cerrado en Odoo con la alerta activa no se reabre solo (aunque lo hayan abierto a mano).
+    const eligible = active.filter((i) => (i.detail as NetworkItemDetail).closedTicketId == null
+      && this.isEligible(i, seen.get(i.id), read));
     // Anti-reinicio: en curso y ya vista en una corrida anterior.
     const toOpen = eligible.filter((i) => ongoing(i) && seen.get(i.id)!.firstSeenAt < now);
     // WAN ya recuperada: solo se suma a un ticket en ventana, y solo si terminó dentro de esa misma ventana.

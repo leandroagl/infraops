@@ -216,6 +216,24 @@ describe('MonitoringAutoTicketsCron', () => {
       expect(networkTicketing.runAuto).toHaveBeenCalledWith([], [fresh], {}, expect.any(Date));
     });
 
+    it('una alerta cuyo ticket se cerró en Odoo no se reabre sola (ni se suma)', async () => {
+      const closed = net('NETWORK:a1', true, { detail: { kind: 'NETWORK', ongoing: true, closedTicketId: 77 } as MonitoringItemDto['detail'] });
+      const closedWan = net('NETWORK:w1', false, { detail: { kind: 'NETWORK', ongoing: false, closedTicketId: 78 } as MonitoringItemDto['detail'] });
+      setup([closed, closedWan], [seenBefore('NETWORK:a1') as never, seenBefore('NETWORK:w1') as never]);
+      await cron.runNetwork();
+      expect(networkTicketing.runAuto).toHaveBeenCalledWith([], [], {}, expect.any(Date));
+    });
+
+    it('hosts ilegibles: conserva su first-seen y su ciclo de vida', async () => {
+      monitoring.readActiveItems.mockResolvedValue({
+        items: [], rules: {}, unreadableClientIds: [], unreadableNetworkHosts: ['host-X'], ticketRuleFor: () => rule(),
+      });
+      firstSeen.sync.mockResolvedValue(new Map());
+      await cron.runNetwork();
+      expect(firstSeen.sync).toHaveBeenCalledWith('NETWORK', [], expect.any(Date), ['NETWORK:host-X:']);
+      expect(lifecycle.sync).toHaveBeenCalledWith([], expect.any(Date), ['host-X']);
+    });
+
     it('respeta autoTicket de la señal', async () => {
       rule.mockReturnValue({ autoTicket: false, autoTicketSince: null });
       setup([net('NETWORK:a1', true)], [seenBefore('NETWORK:a1') as never]);
@@ -229,7 +247,7 @@ describe('MonitoringAutoTicketsCron', () => {
       networkTicketing.runAuto.mockImplementation(async () => { order.push('run'); return []; });
       setup([net('NETWORK:a1', true), net('NETWORK:ok', false, { severity: 'OK' })], [seenBefore('NETWORK:a1') as never]);
       await cron.runNetwork();
-      expect(lifecycle.sync).toHaveBeenCalledWith([{ alertId: 'a1', ongoing: true, title: 't-NETWORK:a1' }], expect.any(Date));
+      expect(lifecycle.sync).toHaveBeenCalledWith([{ alertId: 'a1', ongoing: true, title: 't-NETWORK:a1' }], expect.any(Date), []);
       expect(order).toEqual(['sync', 'run']);
     });
 

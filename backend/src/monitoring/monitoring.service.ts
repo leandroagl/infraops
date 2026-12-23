@@ -66,6 +66,8 @@ export interface ActiveItemsRead {
   items: MonitoringItemDto[];
   rules: EffectiveMonitoringRules;
   unreadableClientIds: string[];
+  /** Red: hosts de UniFi que no se pudieron leer (sus alertas faltan pero no se recuperaron). */
+  unreadableNetworkHosts: string[];
   ticketRuleFor: (item: MonitoringItemDto) => AutoTicketRule;
 }
 
@@ -151,7 +153,10 @@ export class MonitoringService {
     const ticketRuleFor = source === 'EXPIRATION'
       ? await this.expirationTicketRules()
       : (item: MonitoringItemDto): AutoTicketRule => rules.rule(item.signalKey);
-    return { items, rules, unreadableClientIds: read.unreadableClientIds, ticketRuleFor };
+    return {
+      items, rules, unreadableClientIds: read.unreadableClientIds,
+      unreadableNetworkHosts: read.unreadableNetworkHosts ?? [], ticketRuleFor,
+    };
   }
 
   /**
@@ -428,7 +433,7 @@ export class MonitoringService {
 
   private async readItems(
     source: MonitoringSource, rules: EffectiveMonitoringRules,
-  ): Promise<{ items: MonitoringItemDto[]; unreadableClientIds: string[] }> {
+  ): Promise<{ items: MonitoringItemDto[]; unreadableClientIds: string[]; unreadableNetworkHosts?: string[] }> {
     switch (source) {
       case 'BACKUP': {
         const statuses = await this.backups.getAllClientStatuses();
@@ -441,11 +446,14 @@ export class MonitoringService {
         return { items, unreadableClientIds: [...unreadable] };
       }
       case 'NETWORK': {
-        const [alerts, sites] = await Promise.all([
-          this.unifiAlerts.getAlerts(),
+        const [read, sites] = await Promise.all([
+          this.unifiAlerts.getAlertsRead(),
           this.unifiSites.findEnabled(),
         ]);
-        return { items: buildNetworkItems(alerts, sites, rules.resolve), unreadableClientIds: [] };
+        return {
+          items: buildNetworkItems(read.alerts, sites, rules.resolve), unreadableClientIds: [],
+          unreadableNetworkHosts: read.unreadableHostIds,
+        };
       }
       case 'EXPIRATION':
         return { items: (await this.readExpirations()).items, unreadableClientIds: [] };

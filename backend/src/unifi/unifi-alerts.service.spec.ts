@@ -212,6 +212,18 @@ describe('UnifiAlertsService', () => {
       expect(alert.closedTicketId).toBeNull();
     });
 
+    it('getAlertsRead informa el host como ilegible si no hay datos de sus dispositivos', async () => {
+      unifiSvc.getAllDevices.mockResolvedValue(new Map());
+      await expect(service.getAlertsRead()).resolves.toEqual({ alerts: [], unreadableHostIds: ['host-A'] });
+    });
+
+    it('getAlertsRead informa el host compartido como ilegible si la API local falla', async () => {
+      unifiSvc.getSiteHostMap.mockResolvedValue(new Map([['site-1', 'host-S'], ['site-2', 'host-S']]));
+      integrationCfg.getUnifiLocalDecrypted.mockResolvedValue({ url: 'https://local', apiKey: 'k' });
+      unifiLocalSvc.findLocalSiteByName.mockRejectedValue(new Error('timeout'));
+      await expect(service.getAlertsRead()).resolves.toEqual({ alerts: [], unreadableHostIds: ['host-S'] });
+    });
+
     it('un dispositivo offline está en curso', async () => {
       const [alert] = await service.getAlerts();
       expect(alert.ongoing).toBe(true);
