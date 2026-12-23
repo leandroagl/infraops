@@ -519,13 +519,19 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   `prtg_config`, `prtg_probe_clients`, `prtg_muted_sensors`; `monitoring_tickets` suma `recovered_at` y `label` (nombres de PRTG
   para armar el ítem recuperado, no inventario de InfraDoc: otra **excepción acotada** a la regla 3).
   Supone una sola instancia del backend (foto en memoria y guard del cron por proceso).
-  Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / 8:00 red / 8:00 vencimientos (por tipo, config en `expiration_type_settings`).
+  Tabs Backups/Red de config = catálogo de señales (toggle, umbral, excepciones por cliente, textos, ticket automático); crons 7:30 backups (lectura en vivo) / Red cada 10 min L–V 9–18 / 8:00 vencimientos (por tipo, config en `expiration_type_settings`); horarios en `monitoring/monitoring-schedules.ts` (también los muestra Admin → Monitoreo, `GET /monitoring/settings/schedules`).
+  **Red agrupada por cliente** (`backend/src/monitoring/network`, señal `network.multiple_alerts`, encendida por defecto): alertas de un cliente →
+  un ticket; se suman (nota "Se suma") al ticket de Red abierto por InfraOps hace < 2 h; automático solo si la alerta está en curso
+  en dos corridas seguidas (WAN recuperada = no abre, solo se suma). Rachas de WAN contiguas = una alerta (`extractWanIssues`).
+  `unifi_tickets` suma `closed_at` (ticket cerrado en Odoo → "Ticket #X cerrado · sigue offline", no se reabre solo),
+  `recovered_at` (notas "Recuperado"/"Volvió a caer") y `label` (nombres UniFi para la nota; otra **excepción acotada** a la regla 3);
+  `UnifiTicketLifecycleService` corre en cada corrida de Red antes de tiquetear.
   `unifi_auto_config` quedó sin uso.
 - `/admin` — Panel Admin con sub-nav lateral agrupada (abre en Integraciones):
   - **Plataforma:** Integraciones — credenciales globales cifradas; incluye "Sincronizar ahora" en InfraDoc
     (fuerza el sync de clientes + partners Odoo, que igual corre solo cada 4h)
   - **Automatización:** Mantenimientos (`/admin/mantenimientos`, tabs `?tab=planificacion` (default) = grupo bimestral + técnico por cliente, tira del año, ciclo del mes y rotación (ex `/schedules`, que redirige), `?tab=tipos` = config. por tipo de tarea y `?tab=desvio` = Reglas de desvío; `/admin/reglas-desvio` redirige; catálogo de señales del registry: toggle + umbral, tags por tipo, textos por señal y excepciones por cliente; tickets siempre al equipo de Soporte),
-    Monitoreo (`/admin/monitoreo`, tabs Backups, Red y PRTG = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / 8:00 red; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
+    Monitoreo (`/admin/monitoreo`, tabs Backups, Red y PRTG = catálogo de señales como Reglas de desvío (toggle, umbral, excepciones, textos, ticket automático; equipo Odoo en banner; cron 7:30 backups / Red cada 10 min L–V 9–18; componentes compartidos en `features/admin/signal-rules/`), Vencimientos = creación
     automática por tipo; `/admin/alertas`, `/admin/red` y `/admin/vencimientos` redirigen con `?tab=`; helper `shared/utils/query-tabs.ts` sincroniza tab ↔ `?tab=`),
     Resumen SLA (`/admin/resumen-sla`: on/off, hora, días y equipos del resumen diario de SLA por chat de Odoo)
   - **Por cliente:** Backups (una card por proveedor: Veeam = host + puerto; JetBackup = uno o más jobs
