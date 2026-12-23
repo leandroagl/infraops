@@ -78,12 +78,21 @@
     @case ('NETWORK') {
       <div>
         @if (item.detail.kind === 'NETWORK' && item.detail; as d) {
+          @if (closedTicketId !== null) {
+            <div class="chips">
+              <a class="badge badge--warn" data-testid="net-ticket-closed" [href]="closedTicketUrl"
+                 target="_blank" rel="noopener">{{ closedTicketLabel }}</a>
+            </div>
+          }
           <div class="sec-label">Detalle</div>
           <dl class="kv-grid kv-grid--card">
             <dt>Site</dt><dd>{{ d.siteName }}</dd>
             <dt>Equipo</dt><dd>{{ d.deviceName }}</dd>
             <dt>Modelo</dt><dd>{{ d.deviceModel }}</dd>
             <dt>Tipo</dt><dd>{{ d.alertType }}</dd>
+            @if (!d.ongoing && isActive) {
+              <dt>Estado</dt><dd data-testid="net-state">Recuperada</dd>
+            }
           </dl>
           <div class="sec-label sec-label--gap">Mensaje de la fuente</div>
           <div class="msg">{{ d.message }}</div>

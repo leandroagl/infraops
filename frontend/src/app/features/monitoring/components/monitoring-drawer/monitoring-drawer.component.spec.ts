@@ -11,7 +11,7 @@ import { CardShellComponent } from '../../../../shared/components/card-shell/car
 import { MonitoringDrawerComponent } from './monitoring-drawer.component';
 import { MonitoringService } from '../../../../core/services/monitoring.service';
 import { OdooUrlService } from '../../../../core/services/odoo-url.service';
-import { MonitoringItem } from '../../../../core/models/monitoring.models';
+import { CreateTicketResult, MonitoringItem, NetworkItemDetail } from '../../../../core/models/monitoring.models';
 import { MonitoringStore } from '../../../../core/services/monitoring-store.service';
 import { ToastService } from '../../../../shared/components/toast/toast.service';
 
@@ -126,7 +126,7 @@ describe('MonitoringDrawerComponent', () => {
   it('NETWORK no muestra jobs', () => {
     render(makeItem({
       source: 'NETWORK', provider: 'UniFi',
-      detail: { kind: 'NETWORK', siteId: 's', siteName: 'S', deviceName: 'd', deviceModel: 'm', alertType: 'wan_down', message: '' },
+      detail: { kind: 'NETWORK', siteId: 's', siteName: 'S', deviceName: 'd', deviceModel: 'm', alertType: 'wan_down', message: '', ongoing: true, closedTicketId: null },
     }));
     expect(fixture.debugElement.query(By.directive(BackupJobsTableComponent))).toBeNull();
   });
@@ -160,7 +160,7 @@ describe('MonitoringDrawerComponent', () => {
   });
 
   it('click en Abrir ticket llama createTicket una vez, muestra "Abriendo ticket…" con spinner hasta la respuesta', () => {
-    const res$ = new Subject<{ odooTicketId: number }>();
+    const res$ = new Subject<CreateTicketResult>();
     service.createTicket.and.returnValue(res$);
     render(makeItem());
 
@@ -176,27 +176,75 @@ describe('MonitoringDrawerComponent', () => {
   });
 
   it('al crear el ticket lo guarda en el store y avisa con toast ok + link a Odoo', () => {
-    const res$ = new Subject<{ odooTicketId: number }>();
+    const res$ = new Subject<CreateTicketResult>();
     service.createTicket.and.returnValue(res$);
     render(makeItem());
     component.openTicket();
 
-    res$.next({ odooTicketId: 7866 });
+    res$.next({ odooTicketId: 7866, itemIds: ['BACKUP:c1:failed'], joined: false });
     res$.complete();
-    expect(store.setTicket).toHaveBeenCalledWith('BACKUP:c1:failed', 7866);
+    expect(store.setTicket).toHaveBeenCalledWith(['BACKUP:c1:failed'], 7866);
     expect(toast.ok).toHaveBeenCalledWith('Ticket creado · Acme', { label: '#07866', url: 'https://odoo/t/7866' });
   });
 
+  describe('Red: tickets agrupados', () => {
+    const netItem = (detail: Partial<NetworkItemDetail> = {}, over: Partial<MonitoringItem> = {}) => makeItem({
+      id: 'NETWORK:a1', source: 'NETWORK', signalKey: 'network.device_offline', provider: 'UniFi', severity: 'WARN',
+      detail: {
+        kind: 'NETWORK', siteId: 's1', siteName: 'Sede', deviceName: 'AP1', deviceModel: 'U6', alertType: 'device_offline',
+        message: 'offline', ongoing: true, closedTicketId: null, ...detail,
+      },
+      ...over,
+    });
+
+    it('ticket agrupado: guarda el número en todos los ítems y avisa con la cantidad de alertas', () => {
+      service.createTicket.and.returnValue(of({ odooTicketId: 50, itemIds: ['NETWORK:a1', 'NETWORK:a2', 'NETWORK:a3'], joined: false }));
+      render(netItem());
+      component.openTicket();
+      expect(store.setTicket).toHaveBeenCalledWith(['NETWORK:a1', 'NETWORK:a2', 'NETWORK:a3'], 50);
+      expect(toast.ok).toHaveBeenCalledWith('Ticket creado · Acme (3 alertas)', { label: '#00050', url: 'https://odoo/t/50' });
+    });
+
+    it('sumado a un ticket abierto: avisa "Sumado al ticket"', () => {
+      service.createTicket.and.returnValue(of({ odooTicketId: 50, itemIds: ['NETWORK:a1'], joined: true }));
+      render(netItem());
+      component.openTicket();
+      expect(toast.ok).toHaveBeenCalledWith('Sumado al ticket #00050', { label: '#00050', url: 'https://odoo/t/50' });
+    });
+
+    it('ticket cerrado en Odoo con la alerta activa: marca con link', () => {
+      render(netItem({ closedTicketId: 123 }));
+      const mark = el().querySelector('[data-testid="net-ticket-closed"]') as HTMLAnchorElement;
+      expect(mark.textContent?.trim()).toBe('Ticket #00123 cerrado · sigue offline');
+      expect(mark.href).toBe('https://odoo/t/123');
+    });
+
+    it('sin ticket cerrado no hay marca', () => {
+      render(netItem());
+      expect(el().querySelector('[data-testid="net-ticket-closed"]')).toBeNull();
+    });
+
+    it('WAN ya recuperada: estado "Recuperada"', () => {
+      render(netItem({ alertType: 'wan_down', ongoing: false }, { signalKey: 'network.wan_down', severity: 'CRIT' }));
+      expect(el().querySelector('[data-testid="net-state"]')?.textContent?.trim()).toBe('Recuperada');
+    });
+
+    it('en curso no muestra estado', () => {
+      render(netItem());
+      expect(el().querySelector('[data-testid="net-state"]')).toBeNull();
+    });
+  });
+
   it('si el drawer se cerró mientras creaba, igual guarda el ticket y avisa', () => {
-    const res$ = new Subject<{ odooTicketId: number }>();
+    const res$ = new Subject<CreateTicketResult>();
     service.createTicket.and.returnValue(res$);
     render(makeItem());
     component.openTicket();
     fixture.destroy();
 
-    res$.next({ odooTicketId: 12 });
+    res$.next({ odooTicketId: 12, itemIds: ['BACKUP:c1:failed'], joined: false });
     res$.complete();
-    expect(store.setTicket).toHaveBeenCalledWith('BACKUP:c1:failed', 12);
+    expect(store.setTicket).toHaveBeenCalledWith(['BACKUP:c1:failed'], 12);
     expect(toast.ok).toHaveBeenCalled();
   });
 
@@ -257,7 +305,7 @@ describe('MonitoringDrawerComponent', () => {
   });
 
   it('al cambiar a otro ítem se resetea creating', () => {
-    service.createTicket.and.returnValue(new Subject<{ odooTicketId: number }>());
+    service.createTicket.and.returnValue(new Subject<CreateTicketResult>());
     render(makeItem());
     component.openTicket();
     expect(component.creating).toBeTrue();
@@ -287,7 +335,7 @@ describe('MonitoringDrawerComponent', () => {
   it('NETWORK muestra site, equipo, modelo, tipo y mensaje', () => {
     render(makeItem({
       source: 'NETWORK', provider: 'UniFi',
-      detail: { kind: 'NETWORK', siteId: 's', siteName: 'Central', deviceName: 'GW-1', deviceModel: 'UDM Pro', alertType: 'wan_down', message: 'WAN caída' },
+      detail: { kind: 'NETWORK', siteId: 's', siteName: 'Central', deviceName: 'GW-1', deviceModel: 'UDM Pro', alertType: 'wan_down', message: 'WAN caída', ongoing: true, closedTicketId: null },
     }));
     const text = el().textContent!;
     for (const t of ['Central', 'GW-1', 'UDM Pro', 'wan_down', 'WAN caída']) expect(text).toContain(t);

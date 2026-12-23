@@ -51,7 +51,7 @@ describe('MonitoringComponent', () => {
   const network = makeItem({
     id: 'NETWORK:c2:wan', source: 'NETWORK', provider: 'UniFi', severity: 'WARN', clientId: 'c2',
     clientName: 'Beta', title: 'WAN en failover', odooTicketId: 18342,
-    detail: { kind: 'NETWORK', siteId: 's', siteName: 'S', deviceName: 'd', deviceModel: 'm', alertType: 'wan_failover', message: '' },
+    detail: { kind: 'NETWORK', siteId: 's', siteName: 'S', deviceName: 'd', deviceModel: 'm', alertType: 'wan_failover', message: '', ongoing: true, closedTicketId: null },
   });
   const expirationActive = makeItem({
     id: 'EXPIRATION:c1:a', source: 'EXPIRATION', provider: 'Dominio', severity: 'WARN', title: 'Vence en 5 días',
@@ -445,7 +445,7 @@ describe('MonitoringComponent', () => {
       await setup();
       fixture.detectChanges();
       service.getSource.calls.reset();
-      TestBed.inject(MonitoringStore).setTicket(backup.id, 999);
+      TestBed.inject(MonitoringStore).setTicket([backup.id], 999);
       expect(component.items.find(i => i.id === backup.id)?.odooTicketId).toBe(999);
       expect(component.kpis.noTicket).toBe(1);
       expect(service.getSource).not.toHaveBeenCalled();

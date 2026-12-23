@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  BackupSnapshotResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourcePath, MonitoringSourceResult, PrtgMuteRequest,
+  BackupSnapshotResult, CreateTicketResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourcePath, MonitoringSourceResult, PrtgMuteRequest,
 } from '../models/monitoring.models';
 import type { MonitoringCatalogSource } from '../models/monitoring-signal-rules.models';
 
@@ -26,8 +26,8 @@ export class MonitoringService {
     return this.http.get<MonitoringSourceResult>(`${this.base}/sources/backup/clients/${clientId}`);
   }
 
-  createTicket(itemId: string): Observable<{ odooTicketId: number }> {
-    return this.http.post<{ odooTicketId: number }>(`${this.base}/tickets`, { itemId });
+  createTicket(itemId: string): Observable<CreateTicketResult> {
+    return this.http.post<CreateTicketResult>(`${this.base}/tickets`, { itemId });
   }
 
   /** Silencia un sensor de PRTG (ADMIN/TL): deja de generar ítems y tickets. */

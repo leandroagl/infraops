@@ -81,6 +81,17 @@ export class MonitoringDrawerComponent implements OnChanges {
   get ticketLabel(): string | null {
     return this.item.odooTicketId === null ? null : formatOdooTicketId(this.item.odooTicketId);
   }
+  /** Red: ticket cerrado en Odoo con la alerta todavía activa (no se reabre solo). */
+  get closedTicketId(): number | null {
+    return this.item.detail.kind === 'NETWORK' ? this.item.detail.closedTicketId : null;
+  }
+  get closedTicketLabel(): string {
+    return this.closedTicketId === null ? '' : `Ticket ${formatOdooTicketId(this.closedTicketId)} cerrado · sigue offline`;
+  }
+  get closedTicketUrl(): string {
+    return this.closedTicketId === null ? '' : this.odooUrl.ticketUrl(this.closedTicketId);
+  }
+
   get ticketUrl(): string {
     return this.item.odooTicketId === null ? '' : this.odooUrl.ticketUrl(this.item.odooTicketId);
   }
@@ -98,13 +109,14 @@ export class MonitoringDrawerComponent implements OnChanges {
     this.creating = true;
     const { id: itemId, source, clientName } = this.item;
     this.monitoring.createTicket(itemId).subscribe({
-      next: ({ odooTicketId }) => {
+      next: ({ odooTicketId, itemIds, joined }) => {
         this.creating = false;
-        this.store.setTicket(itemId, odooTicketId);
-        this.toast.ok(`Ticket creado · ${clientName}`, {
-          label: formatOdooTicketId(odooTicketId),
-          url: this.odooUrl.ticketUrl(odooTicketId),
-        });
+        this.store.setTicket(itemIds, odooTicketId);
+        const label = formatOdooTicketId(odooTicketId);
+        const message = joined
+          ? `Sumado al ticket ${label}`
+          : `Ticket creado · ${clientName}${itemIds.length > 1 ? ` (${itemIds.length} alertas)` : ''}`;
+        this.toast.ok(message, { label, url: this.odooUrl.ticketUrl(odooTicketId) });
       },
       error: (err: HttpErrorResponse) => {
         this.creating = false;

@@ -105,10 +105,12 @@ export class MonitoringStore {
     }));
   }
 
-  /** Ticket recién abierto desde el drawer: se refleja en memoria sin releer la fuente. */
-  setTicket(itemId: string, odooTicketId: number): void {
-    this.localTickets.set(itemId, { odooTicketId, at: Date.now() });
-    const items = this.state.items.map(i => (i.id === itemId ? { ...i, odooTicketId } : i));
+  /** Ticket recién abierto desde el drawer (uno o varios ítems de Red agrupados): se refleja sin releer la fuente. */
+  setTicket(itemIds: string[], odooTicketId: number): void {
+    const at = Date.now();
+    for (const id of itemIds) this.localTickets.set(id, { odooTicketId, at });
+    const ids = new Set(itemIds);
+    const items = this.state.items.map(i => (ids.has(i.id) ? { ...i, odooTicketId } : i));
     this.patch({ items });
   }
 
