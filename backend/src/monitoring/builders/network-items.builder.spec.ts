@@ -23,6 +23,8 @@ function alert(over: Partial<AlertWithTicketDto> = {}): AlertWithTicketDto {
     hostId: 'h1',
     lastSeen: '2026-12-08T10:00:00Z',
     odooTicketId: null,
+    closedTicketId: null,
+    ongoing: true,
     ...over,
   };
 }

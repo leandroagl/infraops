@@ -25,7 +25,7 @@ function item(id: string, source: MonitoringItemDto['source']): MonitoringItemDt
 
 describe('MonitoringService', () => {
   let backups: { getAllClientStatuses: jest.Mock };
-  let alerts: { getAlerts: jest.Mock; createTicket?: jest.Mock };
+  let alerts: { getAlerts: jest.Mock; createTicketForAlerts?: jest.Mock };
   let sites: { findEnabled: jest.Mock };
   let expirations: { getExpirationsWithTickets: jest.Mock; createTicketForItem?: jest.Mock };
   let integrationConfig: { getOdoo: jest.Mock };
@@ -62,7 +62,7 @@ describe('MonitoringService', () => {
         ticketDescription: null, timesheetDescription: null, defaultTimeMinutes: null, autoTicketSince: null,
       }))),
     };
-    alerts.createTicket = jest.fn().mockResolvedValue({ odooTicketId: 777 });
+    alerts.createTicketForAlerts = jest.fn().mockResolvedValue({ odooTicketId: 777 });
     expirations.createTicketForItem = jest.fn().mockResolvedValue(888);
     clientRepo = { find: jest.fn().mockResolvedValue([{ id: 'c1', infradocId: 7, isActive: true }]) };
     ticketLog = { record: jest.fn() };
@@ -514,8 +514,8 @@ describe('MonitoringService', () => {
       settings.get.mockResolvedValue({ source: 'NETWORK', helpdeskTeamId: 8, tagIds: [2] });
       await expect(service.createTicket('NETWORK:a1', 'user-1')).resolves.toEqual({ odooTicketId: 777 });
       expect(settings.get).toHaveBeenCalledWith('NETWORK');
-      expect(alerts.createTicket).toHaveBeenCalledWith(
-        'a1', 's1', 'c1', 8, [2], '[UniFi] Acme: WAN caída', 'Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
+      expect(alerts.createTicketForAlerts).toHaveBeenCalledWith(
+        [expect.objectContaining({ alertId: 'a1', siteId: 's1' })], 'c1', 8, [2], '[UniFi] Acme: WAN caída', 'Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
       );
     });
 
@@ -542,7 +542,7 @@ describe('MonitoringService', () => {
     it('NETWORK falls back to Support team', async () => {
       mockItem(netItem());
       await service.createTicket('NETWORK:a1', 'user-1');
-      expect(alerts.createTicket).toHaveBeenCalledWith('a1', 's1', 'c1', 3, [], expect.any(String), expect.any(String));
+      expect(alerts.createTicketForAlerts).toHaveBeenCalledWith([expect.objectContaining({ alertId: 'a1', siteId: 's1' })], 'c1', 3, [], expect.any(String), expect.any(String));
     });
 
     it('BACKUP renders the default title and the rule texts when set', async () => {
@@ -577,8 +577,8 @@ describe('MonitoringService', () => {
         [textRule('network.wan_down', { ticketTitle: 'Caída {cliente}', ticketDescription: '{señal}: {detalle}' })], [],
       ));
       await service.createTicket('NETWORK:a1', 'user-1');
-      expect(alerts.createTicket).toHaveBeenCalledWith(
-        'a1', 's1', 'c1', 3, [], 'Caída Acme', 'WAN caída: Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
+      expect(alerts.createTicketForAlerts).toHaveBeenCalledWith(
+        [expect.objectContaining({ alertId: 'a1', siteId: 's1' })], 'c1', 3, [], 'Caída Acme', 'WAN caída: Site: Sede\nDispositivo: UDM\nMensaje: WAN down',
       );
     });
 

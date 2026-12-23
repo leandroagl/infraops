@@ -379,8 +379,9 @@ export class MonitoringService {
     const detail = item.detail as NetworkItemDetail;
     const detalle = `Site: ${detail.siteName}\nDispositivo: ${detail.deviceName}\nMensaje: ${detail.message}`;
     const { title, description } = this.ticketTexts(item, 'NETWORK', rules, detalle);
-    const result = await this.unifiAlerts.createTicket(
-      item.id.slice('NETWORK:'.length), detail.siteId, clientId, teamId, route.tagIds, title, description,
+    const result = await this.unifiAlerts.createTicketForAlerts(
+      [{ alertId: item.id.slice('NETWORK:'.length), siteId: detail.siteId, label: `${item.title} · ${detail.siteName} · ${detail.deviceName}` }],
+      clientId, teamId, route.tagIds, title, description,
     );
     this.recordTicket(item, clientId, result.odooTicketId, title, actor);
     return result;

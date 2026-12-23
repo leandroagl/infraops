@@ -21,7 +21,7 @@ describe('UnifiAlertsService', () => {
   let unifiLocalSvc: { findLocalSiteByName: jest.Mock; getSiteDevices: jest.Mock };
   let integrationCfg: { getUnifiDecrypted: jest.Mock; getUnifiLocalDecrypted: jest.Mock };
   let odooSvc: { createDeviationTicket: jest.Mock };
-  let ticketRepo: { find: jest.Mock; findOne: jest.Mock; save: jest.Mock };
+  let ticketRepo: { find: jest.Mock; upsert: jest.Mock };
 
   beforeEach(async () => {
     sitesSvc = { findEnabled: jest.fn() };
@@ -36,7 +36,7 @@ describe('UnifiAlertsService', () => {
       getUnifiLocalDecrypted: jest.fn().mockResolvedValue({ url: '', apiKey: '' }),
     };
     odooSvc = { createDeviationTicket: jest.fn() };
-    ticketRepo = { find: jest.fn().mockResolvedValue([]), findOne: jest.fn(), save: jest.fn() };
+    ticketRepo = { find: jest.fn().mockResolvedValue([]), upsert: jest.fn() };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -191,16 +191,95 @@ describe('UnifiAlertsService', () => {
     });
   });
 
-  it('createTicket throws ConflictException when ticket already exists', async () => {
-    ticketRepo.findOne.mockResolvedValue({ alertId: 'a1', odooTicketId: 99 });
-    await expect(service.createTicket('a1', 'site-1', 'c1', 1, [], 'T', 'D')).rejects.toThrow(ConflictException);
+  describe('estado del vínculo alerta → ticket', () => {
+    beforeEach(() => {
+      sitesSvc.findEnabled.mockResolvedValue([SITE]);
+      unifiSvc.getSiteHostMap.mockResolvedValue(new Map([['site-1', 'host-A']]));
+      unifiSvc.getAllDevices.mockResolvedValue(new Map([['host-A', { devices: [OFFLINE_AP], updatedAt: '2026-10-21T10:00:00Z' }]]));
+    });
+
+    it('una fila cerrada no da odooTicketId: expone closedTicketId', async () => {
+      ticketRepo.find.mockResolvedValue([{ alertId: 'host-A:DEV2:offline', odooTicketId: 42, closedAt: new Date() }]);
+      const [alert] = await service.getAlerts();
+      expect(alert.odooTicketId).toBeNull();
+      expect(alert.closedTicketId).toBe(42);
+    });
+
+    it('una fila abierta da odooTicketId y closedTicketId null', async () => {
+      ticketRepo.find.mockResolvedValue([{ alertId: 'host-A:DEV2:offline', odooTicketId: 42, closedAt: null }]);
+      const [alert] = await service.getAlerts();
+      expect(alert.odooTicketId).toBe(42);
+      expect(alert.closedTicketId).toBeNull();
+    });
+
+    it('un dispositivo offline está en curso', async () => {
+      const [alert] = await service.getAlerts();
+      expect(alert.ongoing).toBe(true);
+    });
+
+    it('una racha de WAN ya terminada no está en curso', async () => {
+      unifiSvc.getAllDevices.mockResolvedValue(new Map([['host-A', { devices: [ONLINE_DEVICE], updatedAt: '2026-10-21T10:00:00Z' }]]));
+      const start = Math.floor(Date.now() / (5 * 60 * 1000)) - 12;
+      unifiSvc.getSiteInternetIssues.mockResolvedValue(new Map([['site-1', [{ index: start, count: 2, wanDowntime: true }]]]));
+      const [alert] = await service.getAlerts();
+      expect(alert.ongoing).toBe(false);
+    });
   });
 
-  it('createTicket opens the Odoo ticket with the given texts and stores it', async () => {
-    ticketRepo.findOne.mockResolvedValue(null);
-    odooSvc.createDeviationTicket.mockResolvedValue(42);
-    await expect(service.createTicket('a1', 'site-1', 'c1', 7, [2], 'Título', 'Detalle')).resolves.toEqual({ odooTicketId: 42 });
-    expect(odooSvc.createDeviationTicket).toHaveBeenCalledWith('c1', 7, [2], 'Título', 'Detalle');
+  describe('createTicketForAlerts', () => {
+    const ALERTS = [
+      { alertId: 'a1', siteId: 'site-1', label: 'AP 1' },
+      { alertId: 'a2', siteId: 'site-1', label: 'AP 2' },
+      { alertId: 'a3', siteId: 'site-2', label: 'Switch' },
+    ];
+
+    it('abre un solo ticket y guarda una fila por alerta con el mismo número', async () => {
+      odooSvc.createDeviationTicket.mockResolvedValue(42);
+      await expect(service.createTicketForAlerts(ALERTS, 'c1', 7, [2], 'Título', 'Detalle')).resolves.toEqual({ odooTicketId: 42 });
+      expect(odooSvc.createDeviationTicket).toHaveBeenCalledTimes(1);
+      expect(odooSvc.createDeviationTicket).toHaveBeenCalledWith('c1', 7, [2], 'Título', 'Detalle');
+      const [rows, conflict] = ticketRepo.upsert.mock.calls[0];
+      expect(conflict).toEqual(['alertId']);
+      expect(rows).toHaveLength(3);
+      expect(rows.every((r: { odooTicketId: number; closedAt: null; recoveredAt: null }) =>
+        r.odooTicketId === 42 && r.closedAt === null && r.recoveredAt === null)).toBe(true);
+      expect(rows.map((r: { label: string }) => r.label)).toEqual(['AP 1', 'AP 2', 'Switch']);
+    });
+
+    it('una alerta con fila abierta da ConflictException y no abre ticket', async () => {
+      ticketRepo.find.mockResolvedValue([{ alertId: 'a2', odooTicketId: 99, closedAt: null }]);
+      await expect(service.createTicketForAlerts(ALERTS, 'c1', 7, [], 'T', 'D')).rejects.toThrow(ConflictException);
+      expect(odooSvc.createDeviationTicket).not.toHaveBeenCalled();
+    });
+
+    it('una alerta con fila cerrada se reemplaza (sin Conflict)', async () => {
+      ticketRepo.find.mockResolvedValue([{ alertId: 'a2', odooTicketId: 99, closedAt: new Date() }]);
+      odooSvc.createDeviationTicket.mockResolvedValue(43);
+      await expect(service.createTicketForAlerts(ALERTS, 'c1', 7, [], 'T', 'D')).resolves.toEqual({ odooTicketId: 43 });
+      expect(ticketRepo.upsert.mock.calls[0][0].find((r: { alertId: string }) => r.alertId === 'a2').odooTicketId).toBe(43);
+    });
+  });
+
+  it('linkAlertsToTicket vincula las alertas a un ticket existente sin abrir otro', async () => {
+    await service.linkAlertsToTicket([{ alertId: 'a1', siteId: 'site-1', label: 'AP 1' }], 'c1', 42);
+    expect(odooSvc.createDeviationTicket).not.toHaveBeenCalled();
+    expect(ticketRepo.upsert).toHaveBeenCalledWith(
+      [expect.objectContaining({ alertId: 'a1', siteId: 'site-1', clientId: 'c1', odooTicketId: 42, label: 'AP 1', closedAt: null, recoveredAt: null })],
+      ['alertId'],
+    );
+  });
+
+  it('findOpenTicketsForClient agrupa por ticket, toma la primera fila como apertura y ordena el más reciente primero', async () => {
+    ticketRepo.find.mockResolvedValue([
+      { alertId: 'a1', odooTicketId: 10, createdAt: new Date('2026-12-23T10:00:00Z'), closedAt: null },
+      { alertId: 'a2', odooTicketId: 10, createdAt: new Date('2026-12-23T10:30:00Z'), closedAt: null },
+      { alertId: 'a3', odooTicketId: 11, createdAt: new Date('2026-12-23T11:00:00Z'), closedAt: null },
+    ]);
+    await expect(service.findOpenTicketsForClient('c1')).resolves.toEqual([
+      { odooTicketId: 11, openedAt: new Date('2026-12-23T11:00:00Z') },
+      { odooTicketId: 10, openedAt: new Date('2026-12-23T10:00:00Z') },
+    ]);
+    expect(ticketRepo.find.mock.calls[0][0].where.clientId).toBe('c1');
   });
 
   it('getAlerts uses local API for shared-host site when local config is set', async () => {

@@ -20,4 +20,16 @@ export class UnifiTicket {
 
   @Column({ name: 'created_at', type: 'timestamptz', default: () => 'now()' })
   createdAt: Date;
+
+  /** El ticket se cerró en Odoo (null = abierto). Una fila cerrada no da ticket al ítem ni recibe notas. */
+  @Column({ name: 'closed_at', type: 'timestamptz', nullable: true })
+  closedAt: Date | null;
+
+  /** Se escribió la nota "Recuperado" (null = la alerta sigue en curso o volvió a caer). */
+  @Column({ name: 'recovered_at', type: 'timestamptz', nullable: true })
+  recoveredAt: Date | null;
+
+  /** "<título> · <site> · <dispositivo>" al vincular: nombres de UniFi para la nota de recuperado. */
+  @Column({ type: 'varchar', nullable: true })
+  label: string | null;
 }
