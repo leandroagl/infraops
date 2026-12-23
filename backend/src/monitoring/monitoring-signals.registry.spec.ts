@@ -1,4 +1,4 @@
-import { getCatalogSignals } from './monitoring-signals.registry';
+import { getCatalogSignals, NETWORK_GROUP_SIGNAL } from './monitoring-signals.registry';
 
 describe('monitoring signals registry', () => {
   // En Admin la fila de una señal numérica muestra solo la frase (no el label):
@@ -17,5 +17,15 @@ describe('monitoring signals registry', () => {
     expect(byKey.get('prtg.sensor_warning')).toContain('Warning');
     expect(byKey.get('prtg.device_down')).toContain('Device caído');
     expect(byKey.get('prtg.probe_disconnected')).toContain('Probe sin conexión');
+  });
+});
+
+describe('network.multiple_alerts', () => {
+  it('es una señal booleana del catálogo de Red', () => {
+    const signal = getCatalogSignals('NETWORK').find((s) => s.key === NETWORK_GROUP_SIGNAL);
+    expect(NETWORK_GROUP_SIGNAL).toBe('network.multiple_alerts');
+    expect(signal).toMatchObject({
+      source: 'NETWORK', valueType: 'boolean', label: 'Agrupar en un ticket si un cliente tiene más de 1 alerta',
+    });
   });
 });

@@ -51,3 +51,7 @@
   mat-progress-spinner { --mat-progress-spinner-active-indicator-color: currentColor; }
 }
 
+
+/* Red: "Ticket #X cerrado · sigue offline" (mismo armado que los chips de estado de PRTG). */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chips a.badge { text-decoration: none; }

@@ -4,6 +4,8 @@
 
 Junta la configuración de las fuentes de `/monitoreo` en tabs. Las rutas viejas (`/admin/alertas`, `/admin/red`, `/admin/vencimientos`) redirigen al tab correspondiente.
 
+Debajo del título se ve, solo lectura, **cuándo corren los tickets automáticos** (Backups diario 07:30 · Red cada 10 min L–V 9–18 · Vencimientos diario 08:00) y la **última corrida** de cada fuente. PRTG no aparece: lo maneja su propia lectura de cada 1 minuto.
+
 - **Backups** y **Red:** catálogo de señales (ver abajo).
 - **PRTG:** catálogo de señales de PRTG (ver abajo).
 - **Vencimientos:** creación automática de tickets por tipo (ver "Configuración de Vencimientos").
@@ -21,13 +23,14 @@ Ambos tabs funcionan igual que Reglas de desvío. Arriba hay un banner con el **
 - **Ticket automático:** abre el ticket solo, sin técnico asignado. Viene apagado.
 
 **Señales de Backups:** job fallido, job con advertencia, job que no corre hace más de N h, y sin datos de backup.
-**Señales de Red:** WAN caída, consola UniFi offline, WAN en failover y dispositivo de red offline.
+**Señales de Red:** WAN caída, consola UniFi offline, WAN en failover y dispositivo de red offline, más **"Agrupar en un ticket si un cliente tiene más de 1 alerta"**. Esta última no es una alerta: activa la agrupación por cliente (ver abajo) y sus textos son los del ticket agrupado (`{señal}` = "N alertas de red"). Viene encendida; apagada o con excepción para un cliente, vuelve a ser un ticket por alerta.
 
 Una señal sin configuración está activa y sin ticket automático.
 
 **Cómo corren los tickets automáticos:**
 
-- Cron diario: **7:30 para Backups** (lectura en vivo), **8:00 para Red** y **8:00 para Vencimientos** (ver más abajo). El de Red reemplaza al formulario anterior (habilitar / severidades / equipo), que se eliminó; la configuración previa se migró por señal.
+- **Backups:** diario a las **7:30** (lectura en vivo). **Vencimientos:** diario a las **8:00** (ver más abajo).
+- **Red:** cada **10 minutos, de lunes a viernes de 9 a 18** (última corrida 17:50; los feriados corre igual). Una alerta abre ticket solo si sigue **en curso en dos corridas seguidas** (10 a 20 minutos), así un reinicio de un AP o un switch no genera ticket. Lo que cae de noche y sigue caído a la mañana se tiquetea a las 9:10; lo que se recuperó solo, no.
 - Sin alud: al activar "Ticket automático" solo se abren tickets para problemas que aparezcan después, nunca para lo que ya estaba activo.
 - Un ticket por incidente: si alguien cierra el ticket y el problema sigue, no se abre otro. Si el problema se resuelve y vuelve, sí se puede abrir uno nuevo.
 - Si Odoo falla, se reintenta en la próxima corrida.
@@ -35,11 +38,20 @@ Una señal sin configuración está activa y sin ticket automático.
 **Qué no genera ticket automático (importante):**
 
 - Los problemas que aparecen **entre que se activa "Ticket automático" y la próxima corrida del cron** no se ticketean; solo cuentan los que aparezcan a partir de esa corrida.
-- En **Red**, si una alerta de un dispositivo o consola se resuelve y vuelve con la misma alerta, conserva su ticket anterior (no se abre otro).
+- En **Red**, una caída de WAN (o un failover) que **ya se recuperó** no abre ticket automático: se ve 24 h en `/monitoreo` y se puede tiquetear a mano. Si el cliente ya tiene un ticket de Red abierto en las últimas 2 h, se suma a ese ticket como nota.
+- En **Red**, si el ticket se cerró en Odoo y el equipo sigue offline, no se abre otro solo (el ítem muestra "Ticket #X cerrado · sigue offline").
 - **Bajar un umbral** hace que los ítems que ahora coinciden cuenten como nuevos, y por lo tanto pueden generar ticket.
 - **Volver a activar una señal o una excepción** no ticketea lo que ya estaba activo en ese momento; solo lo que aparezca después.
 - Una caída transitoria de la lectura (cliente sin conexión con su servidor de backup) no reinicia la protección: al volver, los problemas viejos siguen sin ticket.
 - Si la descripción personalizada no incluye `{detalle}`, el detalle del problema se agrega igual al final del ticket.
+
+**Red: un ticket por cliente.** Con la agrupación encendida, las alertas de un mismo cliente (aunque sean de sedes distintas) van juntas:
+
+- Si el cliente ya tiene un ticket de Red **abierto por InfraOps hace menos de 2 h**, las alertas nuevas se **suman** a ese ticket como nota interna ("Se suma: …"). Pasadas las 2 h se abre un ticket nuevo, para que un ticket viejo no junte problemas que no tienen nada que ver.
+- Si no, con **2 o más alertas** se abre **un único ticket** con una línea por alerta.
+- Con una sola alerta, ticket individual como siempre.
+- Cuando una alerta deja de estar en curso, el ticket recibe la nota **"Recuperado HH:MM"**; si vuelve a caer con el ticket abierto, **"Volvió a caer HH:MM"**. InfraOps nunca cierra el ticket: lo cierra un técnico en Odoo. Las notas se escriben en horario de la corrida (lo de la noche, a las 9:00).
+- Las caídas de WAN que llegan partidas en dos tramos seguidos cuentan como una sola alerta.
 
 ## Señales de PRTG (Admin → Monitoreo → **PRTG**, solo ADMIN)
 

@@ -3,3 +3,7 @@
 .page-title { font-size: 18px; font-weight: 600; margin: 0; color: var(--tx-hi); }
 .page-sub { font-size: 12px; color: var(--tx-lo); margin: 4px 0 0; }
 mat-tab-group { padding: 0 8px; }
+// Horarios de los tickets automáticos (solo lectura).
+.sched { margin-top: 6px; }
+.sched--last { margin-top: 2px; }
+.mono { font-family: var(--font-mono); }

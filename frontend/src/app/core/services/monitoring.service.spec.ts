@@ -25,11 +25,20 @@ describe('MonitoringService', () => {
   });
 
   it('createTicket hace POST a /monitoring/tickets con { itemId }', () => {
-    service.createTicket('BACKUP:c1:x').subscribe(r => expect(r).toEqual({ odooTicketId: 42 }));
+    const res = { odooTicketId: 42, itemIds: ['BACKUP:c1:x'], joined: false };
+    service.createTicket('BACKUP:c1:x').subscribe(r => expect(r).toEqual(res));
     const req = http.expectOne(`${base}/tickets`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ itemId: 'BACKUP:c1:x' });
-    req.flush({ odooTicketId: 42 });
+    req.flush(res);
+  });
+
+  it('getAutoTicketSchedules hace GET a /monitoring/settings/schedules', () => {
+    const mock = [{ source: 'NETWORK', label: 'cada 10 min L–V 9–18', lastSyncedAt: null }];
+    service.getAutoTicketSchedules().subscribe(r => expect(r).toEqual(mock as never));
+    const req = http.expectOne(`${base}/settings/schedules`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mock);
   });
 
   it('getSettings hace GET a /monitoring/settings/backup', () => {

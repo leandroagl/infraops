@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import type { NetworkTicketResult } from './network/network-ticketing.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -42,7 +43,7 @@ export class MonitoringController {
   @Post('tickets')
   createTicket(
     @Body() dto: CreateMonitoringTicketDto, @CurrentUser() user: JwtPayload,
-  ): Promise<{ odooTicketId: number }> {
+  ): Promise<NetworkTicketResult> {
     return this.svc.createTicket(dto.itemId, user.sub);
   }
 

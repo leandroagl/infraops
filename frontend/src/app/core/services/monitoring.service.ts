@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  BackupSnapshotResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourcePath, MonitoringSourceResult, PrtgMuteRequest,
+  AutoTicketSchedule, BackupSnapshotResult, CreateTicketResult, MonitoringSettings, MonitoringSettingsPatch, MonitoringSourcePath, MonitoringSourceResult, PrtgMuteRequest,
 } from '../models/monitoring.models';
 import type { MonitoringCatalogSource } from '../models/monitoring-signal-rules.models';
 
@@ -26,13 +26,18 @@ export class MonitoringService {
     return this.http.get<MonitoringSourceResult>(`${this.base}/sources/backup/clients/${clientId}`);
   }
 
-  createTicket(itemId: string): Observable<{ odooTicketId: number }> {
-    return this.http.post<{ odooTicketId: number }>(`${this.base}/tickets`, { itemId });
+  createTicket(itemId: string): Observable<CreateTicketResult> {
+    return this.http.post<CreateTicketResult>(`${this.base}/tickets`, { itemId });
   }
 
   /** Silencia un sensor de PRTG (ADMIN/TL): deja de generar ítems y tickets. */
   mutePrtgSensor(dto: PrtgMuteRequest): Observable<void> {
     return this.http.post<void>(`${this.base}/prtg/mutes`, dto);
+  }
+
+  /** Horarios de los tickets automáticos con la última corrida de cada fuente. */
+  getAutoTicketSchedules(): Observable<AutoTicketSchedule[]> {
+    return this.http.get<AutoTicketSchedule[]>(`${this.base}/settings/schedules`);
   }
 
   getSettings(source: MonitoringCatalogSource): Observable<MonitoringSettings> {

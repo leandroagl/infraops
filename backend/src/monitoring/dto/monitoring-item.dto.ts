@@ -21,6 +21,10 @@ export interface NetworkItemDetail {
   deviceModel: string;
   alertType: string;
   message: string;
+  /** La alerta sigue (WAN: la racha llega hasta ahora). Una WAN ya recuperada se ve 24 h pero no abre ticket automático. */
+  ongoing: boolean;
+  /** Ticket ya cerrado en Odoo con la alerta todavía activa: "Ticket #X cerrado · sigue offline". */
+  closedTicketId: number | null;
 }
 
 export interface ExpirationItemDetail {

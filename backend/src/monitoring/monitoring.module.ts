@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NetworkTicketingService } from './network/network-ticketing.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MonitoringTicket } from './entities/monitoring-ticket.entity';
 import { MonitoringSourceSettings } from './entities/monitoring-source-settings.entity';
@@ -49,7 +50,7 @@ import { AppNotificationsModule } from '../app-notifications/app-notifications.m
   controllers: [MonitoringController, MonitoringSettingsController, MonitoringSignalRulesController],
   providers: [MonitoringTicketsService, MonitoringService, MonitoringSettingsService, MonitoringSignalRulesService,
     MonitoringFirstSeenService, MonitoringAutoTicketsCron, PrtgTicketingService,
-    PrtgSnapshotStore, PrtgLifecycleService, PrtgPollCron],
+    PrtgSnapshotStore, PrtgLifecycleService, PrtgPollCron, NetworkTicketingService],
   exports: [MonitoringService, MonitoringTicketsService, MonitoringSettingsService, MonitoringSignalRulesService],
 })
 export class MonitoringModule {}

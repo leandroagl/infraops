@@ -23,6 +23,24 @@ export interface NetworkItemDetail {
   deviceModel: string;
   alertType: string;
   message: string;
+  /** La alerta sigue; una WAN ya recuperada se ve 24 h pero no abre ticket automático. */
+  ongoing: boolean;
+  /** Ticket ya cerrado en Odoo con la alerta todavía activa. */
+  closedTicketId: number | null;
+}
+
+/** Cuándo corren los tickets automáticos de una fuente (solo lectura, Admin → Monitoreo). */
+export interface AutoTicketSchedule {
+  source: 'BACKUP' | 'NETWORK' | 'EXPIRATION';
+  label: string;
+  lastSyncedAt: string | null;
+}
+
+/** Respuesta de "Abrir ticket": en Red puede abarcar varias alertas del cliente o sumarse a un ticket abierto. */
+export interface CreateTicketResult {
+  odooTicketId: number;
+  itemIds: string[];
+  joined: boolean;
 }
 
 export interface ExpirationItemDetail {
