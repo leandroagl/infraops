@@ -1,4 +1,4 @@
-import { extractWanIssues, UnifiInternetIssue } from './unifi-wan-issues';
+import { extractWanIssues, UnifiInternetIssue, WAN_ONGOING_TOLERANCE_MS } from './unifi-wan-issues';
 
 const BUCKET_MS = 5 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -22,6 +22,7 @@ describe('extractWanIssues', () => {
         type: 'wan_down',
         startIndex: 5975902,
         lastSeen: new Date((5975902 + 3) * BUCKET_MS).toISOString(),
+        ongoing: false,
       },
     ]);
   });
@@ -47,6 +48,7 @@ describe('extractWanIssues', () => {
         type: 'wan_failover',
         startIndex: 5975905,
         lastSeen: new Date((5975905 + 1) * BUCKET_MS).toISOString(),
+        ongoing: false,
       },
     ]);
   });
@@ -106,5 +108,50 @@ describe('extractWanIssues', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].startIndex).toBe(5975905);
+  });
+
+  it('une rachas contiguas del mismo tipo en una sola (misma caída partida en dos)', () => {
+    const issues: UnifiInternetIssue[] = [
+      { index: 5975900, count: 1, wanDowntime: true },
+      { index: 5975901, count: 2, wanDowntime: true },
+    ];
+
+    expect(extractWanIssues(issues, NOW_MS)).toEqual([
+      { type: 'wan_down', startIndex: 5975900, lastSeen: new Date((5975901 + 2) * BUCKET_MS).toISOString(), ongoing: false },
+    ]);
+  });
+
+  it('une rachas contiguas aunque lleguen desordenadas', () => {
+    const issues: UnifiInternetIssue[] = [
+      { index: 5975901, count: 2, wanDowntime: true },
+      { index: 5975900, count: 1, wanDowntime: true },
+    ];
+
+    const result = extractWanIssues(issues, NOW_MS);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].startIndex).toBe(5975900);
+  });
+
+  it('no une rachas de distinto tipo ni separadas por un hueco', () => {
+    expect(extractWanIssues([
+      { index: 5975900, count: 1, wanDowntime: true },
+      { index: 5975901, count: 1, wan2FailoverActive: true },
+    ], NOW_MS)).toHaveLength(2);
+    expect(extractWanIssues([
+      { index: 5975900, count: 1, wanDowntime: true },
+      { index: 5975902, count: 1, wanDowntime: true },
+    ], NOW_MS)).toHaveLength(2);
+  });
+
+  it('marca en curso la racha que termina dentro de la tolerancia (10 min)', () => {
+    expect(WAN_ONGOING_TOLERANCE_MS).toBe(10 * 60 * 1000);
+    // termina hace 5 min
+    const recent = extractWanIssues([{ index: NOW_INDEX - 2, count: 1, wanDowntime: true }], NOW_MS);
+    // termina hace 15 min
+    const old = extractWanIssues([{ index: NOW_INDEX - 4, count: 1, wanDowntime: true }], NOW_MS);
+
+    expect(recent[0].ongoing).toBe(true);
+    expect(old[0].ongoing).toBe(false);
   });
 });
