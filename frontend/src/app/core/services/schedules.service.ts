@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  ClientSchedule, GenerationResult, MonthlyPreview, RotationConfig, RotationFrequency, RotationPreview, ScheduleGroup,
+  ClientSchedule, GenerationStatus, MonthlyPreview, RotationConfig, RotationFrequency, RotationPreview, ScheduleGroup, VeeamGaps,
 } from '../models/schedule.models';
 
 @Injectable({ providedIn: 'root' })
@@ -34,8 +34,18 @@ export class SchedulesService {
     return this.http.get<MonthlyPreview>(`${this.base}/preview`, { params: { year, month } });
   }
 
-  generateMonth(year: number, month: number): Observable<GenerationResult> {
-    return this.http.post<GenerationResult>(`${this.base}/generate`, { year, month });
+  /** Arranca la generación en segundo plano; el avance se consulta con getGenerationStatus(). */
+  startGeneration(year: number, month: number): Observable<GenerationStatus> {
+    return this.http.post<GenerationStatus>(`${this.base}/generate`, { year, month });
+  }
+
+  /** Última generación desde que arrancó el backend; null si no hubo. */
+  getGenerationStatus(): Observable<GenerationStatus | null> {
+    return this.http.get<{ status: GenerationStatus | null }>(`${this.base}/generation`).pipe(map(r => r.status));
+  }
+
+  getVeeamGaps(month: number): Observable<VeeamGaps> {
+    return this.http.get<VeeamGaps>(`${this.base}/veeam-gaps`, { params: { month } });
   }
 
   getRotationConfig(): Observable<RotationConfig> {

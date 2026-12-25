@@ -20,6 +20,7 @@ import { TaskStatus } from './task-status.enum';
 import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
 import { TasksService } from './tasks.service';
+import { TaskNotApplicableException } from './task-not-applicable.exception';
 import { TicketLogService } from '../ticket-log/ticket-log.service';
 import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 
@@ -599,6 +600,14 @@ describe('TasksService', () => {
           'El cliente no tiene servidores Veeam cargados en Admin → Backups',
         );
         expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
+
+      // La generación del ciclo separa "no corresponde" de los errores que hay que corregir.
+      it('sin Veeam es "no corresponde"; sin tags configurados, no', async () => {
+        await expect(service.create(veeamDto, actor)).rejects.toBeInstanceOf(TaskNotApplicableException);
+
+        taskConfigService.findOne.mockResolvedValue({ odooTagIds: [] });
+        await expect(service.create(veeamDto, actor)).rejects.not.toBeInstanceOf(TaskNotApplicableException);
       });
     });
 

@@ -45,10 +45,33 @@ export interface MonthlyPreview {
   taskTypesWithoutTags: TaskType[];
 }
 
-export interface GenerationResult {
+/** Tarea del ciclo que no se pudo crear y hay que corregir. taskType null = todo el cliente. */
+export interface GenerationIssue {
+  clientId: string;
+  clientName: string;
+  taskType: TaskType | null;
+  error: string;
+}
+
+/** Avance y resultado de la generación (corre en segundo plano en el backend). */
+export interface GenerationStatus {
+  year: number;
+  month: number;
+  running: boolean;
+  total: number;
+  processed: number;
   tasksCreated: number;
-  tasksSkipped: number;
-  errors: Array<{ clientId: string; taskType: string; error: string }>;
+  alreadyExisting: number;
+  notApplicable: number;
+  issues: GenerationIssue[];
+  error: string | null;
+  finishedAt: string | null;
+}
+
+/** Clientes del mes con NAS y sin Veeam cargado en Admin → Backups. */
+export interface VeeamGaps {
+  clients: { clientId: string; clientName: string }[];
+  unreadable: number;
 }
 
 export interface RotationPreview {

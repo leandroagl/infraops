@@ -19,6 +19,7 @@ import { TaskConfigService } from '../task-config/task-config.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { FilterTasksDto } from './dto/filter-tasks.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { TaskNotApplicableException } from './task-not-applicable.exception';
 import { TaskStatus } from './task-status.enum';
 import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
@@ -363,7 +364,7 @@ export class TasksService {
     // Cuenta también un servidor deshabilitado: es como se cargan los Veeam viejos sin API (control manual).
     if (type === TaskType.VEEAM_BACKUP) {
       if (!(await this.veeamConfigRepository.existsBy({ clientId: client.id }))) {
-        throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.VEEAM_BACKUP]);
+        throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[TaskType.VEEAM_BACKUP]);
       }
       return;
     }
@@ -372,7 +373,7 @@ export class TasksService {
     if (type === TaskType.UPS_CONTROL) {
       const ups = await this.infrastructureService.getUpsAssets(client.id);
       if (ups.length === 0) {
-        throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.UPS_CONTROL]);
+        throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[TaskType.UPS_CONTROL]);
       }
       return;
     }
@@ -382,7 +383,7 @@ export class TasksService {
 
     const infra = await this.infrastructureService.getClientInfrastructure(client.id);
     if (!predicate(infra)) {
-      throw new BadRequestException(INFRA_ERROR_MESSAGES[type]);
+      throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[type]);
     }
   }
 
@@ -393,7 +394,7 @@ export class TasksService {
       ? []
       : await this.infradocSoftwareService.getSecurityLicenses(client.infradocId);
     if (licenses.length === 0) {
-      throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.AV_CONTROL]);
+      throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[TaskType.AV_CONTROL]);
     }
   }
 
