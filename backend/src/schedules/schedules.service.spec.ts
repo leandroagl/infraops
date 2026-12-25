@@ -231,6 +231,16 @@ describe('SchedulesService', () => {
       expect(result.taskTypesWithoutTags).toEqual([TaskType.AV_CONTROL]);
     });
 
+    it('no incluye clientes archivados', async () => {
+      scheduleRepo.find.mockResolvedValue([]);
+
+      await service.getMonthlyPreview(2026, 8);
+
+      expect(scheduleRepo.find).toHaveBeenCalledWith(expect.objectContaining({
+        where: { isActive: true, scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN, client: { isActive: true } },
+      }));
+    });
+
     it('excluye EXPIRATION_CONTROL de la query de taskStats', async () => {
       scheduleRepo.find.mockResolvedValue([]);
       taskRepo.find.mockResolvedValue([]);
@@ -268,6 +278,16 @@ describe('SchedulesService', () => {
       expect(result.tasksCreated).toBeGreaterThanOrEqual(0);
       expect(result.errors).toBeDefined();
       jest.useRealTimers();
+    });
+
+    it('no genera tareas para clientes archivados', async () => {
+      scheduleRepo.find.mockResolvedValue([]);
+
+      await service.generateMonth(2026, 8, 'user-1');
+
+      expect(scheduleRepo.find).toHaveBeenCalledWith(expect.objectContaining({
+        where: { isActive: true, scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN, client: { isActive: true } },
+      }));
     });
 
     it('dos llamadas simultáneas no duplican tareas (se ejecutan en serie)', async () => {

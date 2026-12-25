@@ -204,7 +204,7 @@ export class SchedulesService {
   async getMonthlyPreview(year: number, month: number): Promise<MonthlyPreviewDto> {
     const group = MONTH_TO_GROUP[month];
     const all = await this.scheduleRepo.find({
-      where: { isActive: true, scheduleGroup: group },
+      where: { isActive: true, scheduleGroup: group, client: { isActive: true } },
       relations: {
         client: true,
         technician: {
@@ -324,7 +324,7 @@ export class SchedulesService {
     await this.applyRotationIfNeeded();
     const group = MONTH_TO_GROUP[month];
     const rules = await this.scheduleRepo.find({
-      where: { isActive: true, scheduleGroup: group },
+      where: { isActive: true, scheduleGroup: group, client: { isActive: true } },
       relations: {
         client: true,
         technician: true,

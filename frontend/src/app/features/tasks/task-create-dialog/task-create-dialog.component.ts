@@ -40,7 +40,6 @@ export class TaskCreateDialogComponent implements OnInit, OnDestroy {
     WINDOWS_DOMAIN_MAINTENANCE: (i) => i.windowsVMs.length > 0 || i.domainControllers.length > 0,
     ROUTER_MAINTENANCE:         (i) => i.routers.length > 0,
     QNAP_MAINTENANCE:           (i) => i.nas.length > 0,
-    VEEAM_BACKUP:               (i) => i.nas.length > 0,
   };
 
   readonly taskTypes: { value: TaskType; label: string }[] = [

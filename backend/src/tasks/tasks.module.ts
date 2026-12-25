@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 import { ClientsModule } from '../clients/clients.module';
 import { TechniciansModule } from '../technicians/technicians.module';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
@@ -15,7 +16,7 @@ import { TasksService } from './tasks.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Task, MaintenanceLog]),
+    TypeOrmModule.forFeature([Task, MaintenanceLog, VeeamClientConfig]),
     ClientsModule,
     TechniciansModule,
     OdooIntegrationModule,

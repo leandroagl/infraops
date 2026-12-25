@@ -21,6 +21,7 @@ import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
 import { TasksService } from './tasks.service';
 import { TicketLogService } from '../ticket-log/ticket-log.service';
+import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -35,6 +36,7 @@ describe('TasksService', () => {
   let clientRepository: { findOne: jest.Mock };
   let technicianRepository: { findOne: jest.Mock };
   let logRepository: { delete: jest.Mock; findOne: jest.Mock; find: jest.Mock };
+  let veeamConfigRepository: { existsBy: jest.Mock };
   let ticketLog: { record: jest.Mock };
   const actor = { userId: 'user-1', source: 'TASK' as const };
   let odooService: {
@@ -128,6 +130,7 @@ describe('TasksService', () => {
     };
     infrastructureService = { getClientInfrastructure: jest.fn(), getUpsAssets: jest.fn() };
     infradocSoftwareService = { getSecurityLicenses: jest.fn() };
+    veeamConfigRepository = { existsBy: jest.fn().mockResolvedValue(false) };
     ticketLog = { record: jest.fn() };
     taskConfigService = {
       findOne: jest.fn().mockResolvedValue({ odooTagIds: [1] }),
@@ -140,6 +143,7 @@ describe('TasksService', () => {
         { provide: getRepositoryToken(Client),         useValue: clientRepository },
         { provide: getRepositoryToken(Technician),     useValue: technicianRepository },
         { provide: getRepositoryToken(MaintenanceLog), useValue: logRepository },
+        { provide: getRepositoryToken(VeeamClientConfig), useValue: veeamConfigRepository },
         { provide: OdooService,                        useValue: odooService },
         { provide: InfrastructureService,              useValue: infrastructureService },
         { provide: InfradocSoftwareService,            useValue: infradocSoftwareService },
@@ -561,15 +565,41 @@ describe('TasksService', () => {
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
 
-    it('lanza BadRequestException si cliente sin NAS para VEEAM_BACKUP', async () => {
-      clientRepository.findOne.mockResolvedValue(mockClient);
-      technicianRepository.findOne.mockResolvedValue(mockTechnician);
-      infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
+    describe('VEEAM_BACKUP', () => {
+      const veeamDto = { ...createDto, type: TaskType.VEEAM_BACKUP };
+      const infraWithNas: ClientInfrastructureDto = {
+        ...emptyInfra,
+        nas: [{ assetId: 2, name: 'NAS-01', ip: null, bmcIp: null, bmcType: null, os: null, make: null, model: null, uri1: null, uri2: null }],
+      };
 
-      await expect(
-        service.create({ ...createDto, type: TaskType.VEEAM_BACKUP }, actor),
-      ).rejects.toThrow('El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)');
-      expect(odooService.createTicket).not.toHaveBeenCalled();
+      beforeEach(() => {
+        clientRepository.findOne.mockResolvedValue(mockClient);
+        technicianRepository.findOne.mockResolvedValue(mockTechnician);
+      });
+
+      it('crea la tarea si el cliente tiene Veeam cargado en Admin, aunque no tenga NAS', async () => {
+        veeamConfigRepository.existsBy.mockResolvedValue(true);
+        infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
+        odooService.createTicket.mockResolvedValue(900);
+        taskRepository.create.mockReturnValue(mockTask);
+        taskRepository.save.mockResolvedValue(mockTask);
+        taskRepository.findOne.mockResolvedValue(mockTask);
+
+        await service.create(veeamDto, actor);
+
+        expect(taskRepository.save).toHaveBeenCalledTimes(1);
+        // Sin filtrar isEnabled: un servidor deshabilitado (Veeam viejo sin API) lleva control manual.
+        expect(veeamConfigRepository.existsBy).toHaveBeenCalledWith({ clientId: 'client-1' });
+      });
+
+      it('rechaza sin abrir ticket si el cliente tiene NAS pero no Veeam', async () => {
+        infrastructureService.getClientInfrastructure.mockResolvedValue(infraWithNas);
+
+        await expect(service.create(veeamDto, actor)).rejects.toThrow(
+          'El cliente no tiene servidores Veeam cargados en Admin → Backups',
+        );
+        expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
     });
 
     it('no llama a InfrastructureService y crea tarea para SITE_VISIT', async () => {

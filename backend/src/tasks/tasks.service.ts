@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, MoreThan, Repository } from 'typeorm';
+import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 import { Client } from '../clients/client.entity';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { Technician } from '../technicians/technician.entity';
@@ -27,7 +28,7 @@ const INFRA_ERROR_MESSAGES: Partial<Record<TaskType, string>> = {
   [TaskType.WINDOWS_DOMAIN_MAINTENANCE]: 'El cliente no tiene VMs Windows ni controladores de dominio en InfraDoc',
   [TaskType.ROUTER_MAINTENANCE]:         'El cliente no tiene routers/firewalls registrados en InfraDoc',
   [TaskType.QNAP_MAINTENANCE]:           'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc',
-  [TaskType.VEEAM_BACKUP]:               'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)',
+  [TaskType.VEEAM_BACKUP]:               'El cliente no tiene servidores Veeam cargados en Admin → Backups',
   [TaskType.AV_CONTROL]:                 'El cliente no tiene licencias de antivirus (Security Software) en InfraDoc',
   [TaskType.UPS_CONTROL]:                'El cliente no tiene equipos UPS registrados en InfraDoc',
 };
@@ -61,7 +62,6 @@ export class TasksService {
     [TaskType.WINDOWS_DOMAIN_MAINTENANCE]: (i) => i.windowsVMs.length > 0 || i.domainControllers.length > 0,
     [TaskType.ROUTER_MAINTENANCE]:         (i) => i.routers.length > 0,
     [TaskType.QNAP_MAINTENANCE]:           (i) => i.nas.length > 0,
-    [TaskType.VEEAM_BACKUP]:               (i) => i.nas.length > 0,
   };
 
   constructor(
@@ -73,6 +73,8 @@ export class TasksService {
     private readonly technicianRepository: Repository<Technician>,
     @InjectRepository(MaintenanceLog)
     private readonly logRepository: Repository<MaintenanceLog>,
+    @InjectRepository(VeeamClientConfig)
+    private readonly veeamConfigRepository: Repository<VeeamClientConfig>,
     private readonly odooService: OdooService,
     private readonly infrastructureService: InfrastructureService,
     private readonly infradocSoftwareService: InfradocSoftwareService,
@@ -355,6 +357,14 @@ export class TasksService {
   private async validateInfrastructure(client: Client, type: TaskType): Promise<void> {
     if (type === TaskType.AV_CONTROL) {
       await this.validateSecurityLicenses(client);
+      return;
+    }
+
+    // Cuenta también un servidor deshabilitado: es como se cargan los Veeam viejos sin API (control manual).
+    if (type === TaskType.VEEAM_BACKUP) {
+      if (!(await this.veeamConfigRepository.existsBy({ clientId: client.id }))) {
+        throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.VEEAM_BACKUP]);
+      }
       return;
     }
 
