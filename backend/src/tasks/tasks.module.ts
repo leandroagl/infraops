@@ -10,12 +10,14 @@ import { InfradocIntegrationModule } from '../integrations/infradoc/infradoc-int
 import { TaskConfigModule } from '../task-config/task-config.module';
 import { TicketLogModule } from '../ticket-log/ticket-log.module';
 import { Task } from './task.entity';
+import { TaskHistory } from './task-history.entity';
+import { TaskHistoryService } from './task-history.service';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Task, MaintenanceLog]),
+    TypeOrmModule.forFeature([Task, MaintenanceLog, TaskHistory]),
     ClientsModule,
     TechniciansModule,
     OdooIntegrationModule,
@@ -24,7 +26,7 @@ import { TasksService } from './tasks.service';
     TicketLogModule,
   ],
   controllers: [TasksController],
-  providers: [TasksService, JwtAuthGuard, RolesGuard],
+  providers: [TasksService, TaskHistoryService, JwtAuthGuard, RolesGuard],
   exports: [TasksService],
 })
 export class TasksModule {}

@@ -21,6 +21,7 @@ import { UpdateTaskDto } from './dto/update-task.dto';
 import { TaskStatus } from './task-status.enum';
 import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
+import { TaskHistoryService } from './task-history.service';
 
 const INFRA_ERROR_MESSAGES: Partial<Record<TaskType, string>> = {
   [TaskType.SERVER_HOST_MAINTENANCE]:    'El cliente no tiene servidores ESXi/BMC registrados en InfraDoc',
@@ -78,6 +79,7 @@ export class TasksService {
     private readonly infradocSoftwareService: InfradocSoftwareService,
     private readonly taskConfigService: TaskConfigService,
     private readonly ticketLog: TicketLogService,
+    private readonly history: TaskHistoryService,
   ) {}
 
   async findAll(filters: FilterTasksDto): Promise<Task[]> {
@@ -225,7 +227,8 @@ export class TasksService {
     return this.loadTask(saved.id);
   }
 
-  async update(id: string, dto: UpdateTaskDto): Promise<Task> {
+  /** userId = quien hace el cambio, para el historial. */
+  async update(id: string, dto: UpdateTaskDto, userId: string | null = null): Promise<Task> {
     if (Object.keys(dto).length === 0) {
       throw new BadRequestException(
         'Se debe proveer al menos un campo para actualizar',
@@ -250,6 +253,10 @@ export class TasksService {
 
     await this.taskRepository.update(id, updates);
 
+    if (dto.technicianId !== undefined && dto.technicianId !== task.technicianId) {
+      this.history.technicianChanged(id, task.technicianId, dto.technicianId, userId);
+    }
+
     if (dto.technicianId !== undefined && task.odooTicketId !== null) {
       await this.odooService.assignTechnicianToTicket(task.odooTicketId, dto.technicianId);
     }
@@ -260,7 +267,7 @@ export class TasksService {
   async updateStatus(
     id: string,
     newStatus: TaskStatus,
-    options: { timeSpentMinutes?: number; reason?: string } = {},
+    options: { timeSpentMinutes?: number; reason?: string; userId?: string } = {},
   ): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
@@ -327,6 +334,7 @@ export class TasksService {
     }
 
     await this.taskRepository.update(id, updates);
+    this.history.statusChanged(id, task.status, newStatus, options.userId ?? null);
 
     if (newStatus === TaskStatus.DONE && task.odooTicketId !== null) {
       const log = await this.logRepository.findOne({ where: { taskId: id } });
