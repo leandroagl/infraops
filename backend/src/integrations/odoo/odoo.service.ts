@@ -477,6 +477,19 @@ export class OdooService {
     unitAmount: number,
     description: string,
   ): Promise<void> {
+    // Si un cierre anterior imputó las horas y se cortó después (timeout, etapa o DB), el reintento no las duplica.
+    // Sin filtrar por horas ni fecha: Odoo redondea y el reintento puede ser otro día.
+    const existing = await this.systemRpc.callKw<number>(
+      'account.analytic.line',
+      'search_count',
+      [[['helpdesk_ticket_id', '=', odooTicketId], ['employee_id', '=', employeeId], ['name', '=', description]]],
+      {},
+    );
+    if (existing > 0) {
+      this.logger.warn(`Ticket ${odooTicketId}: las horas ya estaban imputadas, no se duplican`);
+      return;
+    }
+
     await this.systemRpc.callKw<number>(
       'account.analytic.line',
       'create',
