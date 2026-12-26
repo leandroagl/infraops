@@ -53,7 +53,7 @@ export class SchedulesService {
     return this.http.get<{ available: true }>(`${this.base}/dev`);
   }
 
-  /** Solo desarrollo: borra las tareas cíclicas del mes en curso. */
+  /** Solo desarrollo: borra las tareas cíclicas del mes en curso y del anterior. */
   devResetCycle(): Observable<{ tasks: number }> {
     return this.http.post<{ tasks: number }>(`${this.base}/dev/reset`, {});
   }

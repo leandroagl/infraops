@@ -21,12 +21,12 @@ export class DevCycleService {
     private readonly schedules: SchedulesService,
   ) {}
 
-  /** Borra las tareas con sus controles; desvíos e historial caen por FK (CASCADE). */
-  async resetCurrentMonth(): Promise<DevCycleResultDto> {
+  /** Borra las tareas del mes en curso y del anterior (donde deja moveToPreviousMonth) con sus controles; desvíos e historial caen por FK (CASCADE). */
+  async resetCycle(): Promise<DevCycleResultDto> {
     this.assertNotGenerating();
     const tasks = await this.taskRepo.manager.transaction(async (em) => {
       const found = await em.find(Task, {
-        where: this.currentMonthTasks(),
+        where: this.cyclicalTasksSince(1),
         select: { id: true },
       });
       if (found.length === 0) return 0;
@@ -62,8 +62,15 @@ export class DevCycleService {
   }
 
   private currentMonthTasks(): FindOptionsWhere<Task> {
+    return this.cyclicalTasksSince(0);
+  }
+
+  /** Tareas cíclicas desde el inicio de hace `monthsBack` meses hasta fin del mes en curso. */
+  private cyclicalTasksSince(monthsBack: number): FindOptionsWhere<Task> {
     const now = new Date();
-    const first = dateKey(new Date(now.getFullYear(), now.getMonth(), 1));
+    const first = dateKey(
+      new Date(now.getFullYear(), now.getMonth() - monthsBack, 1),
+    );
     const last = dateKey(new Date(now.getFullYear(), now.getMonth() + 1, 0));
     return {
       scheduledDate: Between(first, last),
