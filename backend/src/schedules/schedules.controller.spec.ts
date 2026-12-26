@@ -11,7 +11,9 @@ const mockService = {
   saveRotationConfig: jest.fn().mockResolvedValue({}),
   previewRotation: jest.fn().mockResolvedValue({ technicians: [] }),
   getMonthlyPreview: jest.fn().mockResolvedValue({}),
-  generateMonth: jest.fn().mockResolvedValue({ tasksCreated: 0, tasksSkipped: 0, errors: [] }),
+  startGeneration: jest.fn().mockReturnValue({ running: true }),
+  getGenerationStatus: jest.fn().mockReturnValue(null),
+  getVeeamGaps: jest.fn().mockResolvedValue({ clients: [], unreadable: 0 }),
 };
 
 describe('SchedulesController', () => {
@@ -48,9 +50,19 @@ describe('SchedulesController', () => {
     expect(mockService.saveRotationConfig).toHaveBeenCalledWith(dto);
   });
 
-  it('generateMonth calls service.generateMonth with year, month and the current user', async () => {
-    await controller.generateMonth({ year: 2026, month: 8 }, { sub: 'user-1' } as JwtPayload);
-    expect(mockService.generateMonth).toHaveBeenCalledWith(2026, 8, 'user-1');
+  it('generateMonth arranca la generación en segundo plano a nombre del usuario', () => {
+    expect(controller.generateMonth({ year: 2026, month: 8 }, { sub: 'user-1' } as JwtPayload)).toEqual({ running: true });
+    expect(mockService.startGeneration).toHaveBeenCalledWith(2026, 8, 'user-1');
+  });
+
+  it('getGenerationStatus envuelve el estado (null no es un body JSON válido para el front)', () => {
+    expect(controller.getGenerationStatus()).toEqual({ status: null });
+  });
+
+  it('getVeeamGaps valida el mes igual que el preview', async () => {
+    await controller.getVeeamGaps('8');
+    expect(mockService.getVeeamGaps).toHaveBeenCalledWith(8);
+    expect(() => controller.getVeeamGaps('13')).toThrow(BadRequestException);
   });
 
   it('getMonthlyPreview calls service.getMonthlyPreview with parsed ints', async () => {

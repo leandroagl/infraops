@@ -74,6 +74,9 @@ backend/src/
 ├── tasks/             # MaintenanceTask + TaskStatus, transiciones validadas
 ├── maintenance-logs/  # MaintenanceLog + payload jsonb por tipo
 ├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
+│                      # Generación en segundo plano (`startGeneration`, estado en memoria → `GET /schedules/generation`); re-ejecutarla
+│                      # completa lo que falta. `TaskNotApplicableException` = no corresponde al cliente; otro error = problema a corregir.
+│                      # VEEAM_BACKUP requiere fila en `veeam_client_configs` (deshabilitada = control manual), no NAS
 ├── task-config/       # Configuración por TaskType: tags Odoo, tiempos, descripciones
 ├── notifications/     # Vencimientos (lectura InfraDoc + apertura de tickets); la vista es la fuente EXPIRATION de Monitoreo
 ├── expiration-settings/ # Config por tipo de vencimiento (tabla expiration_type_settings)

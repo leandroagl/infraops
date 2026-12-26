@@ -12,7 +12,7 @@ Las flechas `[< Agosto 2026 >]` en la barra superior permiten navegar a meses an
 
 ## Generar el ciclo del mes (ADMIN / TL)
 
-Si el mes en curso todavía no se generó, ADMIN y TL ven debajo de la barra un banner **"&lt;Mes&gt; todavía no se generó"** con el grupo del mes, los chequeos que bloquean (clientes sin técnico, tipos sin tags de Odoo) y el botón **Generar &lt;mes&gt;**. Al generar, la tabla se recarga con las tareas nuevas y el banner desaparece. Al ADMIN el banner le suma **Ver planificación** (Admin → Mantenimientos → Planificación). Es la misma generación que la de Admin, incluido el cierre automático del mes anterior.
+Si el mes en curso todavía no se generó, ADMIN y TL ven debajo de la barra un banner **"&lt;Mes&gt; todavía no se generó"** con el grupo del mes, los chequeos que bloquean (clientes sin técnico, tipos sin tags de Odoo) y el botón **Generar &lt;mes&gt;**. La generación corre en segundo plano y el banner muestra el avance; al terminar, la tabla se recarga con las tareas nuevas y el banner desaparece, salvo que haya tareas que no se pudieron crear: en ese caso las lista con el motivo y ofrece **Completar ciclo**. Al ADMIN el banner le suma **Ver planificación** (Admin → Mantenimientos → Planificación). Es la misma generación que la de Admin, incluido el cierre automático del mes anterior.
 
 ## KPIs y filtros
 

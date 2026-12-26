@@ -1,12 +1,15 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, Not, Repository } from 'typeorm';
+import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
+import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
 import { ClientSchedule } from './client-schedule.entity';
 import { RotationConfig, RotationFrequency } from './rotation-config.entity';
 import { MONTH_TO_GROUP, ScheduleGroup } from './schedule-group.enum';
 import { UpsertClientScheduleDto } from './dto/upsert-client-schedule.dto';
 import { SaveRotationConfigDto } from './dto/save-rotation-config.dto';
 import { TasksService } from '../tasks/tasks.service';
+import { TaskNotApplicableException } from '../tasks/task-not-applicable.exception';
 import { TaskType } from '../tasks/task-type.enum';
 import { TaskStatus } from '../tasks/task-status.enum';
 import { Task } from '../tasks/task.entity';
@@ -38,10 +41,36 @@ export interface MonthlyPreviewDto {
   taskTypesWithoutTags: TaskType[];
 }
 
-export interface GenerationResultDto {
+/** Tarea del ciclo que no se pudo crear y alguien tiene que corregir. taskType null = todo el cliente. */
+export interface GenerationIssueDto {
+  clientId: string;
+  clientName: string;
+  taskType: TaskType | null;
+  error: string;
+}
+
+/** Avance y resultado de la última generación (total/processed en tareas; total 0 = todavía cerrando el mes anterior). */
+export interface GenerationStatusDto {
+  year: number;
+  month: number;
+  running: boolean;
+  total: number;
+  processed: number;
   tasksCreated: number;
-  tasksSkipped: number;
-  errors: Array<{ clientId: string; taskType: string; error: string }>;
+  alreadyExisting: number;
+  /** El cliente no tiene ese equipamiento o servicio: no es un error. */
+  notApplicable: number;
+  issues: GenerationIssueDto[];
+  /** La generación se cortó: lo creado queda y se puede completar. */
+  error: string | null;
+  finishedAt: string | null;
+}
+
+/** Clientes del mes con NAS y sin Veeam cargado en Admin → Backups: puede faltar cargarlo o no usar Veeam. */
+export interface VeeamGapsDto {
+  clients: { clientId: string; clientName: string }[];
+  /** Clientes que InfraDoc no pudo leer: no se sabe si les falta. */
+  unreadable: number;
 }
 
 export interface RotationPreviewDto {
@@ -80,6 +109,9 @@ export class SchedulesService {
     private readonly taskRepo: Repository<Task>,
     @InjectRepository(Technician)
     private readonly techRepo: Repository<Technician>,
+    @InjectRepository(VeeamClientConfig)
+    private readonly veeamConfigRepo: Repository<VeeamClientConfig>,
+    private readonly infrastructure: InfrastructureService,
     private readonly tasksService: TasksService,
     private readonly taskConfigService: TaskConfigService,
   ) {}
@@ -203,15 +235,7 @@ export class SchedulesService {
 
   async getMonthlyPreview(year: number, month: number): Promise<MonthlyPreviewDto> {
     const group = MONTH_TO_GROUP[month];
-    const all = await this.scheduleRepo.find({
-      where: { isActive: true, scheduleGroup: group },
-      relations: {
-        client: true,
-        technician: {
-          user: true,
-        },
-      },
-    });
+    const all = await this.findActiveRules(month);
 
     const clients: MonthlyPreviewClientDto[] = all.map(r => ({
       clientId: r.clientId,
@@ -312,36 +336,76 @@ export class SchedulesService {
   // manual coinciden, ambos verían la tarea como inexistente y la duplicarían. Se ejecutan en serie.
   private generationQueue: Promise<unknown> = Promise.resolve();
 
+  // En memoria (una sola instancia): si el backend se reinicia se pierde el avance, no las tareas creadas.
+  private status: GenerationStatusDto | null = null;
+
+  getGenerationStatus(): GenerationStatusDto | null {
+    return this.status && { ...this.status };
+  }
+
+  /** Arranca la generación sin esperarla (tarda minutos por Odoo). Si ya hay una en curso, devuelve esa. */
+  startGeneration(year: number, month: number, userId: string): GenerationStatusDto {
+    if (!this.status?.running) {
+      this.status = this.newStatus(year, month);
+      this.generateMonth(year, month, userId, this.status).catch((err: Error) => {
+        this.logger.error(`Generación de ${year}-${month} cortada: ${err.message}`);
+      });
+    }
+    return { ...this.status };
+  }
+
   /** userId = quien generó el ciclo: sus tickets quedan registrados como CYCLE a su nombre. */
-  generateMonth(year: number, month: number, userId: string): Promise<GenerationResultDto> {
-    const run = this.generationQueue.then(() => this.runGenerateMonth(year, month, userId));
+  generateMonth(
+    year: number, month: number, userId: string, status = this.newStatus(year, month),
+  ): Promise<GenerationStatusDto> {
+    const run = this.generationQueue.then(() => this.runGenerateMonth(status, userId));
     this.generationQueue = run.catch(() => undefined);
     return run;
   }
 
-  private async runGenerateMonth(year: number, month: number, userId: string): Promise<GenerationResultDto> {
-    await this.closeUnfinishedTasksFromPreviousMonth(year, month);
-    await this.applyRotationIfNeeded();
-    const group = MONTH_TO_GROUP[month];
-    const rules = await this.scheduleRepo.find({
-      where: { isActive: true, scheduleGroup: group },
-      relations: {
-        client: true,
-        technician: true,
-      },
-    });
+  private newStatus(year: number, month: number): GenerationStatusDto {
+    return {
+      year, month, running: true, total: 0, processed: 0, tasksCreated: 0, alreadyExisting: 0, notApplicable: 0,
+      issues: [], error: null, finishedAt: null,
+    };
+  }
 
+  private async runGenerateMonth(status: GenerationStatusDto, userId: string): Promise<GenerationStatusDto> {
+    try {
+      await this.createCycleTasks(status, userId);
+    } catch (err) {
+      status.error = (err as Error).message;
+      throw err;
+    } finally {
+      status.running = false;
+      status.finishedAt = new Date().toISOString();
+    }
+    return status;
+  }
+
+  private async createCycleTasks(status: GenerationStatusDto, userId: string): Promise<void> {
+    const { year, month } = status;
     const firstDay = `${year}-${String(month).padStart(2, '0')}-01`;
     const lastDayNum = new Date(year, month, 0).getDate();
     const lastDay    = `${year}-${String(month).padStart(2, '0')}-${String(lastDayNum).padStart(2, '0')}`;
 
-    let tasksCreated = 0;
-    let tasksSkipped = 0;
-    const errors: GenerationResultDto['errors'] = [];
+    await this.closeUnfinishedTasksFromPreviousMonth(year, month);
+
+    // Completar un ciclo ya empezado no cuenta como otra generación: no vuelve a rotar técnicos.
+    const alreadyStarted = await this.taskRepo.existsBy({
+      scheduledDate: Between(firstDay, lastDay),
+      type: Not(In(NON_CYCLICAL_TASK_TYPES)),
+    });
+    if (!alreadyStarted) await this.applyRotationIfNeeded();
+
+    const rules = await this.findActiveRules(month);
+    status.total = rules.length * V1_TASK_TYPES.length;
 
     for (const rule of rules) {
+      const clientName = rule.client?.name ?? rule.clientId;
       if (!rule.technicianId) {
-        tasksSkipped += V1_TASK_TYPES.length;
+        status.processed += V1_TASK_TYPES.length;
+        status.issues.push({ clientId: rule.clientId, clientName, taskType: null, error: 'Sin técnico asignado' });
         continue;
       }
 
@@ -354,32 +418,58 @@ export class SchedulesService {
           },
         });
 
-        if (exists) { tasksSkipped++; continue; }
+        if (exists) {
+          status.alreadyExisting++;
+          status.processed++;
+          continue;
+        }
 
         try {
           await this.tasksService.create(
-            {
-              clientId: rule.clientId,
-              technicianId: rule.technicianId,
-              type,
-              scheduledDate: firstDay,
-            },
+            { clientId: rule.clientId, technicianId: rule.technicianId, type, scheduledDate: firstDay },
             { userId, source: 'CYCLE' },
           );
-          tasksCreated++;
+          status.tasksCreated++;
+          status.processed++;
           await new Promise(r => setTimeout(r, THROTTLE_MS));
         } catch (err) {
-          if (err instanceof BadRequestException) {
-            // InfraDoc: cliente no tiene infra para este tipo → skip silencioso
-            tasksSkipped++;
+          status.processed++;
+          if (err instanceof TaskNotApplicableException) {
+            status.notApplicable++;
           } else {
-            this.logger.error(`Error generando ${type} para ${rule.clientId}: ${(err as Error).message}`);
-            errors.push({ clientId: rule.clientId, taskType: type, error: (err as Error).message });
+            const error = (err as Error).message;
+            this.logger.error(`Error generando ${type} para ${rule.clientId}: ${error}`);
+            status.issues.push({ clientId: rule.clientId, clientName, taskType: type, error });
           }
         }
       }
     }
+  }
 
-    return { tasksCreated, tasksSkipped, errors };
+  /** Reglas del grupo del mes, sin clientes archivados. */
+  private findActiveRules(month: number): Promise<ClientSchedule[]> {
+    return this.scheduleRepo.find({
+      where: { isActive: true, scheduleGroup: MONTH_TO_GROUP[month], client: { isActive: true } },
+      relations: { client: true, technician: { user: true } },
+    });
+  }
+
+  async getVeeamGaps(month: number): Promise<VeeamGapsDto> {
+    const [rules, configs] = await Promise.all([
+      this.findActiveRules(month),
+      this.veeamConfigRepo.find({ select: { clientId: true } }),
+    ]);
+    const withVeeam = new Set(configs.map((c) => c.clientId));
+    const candidates = rules.filter((r) => !withVeeam.has(r.clientId));
+    const reads = await Promise.allSettled(
+      candidates.map((r) => this.infrastructure.getClientInfrastructure(r.clientId)),
+    );
+    const clients = candidates
+      .filter((_, i) => {
+        const read = reads[i];
+        return read.status === 'fulfilled' && read.value.nas.length > 0;
+      })
+      .map((r) => ({ clientId: r.clientId, clientName: r.client?.name ?? r.clientId }));
+    return { clients, unreadable: reads.filter((r) => r.status === 'rejected').length };
   }
 }

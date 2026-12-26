@@ -29,8 +29,11 @@ Primera tab de Mantenimientos (`?tab=planificacion`; la ruta vieja `/schedules` 
 **1. Historial del año.** Una tira con los 12 meses: grupo del mes (A/B), tareas creadas y cuántas quedaron sin hacer al cierre (en rojo si hubo). El mes en curso muestra las hechas hasta ahora; los futuros aparecen atenuados. Las flechas cambian de año.
 
 **2. Ciclo del mes.** Card con el mes en curso, su grupo y si ya se generó:
-- **Sin generar:** muestra los chequeos que bloquean la generación — clientes del grupo sin técnico, tipos de tarea sin tags de Odoo (con link a la tab Tipos de tarea) o ningún cliente en el grupo — y el botón **Generar &lt;mes&gt;**. Al terminar avisa cuántas tareas se crearon.
-- **Generado:** tareas, realizadas y clientes del ciclo, sin botón.
+- **Sin generar:** muestra los chequeos que bloquean la generación — clientes del grupo sin técnico, tipos de tarea sin tags de Odoo (con link a la tab Tipos de tarea) o ningún cliente en el grupo — y el botón **Generar &lt;mes&gt;**. También avisa, sin bloquear, qué clientes del mes tienen NAS y no tienen Veeam cargado en Backups: a esos no se les genera el control de Veeam.
+- **Generando:** corre en segundo plano y muestra el avance (primero cierra el mes anterior, después "45 de 120"). Se puede salir o recargar la página: al volver se retoma el avance.
+- **Generado:** tareas, realizadas y clientes del ciclo, con el botón **Completar ciclo**: crea solo las tareas que faltan (por ejemplo, de un cliente agregado después o si la generación se cortó). No duplica ni vuelve a rotar técnicos.
+
+Si alguna tarea no se pudo crear, al terminar aparece la lista por cliente y tipo con el motivo. Corregilo y usá **Completar ciclo**. Los controles que no corresponden al cliente (por ejemplo, no tiene UPS) no se listan. Los clientes archivados en InfraDoc no entran en el ciclo.
 
 > **Cierre automático del mes anterior:** al generar un mes nuevo, todas las tareas `PENDIENTE` o `EN CURSO` del mes anterior pasan a `NO REALIZADO` con motivo "Cierre automático de fin de mes".
 

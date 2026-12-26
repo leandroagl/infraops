@@ -1,5 +1,7 @@
 # Veeam Backup
 
+Se genera para los clientes con un servidor Veeam cargado en Admin → Backups, aunque esté deshabilitado (control manual).
+
 Al abrir la tarea, InfraOps lee los servidores Veeam del cliente (los de Admin → Backups; puede haber más de uno) y los hosts ESXi, y arma
 el control solo. La cadena se sigue revisando en el repositorio como siempre: el drawer ahorra la carga de los números.
 

@@ -48,3 +48,7 @@ svg {
 
 .cg-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .cg-generate mat-spinner { display: inline-block; margin-right: 6px; }
+
+.cg-progress { font-family: var(--font-mono); font-size: 12px; color: var(--tx-md); }
+.cg-issues { margin: 10px 0 0; padding: 0; list-style: none; max-height: 180px; overflow-y: auto; }
+.cg-issue { padding: 3px 0; font-size: 12px; color: var(--tx-md); strong { color: var(--warn); font-weight: 600; } }

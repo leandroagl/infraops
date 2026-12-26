@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -11,6 +11,7 @@ import { GenerateMonthDto } from './dto/generate-month.dto';
 import { ClientSchedule } from './client-schedule.entity';
 import { RotationConfig } from './rotation-config.entity';
 import { SchedulesService } from './schedules.service';
+import type { GenerationStatusDto, VeeamGapsDto } from './schedules.service';
 
 @Controller('schedules')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -51,9 +52,23 @@ export class SchedulesController {
     return this.schedulesService.getMonthlyPreview(y, m);
   }
 
+  @Get('veeam-gaps')
+  getVeeamGaps(@Query('month') month: string): Promise<VeeamGapsDto> {
+    const m = Number(month);
+    if (!Number.isInteger(m) || m < 1 || m > 12) throw new BadRequestException('month debe ser un entero 1-12');
+    return this.schedulesService.getVeeamGaps(m);
+  }
+
+  // En segundo plano: el avance se consulta en GET /schedules/generation.
   @Post('generate')
-  generateMonth(@Body() dto: GenerateMonthDto, @CurrentUser() user: JwtPayload) {
-    return this.schedulesService.generateMonth(dto.year, dto.month, user.sub);
+  @HttpCode(202)
+  generateMonth(@Body() dto: GenerateMonthDto, @CurrentUser() user: JwtPayload): GenerationStatusDto {
+    return this.schedulesService.startGeneration(dto.year, dto.month, user.sub);
+  }
+
+  @Get('generation')
+  getGenerationStatus(): { status: GenerationStatusDto | null } {
+    return { status: this.schedulesService.getGenerationStatus() };
   }
 
   @Put(':clientId')

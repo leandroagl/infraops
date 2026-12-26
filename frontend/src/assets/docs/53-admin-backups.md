@@ -22,6 +22,12 @@ Las configuraciones se ven en una card por proveedor (Veeam, JetBackup, Acronis)
 
 > Si JetBackup todavía no está configurado en Integraciones, el selector de jobs muestra el aviso correspondiente. El job "JetBackup Config" (copia de la configuración del propio JetBackup) no aparece porque no respalda datos de clientes.
 
+## Veeam y la tarea mensual
+
+La tarea **Veeam Backup** del ciclo se genera para los clientes que tienen al menos un servidor Veeam cargado acá, tengan o no NAS.
+
+Si el Veeam del cliente es viejo y no se puede leer por API, cargalo igual con **Habilitado destildado**: la tarea se genera y el control se completa a mano, y `/monitoreo` no lo consulta. Al actualizar ese Veeam, alcanza con habilitarlo.
+
 ## Editar y eliminar
 
 - **Editar:** el tipo y el cliente no se pueden cambiar. En Veeam se editan host, puerto y habilitado; en JetBackup y Acronis solo se puede habilitar o deshabilitar el job o plan.

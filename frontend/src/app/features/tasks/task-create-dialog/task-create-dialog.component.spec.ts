@@ -182,12 +182,13 @@ describe('TaskCreateDialogComponent', () => {
       expect(available).not.toContain('SERVER_HOST_MAINTENANCE');
       expect(available).not.toContain('WINDOWS_DOMAIN_MAINTENANCE');
       expect(available).not.toContain('QNAP_MAINTENANCE');
-      expect(available).not.toContain('VEEAM_BACKUP');
+      // Veeam no depende de InfraDoc: el backend valida que esté cargado en Admin → Backups.
+      expect(available).toContain('VEEAM_BACKUP');
       expect(available).toContain('SITE_VISIT');
       expect(available).toContain('TERMINAL_MAINTENANCE');
     });
 
-    it('incluye QNAP_MAINTENANCE y VEEAM_BACKUP cuando el cliente tiene NAS', async () => {
+    it('incluye QNAP_MAINTENANCE cuando el cliente tiene NAS', async () => {
       infradocServiceSpy.getClientInfrastructure.and.returnValue(of(infraNasOnly));
 
       component.form.get('clientId')!.setValue('c1');
@@ -195,7 +196,6 @@ describe('TaskCreateDialogComponent', () => {
 
       const available = component.availableTaskTypes.map(t => t.value);
       expect(available).toContain('QNAP_MAINTENANCE');
-      expect(available).toContain('VEEAM_BACKUP');
     });
 
     it('resetea el campo type si el tipo actual no está disponible para el cliente', async () => {

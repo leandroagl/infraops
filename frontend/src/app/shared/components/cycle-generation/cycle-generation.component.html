@@ -10,7 +10,7 @@
           {{ monthName }} {{ year }}
         }
         @if (variant === 'banner') {
-          {{ monthName }} todavía no se generó
+          {{ generating ? 'Generando ' + monthName.toLowerCase() : p.wasGenerated ? monthName + ' quedó incompleto' : monthName + ' todavía no se generó' }}
         }
         <span class="cg-badge" [class.cg-badge--a]="isEvenGroup" [class.cg-badge--b]="!isEvenGroup">{{ groupLabel }}</span>
         @if (variant === 'card') {
@@ -31,12 +31,12 @@
           Al generar se cierra {{ prevMonthName }}: lo pendiente pasa a No realizado.
         </div>
       }
-      @if (!p.wasGenerated) {
+      @if (!generating) {
         <div class="cg-checks">
           @if (p.clients.length === 0) {
             <span class="cg-check cg-check--warn">Ningún cliente en el grupo del mes</span>
           }
-          @if (p.clients.length > 0 && p.clientsWithoutTechnician === 0) {
+          @if (!p.wasGenerated && p.clients.length > 0 && p.clientsWithoutTechnician === 0) {
             <span class="cg-check cg-check--ok">
               <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>{{ p.clients.length }}/{{ p.clients.length }} con técnico
             </span>
@@ -55,22 +55,40 @@
               }
             </span>
           }
+          @if (veeamGapNames) {
+            <span class="cg-check cg-check--warn cg-veeam">
+              <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+              <span>Con NAS y sin Veeam cargado (no se genera el control): {{ veeamGapNames }}
+                @if (canConfigure) {
+                  <a class="cg-config-link" routerLink="/admin/backups">Backups →</a>
+                }
+              </span>
+            </span>
+          }
         </div>
       }
-    </div>
-    @if (!p.wasGenerated) {
-      <div class="cg-actions">
-        @if (variant === 'banner' && canConfigure) {
-          <a mat-stroked-button
-          routerLink="/admin/mantenimientos" [queryParams]="{ tab: 'planificacion' }">Ver planificación</a>
-        }
-        <button mat-flat-button color="primary" class="cg-generate" [disabled]="!canGenerate" (click)="generate()">
-          @if (generating) {
-            <mat-spinner diameter="16"></mat-spinner>
+      @if (issues.length > 0) {
+        <ul class="cg-issues">
+          @for (issue of issues; track issue.clientId + issue.taskType) {
+            <li class="cg-issue"><strong>{{ issueLabel(issue) }}</strong> {{ issue.error }}</li>
           }
-          {{ generating ? 'Generando…' : 'Generar ' + monthName.toLowerCase() }}
-        </button>
-      </div>
-    }
+        </ul>
+      }
+    </div>
+    <div class="cg-actions">
+      @if (generating) {
+        <span class="cg-progress">{{ progressLabel }}</span>
+      }
+      @if (variant === 'banner' && canConfigure && !generating) {
+        <a mat-stroked-button
+        routerLink="/admin/mantenimientos" [queryParams]="{ tab: 'planificacion' }">Ver planificación</a>
+      }
+      <button mat-flat-button color="primary" class="cg-generate" [disabled]="!canGenerate" (click)="generate()">
+        @if (generating) {
+          <mat-spinner diameter="16"></mat-spinner>
+        }
+        {{ buttonLabel }}
+      </button>
+    </div>
   </div>
 }
