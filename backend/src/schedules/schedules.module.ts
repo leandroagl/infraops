@@ -9,6 +9,9 @@ import { TaskConfigModule } from '../task-config/task-config.module';
 import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 import { InfradocIntegrationModule } from '../integrations/infradoc/infradoc-integration.module';
 import { ClientSchedule } from './client-schedule.entity';
+import { DevCycleController } from './dev-cycle.controller';
+import { DevCycleGuard } from './dev-cycle.guard';
+import { DevCycleService } from './dev-cycle.service';
 import { RotationConfig } from './rotation-config.entity';
 import { SchedulesController } from './schedules.controller';
 import { SchedulesService } from './schedules.service';
@@ -21,8 +24,8 @@ import { SchedulesService } from './schedules.service';
     TaskConfigModule,
     InfradocIntegrationModule,
   ],
-  controllers: [SchedulesController],
-  providers: [SchedulesService, JwtAuthGuard, RolesGuard],
+  controllers: [SchedulesController, DevCycleController],
+  providers: [SchedulesService, DevCycleService, DevCycleGuard, JwtAuthGuard, RolesGuard],
   exports: [SchedulesService],
 })
 export class SchedulesModule {}

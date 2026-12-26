@@ -74,6 +74,9 @@
           }
         </ul>
       }
+      @if (variant === 'card' && canConfigure) {
+        <app-cycle-dev-tools [disabled]="generating" (changed)="onCycleReset()"></app-cycle-dev-tools>
+      }
     </div>
     <div class="cg-actions">
       @if (generating) {

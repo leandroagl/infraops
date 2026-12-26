@@ -51,7 +51,7 @@
   </div>
 
   <!-- Ciclo del mes -->
-  <app-cycle-generation variant="card" [canConfigure]="true" (generated)="onGenerated()"></app-cycle-generation>
+  <app-cycle-generation variant="card" [canConfigure]="true" (generated)="onGenerated()" (cycleReset)="loadMonths()"></app-cycle-generation>
 
   @if (loadError) {
     <div class="cfg-error">

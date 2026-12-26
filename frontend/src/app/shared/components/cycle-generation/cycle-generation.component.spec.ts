@@ -1,4 +1,6 @@
 import { ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatButtonModule } from '@angular/material/button';
@@ -39,6 +41,12 @@ function schedule(over: Partial<ClientSchedule>): ClientSchedule {
   };
 }
 
+@Component({ selector: 'app-cycle-dev-tools', template: '', standalone: false })
+class CycleDevToolsStubComponent {
+  @Input() disabled = false;
+  @Output() changed = new EventEmitter<void>();
+}
+
 describe('CycleGenerationComponent', () => {
   let fixture: ComponentFixture<CycleGenerationComponent>;
   let comp: CycleGenerationComponent;
@@ -59,7 +67,7 @@ describe('CycleGenerationComponent', () => {
     toast = jasmine.createSpyObj('ToastService', ['ok', 'warn', 'error']);
 
     await TestBed.configureTestingModule({
-      declarations: [CycleGenerationComponent],
+      declarations: [CycleGenerationComponent, CycleDevToolsStubComponent],
       imports: [NoopAnimationsModule, RouterTestingModule, MatButtonModule, MatProgressSpinnerModule],
       providers: [
         { provide: SchedulesService, useValue: svc },
@@ -239,6 +247,21 @@ describe('CycleGenerationComponent', () => {
     expect(svc.getVeeamGaps).toHaveBeenCalledWith(now.getMonth() + 1);
     expect(el().querySelector('.cg-veeam')?.textContent).toContain('Atalaya');
     expect(comp.canGenerate).toBe(true);
+  });
+
+  it('herramientas de desarrollo: al cambiar el ciclo olvida el resultado anterior, recarga y avisa', async () => {
+    await setup({ ...basePreview, wasGenerated: true }, { canConfigure: true }, status());
+    let emitted = 0;
+    comp.cycleReset.subscribe(() => emitted++);
+    fixture.debugElement.query(By.directive(CycleDevToolsStubComponent)).componentInstance.changed.emit();
+    expect(comp.status).toBeNull();
+    expect(svc.getMonthlyPreview).toHaveBeenCalledTimes(2);
+    expect(emitted).toBe(1);
+  });
+
+  it('el banner de /tasks no lleva herramientas de desarrollo', async () => {
+    await setup(basePreview, { variant: 'banner', canConfigure: true });
+    expect(fixture.debugElement.query(By.directive(CycleDevToolsStubComponent))).toBeNull();
   });
 
   it('refleja cambios de técnico guardados en la planificación sin recargar', async () => {

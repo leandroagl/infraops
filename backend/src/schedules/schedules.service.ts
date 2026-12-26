@@ -92,7 +92,7 @@ const V1_TASK_TYPES: TaskType[] = [
   TaskType.UPS_CONTROL,
 ];
 
-const NON_CYCLICAL_TASK_TYPES: TaskType[] = [TaskType.EXPIRATION_CONTROL];
+export const NON_CYCLICAL_TASK_TYPES: TaskType[] = [TaskType.EXPIRATION_CONTROL];
 
 const THROTTLE_MS = 800;
 
@@ -342,6 +342,11 @@ export class SchedulesService {
 
   getGenerationStatus(): GenerationStatusDto | null {
     return this.status && { ...this.status };
+  }
+
+  /** Olvida el resultado de la última generación (lo usan las herramientas de desarrollo). */
+  clearGenerationStatus(): void {
+    this.status = null;
   }
 
   /** Arranca la generación sin esperarla (tarda minutos por Odoo). Si ya hay una en curso, devuelve esa. */
