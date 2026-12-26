@@ -132,8 +132,8 @@ El usuario tiene `mustChangePassword: true`, así que pedirá cambiarla al prime
 
 #### Botones de prueba del ciclo (solo desarrollo local)
 
-En Admin → Mantenimientos → Planificación, **Limpiar ciclo** borra las tareas de mantenimiento del mes en curso y
-**Simular cambio de mes** las pasa al mes anterior, para probar el cierre automático al generar. No tocan Odoo ni los
+En Admin → Mantenimientos → Planificación, **Limpiar ciclo** borra las tareas de mantenimiento del mes en curso y del
+anterior; **Simular cambio de mes** pasa las del mes en curso al anterior: la próxima generación las cierra. No tocan Odoo ni los
 vencimientos. Aparecen solo con el build de desarrollo del front y `NODE_ENV=development` + `ALLOW_TASK_RESET=true` en
 el backend; si falta algo, `/schedules/dev/*` responde 404.
 

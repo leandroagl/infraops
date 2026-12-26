@@ -7,7 +7,7 @@ import { DevCycleGuard } from './dev-cycle.guard';
 import { DevCycleService } from './dev-cycle.service';
 import type { DevCycleResultDto } from './dev-cycle.service';
 
-/** Solo desarrollo (ver DevCycleGuard). Sin parámetros: siempre sobre el mes en curso. */
+/** Solo desarrollo (ver DevCycleGuard). Sin parámetros: siempre sobre el mes en curso (y el anterior al limpiar). */
 @Controller('schedules/dev')
 @UseGuards(DevCycleGuard, JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
@@ -22,7 +22,7 @@ export class DevCycleController {
   @Post('reset')
   @HttpCode(200)
   reset(): Promise<DevCycleResultDto> {
-    return this.devCycle.resetCurrentMonth();
+    return this.devCycle.resetCycle();
   }
 
   @Post('previous-month')

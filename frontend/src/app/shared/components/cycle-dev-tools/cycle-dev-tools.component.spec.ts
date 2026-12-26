@@ -79,6 +79,7 @@ describe('CycleDevToolsComponent', () => {
     comp.changed.subscribe(() => changed++);
     buttons()[1].click();
     expect(svc.devMoveCycleToPreviousMonth).toHaveBeenCalled();
+    expect(toast.ok.calls.mostRecent().args[0]).toContain(`Tocá Generar ${comp.monthName} para cerrarlas`);
     expect(changed).toBe(1);
   });
 

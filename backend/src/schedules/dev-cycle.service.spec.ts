@@ -50,10 +50,10 @@ describe('DevCycleService', () => {
 
   afterEach(() => jest.useRealTimers());
 
-  it('limpiar: borra controles y tareas cíclicas del mes en curso, sin tocar vencimientos', async () => {
-    expect(await service.resetCurrentMonth()).toEqual({ tasks: 2 });
+  it('limpiar: borra controles y tareas cíclicas del mes en curso y del anterior, sin tocar vencimientos', async () => {
+    expect(await service.resetCycle()).toEqual({ tasks: 2 });
     expect(em.find).toHaveBeenCalledWith(Task, {
-      where: cyclicalIn('2026-12-01', '2026-12-31'),
+      where: cyclicalIn('2026-11-01', '2026-12-31'),
       select: { id: true },
     });
     expect(em.delete.mock.calls).toEqual([
@@ -65,7 +65,7 @@ describe('DevCycleService', () => {
 
   it('limpiar sin tareas: no borra nada', async () => {
     em.find.mockResolvedValue([]);
-    expect(await service.resetCurrentMonth()).toEqual({ tasks: 0 });
+    expect(await service.resetCycle()).toEqual({ tasks: 0 });
     expect(em.delete).not.toHaveBeenCalled();
   });
 
@@ -89,9 +89,7 @@ describe('DevCycleService', () => {
 
   it('con una generación en curso no toca nada', async () => {
     schedules.getGenerationStatus.mockReturnValue({ running: true });
-    await expect(service.resetCurrentMonth()).rejects.toThrow(
-      ConflictException,
-    );
+    await expect(service.resetCycle()).rejects.toThrow(ConflictException);
     await expect(service.moveToPreviousMonth()).rejects.toThrow(
       ConflictException,
     );

@@ -22,6 +22,7 @@ export class CycleDevToolsComponent implements OnInit {
   @Input() disabled = false;
   @Output() changed = new EventEmitter<void>();
 
+  readonly monthName = new Date().toLocaleDateString('es-AR', { month: 'long' });
   devBuild = !environment.production;
   available = false;
   busy = false;
@@ -45,7 +46,7 @@ export class CycleDevToolsComponent implements OnInit {
     this.run(
       {
         title: 'Limpiar ciclo', confirmLabel: 'Limpiar', intent: 'crit',
-        message: 'Se borran las tareas de mantenimiento del mes en curso con sus controles, desvíos e historial. '
+        message: 'Se borran las tareas de mantenimiento del mes en curso y del anterior con sus controles, desvíos e historial. '
           + 'Los vencimientos quedan. Los tickets de Odoo no se tocan.',
       },
       () => this.schedulesService.devResetCycle(),
@@ -61,7 +62,7 @@ export class CycleDevToolsComponent implements OnInit {
           + 'Al generar, las que estén abiertas se cierran como No realizado, también en Odoo.',
       },
       () => this.schedulesService.devMoveCycleToPreviousMonth(),
-      n => `${n} tareas pasadas al mes anterior`,
+      n => `${n} tareas pasadas al mes anterior. Tocá Generar ${this.monthName} para cerrarlas`,
     );
   }
 
