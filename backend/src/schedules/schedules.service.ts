@@ -240,7 +240,8 @@ export class SchedulesService {
     const clients: MonthlyPreviewClientDto[] = all.map(r => ({
       clientId: r.clientId,
       clientName: r.client?.name ?? '',
-      technicianId: r.technicianId ?? null,
+      // Un técnico sin usuario no puede recibir el ticket de Odoo: cuenta como sin asignar.
+      technicianId: r.technician?.user ? r.technicianId : null,
       technicianName: r.technician?.user?.name ?? null,
     }));
 
@@ -403,9 +404,10 @@ export class SchedulesService {
 
     for (const rule of rules) {
       const clientName = rule.client?.name ?? rule.clientId;
-      if (!rule.technicianId) {
+      if (!rule.technicianId || !rule.technician?.user) {
+        const error = rule.technicianId ? 'El técnico asignado no tiene usuario' : 'Sin técnico asignado';
         status.processed += V1_TASK_TYPES.length;
-        status.issues.push({ clientId: rule.clientId, clientName, taskType: null, error: 'Sin técnico asignado' });
+        status.issues.push({ clientId: rule.clientId, clientName, taskType: null, error });
         continue;
       }
 
