@@ -21,6 +21,7 @@ import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
 import { TasksService } from './tasks.service';
 import { TaskNotApplicableException } from './task-not-applicable.exception';
+import { TaskHistoryService } from './task-history.service';
 import { TicketLogService } from '../ticket-log/ticket-log.service';
 import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 
@@ -39,6 +40,7 @@ describe('TasksService', () => {
   let logRepository: { delete: jest.Mock; findOne: jest.Mock; find: jest.Mock };
   let veeamConfigRepository: { existsBy: jest.Mock };
   let ticketLog: { record: jest.Mock };
+  let history: { statusChanged: jest.Mock; technicianChanged: jest.Mock };
   const actor = { userId: 'user-1', source: 'TASK' as const };
   let odooService: {
     createTicket: jest.Mock;
@@ -133,6 +135,7 @@ describe('TasksService', () => {
     infradocSoftwareService = { getSecurityLicenses: jest.fn() };
     veeamConfigRepository = { existsBy: jest.fn().mockResolvedValue(false) };
     ticketLog = { record: jest.fn() };
+    history = { statusChanged: jest.fn(), technicianChanged: jest.fn() };
     taskConfigService = {
       findOne: jest.fn().mockResolvedValue({ odooTagIds: [1] }),
     };
@@ -150,6 +153,7 @@ describe('TasksService', () => {
         { provide: InfradocSoftwareService,            useValue: infradocSoftwareService },
         { provide: TaskConfigService,                  useValue: taskConfigService },
         { provide: TicketLogService,                   useValue: ticketLog },
+        { provide: TaskHistoryService,                 useValue: history },
       ],
     }).compile();
 
@@ -917,6 +921,43 @@ describe('TasksService', () => {
       await service.update('task-1', { scheduledDate: '2026-07-01' });
 
       expect(odooService.assignTechnicianToTicket).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('historial de la tarea', () => {
+    beforeEach(() => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      technicianRepository.findOne.mockResolvedValue(mockTechnician);
+      taskRepository.update.mockResolvedValue({ affected: 1 });
+    });
+
+    it('registra la reasignación: de quién, a quién y quién la hizo', async () => {
+      await service.update('task-1', { technicianId: 'tech-2' }, 'user-9');
+      expect(history.technicianChanged).toHaveBeenCalledWith('task-1', 'tech-1', 'tech-2', 'user-9');
+    });
+
+    it('reasignar al mismo técnico o cambiar solo la fecha no deja registro', async () => {
+      await service.update('task-1', { technicianId: 'tech-1' }, 'user-9');
+      await service.update('task-1', { scheduledDate: '2026-07-01' }, 'user-9');
+      expect(history.technicianChanged).not.toHaveBeenCalled();
+    });
+
+    it('registra el cambio de estado', async () => {
+      await service.updateStatus('task-1', TaskStatus.IN_PROGRESS, { userId: 'user-9' });
+      expect(history.statusChanged).toHaveBeenCalledWith('task-1', TaskStatus.PENDING, TaskStatus.IN_PROGRESS, 'user-9');
+    });
+
+    it('sin usuario (cierre automático de fin de mes) queda como automático', async () => {
+      await service.updateStatus('task-1', TaskStatus.NOT_DONE);
+      expect(history.statusChanged).toHaveBeenCalledWith('task-1', TaskStatus.PENDING, TaskStatus.NOT_DONE, null);
+    });
+
+    it('si el cambio no se guarda, no deja registro', async () => {
+      taskRepository.update.mockRejectedValue(new Error('db caída'));
+      await expect(service.updateStatus('task-1', TaskStatus.IN_PROGRESS)).rejects.toThrow('db caída');
+      await expect(service.update('task-1', { technicianId: 'tech-2' })).rejects.toThrow('db caída');
+      expect(history.statusChanged).not.toHaveBeenCalled();
+      expect(history.technicianChanged).not.toHaveBeenCalled();
     });
   });
 

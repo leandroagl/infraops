@@ -44,8 +44,9 @@ export class TasksController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTaskDto,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Task> {
-    return this.tasksService.update(id, dto);
+    return this.tasksService.update(id, dto, user.sub);
   }
 
   // Todos los roles pueden asignarse/reasignar tareas (mismo comportamiento que Odoo).
@@ -55,8 +56,9 @@ export class TasksController {
   assignTechnician(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AssignTechnicianDto,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Task> {
-    return this.tasksService.update(id, { technicianId: dto.technicianId });
+    return this.tasksService.update(id, { technicianId: dto.technicianId }, user.sub);
   }
 
   @Patch(':id/status')
@@ -64,10 +66,12 @@ export class TasksController {
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTaskStatusDto,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Task> {
     return this.tasksService.updateStatus(id, dto.status, {
       timeSpentMinutes: dto.timeSpentMinutes,
       reason: dto.reason,
+      userId: user.sub,
     });
   }
 }

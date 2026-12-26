@@ -72,6 +72,7 @@ backend/src/
 ├── clients/           # Entidad Client (~35 clientes activos)
 ├── technicians/       # Entidad Technician (relación con User)
 ├── tasks/             # MaintenanceTask + TaskStatus, transiciones validadas
+│                      # `task_history`: una fila por cambio de estado o de técnico (quién y cuándo; user null = automático). Base para métricas
 ├── maintenance-logs/  # MaintenanceLog + payload jsonb por tipo
 ├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
 │                      # Generación en segundo plano (`startGeneration`, estado en memoria → `GET /schedules/generation`); re-ejecutarla
