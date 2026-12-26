@@ -30,6 +30,8 @@ export class CycleGenerationComponent implements OnInit {
   /** ADMIN: links a Admin → Mantenimientos (tipos de tarea / planificación). */
   @Input() canConfigure = false;
   @Output() generated = new EventEmitter<GenerationStatus>();
+  /** Solo desarrollo: se limpió el ciclo o se simuló el cambio de mes. */
+  @Output() cycleReset = new EventEmitter<void>();
 
   readonly year = new Date().getFullYear();
   readonly month = new Date().getMonth() + 1;
@@ -111,6 +113,12 @@ export class CycleGenerationComponent implements OnInit {
         this.toast.error(err?.error?.message ?? 'Error al generar las tareas del mes');
       },
     });
+  }
+
+  onCycleReset(): void {
+    this.status = null;
+    this.loadPreview();
+    this.cycleReset.emit();
   }
 
   /** Retoma el seguimiento si ya había una generación de este mes en curso. */

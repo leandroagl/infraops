@@ -48,6 +48,21 @@ export class SchedulesService {
     return this.http.get<VeeamGaps>(`${this.base}/veeam-gaps`, { params: { month } });
   }
 
+  /** Solo desarrollo: 404 si el backend no lo habilita. */
+  getDevToolsAvailable(): Observable<{ available: true }> {
+    return this.http.get<{ available: true }>(`${this.base}/dev`);
+  }
+
+  /** Solo desarrollo: borra las tareas cíclicas del mes en curso. */
+  devResetCycle(): Observable<{ tasks: number }> {
+    return this.http.post<{ tasks: number }>(`${this.base}/dev/reset`, {});
+  }
+
+  /** Solo desarrollo: pasa las tareas cíclicas del mes en curso al mes anterior. */
+  devMoveCycleToPreviousMonth(): Observable<{ tasks: number }> {
+    return this.http.post<{ tasks: number }>(`${this.base}/dev/previous-month`, {});
+  }
+
   getRotationConfig(): Observable<RotationConfig> {
     return this.http.get<RotationConfig>(`${this.base}/rotation`);
   }

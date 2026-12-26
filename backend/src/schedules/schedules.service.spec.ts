@@ -26,6 +26,8 @@ const V1_TYPES_FULLY_TAGGED = [
   TaskType.UPS_CONTROL,
 ].map(taskType => ({ taskType, odooTagIds: [1] }));
 
+const TECH = { id: 't-1', user: { name: 'Enzo' } } as Technician;
+
 describe('SchedulesService', () => {
   let service: SchedulesService;
   let scheduleRepo: {
@@ -145,6 +147,17 @@ describe('SchedulesService', () => {
   });
 
   describe('getMonthlyPreview', () => {
+    it('cuenta como sin técnico al cliente cuyo técnico no tiene usuario', async () => {
+      scheduleRepo.find.mockResolvedValue([{
+        clientId: 'c-3', scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN, technicianId: 't-huerfano', isActive: true,
+        client: { name: 'Cryobank' } as Client, technician: { id: 't-huerfano', user: null } as unknown as Technician,
+      }]);
+
+      const result = await service.getMonthlyPreview(2026, 8);
+      expect(result.clientsWithoutTechnician).toBe(1);
+      expect(result.clients[0].technicianId).toBeNull();
+    });
+
     it('devuelve clientes del grupo par para mes par, wasGenerated false si no hay tareas', async () => {
       const rules: Partial<ClientSchedule>[] = [
         {
@@ -273,7 +286,7 @@ describe('SchedulesService', () => {
           technicianId: 't-1',
           isActive: true,
           client: { name: 'A' } as Client,
-          technician: {} as Technician,
+          technician: TECH,
         },
       ];
       scheduleRepo.find.mockResolvedValue(rules);
@@ -302,7 +315,7 @@ describe('SchedulesService', () => {
       jest.useFakeTimers();
       scheduleRepo.find.mockResolvedValue([{
         clientId: 'c-1', scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN, technicianId: 't-1', isActive: true,
-        client: { name: 'A' } as Client, technician: {} as Technician,
+        client: { name: 'A' } as Client, technician: TECH,
       }]);
       // Simula la DB: una tarea "existe" una vez que se creó.
       const created = new Set<string>();
@@ -338,7 +351,7 @@ describe('SchedulesService', () => {
           technicianId: 't-1',
           isActive: true,
           client: { name: 'A' } as Client,
-          technician: {} as Technician,
+          technician: TECH,
         },
       ];
       scheduleRepo.find.mockResolvedValue(rules);
@@ -371,7 +384,7 @@ describe('SchedulesService', () => {
           technicianId: 't-1',
           isActive: true,
           client: { name: 'A' } as Client,
-          technician: {} as Technician,
+          technician: TECH,
         },
       ];
       scheduleRepo.find.mockResolvedValue(rules);
@@ -402,7 +415,7 @@ describe('SchedulesService', () => {
           technicianId: 't-1',
           isActive: true,
           client: { name: 'A' } as Client,
-          technician: {} as Technician,
+          technician: TECH,
         },
       ];
       scheduleRepo.find.mockResolvedValue(rules);
@@ -434,7 +447,7 @@ describe('SchedulesService', () => {
           technicianId: 't-1',
           isActive: true,
           client: { name: 'A' } as Client,
-          technician: {} as Technician,
+          technician: TECH,
         },
       ];
       scheduleRepo.find.mockResolvedValue(rules);
@@ -464,7 +477,7 @@ describe('SchedulesService', () => {
           technicianId: 't-1',
           isActive: true,
           client: { name: 'A' } as Client,
-          technician: {} as Technician,
+          technician: TECH,
         },
       ];
       scheduleRepo.find.mockResolvedValue(rules);
@@ -475,6 +488,19 @@ describe('SchedulesService', () => {
       expect(tasksService.create).not.toHaveBeenCalled();
       expect(result.alreadyExisting).toBe(7); // V1_TASK_TYPES.length
       expect(result.tasksCreated).toBe(0);
+    });
+
+    it('informa una sola vez al cliente cuyo técnico no tiene usuario (no hay a quién asignar el ticket)', async () => {
+      scheduleRepo.find.mockResolvedValue([{
+        clientId: 'c-3', scheduleGroup: ScheduleGroup.BIMONTHLY_EVEN, technicianId: 't-huerfano', isActive: true,
+        client: { name: 'Cryobank' } as Client, technician: { id: 't-huerfano', user: null } as unknown as Technician,
+      }]);
+
+      const result = await service.generateMonth(2026, 8, 'user-1');
+      expect(tasksService.create).not.toHaveBeenCalled();
+      expect(result.issues).toEqual([
+        { clientId: 'c-3', clientName: 'Cryobank', taskType: null, error: 'El técnico asignado no tiene usuario' },
+      ]);
     });
 
     it('informa como problema al cliente sin técnico asignado', async () => {
@@ -504,7 +530,7 @@ describe('SchedulesService', () => {
     it('un BadRequest que no es "no corresponde" se informa con cliente y tipo', async () => {
       jest.useFakeTimers();
       scheduleRepo.find.mockResolvedValue([{
-        clientId: 'c-1', technicianId: 't-1', client: { name: 'ACME' } as Client,
+        clientId: 'c-1', technicianId: 't-1', technician: TECH, client: { name: 'ACME' } as Client,
       }]);
       taskRepo.findOne.mockResolvedValue(null);
       tasksService.create.mockImplementation(async ({ type }: { type: TaskType }) => {
@@ -527,7 +553,7 @@ describe('SchedulesService', () => {
   describe('startGeneration / getGenerationStatus', () => {
     beforeEach(() => {
       jest.useFakeTimers();
-      scheduleRepo.find.mockResolvedValue([{ clientId: 'c-1', technicianId: 't-1', client: { name: 'A' } as Client }]);
+      scheduleRepo.find.mockResolvedValue([{ clientId: 'c-1', technicianId: 't-1', technician: TECH, client: { name: 'A' } as Client }]);
       taskRepo.findOne.mockResolvedValue(null);
       tasksService.create.mockResolvedValue({ id: 'x' });
     });

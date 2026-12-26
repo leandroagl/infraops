@@ -217,7 +217,7 @@ export class MaintenancePlanningComponent implements OnInit {
 
   get isCurrentYear(): boolean { return this.year === new Date().getFullYear(); }
 
-  private loadMonths(): void {
+  loadMonths(): void {
     const now = new Date();
     const cy = now.getFullYear(), cm = now.getMonth() + 1;
     this.loadingMonths = true;

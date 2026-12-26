@@ -92,7 +92,7 @@ const V1_TASK_TYPES: TaskType[] = [
   TaskType.UPS_CONTROL,
 ];
 
-const NON_CYCLICAL_TASK_TYPES: TaskType[] = [TaskType.EXPIRATION_CONTROL];
+export const NON_CYCLICAL_TASK_TYPES: TaskType[] = [TaskType.EXPIRATION_CONTROL];
 
 const THROTTLE_MS = 800;
 
@@ -240,7 +240,8 @@ export class SchedulesService {
     const clients: MonthlyPreviewClientDto[] = all.map(r => ({
       clientId: r.clientId,
       clientName: r.client?.name ?? '',
-      technicianId: r.technicianId ?? null,
+      // Un técnico sin usuario no puede recibir el ticket de Odoo: cuenta como sin asignar.
+      technicianId: r.technician?.user ? r.technicianId : null,
       technicianName: r.technician?.user?.name ?? null,
     }));
 
@@ -343,6 +344,11 @@ export class SchedulesService {
     return this.status && { ...this.status };
   }
 
+  /** Olvida el resultado de la última generación (lo usan las herramientas de desarrollo). */
+  clearGenerationStatus(): void {
+    this.status = null;
+  }
+
   /** Arranca la generación sin esperarla (tarda minutos por Odoo). Si ya hay una en curso, devuelve esa. */
   startGeneration(year: number, month: number, userId: string): GenerationStatusDto {
     if (!this.status?.running) {
@@ -403,9 +409,10 @@ export class SchedulesService {
 
     for (const rule of rules) {
       const clientName = rule.client?.name ?? rule.clientId;
-      if (!rule.technicianId) {
+      if (!rule.technicianId || !rule.technician?.user) {
+        const error = rule.technicianId ? 'El técnico asignado no tiene usuario' : 'Sin técnico asignado';
         status.processed += V1_TASK_TYPES.length;
-        status.issues.push({ clientId: rule.clientId, clientName, taskType: null, error: 'Sin técnico asignado' });
+        status.issues.push({ clientId: rule.clientId, clientName, taskType: null, error });
         continue;
       }
 

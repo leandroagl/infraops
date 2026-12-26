@@ -77,6 +77,7 @@ backend/src/
 ├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
 │                      # Generación en segundo plano (`startGeneration`, estado en memoria → `GET /schedules/generation`); re-ejecutarla
 │                      # completa lo que falta. `TaskNotApplicableException` = no corresponde al cliente; otro error = problema a corregir.
+│                      # `schedules/dev/*` (limpiar ciclo / simular cambio de mes): solo desarrollo, `DevCycleGuard` da 404 sin NODE_ENV=development + ALLOW_TASK_RESET=true
 │                      # VEEAM_BACKUP requiere fila en `veeam_client_configs` (deshabilitada = control manual), no NAS
 ├── task-config/       # Configuración por TaskType: tags Odoo, tiempos, descripciones
 ├── notifications/     # Vencimientos (lectura InfraDoc + apertura de tickets); la vista es la fuente EXPIRATION de Monitoreo
