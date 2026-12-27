@@ -1,0 +1,30 @@
+<div class="wcf" [class.wcf--missing]="missing" [formGroup]="group">
+  @if (notChecked) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wcf-reason">
+      <mat-label>Motivo</mat-label>
+      <input matInput formControlName="notCheckedReason" maxlength="200" />
+    </mat-form-field>
+  } @else {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"
+      class="wcf-updates" [ngClass]="selectClass(group.get('updates')!.value)">
+      <mat-label>Updates</mat-label>
+      <mat-select formControlName="updates" placeholder="Sin controlar">
+        <mat-option [value]="null">Sin controlar</mat-option>
+        <mat-option value="ok">Al día</mat-option>
+        <mat-option value="pending">Pendientes</mat-option>
+        <mat-option value="failed">Error</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always"
+      class="wcf-restart" [ngClass]="selectClass(group.get('restartScript')!.value)">
+      <mat-label>Script de reinicio</mat-label>
+      <mat-select formControlName="restartScript" placeholder="Sin controlar">
+        <mat-option [value]="null">Sin controlar</mat-option>
+        <mat-option value="ok">Ejecutándose ✓</mat-option>
+        <mat-option value="no_task">Sin tarea</mat-option>
+        <mat-option value="error">Error de ejecución</mat-option>
+      </mat-select>
+    </mat-form-field>
+  }
+  <mat-checkbox formControlName="notChecked" class="wcf-check">No se pudo controlar</mat-checkbox>
+</div>

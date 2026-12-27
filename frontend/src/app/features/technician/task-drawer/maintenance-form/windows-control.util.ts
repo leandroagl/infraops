@@ -1,0 +1,55 @@
+import { InfraAsset } from '../../../../core/models/infradoc.models';
+import { DcHealthSnapshot, WindowsServerEntry } from '../../../../core/models/maintenance-log.models';
+
+/** Valor de los campos de control de un equipo; null = sin controlar. */
+export interface WindowsControlValue {
+  updates: WindowsServerEntry['updates'];
+  restartScript: WindowsServerEntry['restartScript'];
+  notChecked: boolean;
+  notCheckedReason: string;
+}
+
+/** Lee el JSON pegado de Get-DCHealthSnapshot.ps1. Vacío no es error: todavía no se cargó. */
+export function parseDcSnapshot(raw: string): { snapshot: DcHealthSnapshot | null; error: string | null } {
+  // PowerShell puede anteponer un BOM al guardar en archivo.
+  const text = (raw ?? '').replace(/^﻿/, '').trim();
+  if (!text) return { snapshot: null, error: null };
+
+  let parsed: Partial<DcHealthSnapshot> | null;
+  try {
+    parsed = JSON.parse(text) as Partial<DcHealthSnapshot> | null;
+  } catch {
+    return { snapshot: null, error: 'JSON inválido' };
+  }
+  if (parsed?.is_dc === false) {
+    return { snapshot: null, error: 'Este equipo no es un controlador de dominio' };
+  }
+  if (parsed?.is_dc !== true) return { snapshot: null, error: 'JSON inválido' };
+  return { snapshot: { ...parsed, warnings: parsed.warnings ?? [] } as DcHealthSnapshot, error: null };
+}
+
+/** Compara nombres de equipo sin mayúsculas ni sufijo de dominio (DC01 = dc01.contoso.local). */
+export function sameHostName(a: string | null | undefined, b: string | null | undefined): boolean {
+  const short = (name: string | null | undefined): string => (name ?? '').trim().toLowerCase().split('.')[0];
+  return short(a) !== '' && short(a) === short(b);
+}
+
+/**
+ * Snapshot guardado que corresponde al DC `index`. Los logs viejos no tienen assetId: se busca por nombre y, si
+ * ninguno coincide (InfraDoc puede usar otro nombre), por posición solo cuando hay un snapshot por DC.
+ */
+export function findDcSnapshot(snapshots: DcHealthSnapshot[], dcs: InfraAsset[], index: number): DcHealthSnapshot | null {
+  if (snapshots.some((s) => s.assetId != null)) {
+    return snapshots.find((s) => s.assetId === dcs[index].assetId) ?? null;
+  }
+  const byName = snapshots.find((s) => sameHostName(s.dc_name, dcs[index].name));
+  if (byName) return byName;
+  const anyNameMatch = snapshots.some((s) => dcs.some((dc) => sameHostName(s.dc_name, dc.name)));
+  return !anyNameMatch && snapshots.length === dcs.length ? snapshots[index] : null;
+}
+
+/** Controlado (ambos campos) o "No se pudo controlar" con motivo. No mira el JSON del DC. */
+export function isControlComplete(value: WindowsControlValue): boolean {
+  if (value.notChecked) return (value.notCheckedReason ?? '').trim() !== '';
+  return value.updates != null && value.restartScript != null;
+}

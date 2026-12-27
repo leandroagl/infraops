@@ -29,6 +29,7 @@ import { TaskDrawerComponent } from '../technician/task-drawer/task-drawer.compo
 import { MaintenanceFormComponent } from '../technician/task-drawer/maintenance-form/maintenance-form.component';
 import { ConfirmCloseDialogComponent } from '../technician/task-drawer/confirm-close-dialog/confirm-close-dialog.component';
 import { DcHealthCardComponent } from '../technician/task-drawer/maintenance-form/dc-health-card/dc-health-card.component';
+import { WindowsControlFieldsComponent } from '../technician/task-drawer/maintenance-form/windows-control-fields/windows-control-fields.component';
 import { QnapFormComponent } from '../technician/task-drawer/qnap-form/qnap-form.component';
 import { QnapDeviceCardComponent } from '../technician/task-drawer/qnap-form/qnap-device-card/qnap-device-card.component';
 import { VeeamFormComponent } from '../technician/task-drawer/veeam-form/veeam-form.component';
@@ -55,6 +56,7 @@ import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dial
     TaskDrawerComponent,
     MaintenanceFormComponent,
     DcHealthCardComponent,
+    WindowsControlFieldsComponent,
     QnapFormComponent,
     QnapDeviceCardComponent,
     VeeamFormComponent,

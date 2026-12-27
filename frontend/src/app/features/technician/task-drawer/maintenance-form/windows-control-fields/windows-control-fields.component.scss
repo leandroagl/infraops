@@ -1,0 +1,31 @@
+:host { display: block; min-width: 0; }
+
+.wcf {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+mat-form-field {
+  --mat-select-trigger-text-size: 11px;
+
+  &.mf-sel--ok   { --mat-form-field-outlined-outline-color: var(--ok-bd);   --mat-select-enabled-trigger-text-color: var(--ok);   }
+  &.mf-sel--warn { --mat-form-field-outlined-outline-color: var(--warn-bd); --mat-select-enabled-trigger-text-color: var(--warn); }
+  &.mf-sel--crit { --mat-form-field-outlined-outline-color: var(--crit-bd); --mat-select-enabled-trigger-text-color: var(--crit); }
+}
+
+.wcf-updates { width: 130px; }
+.wcf-restart { width: 160px; }
+.wcf-reason  { flex: 1 1 220px; }
+
+.wcf-check {
+  --mat-checkbox-label-text-size:  11px;
+  --mat-checkbox-label-text-color: var(--tx-md);
+}
+
+// Falta cargar algo después de intentar completar
+.wcf--missing mat-form-field.mf-sel--na,
+.wcf--missing mat-form-field.wcf-reason {
+  --mat-form-field-outlined-outline-color: var(--crit-bd);
+}
