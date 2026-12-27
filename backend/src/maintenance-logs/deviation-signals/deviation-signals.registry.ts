@@ -20,6 +20,7 @@ import {
   anyDcWithDnsIssue,
   anyDcWithReplIssue,
   anyDcWithSysvolIssue,
+  anyServerNotChecked,
   anyServerWithPendingUpdates,
   anyServerWithRestartScriptError,
 } from './windows.signals';
@@ -101,6 +102,12 @@ const DEVIATION_SIGNALS: Partial<Record<TaskType, DeviationSignal<any>[]>> = {
       label: 'Algún DC con SYSVOL con problemas',
       valueType: 'boolean',
       compute: (payload: WindowsDomainPayload) => anyDcWithSysvolIssue(payload),
+    },
+    {
+      key: 'anyServerNotChecked',
+      label: 'Algún servidor o DC que no se pudo controlar',
+      valueType: 'boolean',
+      compute: (payload: WindowsDomainPayload) => anyServerNotChecked(payload),
     },
   ],
   [TaskType.UPS_CONTROL]: [

@@ -5,28 +5,35 @@
       · {{ parsed.domain ?? '—' }} · {{ parsed.collected_at | localDate }}
     }
   </span>
-  @if (parsed && !readOnly) {
-    <button badges mat-stroked-button (click)="edit()" class="dc-edit-btn">Editar</button>
+  @if (parsed && !readOnly && !notChecked) {
+    <button badges type="button" mat-stroked-button (click)="edit()" class="dc-edit-btn">Editar</button>
   }
 
+  <app-windows-control-fields class="dc-control" [group]="formGroup" [showMissing]="showMissing" />
+
   <!-- Input area -->
-  @if (!parsed && !readOnly) {
+  @if (!parsed && !readOnly && !notChecked) {
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dc-json-field" [formGroup]="formGroup">
       <mat-label>Pegar JSON de Get-DCHealthSnapshot.ps1</mat-label>
       <textarea matInput formControlName="rawJson" rows="6" class="dc-json-textarea"></textarea>
     </mat-form-field>
     @if (parseError) {
       <div class="dc-parse-error">{{ parseError }}</div>
+    } @else if (showMissing && !hasJson) {
+      <div class="dc-parse-error">Falta el JSON de este DC</div>
     }
   }
 
   <!-- Read-only empty state -->
-  @if (!parsed && readOnly) {
+  @if (!parsed && readOnly && !notChecked) {
     <div class="dc-empty">Sin datos</div>
   }
 
   <!-- Display -->
-  @if (parsed) {
+  @if (parsed && !notChecked) {
+    @if (otherHost) {
+      <div class="dc-other-host">El JSON es de {{ otherHost }}: revisar que corresponda a este equipo.</div>
+    }
     <div class="dc-display">
       <!-- Replicación AD -->
       <div class="dc-section">

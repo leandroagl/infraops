@@ -1,7 +1,11 @@
 import { WindowsDomainPayload } from '../log-item.interface';
 
 export function anyServerWithPendingUpdates(payload: WindowsDomainPayload): boolean {
-  return payload.windows.servers.some((s) => s.updates !== 'ok');
+  return payload.windows.servers.some((s) => s.updates === 'pending' || s.updates === 'failed');
+}
+
+export function anyServerNotChecked(payload: WindowsDomainPayload): boolean {
+  return payload.windows.servers.some((s) => s.notChecked === true);
 }
 
 export function anyServerWithRestartScriptError(payload: WindowsDomainPayload): boolean {

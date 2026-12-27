@@ -9,16 +9,25 @@ import {
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { Task } from '../../../../core/models/task.models';
-import { ClientInfrastructure } from '../../../../core/models/infradoc.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
+import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import {
-  DcHealthSnapshot,
   ExpirationControlPayload,
   MaintenancePayload,
   TerminalPayload,
   WindowsDomainPayload,
+  WindowsServerEntry,
 } from '../../../../core/models/maintenance-log.models';
+import {
+  controlState,
+  findDcSnapshot,
+  isControlComplete,
+  parseDcSnapshot,
+  WindowsControlValue,
+} from './windows-control.util';
 
-type ServerRowState = 'ok' | 'warn' | 'crit';
+type ServerRowState = 'na' | 'ok' | 'warn' | 'crit';
+type DcControlValue = WindowsControlValue & { rawJson: string };
 
 @Component({
     selector: 'app-maintenance-form',
@@ -38,8 +47,10 @@ export class MaintenanceFormComponent implements OnChanges {
   @Output() requestNotDone  = new EventEmitter<void>();
 
   form!: FormGroup;
+  /** Se intentó completar: marca los equipos sin controlar. */
+  submitAttempted = false;
 
-  constructor(private fb: FormBuilder) {}
+  constructor(private fb: FormBuilder, private toast: ToastService) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['infrastructure'] && this.infrastructure) {
@@ -98,41 +109,38 @@ export class MaintenanceFormComponent implements OnChanges {
 
   // ── Summary getters ──────────────────────────────────────────────────────────
 
-  get summaryOk(): number {
-    return this.infrastructure?.windowsVMs?.reduce((n, _, i) =>
-      i < this.serverControls.length && this.serverRowState(i) === 'ok' ? n + 1 : n, 0) ?? 0;
-  }
+  get summaryOk(): number { return this.countRows('ok'); }
+  get summaryWarn(): number { return this.countRows('warn'); }
+  get summaryCrit(): number { return this.countRows('crit'); }
+  get summaryUnchecked(): number { return this.countRows('na'); }
 
-  get summaryWarn(): number {
-    return this.infrastructure?.windowsVMs?.reduce((n, _, i) =>
-      i < this.serverControls.length && this.serverRowState(i) === 'warn' ? n + 1 : n, 0) ?? 0;
-  }
-
-  get summaryCrit(): number {
-    return this.infrastructure?.windowsVMs?.reduce((n, _, i) =>
-      i < this.serverControls.length && this.serverRowState(i) === 'crit' ? n + 1 : n, 0) ?? 0;
+  /** Equipos que falta controlar para poder completar (servidores y después DC). */
+  get missingNames(): string[] {
+    const servers = this.infrastructure.windowsVMs.filter((_, i) => !isControlComplete(this.serverValue(i)));
+    const dcs = (this.infrastructure.domainControllers ?? []).filter((_, i) => {
+      const value = this.dcValue(i);
+      return !isControlComplete(value) || (!value.notChecked && !parseDcSnapshot(value.rawJson).snapshot);
+    });
+    return [...servers, ...dcs].map((asset) => asset.name);
   }
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
-  selectClass(value: string): string {
-    if (!value) return 'mf-sel--na';
-    if (value === 'ok' || value === 'OK') return 'mf-sel--ok';
-    if (value === 'pending' || value === 'degraded' || value === 'falta_configurar'
-        || value === 'ERROR Systemlog' || value === 'no_task') return 'mf-sel--warn';
-    if (value === 'error' || value === 'failed' || value === 'ERROR' || value === 'alerta') return 'mf-sel--crit';
-    return 'mf-sel--na';
+  serverRowState(i: number): ServerRowState {
+    return controlState(this.serverValue(i));
   }
 
-  serverRowState(i: number): ServerRowState {
-    const group = this.getServerGroup(i);
-    const updates      = group.get('updates')?.value      ?? 'ok';
-    const restartScript = group.get('restartScript')?.value ?? 'ok';
-    const isCrit = updates === 'failed' || restartScript === 'error';
-    const isWarn = updates === 'pending' || restartScript === 'no_task';
-    if (isCrit) return 'crit';
-    if (isWarn) return 'warn';
-    return 'ok';
+  private countRows(state: ServerRowState): number {
+    return this.serverControls.controls.filter((_, i) => this.serverRowState(i) === state).length;
+  }
+
+  // getRawValue: en solo lectura los controles están deshabilitados y .value no los incluye.
+  private serverValue(i: number): WindowsControlValue {
+    return this.getServerGroup(i).getRawValue() as WindowsControlValue;
+  }
+
+  private dcValue(i: number): DcControlValue {
+    return (this.dcControls.at(i) as FormGroup).getRawValue() as DcControlValue;
   }
 
   getServerGroup(index: number): FormGroup {
@@ -152,17 +160,18 @@ export class MaintenanceFormComponent implements OnChanges {
 
   // ── Form construction ───────────────────────────────────────────────────────
 
+  private controlFields() {
+    return { updates: [null], restartScript: [null], notChecked: [false], notCheckedReason: [''] };
+  }
+
   private buildForm(): void {
     this.form = this.fb.group({
       servers: this.fb.array(
-        this.infrastructure.windowsVMs.map(() => this.fb.group({
-          updates:       ['ok'],
-          restartScript: ['ok'],
-        }))
+        this.infrastructure.windowsVMs.map(() => this.fb.group(this.controlFields()))
       ),
       domainControllers: this.fb.array(
         (this.infrastructure.domainControllers ?? []).map(() =>
-          this.fb.group({ rawJson: [''] })
+          this.fb.group({ ...this.controlFields(), rawJson: [''] })
         )
       ),
       cleanedTemp:    [false],
@@ -210,29 +219,46 @@ export class MaintenanceFormComponent implements OnChanges {
       return payload;
     }
 
-    const servers = this.infrastructure.windowsVMs.map((vm, i) => ({
-      serverId:      vm.assetId,
-      serverName:    vm.name,
-      updates:       v.servers[i]?.updates       ?? 'ok',
-      restartScript: v.servers[i]?.restartScript ?? 'ok',
-    }));
-
+    const dcs = this.infrastructure.domainControllers ?? [];
     const payload: WindowsDomainPayload = {
       type: 'WINDOWS_DOMAIN_MAINTENANCE',
       windows: {
-        servers,
-        domainControllers: (this.infrastructure.domainControllers ?? [])
-          .map((_, i) => {
-            const raw = this.dcControls.at(i).get('rawJson')?.value ?? '';
-            try { return JSON.parse(raw) as DcHealthSnapshot; }
-            catch { return null; }
-          })
-          .filter((s): s is DcHealthSnapshot => s !== null),
+        servers: [
+          ...this.infrastructure.windowsVMs.map((vm, i) => this.toServerEntry(vm, this.serverValue(i))),
+          ...dcs.map((dc, i) => this.toServerEntry(dc, this.dcValue(i), true)),
+        ],
+        domainControllers: dcs.flatMap((dc, i) => {
+          const value = this.dcValue(i);
+          const { snapshot } = parseDcSnapshot(value.rawJson);
+          return snapshot && !value.notChecked ? [{ ...snapshot, assetId: dc.assetId }] : [];
+        }),
       },
       notes: v.notes || undefined,
     };
 
     return payload;
+  }
+
+  private toServerEntry(asset: InfraAsset, value: WindowsControlValue, isDc = false): WindowsServerEntry {
+    return {
+      serverId: asset.assetId,
+      serverName: asset.name,
+      ...(isDc ? { isDc: true } : {}),
+      updates: value.notChecked ? null : value.updates,
+      restartScript: value.notChecked ? null : value.restartScript,
+      ...(value.notChecked ? { notChecked: true, notCheckedReason: (value.notCheckedReason ?? '').trim() } : {}),
+    };
+  }
+
+  private patchControl(group: FormGroup, asset: InfraAsset, saved: WindowsServerEntry[]): void {
+    const entry = saved.find(s => s.serverId === asset.assetId);
+    if (!entry) return;
+    group.patchValue({
+      updates:          entry.updates ?? null,
+      restartScript:    entry.restartScript ?? null,
+      notChecked:       entry.notChecked ?? false,
+      notCheckedReason: entry.notCheckedReason ?? '',
+    });
   }
 
   private patchFormFromPayload(payload: MaintenancePayload): void {
@@ -241,25 +267,19 @@ export class MaintenanceFormComponent implements OnChanges {
 
       this.form.patchValue({ notes: srv.notes ?? '' });
 
-      if (srv.windows.servers?.length) {
-        this.infrastructure.windowsVMs.forEach((vm, i) => {
-          const saved = srv.windows.servers.find(s => s.serverId === vm.assetId);
-          if (saved) {
-            this.serverControls.at(i).patchValue({
-              updates:       saved.updates,
-              restartScript: saved.restartScript ?? 'ok',
-            });
-          }
-        });
-      }
-
-      if (srv.windows.domainControllers?.length) {
-        srv.windows.domainControllers.forEach((snapshot, i) => {
-          this.dcControls.at(i)?.patchValue({
-            rawJson: JSON.stringify(snapshot, null, 2),
-          });
-        });
-      }
+      const servers = srv.windows.servers ?? [];
+      const snapshots = srv.windows.domainControllers ?? [];
+      const dcs = this.infrastructure.domainControllers ?? [];
+      this.infrastructure.windowsVMs.forEach((vm, i) => this.patchControl(this.getServerGroup(i), vm, servers));
+      dcs.forEach((dc, i) => {
+        const group = this.dcControls.at(i) as FormGroup;
+        this.patchControl(group, dc, servers);
+        const snapshot = findDcSnapshot(snapshots, dcs, i);
+        if (snapshot) {
+          const { assetId: _assetId, ...json } = snapshot;
+          group.patchValue({ rawJson: JSON.stringify(json, null, 2) });
+        }
+      });
     } else if (payload.type === 'TERMINAL_MAINTENANCE') {
       const t = payload as TerminalPayload;
       this.form.patchValue({
@@ -282,11 +302,31 @@ export class MaintenanceFormComponent implements OnChanges {
   // ── Actions ──────────────────────────────────────────────────────────────────
 
   submit(): void {
+    this.submitAttempted = true;
+    if (this.isServerType) {
+      if (!this.hasServers && !this.hasDomainControllers) {
+        this.toast.warn('InfraDoc no devolvió servidores Windows para este cliente');
+        return;
+      }
+      const missing = this.missingNames;
+      if (missing.length > 0) {
+        this.toast.warn(`Falta controlar: ${missing.join(', ')}`);
+        return;
+      }
+    }
     this.requestComplete.emit(this.buildPayload());
   }
 
   save(): void {
+    if (this.isServerType) this.warnInvalidJson();
     this.requestSave.emit(this.buildPayload());
+  }
+
+  private warnInvalidJson(): void {
+    const names = (this.infrastructure.domainControllers ?? [])
+      .filter((_, i) => !this.dcValue(i).notChecked && parseDcSnapshot(this.dcValue(i).rawJson).error)
+      .map((dc) => dc.name);
+    if (names.length > 0) this.toast.warn(`El JSON de ${names.join(', ')} no es válido y no se guardó`);
   }
 
   submitNotDone(): void {

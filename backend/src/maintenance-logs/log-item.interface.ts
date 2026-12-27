@@ -3,6 +3,7 @@
 // drift entre estos dos archivos no rompe nada en runtime, pero sí vuelve mentiroso este tipo.
 
 export interface DcHealthSnapshot {
+  assetId?: number;   // DC de InfraDoc al que pertenece (los logs viejos no lo tienen)
   is_dc: boolean;
   dc_name: string;
   domain: string | null;
@@ -24,8 +25,11 @@ export interface DcHealthSnapshot {
 export interface WindowsServerEntry {
   serverId: number;
   serverName: string;
-  updates: 'ok' | 'pending' | 'failed';
-  restartScript: 'ok' | 'error' | 'no_task';
+  isDc?: boolean;
+  updates: 'ok' | 'pending' | 'failed' | null;        // null = sin controlar
+  restartScript: 'ok' | 'error' | 'no_task' | null;
+  notChecked?: boolean;                               // no se pudo controlar (con motivo)
+  notCheckedReason?: string;
   notes?: string;
 }
 
