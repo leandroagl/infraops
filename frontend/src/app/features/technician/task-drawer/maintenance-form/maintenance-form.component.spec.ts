@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { MaintenanceFormComponent } from './maintenance-form.component';
 import { Task } from '../../../../core/models/task.models';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
@@ -83,6 +84,9 @@ const makeVM = (overrides: Partial<InfraAsset> = {}): InfraAsset => ({
 describe('MaintenanceFormComponent', () => {
   let component: MaintenanceFormComponent;
   let fixture: ComponentFixture<MaintenanceFormComponent>;
+  let toast: jasmine.SpyObj<ToastService>;
+
+  const OK = { updates: 'ok', restartScript: 'ok' };
 
   function init(task: Task, infra: ClientInfrastructure): void {
     fixture = TestBed.createComponent(MaintenanceFormComponent);
@@ -97,8 +101,10 @@ describe('MaintenanceFormComponent', () => {
   }
 
   beforeEach(async () => {
+    toast = jasmine.createSpyObj<ToastService>('ToastService', ['warn']);
     await TestBed.configureTestingModule({
       declarations: [MaintenanceFormComponent],
+      providers: [{ provide: ToastService, useValue: toast }],
       imports: [
         ReactiveFormsModule,
         NoopAnimationsModule,
@@ -257,6 +263,7 @@ describe('MaintenanceFormComponent', () => {
       init(makeTask('WINDOWS_DOMAIN_MAINTENANCE'), makeInfra({ esxiHosts: [], nas: [], routers: [] }));
       const emitted: (WindowsDomainPayload | TerminalPayload | { type: string })[] = [];
       component.requestComplete.subscribe(p => emitted.push(p));
+      component.serverControls.at(0).patchValue(OK);
       component.submit();
       expect(emitted.length).toBe(1);
       expect(emitted[0].type).toBe('WINDOWS_DOMAIN_MAINTENANCE');
@@ -270,7 +277,7 @@ describe('MaintenanceFormComponent', () => {
       expect(emitted).toBeTrue();
     });
 
-    it('should NOT inject logsService or tasksService — constructor only has FormBuilder', () => {
+    it('should NOT inject logsService or tasksService — solo emite eventos', () => {
       init(makeTask('WINDOWS_DOMAIN_MAINTENANCE'), makeInfra());
       expect(component).toBeTruthy();
       expect((component as any).logsService).toBeUndefined();
@@ -297,50 +304,6 @@ describe('MaintenanceFormComponent', () => {
       component.ngOnChanges({ infrastructure: { currentValue: infra2, previousValue: infra1, firstChange: false, isFirstChange: () => false } });
 
       expect(component.serverControls.length).toBe(2);
-    });
-  });
-
-  // ── selectClass ─────────────────────────────────────────────────────────────
-
-  describe('selectClass', () => {
-    it('should return mf-sel--na for unrecognized value', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('—')).toBe('mf-sel--na');
-    });
-
-    it('should return mf-sel--ok for "ok"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('ok')).toBe('mf-sel--ok');
-    });
-
-    it('should return mf-sel--ok for "OK"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('OK')).toBe('mf-sel--ok');
-    });
-
-    it('should return mf-sel--warn for "pending"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('pending')).toBe('mf-sel--warn');
-    });
-
-    it('should return mf-sel--warn for "falta_configurar"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('falta_configurar')).toBe('mf-sel--warn');
-    });
-
-    it('should return mf-sel--crit for "error"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('error')).toBe('mf-sel--crit');
-    });
-
-    it('should return mf-sel--crit for "failed"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('failed')).toBe('mf-sel--crit');
-    });
-
-    it('should return mf-sel--warn for "no_task"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('no_task')).toBe('mf-sel--warn');
     });
   });
 
@@ -430,15 +393,6 @@ describe('MaintenanceFormComponent', () => {
       fixture.detectChanges();
 
       expect(component.form.disabled).toBeTrue();
-    });
-  });
-
-  // ── selectClass — alerta ─────────────────────────────────────────────────────
-
-  describe('selectClass — alerta', () => {
-    it('should return mf-sel--crit for "alerta"', () => {
-      init(makeTask(), makeInfra());
-      expect(component.selectClass('alerta')).toBe('mf-sel--crit');
     });
   });
 
@@ -671,7 +625,7 @@ describe('MaintenanceFormComponent', () => {
       initWithSavedPayload(makeTask('WINDOWS_DOMAIN_MAINTENANCE'), makeInfra({ esxiHosts: [], nas: [], routers: [] }), saved);
 
       // el control en index 0 (assetId 3) mantiene el default
-      expect(component.serverControls.at(0).get('updates')?.value).toBe('ok');
+      expect(component.serverControls.at(0).get('updates')?.value).toBeNull();
     });
 
     it('parchea TerminalPayload correctamente', () => {
@@ -698,7 +652,7 @@ describe('MaintenanceFormComponent', () => {
       );
 
       // defaults intactos
-      expect(component.serverControls.at(0).get('updates')?.value).toBe('ok');
+      expect(component.serverControls.at(0).get('updates')?.value).toBeNull();
     });
 
     it('parchea restartScript del servidor desde payload guardado', () => {
@@ -717,7 +671,7 @@ describe('MaintenanceFormComponent', () => {
       expect(component.serverControls.at(0).get('restartScript')?.value).toBe('no_task');
     });
 
-    it('usa ok como default de restartScript cuando no está en el payload guardado', () => {
+    it('restartScript queda sin controlar cuando no está en el payload guardado', () => {
       const saved: WindowsDomainPayload = {
         type: 'WINDOWS_DOMAIN_MAINTENANCE',
         windows: {
@@ -730,8 +684,137 @@ describe('MaintenanceFormComponent', () => {
         makeInfra({ esxiHosts: [], nas: [], routers: [] }),
         saved,
       );
-      expect(component.serverControls.at(0).get('restartScript')?.value).toBe('ok');
+      expect(component.serverControls.at(0).get('restartScript')?.value).toBeNull();
     });
   });
 
+
+  // ── Control por equipo ───────────────────────────────────────────────────────
+
+  describe('control por equipo', () => {
+    const DC_JSON = JSON.stringify(makeDcSnapshot());
+    const winTask = makeTask('WINDOWS_DOMAIN_MAINTENANCE');
+    const withDc = (): ClientInfrastructure => makeInfra({ domainControllers: [makeDcAsset()] });
+    const payload = (): WindowsDomainPayload => component.buildPayload() as WindowsDomainPayload;
+
+    function submitted(): number {
+      let count = 0;
+      component.requestComplete.subscribe(() => count++);
+      component.submit();
+      return count;
+    }
+
+    it('arranca sin controlar', () => {
+      init(winTask, makeInfra());
+      expect(component.serverControls.at(0).value).toEqual(
+        { updates: null, restartScript: null, notChecked: false, notCheckedReason: '' });
+      expect(component.serverRowState(0)).toBe('na');
+      expect(component.summaryUnchecked).toBe(1);
+      expect(component.summaryOk).toBe(0);
+    });
+
+    it('"No se pudo controlar" se ve como advertencia', () => {
+      init(winTask, makeInfra());
+      component.serverControls.at(0).patchValue({ notChecked: true });
+      expect(component.serverRowState(0)).toBe('warn');
+    });
+
+    it('los DC van en servers con isDc', () => {
+      init(winTask, withDc());
+      component.dcControls.at(0).patchValue({ updates: 'pending', restartScript: 'ok' });
+      expect(payload().windows.servers[1]).toEqual(
+        { serverId: 5, serverName: 'DC01', isDc: true, updates: 'pending', restartScript: 'ok' });
+    });
+
+    it('notChecked descarta los valores previos y guarda el motivo sin espacios', () => {
+      init(winTask, makeInfra());
+      component.serverControls.at(0).patchValue({ ...OK, notChecked: true, notCheckedReason: '  apagado ' });
+      expect(payload().windows.servers[0]).toEqual({
+        serverId: 3, serverName: '47DC', updates: null, restartScript: null, notChecked: true, notCheckedReason: 'apagado',
+      });
+    });
+
+    it('el snapshot guarda el assetId del DC; si no es DC o no se pudo controlar no se guarda', () => {
+      init(winTask, withDc());
+      component.dcControls.at(0).patchValue({ rawJson: DC_JSON });
+      expect(payload().windows.domainControllers[0].assetId).toBe(5);
+      component.dcControls.at(0).patchValue({ notChecked: true });
+      expect(payload().windows.domainControllers).toEqual([]);
+      component.dcControls.at(0).patchValue({ notChecked: false, rawJson: '{"is_dc":false}' });
+      expect(payload().windows.domainControllers).toEqual([]);
+    });
+
+    it('al reabrir, el snapshot y los campos vuelven a su DC', () => {
+      const infra = makeInfra({ domainControllers: [makeDcAsset(), makeDcAsset({ assetId: 6, name: 'DC02' })] });
+      init(winTask, infra);
+      const saved: WindowsDomainPayload = {
+        type: 'WINDOWS_DOMAIN_MAINTENANCE',
+        windows: {
+          servers: [
+            { serverId: 3, serverName: '47DC', updates: null, restartScript: null, notChecked: true, notCheckedReason: 'apagado' },
+            { serverId: 6, serverName: 'DC02', isDc: true, updates: 'failed', restartScript: 'ok' },
+          ],
+          domainControllers: [makeDcSnapshot({ assetId: 6, dc_name: 'DC02' })],
+        },
+      };
+      component.savedPayload = saved;
+      component.ngOnChanges({ savedPayload: new SimpleChange(null, saved, false) });
+      expect(component.serverControls.at(0).value.notCheckedReason).toBe('apagado');
+      expect(component.serverControls.at(0).value.notChecked).toBeTrue();
+      expect(component.dcControls.at(0).value.rawJson).toBe('');
+      expect(component.dcControls.at(1).value.updates).toBe('failed');
+      expect(JSON.parse(component.dcControls.at(1).value.rawJson).dc_name).toBe('DC02');
+      expect(component.dcControls.at(1).value.rawJson).not.toContain('assetId');
+    });
+
+    it('submit incompleto no emite y nombra los equipos', () => {
+      init(winTask, withDc());
+      expect(submitted()).toBe(0);
+      expect(component.submitAttempted).toBeTrue();
+      expect(toast.warn).toHaveBeenCalledOnceWith('Falta controlar: 47DC, DC01');
+    });
+
+    it('un DC sin JSON válido falta, salvo que no se haya podido controlar', () => {
+      init(winTask, withDc());
+      component.serverControls.at(0).patchValue(OK);
+      component.dcControls.at(0).patchValue(OK);
+      expect(component.missingNames).toEqual(['DC01']);
+      component.dcControls.at(0).patchValue({ rawJson: '{mal' });
+      expect(component.missingNames).toEqual(['DC01']);
+      component.dcControls.at(0).patchValue({ notChecked: true, notCheckedReason: 'sin acceso' });
+      expect(component.missingNames).toEqual([]);
+    });
+
+    it('cliente solo con DC: completa con todo cargado', () => {
+      init(winTask, makeInfra({ windowsVMs: [], domainControllers: [makeDcAsset()] }));
+      component.dcControls.at(0).patchValue({ ...OK, rawJson: DC_JSON });
+      expect(submitted()).toBe(1);
+      expect(toast.warn).not.toHaveBeenCalled();
+    });
+
+    it('sin servidores ni DC no completa', () => {
+      init(winTask, makeInfra({ windowsVMs: [] }));
+      expect(submitted()).toBe(0);
+      expect(toast.warn).toHaveBeenCalledOnceWith('InfraDoc no devolvió servidores Windows para este cliente');
+    });
+
+    it('guardar progreso siempre emite y avisa si un JSON no se guardó', () => {
+      init(winTask, withDc());
+      let saves = 0;
+      component.requestSave.subscribe(() => saves++);
+      component.save();
+      expect(toast.warn).not.toHaveBeenCalled();
+      component.dcControls.at(0).patchValue({ rawJson: '{mal' });
+      component.save();
+      expect(saves).toBe(2);
+      expect(toast.warn).toHaveBeenCalledOnceWith('El JSON de DC01 no es válido y no se guardó');
+    });
+
+    it('visitas: sin lista de servidores ni bloqueo', () => {
+      init(makeTask('SITE_VISIT'), withDc());
+      expect(fixture.nativeElement.querySelector('.mf-srv-list')).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-dc-health-card')).toBeNull();
+      expect(submitted()).toBe(1);
+    });
+  });
 });

@@ -48,6 +48,14 @@ export function findDcSnapshot(snapshots: DcHealthSnapshot[], dcs: InfraAsset[],
   return !anyNameMatch && snapshots.length === dcs.length ? snapshots[index] : null;
 }
 
+/** Severidad de los campos cargados: na = falta controlar · warn incluye "No se pudo controlar". */
+export function controlState(value: WindowsControlValue): 'na' | 'ok' | 'warn' | 'crit' {
+  if (value.notChecked) return 'warn';
+  if (value.updates === 'failed' || value.restartScript === 'error') return 'crit';
+  if (value.updates == null || value.restartScript == null) return 'na';
+  return value.updates === 'pending' || value.restartScript === 'no_task' ? 'warn' : 'ok';
+}
+
 /** Controlado (ambos campos) o "No se pudo controlar" con motivo. No mira el JSON del DC. */
 export function isControlComplete(value: WindowsControlValue): boolean {
   if (value.notChecked) return (value.notCheckedReason ?? '').trim() !== '';

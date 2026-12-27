@@ -19,6 +19,14 @@
   resize: vertical;
 }
 
+.dc-control { margin-bottom: 10px; }
+
+.dc-other-host {
+  color: var(--warn);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
 .dc-parse-error {
   color: var(--crit);
   font-size: 12px;
