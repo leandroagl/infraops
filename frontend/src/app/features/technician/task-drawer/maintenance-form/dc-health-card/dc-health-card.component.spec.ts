@@ -236,6 +236,16 @@ describe('DcHealthCardComponent', () => {
       expect(component.cardState).toBe('crit');
     });
 
+    it('DNS o SYSVOL sin resultado es advertencia; replicación null no (DC único)', () => {
+      const group = createComponent();
+      load(group, {}, makeSnapshot({ dns_test_pass: null }));
+      expect(component.cardState).toBe('warn');
+      load(group, {}, makeSnapshot({ sysvol_state_ok: null }));
+      expect(component.cardState).toBe('warn');
+      load(group, {}, makeSnapshot({ repl_healthy: null }));
+      expect(component.cardState).toBe('ok');
+    });
+
     it('showMissing avisa si falta el JSON', () => {
       const group = createComponent();
       component.showMissing = true;

@@ -774,6 +774,35 @@ describe('MaintenanceFormComponent', () => {
       expect(toast.warn).toHaveBeenCalledOnceWith('Falta controlar: 47DC, DC01');
     });
 
+    it('submit con motivo en blanco no emite', () => {
+      init(winTask, makeInfra());
+      component.serverControls.at(0).patchValue({ notChecked: true, notCheckedReason: '   ' });
+      expect(submitted()).toBe(0);
+      expect(toast.warn).toHaveBeenCalledOnceWith('Falta controlar: 47DC');
+    });
+
+    it('tarea cerrada con log viejo: muestra lo guardado, sin marcar faltantes', () => {
+      const infra = withDc();
+      const saved: WindowsDomainPayload = {
+        type: 'WINDOWS_DOMAIN_MAINTENANCE',
+        windows: {
+          servers: [{ serverId: 3, serverName: '47DC', updates: 'pending', restartScript: 'ok' }],
+          domainControllers: [makeDcSnapshot()],
+        },
+      };
+      fixture = TestBed.createComponent(MaintenanceFormComponent);
+      component = fixture.componentInstance;
+      Object.assign(component, { task: winTask, infrastructure: infra, savedPayload: saved, readOnly: true });
+      component.ngOnChanges({ infrastructure: new SimpleChange(undefined, infra, true) });
+      fixture.detectChanges();
+      expect(component.serverRowState(0)).toBe('warn');
+      expect(component.summaryWarn).toBe(1);
+      expect(JSON.parse(component.dcControls.at(0).getRawValue().rawJson).dc_name).toBe('DC01');
+      expect(component.dcControls.at(0).getRawValue().updates).toBeNull();
+      expect(component.form.disabled).toBeTrue();
+      expect(toast.warn).not.toHaveBeenCalled();
+    });
+
     it('un DC sin JSON válido falta, salvo que no se haya podido controlar', () => {
       init(winTask, withDc());
       component.serverControls.at(0).patchValue(OK);

@@ -9,10 +9,13 @@ export interface WindowsControlValue {
   notCheckedReason: string;
 }
 
+/** Chequeos que usan los desvíos: el script siempre los informa (null = no aplica o no se pudo medir). */
+const REQUIRED_CHECKS = ['repl_healthy', 'dns_test_pass', 'sysvol_state_ok'] as const;
+
 /** Lee el JSON pegado de Get-DCHealthSnapshot.ps1. Vacío no es error: todavía no se cargó. */
 export function parseDcSnapshot(raw: string): { snapshot: DcHealthSnapshot | null; error: string | null } {
   // PowerShell puede anteponer un BOM al guardar en archivo.
-  const text = (raw ?? '').replace(/^﻿/, '').trim();
+  const text = (raw ?? '').replace(/^\uFEFF/, '').trim();
   if (!text) return { snapshot: null, error: null };
 
   let parsed: Partial<DcHealthSnapshot> | null;
@@ -25,6 +28,10 @@ export function parseDcSnapshot(raw: string): { snapshot: DcHealthSnapshot | nul
     return { snapshot: null, error: 'Este equipo no es un controlador de dominio' };
   }
   if (parsed?.is_dc !== true) return { snapshot: null, error: 'JSON inválido' };
+  const checks = parsed;
+  if (REQUIRED_CHECKS.some((key) => checks[key] === undefined)) {
+    return { snapshot: null, error: 'JSON incompleto: volver a correr el script' };
+  }
   return { snapshot: { ...parsed, warnings: parsed.warnings ?? [] } as DcHealthSnapshot, error: null };
 }
 
@@ -35,8 +42,8 @@ export function sameHostName(a: string | null | undefined, b: string | null | un
 }
 
 /**
- * Snapshot guardado que corresponde al DC `index`. Los logs viejos no tienen assetId: se busca por nombre y, si
- * ninguno coincide (InfraDoc puede usar otro nombre), por posición solo cuando hay un snapshot por DC.
+ * Snapshot guardado que corresponde al DC `index`. Los logs viejos no tienen assetId: se busca por nombre y, si no
+ * coincide (InfraDoc puede usar otro), por posición cuando hay un snapshot por DC y ese no es de otro DC.
  */
 export function findDcSnapshot(snapshots: DcHealthSnapshot[], dcs: InfraAsset[], index: number): DcHealthSnapshot | null {
   if (snapshots.some((s) => s.assetId != null)) {
@@ -44,8 +51,9 @@ export function findDcSnapshot(snapshots: DcHealthSnapshot[], dcs: InfraAsset[],
   }
   const byName = snapshots.find((s) => sameHostName(s.dc_name, dcs[index].name));
   if (byName) return byName;
-  const anyNameMatch = snapshots.some((s) => dcs.some((dc) => sameHostName(s.dc_name, dc.name)));
-  return !anyNameMatch && snapshots.length === dcs.length ? snapshots[index] : null;
+  const samePosition = snapshots.length === dcs.length ? snapshots[index] : null;
+  const isFromOtherDc = dcs.some((dc) => sameHostName(samePosition?.dc_name, dc.name));
+  return isFromOtherDc ? null : samePosition;
 }
 
 /** Severidad de los campos cargados: na = falta controlar · warn incluye "No se pudo controlar". */

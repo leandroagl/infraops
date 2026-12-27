@@ -69,7 +69,9 @@ export class DcHealthCardComponent implements OnInit, OnDestroy {
     const checks = p ? [p.repl_healthy, p.dns_test_pass, p.dns_service_ok, p.dns_srv_ok, p.sysvol_state_ok] : [];
     if (fields === 'crit' || checks.includes(false) || (p?.repl_failures ?? 0) > 0) return 'crit';
     if (!p || fields === 'na') return 'info';
-    return fields === 'warn' || p.warnings.length ? 'warn' : 'ok';
+    // Replicación en null es normal en un DC único; DNS y SYSVOL sin resultado no.
+    const unmeasured = p.dns_test_pass == null || p.sysvol_state_ok == null;
+    return fields === 'warn' || unmeasured || p.warnings.length ? 'warn' : 'ok';
   }
 
   edit(): void {

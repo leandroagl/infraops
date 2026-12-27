@@ -4,33 +4,10 @@
   gap: 10px;
 }
 
-// ── Section label ────────────────────────────────────────────────────────────
-
-// ── Alert / empty ────────────────────────────────────────────────────────────
-.mf-alert {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  color: var(--warn);
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-bd);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
-}
-
 .mf-empty {
   font-size: 11px;
   color: var(--tx-lo);
   padding: 8px 0;
-}
-
-// ── Shared label ─────────────────────────────────────────────────────────────
-.mf-lbl {
-  font-size: 10px;
-  color: var(--tx-md);
-  flex-shrink: 0;
-  min-width: 60px;
 }
 
 // ── mat-form-field base (outline appearance) ─────────────────────────────────
@@ -51,67 +28,6 @@ mat-form-field.mf-form-field {
   --mat-select-placeholder-text-color:              var(--tx-lo);
   --mat-select-arrow-foreground-color:              var(--tx-lo);
   --mat-select-trigger-text-size:                   11px;
-}
-
-// ── Compact form field for server cards (moved to server styles section) ──────
-
-// ── Compact metric form field (number inputs with %) ─────────────────────────
-mat-form-field.mf-metric-ff {
-  width: 100%;
-
-  --mat-form-field-container-height:           32px;
-  --mat-form-field-container-vertical-padding: 6px;
-  --mat-form-field-outlined-container-color:        var(--elevated);
-  --mat-form-field-outlined-outline-color:          var(--border);
-  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
-  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
-  --mat-form-field-outlined-label-text-color:       var(--tx-lo);
-  --mat-form-field-outlined-focus-label-text-color: var(--accent);
-  --mat-select-trigger-text-size:                   11px;
-}
-
-// ── DCDIAG detail field (crit coloring) ──────────────────────────────────────
-mat-form-field.mf-dcdiag-detail-ff {
-  flex: 1;
-
-  --mat-form-field-outlined-container-color:        var(--crit-bg);
-  --mat-form-field-outlined-outline-color:          var(--crit-bd);
-  --mat-form-field-outlined-hover-outline-color:    var(--crit-bd);
-  --mat-form-field-outlined-focus-outline-color:    var(--crit);
-  --mat-form-field-outlined-label-text-color:       var(--crit);
-  --mat-form-field-outlined-focus-label-text-color: var(--crit);
-  --mat-form-field-outlined-input-text-color:       var(--crit);
-}
-
-// ── Semantic coloring — applied to ANY mat-form-field via [ngClass] ──────────
-mat-form-field {
-  &.mf-sel--ok {
-    --mat-form-field-outlined-container-color: var(--ok-bg);
-    --mat-form-field-outlined-outline-color:   var(--ok-bd);
-    --mat-select-trigger-text-color:           var(--ok);
-  }
-  &.mf-sel--warn {
-    --mat-form-field-outlined-container-color: var(--warn-bg);
-    --mat-form-field-outlined-outline-color:   var(--warn-bd);
-    --mat-select-trigger-text-color:           var(--warn);
-  }
-  &.mf-sel--crit {
-    --mat-form-field-outlined-container-color: var(--crit-bg);
-    --mat-form-field-outlined-outline-color:   var(--crit-bd);
-    --mat-select-trigger-text-color:           var(--crit);
-  }
-  &.mf-inp--ok {
-    --mat-form-field-outlined-container-color: var(--ok-bg);
-    --mat-form-field-outlined-outline-color:   var(--ok-bd);
-  }
-  &.mf-inp--warn {
-    --mat-form-field-outlined-container-color: var(--warn-bg);
-    --mat-form-field-outlined-outline-color:   var(--warn-bd);
-  }
-  &.mf-inp--crit {
-    --mat-form-field-outlined-container-color: var(--crit-bg);
-    --mat-form-field-outlined-outline-color:   var(--crit-bd);
-  }
 }
 
 // ── Server summary pills ────────────────────────────────────────────────────────
@@ -202,16 +118,6 @@ mat-form-field {
   font-family: var(--font-mono);
 }
 
-// ── DCDIAG row ───────────────────────────────────────────────────────────────
-.mf-dcdiag-row {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-
-  mat-form-field:first-child { flex: 0 0 180px; }
-  mat-form-field:last-child  { flex: 1; }
-}
-
 // ── Report card ──────────────────────────────────────────────────────────────
 .mf-cl-rpt {
   background: var(--card);
@@ -219,7 +125,6 @@ mat-form-field {
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   box-shadow: var(--shadow-card);
-  &.mf-cl-rpt--warn { border-color: var(--warn-bd); background: color-mix(in srgb, var(--warn) 3%, var(--card)); }
 }
 
 .mf-cl-rpt-hdr {
@@ -242,56 +147,6 @@ mat-form-field {
   font-weight: 500;
   color: var(--tx-hi);
   flex: 1;
-}
-
-// ── VMware grid ──────────────────────────────────────────────────────────────
-.mf-vmware-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
-  align-items: start;
-}
-
-.mf-vmware-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.mf-vmware-name-block {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  flex: 1;
-  min-width: 0;
-}
-
-.mf-host-ip {
-  font-size: 9px;
-  color: var(--tx-lo);
-  font-family: var(--font-mono);
-}
-
-// ── QNAP 2 columnas ──────────────────────────────────────────────────────────
-.mf-qnap-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  align-items: start;
-}
-
-// ── Veeam VM count badge ─────────────────────────────────────────────────────
-.mf-vm-count {
-  font-size: 9px;
-  font-weight: 600;
-  font-family: var(--font-mono);
-  color: var(--tx-lo);
-  padding: 1px 7px;
-  border-radius: 10px;
-  background: var(--elevated);
-  border: 1px solid var(--border);
-  white-space: nowrap;
 }
 
 // ── mat-checkbox como card ───────────────────────────────────────────────────
@@ -318,11 +173,4 @@ mat-checkbox.mf-cl-mat {
   cursor: pointer;
 
   &:hover { background: var(--elevated); }
-}
-
-mat-checkbox.mf-snapshot-check,
-mat-checkbox.mf-qnap-fw-check {
-  background: transparent !important;
-  border-color: transparent !important;
-  &:hover { background: transparent !important; }
 }

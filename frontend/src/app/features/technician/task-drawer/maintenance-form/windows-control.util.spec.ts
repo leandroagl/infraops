@@ -21,7 +21,9 @@ describe('windows-control.util', () => {
     });
 
     it('acepta BOM y saltos de línea', () => {
-      expect(parseDcSnapshot('﻿\r\n{"is_dc":true,"dc_name":"DC01"}\r\n').snapshot?.dc_name).toBe('DC01');
+      expect(parseDcSnapshot(`\uFEFF
+${JSON.stringify(snap(), null, 2)}
+`).snapshot?.dc_name).toBe('DC01');
     });
 
     for (const raw of ['{mal', 'null', '[]', '"x"', '{}']) {
@@ -29,6 +31,15 @@ describe('windows-control.util', () => {
         expect(parseDcSnapshot(raw)).toEqual({ snapshot: null, error: 'JSON inválido' });
       });
     }
+
+    it('sin los chequeos del script: incompleto', () => {
+      expect(parseDcSnapshot('{"is_dc":true}')).toEqual({ snapshot: null, error: 'JSON incompleto: volver a correr el script' });
+      expect(parseDcSnapshot(JSON.stringify(snap({ sysvol_state_ok: undefined }))).snapshot).toBeNull();
+    });
+
+    it('un chequeo en null es válido (DC único sin replicación)', () => {
+      expect(parseDcSnapshot(JSON.stringify(snap({ repl_healthy: null }))).snapshot).not.toBeNull();
+    });
 
     it('is_dc false', () => {
       expect(parseDcSnapshot('{"is_dc":false}'))
@@ -52,6 +63,17 @@ describe('windows-control.util', () => {
 
     it('log viejo sin coincidencia de nombre: por posición si hay igual cantidad', () => {
       expect(findDcSnapshot([snap({ dc_name: 'A' }), snap({ dc_name: 'B' })], dcs, 1)?.dc_name).toBe('B');
+    });
+
+    it('log viejo: si solo coincide un nombre, el otro va por posición', () => {
+      const saved = [snap({ dc_name: 'DC01' }), snap({ dc_name: 'SRV-DC02' })];
+      expect(findDcSnapshot(saved, dcs, 0)?.dc_name).toBe('DC01');
+      expect(findDcSnapshot(saved, dcs, 1)?.dc_name).toBe('SRV-DC02');
+    });
+
+    it('log viejo: por posición no toma el snapshot de otro DC', () => {
+      const saved = [snap({ dc_name: 'X' }), snap({ dc_name: 'DC01' })];
+      expect(findDcSnapshot(saved, dcs, 1)).toBeNull();
     });
 
     it('log viejo sin coincidencia y distinta cantidad: null', () => {
