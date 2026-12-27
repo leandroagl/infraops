@@ -1,5 +1,7 @@
 <div class="wcf" [class.wcf--missing]="missing" [formGroup]="group">
-  @if (notChecked) {
+  @if (notChecked && group.disabled) {
+    <span class="wcf-reason-text">Motivo: {{ group.get('notCheckedReason')!.value }}</span>
+  } @else if (notChecked) {
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="wcf-reason">
       <mat-label>Motivo</mat-label>
       <input matInput formControlName="notCheckedReason" maxlength="200" />

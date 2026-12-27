@@ -6,7 +6,7 @@
     }
   </span>
   @if (parsed && !readOnly && !notChecked) {
-    <button badges mat-stroked-button (click)="edit()" class="dc-edit-btn">Editar</button>
+    <button badges type="button" mat-stroked-button (click)="edit()" class="dc-edit-btn">Editar</button>
   }
 
   <app-windows-control-fields class="dc-control" [group]="formGroup" [showMissing]="showMissing" />
@@ -19,7 +19,7 @@
     </mat-form-field>
     @if (parseError) {
       <div class="dc-parse-error">{{ parseError }}</div>
-    } @else if (showMissing) {
+    } @else if (showMissing && !hasJson) {
       <div class="dc-parse-error">Falta el JSON de este DC</div>
     }
   }

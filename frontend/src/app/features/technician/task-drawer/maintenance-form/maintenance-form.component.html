@@ -67,7 +67,7 @@
     @if (isUnsupported) {
       <div class="mf-empty">Formulario no disponible para este tipo de tarea.</div>
     }
-    @if (!hasServers && !isTerminalType && !isUnsupported && !isNotesOnlyType) {
+    @if (!hasServers && !hasDomainControllers && !isTerminalType && !isUnsupported && !isNotesOnlyType) {
       <div class="mf-empty">
         No hay activos registrados para controlar.
       </div>

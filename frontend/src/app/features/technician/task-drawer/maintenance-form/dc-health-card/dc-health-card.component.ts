@@ -50,6 +50,11 @@ export class DcHealthCardComponent implements OnInit, OnDestroy {
     return this.formGroup.get('notChecked')?.value === true;
   }
 
+  /** Hay un JSON válido cargado, aunque se lo esté editando. */
+  get hasJson(): boolean {
+    return parseDcSnapshot(this.formGroup.get('rawJson')?.value ?? '').snapshot !== null;
+  }
+
   /** El JSON pegado parece ser de otro DC (no bloquea: InfraDoc puede usar otro nombre). */
   get otherHost(): string | null {
     const name = this.parsed?.dc_name;

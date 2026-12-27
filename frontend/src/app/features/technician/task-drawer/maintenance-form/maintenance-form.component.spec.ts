@@ -787,6 +787,7 @@ describe('MaintenanceFormComponent', () => {
 
     it('cliente solo con DC: completa con todo cargado', () => {
       init(winTask, makeInfra({ windowsVMs: [], domainControllers: [makeDcAsset()] }));
+      expect(fixture.nativeElement.textContent).not.toContain('No hay activos registrados');
       component.dcControls.at(0).patchValue({ ...OK, rawJson: DC_JSON });
       expect(submitted()).toBe(1);
       expect(toast.warn).not.toHaveBeenCalled();

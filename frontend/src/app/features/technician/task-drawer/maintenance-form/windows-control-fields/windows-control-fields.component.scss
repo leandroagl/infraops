@@ -19,6 +19,12 @@ mat-form-field {
 .wcf-restart { width: 160px; }
 .wcf-reason  { flex: 1 1 220px; }
 
+.wcf-reason-text {
+  font-size: 12px;
+  color: var(--tx-hi);
+  overflow-wrap: anywhere;
+}
+
 .wcf-check {
   --mat-checkbox-label-text-size:  11px;
   --mat-checkbox-label-text-color: var(--tx-md);

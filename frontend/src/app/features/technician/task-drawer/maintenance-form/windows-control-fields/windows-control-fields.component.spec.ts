@@ -50,6 +50,15 @@ describe('WindowsControlFieldsComponent', () => {
     expect(el().querySelector('input[matInput]')).toBeTruthy();
   });
 
+  it('en solo lectura el motivo se ve completo, como texto', () => {
+    const reason = 'Servidor apagado por obra eléctrica, el cliente avisa cuando vuelve';
+    const group = create({ notChecked: true, notCheckedReason: reason });
+    group.disable();
+    fixture.detectChanges();
+    expect(el().querySelector('input[matInput]')).toBeNull();
+    expect(el().querySelector('.wcf-reason-text')?.textContent).toContain(reason);
+  });
+
   it('al desmarcar vuelven los selects con el valor previo', () => {
     const group = create({ updates: 'pending', restartScript: 'ok', notChecked: true });
     group.get('notChecked')!.setValue(false);

@@ -245,6 +245,21 @@ describe('DcHealthCardComponent', () => {
       expect(text()).not.toContain('Falta el JSON');
     });
 
+    it('Editar no es submit: Enter en otro campo no lo dispara', () => {
+      load(createComponent(), {});
+      expect(fixture.nativeElement.querySelector('.dc-edit-btn').type).toBe('button');
+    });
+
+    it('Editar con el JSON cargado no dice que falta', () => {
+      const group = createComponent();
+      component.showMissing = true;
+      load(group, {});
+      component.edit();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('textarea')).toBeTruthy();
+      expect(text()).not.toContain('Falta el JSON');
+    });
+
     it('avisa si el JSON es de otro equipo', () => {
       const group = createComponent();
       load(group, {}, makeSnapshot({ dc_name: 'DC02' }));
