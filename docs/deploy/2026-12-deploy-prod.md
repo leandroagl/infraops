@@ -173,7 +173,7 @@ ls -lh backups/db                       # primer dump automático
 - [ ] Integraciones: equipo de **Soporte** de Odoo (ahí van los tickets de desvío); PRTG (URL y token).
 - [ ] Backups: un servidor Veeam por fila; los clientes con Veeam viejo sin API, con "Habilitado" destildado.
 - [ ] Sites UniFi y PRTG (probe ↔ cliente).
-- [ ] Mantenimientos: tipos de tarea, reglas de desvío (incluida la de menos de 2 fulls de Veeam) y técnico por cliente.
+- [ ] Mantenimientos: tipos de tarea, reglas de desvío (incluidas la de menos de 2 fulls de Veeam y la de servidor o DC que no se pudo controlar) y técnico por cliente.
 - [ ] Monitoreo: señales y equipo por fuente. Tickets automáticos: activarlos de a uno.
 - [ ] Resumen SLA: revisar equipos y hora, y recién ahí encenderlo. Si se enciende después de la hora configurada, sale ese mismo día.
 - [ ] Al día siguiente: `docker compose logs db-backup` muestra `OK`, y revisar Auditoría → Tickets Odoo.

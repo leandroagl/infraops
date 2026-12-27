@@ -237,6 +237,11 @@ registeredAt, notes?
    (completo cuando todas las VMs respaldadas tienen prueba OK); señales de desvío `restoreTestDone` (para cargar el
    tiempo) y `restoreTestWithProblems`; `minFullsInMonth` (numérica, `LT` 2: alguna VM job/agent con 0 o 1 full en el mes). Si Veeam no responde, modo manual. `docCheck.missing` (claves + nombres de VM, nunca IPs: misma excepción
    acotada) → `doc_gap_count`. API documentada en `docs/veeam/api.md` (`npm run veeam:explore`).
+   **Windows (`WINDOWS_DOMAIN_MAINTENANCE`):** servidores y DC arrancan en "Sin controlar" (`null`, no es "pendiente"); no se completa
+   hasta que cada uno tenga updates + script de reinicio (los DC, además, el JSON de `Get-DCHealthSnapshot.ps1`) o "No se pudo
+   controlar" con motivo (`notChecked`, señal de desvío `anyServerNotChecked`). Guardar progreso nunca se bloquea. Los DC van en
+   `windows.servers` con `isDc`, y su snapshot en `windows.domainControllers` con `assetId`. Reglas en `windows-control.util.ts`;
+   el bloqueo es solo del front.
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
    en PostgreSQL. No crear tablas separadas por tipo de control.
