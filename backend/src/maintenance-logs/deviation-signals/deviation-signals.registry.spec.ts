@@ -29,6 +29,7 @@ describe('deviation signals registry', () => {
       'anyDcWithReplIssue',
       'anyDcWithDnsIssue',
       'anyDcWithSysvolIssue',
+      'anyServerNotChecked',
     ]);
   });
 
