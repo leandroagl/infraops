@@ -170,7 +170,9 @@ export interface BmcEntry {
   hostName: string;
   firmwareVersion?: string;
   biosVersion?: string;
-  alertStatus: 'ok' | 'alerta';
+  alertStatus: 'ok' | 'alerta' | null;   // null = sin controlar
+  notChecked?: boolean;                  // no se pudo controlar (con motivo)
+  notCheckedReason?: string;
   alertCategories?: BmcAlertCategory[];
   alertLogs?: string;
 }

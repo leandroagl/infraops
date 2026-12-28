@@ -1,5 +1,5 @@
 import { SimpleChange } from '@angular/core';
-import { BmcHostCardComponent } from './bmc-host-card.component';
+import { BmcHostCardComponent, isBmcComplete } from './bmc-host-card.component';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { BmcEntry } from '../../../../../core/models/maintenance-log.models';
 
@@ -31,7 +31,13 @@ describe('BmcHostCardComponent', () => {
   });
 
   describe('cardState', () => {
-    it('ok con hardware sin alertas', () => {
+    it('arranca sin controlar', () => {
+      expect(component.buildEntry().alertStatus).toBeNull();
+      expect(component.cardState).toBe('info');
+    });
+
+    it('ok elegido a mano', () => {
+      component.alertStatusCtrl.setValue('ok');
       expect(component.cardState).toBe('ok');
     });
 
@@ -48,8 +54,15 @@ describe('BmcHostCardComponent', () => {
       expect(entry.hostName).toBe('esxi01');
     });
 
-    it('retorna alertStatus "ok" por defecto', () => {
-      expect(component.buildEntry().alertStatus).toBe('ok');
+    it('notChecked: warn, sin estado ni versiones, motivo sin recortar', () => {
+      component.alertStatusCtrl.setValue('ok');
+      component.firmwareUpdatedCtrl.setValue(true);
+      component.firmwareVersionCtrl.setValue('6.10');
+      component.notCheckedCtrl.setValue(true);
+      component.notCheckedReasonCtrl.setValue('no tiene ');
+      expect(component.cardState).toBe('warn');
+      expect(component.buildEntry()).toEqual(
+        { hostId: 1, hostName: 'esxi01', alertStatus: null, notChecked: true, notCheckedReason: 'no tiene ' });
     });
 
     it('omite alertCategories cuando alertStatus es "ok"', () => {
@@ -124,7 +137,26 @@ describe('BmcHostCardComponent', () => {
     });
   });
 
+  describe('isBmcComplete()', () => {
+    it('exige estado, o motivo si no se pudo controlar', () => {
+      expect(isBmcComplete(undefined)).toBeFalse();
+      expect(isBmcComplete(makeEntry({ alertStatus: null }))).toBeFalse();
+      expect(isBmcComplete(makeEntry({ alertStatus: 'ok' }))).toBeTrue();
+      expect(isBmcComplete(makeEntry({ alertStatus: 'alerta' }))).toBeTrue();
+      expect(isBmcComplete(makeEntry({ alertStatus: null, notChecked: true, notCheckedReason: '  ' }))).toBeFalse();
+      expect(isBmcComplete(makeEntry({ alertStatus: null, notChecked: true, notCheckedReason: 'sin acceso' }))).toBeTrue();
+    });
+  });
+
   describe('setValue()', () => {
+    it('restaura notChecked y lo limpia si el entry no lo trae', () => {
+      component.setValue(makeEntry({ alertStatus: null, notChecked: true, notCheckedReason: 'sin acceso' }));
+      expect(component.notCheckedReasonCtrl.value).toBe('sin acceso');
+      component.setValue(makeEntry({ alertStatus: 'ok' }));
+      expect(component.notCheckedCtrl.value).toBeFalse();
+      expect(component.cardState).toBe('ok');
+    });
+
     it('restaura alertStatus', () => {
       component.setValue(makeEntry({ alertStatus: 'alerta' }));
       expect(component.alertStatusCtrl.value).toBe('alerta');
@@ -185,7 +217,7 @@ describe('BmcHostCardComponent', () => {
       component.ngOnChanges({
         savedEntry: new SimpleChange(null, null, true),
       });
-      expect(component.alertStatusCtrl.value).toBe('ok');
+      expect(component.alertStatusCtrl.value).toBeNull();
     });
   });
 
@@ -208,6 +240,13 @@ describe('BmcHostCardComponent', () => {
       component.alertStatusCtrl.setValue('alerta');
       expect(emitted.length).toBeGreaterThan(0);
       expect(emitted[emitted.length - 1].alertStatus).toBe('alerta');
+    });
+
+    it('emite cuando notCheckedCtrl cambia', () => {
+      const emitted: BmcEntry[] = [];
+      component.bmcChange.subscribe(e => emitted.push(e));
+      component.notCheckedCtrl.setValue(true);
+      expect(emitted[0].notChecked).toBeTrue();
     });
 
     it('emite cuando firmwareUpdatedCtrl cambia', () => {
@@ -263,6 +302,7 @@ describe('BmcHostCardComponent', () => {
       component.ngOnInit();
       expect(component.alertStatusCtrl.disabled).toBeTrue();
       expect(component.firmwareUpdatedCtrl.disabled).toBeTrue();
+      expect(component.notCheckedCtrl.disabled).toBeTrue();
     });
   });
 });
