@@ -1,18 +1,21 @@
-import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { Subject } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { of, Subject } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { ClientsService } from '../../../core/services/clients.service';
 import {
   ClientActiveServices,
   ClientSubscriptionHours,
   ClientWithHoursAndServices,
-  hoursBarState,
-  HoursBarState,
+  hoursZone,
+  HoursZone,
 } from '../../../core/models/client.models';
-
-export type HoursZone = 'crit' | 'low' | 'ok' | 'warn';
+import { MonitoringItem } from '../../../core/models/monitoring.models';
+import { Task } from '../../../core/models/task.models';
+import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
+import { TasksService } from '../../../core/services/tasks.service';
+import { buildAttention, ClientAttention } from './client-attention.util';
+import { matchesSearch } from '../../../shared/utils/search';
 
 const MONTH_NAMES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -30,8 +33,31 @@ export class ClientsListComponent implements OnInit {
   allClients: ClientWithHoursAndServices[] = [];
   selectedZone: HoursZone | null = null;
   serviceFilter: string | null = null;
-  nameFilter: string | null = null;
+  nameQuery = '';
   loadError = false;
+  /** Odoo no respondió las horas del mes elegido (distinto de "sin abono"). */
+  hoursError = false;
+
+  /** Tareas del mes elegido, de todos los clientes; null = cargando o falló. */
+  tasks: Task[] | null = null;
+  tasksError = false;
+  monitoringItems: MonitoringItem[] = [];
+  /** Todas las fuentes de Monitoreo leídas: recién ahí "sin alertas" es cierto. */
+  monitoringReady = false;
+  /** Clientes con la lectura de Backups fallida: solo de ellos no se puede afirmar que estén al día. */
+  private backupFailed = new Set<string>();
+
+  /** Cliente abierto en el drawer. */
+  selectedId: string | null = null;
+  // Datos del drawer: se recalculan solo cuando cambian (referencias estables para sus @Input).
+  selectedTasks: Task[] | null = null;
+  period: { year: number; month: number };
+
+  private readonly attentionCache = new Map<string, ClientAttention>();
+
+  readonly zoneLabels: Record<HoursZone, string> = {
+    crit: 'Sin actividad', low: 'Uso bajo', ok: 'Normal', warn: 'Excedente',
+  };
 
   get loading(): boolean { return !this.hoursLoaded || !this.servicesLoaded; }
   selectedMonth: number;
@@ -41,6 +67,7 @@ export class ClientsListComponent implements OnInit {
 
   private readonly load$ = new Subject<void>();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private hoursData: ClientSubscriptionHours[] = [];
   private hoursLoaded = false;
   private servicesData: ClientActiveServices[] = [];
@@ -48,11 +75,13 @@ export class ClientsListComponent implements OnInit {
 
   constructor(
     private readonly clientsService: ClientsService,
-    private readonly router: Router,
+    private readonly tasksService: TasksService,
+    private readonly monitoringStore: MonitoringStore,
   ) {
     const now     = new Date();
     this.selectedMonth = now.getMonth() + 1;
     this.selectedYear  = now.getFullYear();
+    this.period = { year: this.selectedYear, month: this.selectedMonth };
   }
 
   ngOnInit(): void {
@@ -69,23 +98,38 @@ export class ClientsListComponent implements OnInit {
     // Carga horas reactivamente al navegar entre meses
     this.load$
       .pipe(
+        // El error se maneja adentro: si cortara el stream, cambiar de mes dejaría de pedir horas.
         switchMap(() =>
           this.clientsService.getSubscriptionHours(this.selectedMonth, this.selectedYear)
+            .pipe(catchError(() => of(null)))
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: (hoursData) => {
-          this.hoursData = hoursData;
-          this.hoursLoaded = true;
-          this.allClients = this.mergeData(this.allClients);
-        },
-        error: () => {
-          this.hoursData = [];
-          this.hoursLoaded = true;
-          this.allClients = this.mergeData(this.allClients);
-        },
+      .subscribe((hoursData) => {
+        this.hoursError = hoursData === null;
+        this.hoursData = hoursData ?? [];
+        this.hoursLoaded = true;
+        this.allClients = this.mergeData(this.allClients);
+        this.closeIfHidden();
       });
+
+    this.load$
+      .pipe(
+        switchMap(() => this.tasksService.getAll({ year: this.selectedYear, month: this.selectedMonth })
+          .pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((tasks) => {
+        this.tasks = tasks;
+        this.tasksError = tasks === null;
+        this.attentionCache.clear();
+        this.updateDrawerData();
+      });
+
+    this.monitoringStore.state$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((state) => this.applyMonitoring(state));
+    this.monitoringStore.open();
 
     // Carga servicios activos una sola vez en paralelo
     this.clientsService.getActiveServices()
@@ -113,11 +157,31 @@ export class ClientsListComponent implements OnInit {
     const servicesMap = new Map(this.servicesData.map((s) => [s.clientId, s]));
     return clients.map((c) => ({
       ...c,
-      hours: this.hoursLoaded
+      hours: this.hoursLoaded && !this.hoursError
         ? (hoursMap.get(c.id) ?? { clientId: c.id, contracted: 0, delivered: 0, available: 0 })
         : undefined,
       activeServices: this.servicesLoaded ? (servicesMap.get(c.id) ?? { clientId: c.id, services: [] }) : undefined,
     }));
+  }
+
+  private applyMonitoring(state: MonitoringState): void {
+    this.monitoringItems = state.items;
+    const failed = Object.keys(state.sourceErrors).length > 0 || state.prtgFailingSince !== null;
+    this.backupFailed = new Set(state.backupFailedClientIds);
+    this.monitoringReady = !failed && !state.prtgPending && !Object.values(state.loading).some(Boolean);
+    this.attentionCache.clear();
+  }
+
+  /** Críticos y tareas abiertas del cliente; se recalcula solo cuando cambian tareas o Monitoreo. */
+  attention(clientId: string): ClientAttention {
+    let value = this.attentionCache.get(clientId);
+    if (!value) {
+      value = buildAttention(
+        clientId, this.tasks, this.monitoringItems, this.monitoringReady && !this.backupFailed.has(clientId),
+      );
+      this.attentionCache.set(clientId, value);
+    }
+    return value;
   }
 
   // ── Month navigation ────────────────────────────────────────
@@ -148,9 +212,13 @@ export class ClientsListComponent implements OnInit {
     this.allClients = this.allClients.map((c) => ({ ...c, hours: undefined }));
     this.selectedMonth = m;
     this.selectedYear  = y;
-    this.selectedZone  = null;
-    this.serviceFilter = null;
-    this.nameFilter    = null;
+    this.hoursError    = false;
+    this.hoursLoaded   = false;
+    this.tasks         = null;
+    this.tasksError    = false;
+    this.period        = { year: y, month: m };
+    this.attentionCache.clear();
+    this.updateDrawerData();
     this.load$.next();
   }
 
@@ -165,22 +233,28 @@ export class ClientsListComponent implements OnInit {
 
   onServiceFilterChange(value: string | null): void {
     this.serviceFilter = value;
+    this.closeIfHidden();
   }
 
-  setNameFilter(id: string | null): void {
-    this.nameFilter = id;
+  onSearch(value: string): void {
+    this.nameQuery = value;
+    this.closeIfHidden();
+  }
+
+  get hasFilters(): boolean {
+    return !!(this.selectedZone || this.serviceFilter || this.nameQuery.trim());
   }
 
   get filteredClients(): ClientWithHoursAndServices[] {
     const zone = this.selectedZone;
     const svc  = this.serviceFilter;
-    const name = this.nameFilter;
     const dir  = this.sortDir === 'asc' ? 1 : -1;
 
     return this.allClients
       .filter((c) => {
-        const nameMatch = !name || c.id === name;
-        const zoneMatch = !zone || (c.hours != null && c.hours.contracted > 0
+        const nameMatch = matchesSearch(this.nameQuery, c.name);
+        // Sin horas todavía (cargando) o con Odoo caído, la zona no se puede evaluar: no oculta clientes.
+        const zoneMatch = !zone || c.hours == null || (c.hours.contracted > 0
           && this.getHoursState(c.hours) === zone);
         const svcMatch  = !svc || (c.activeServices?.services.some(s => s.name === svc) ?? false);
         return nameMatch && zoneMatch && svcMatch;
@@ -220,10 +294,60 @@ export class ClientsListComponent implements OnInit {
 
   toggleZone(zone: HoursZone): void {
     this.selectedZone = this.selectedZone === zone ? null : zone;
+    this.closeIfHidden();
   }
 
-  navigateToClient(id: string): void {
-    this.router.navigate(['/clients', id]);
+  // ── Drawer ──────────────────────────────────────────────────
+  get selectedClient(): ClientWithHoursAndServices | null {
+    return this.allClients.find((c) => c.id === this.selectedId) ?? null;
+  }
+
+  get selectedZoneBadge(): HoursZone | null {
+    const hours = this.selectedClient?.hours;
+    return hours && hours.contracted > 0 ? this.getHoursState(hours) : null;
+  }
+
+  toggleClient(id: string): void {
+    this.selectClient(this.selectedId === id ? null : id);
+  }
+
+  closeDrawer(): void {
+    this.selectClient(null);
+  }
+
+  /** ↑ ↓ cambian de cliente y Esc cierra, salvo que la tecla sea de otro control (campo, select, menú, diálogo). */
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (this.selectedId === null || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('input, textarea, [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]')) return;
+    if (event.key === 'Escape') { this.closeDrawer(); return; }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const visible = this.filteredClients;
+    const index = visible.findIndex((c) => c.id === this.selectedId);
+    const next = visible[index + (event.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    this.selectClient(next.id);
+    const row = this.host.nativeElement.querySelector<HTMLElement>(`[data-client="${next.id}"]`);
+    row?.scrollIntoView({ block: 'nearest' });
+    // El foco acompaña solo si estaba en una fila: así Enter actúa sobre el cliente que se ve.
+    if (document.activeElement?.closest('.client-row')) row?.focus();
+  }
+
+  private selectClient(id: string | null): void {
+    this.selectedId = id;
+    this.updateDrawerData();
+  }
+
+  private updateDrawerData(): void {
+    const id = this.selectedId;
+    this.selectedTasks = this.tasks && id ? this.tasks.filter((t) => t.clientId === id) : null;
+  }
+
+  /** El cliente abierto dejó de cumplir los filtros: el drawer no puede quedar sobre una fila que no se ve. */
+  private closeIfHidden(): void {
+    if (this.selectedId && !this.filteredClients.some((c) => c.id === this.selectedId)) this.closeDrawer();
   }
 
   // ── KPI helpers ─────────────────────────────────────────────
@@ -265,21 +389,9 @@ export class ClientsListComponent implements OnInit {
   }
 
   // ── Hour state methods ───────────────────────────────────────
-  /** Zona de consumo — para filtros del KPI strip (sin cambios). */
+  /** Zona de consumo: una sola regla para KPIs, badge, barra y %. */
   getHoursState(hours: ClientSubscriptionHours): HoursZone {
-    if (hours.contracted === 0) return 'ok';
-    const pct = hours.delivered / hours.contracted;
-    if (pct > 1)    return 'warn';
-    if (pct >= 0.6) return 'ok';
-    if (pct > 0)    return 'low';
-    return 'crit';
-  }
-
-  /** Calidad de consumo — para color de barras (mayor consumo = mejor). */
-  getHoursBarState(hours: ClientSubscriptionHours): HoursBarState {
-    if (hours.contracted === 0) return 'crit';
-    const pct = Math.round((hours.delivered / hours.contracted) * 100);
-    return hoursBarState(pct);
+    return hoursZone(hours, { year: this.selectedYear, month: this.selectedMonth }, new Date());
   }
 
   getHoursPct(hours: ClientSubscriptionHours): number {
@@ -291,7 +403,7 @@ export class ClientsListComponent implements OnInit {
     return Math.min(100, this.getHoursPct(hours));
   }
 
-  get globalHoursBarState(): HoursBarState {
-    return hoursBarState(this.kpiHoursPct);
+  get globalHoursZone(): HoursZone {
+    return hoursZone(this.kpiHours, { year: this.selectedYear, month: this.selectedMonth }, new Date());
   }
 }

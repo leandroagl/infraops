@@ -26,6 +26,10 @@ export interface MonitoringState {
   prtgFailingSince: string | null;
   /** PRTG se leyó bien al menos una vez: hay "último leído" para mostrar. */
   prtgHasData: boolean;
+  /** PRTG configurado pero sin primera lectura desde que arrancó el backend: todavía no se sabe si hay alertas. */
+  prtgPending: boolean;
+  /** Clientes cuya última lectura en vivo de Backups falló: lo que se ve de ellos es lo anterior. */
+  backupFailedClientIds: string[];
 }
 
 type BackupLoadEvent =
@@ -47,6 +51,8 @@ export class MonitoringStore {
     backupSavedAt: null,
     prtgFailingSince: null,
     prtgHasData: false,
+    prtgPending: false,
+    backupFailedClientIds: [],
   });
   readonly state$: Observable<MonitoringState> = this.subject.asObservable();
 
@@ -163,14 +169,18 @@ export class MonitoringStore {
         return;
       case 'snapshot': {
         const total = ev.snap.pendingClientIds.length;
+        // Los que ya no hay que leer no pueden quedar marcados como fallidos.
+        const pending = new Set(ev.snap.pendingClientIds);
+        const backupFailedClientIds = this.state.backupFailedClientIds.filter(id => pending.has(id));
         if (this.hasBackupData) {
-          this.patch({ backupProgress: { done: 0, total } });
+          this.patch({ backupProgress: { done: 0, total }, backupFailedClientIds });
           return;
         }
         this.hasBackupData = true;
         this.patch({
           sourceErrors: this.withoutError('BACKUP'),
           backupProgress: { done: 0, total },
+          backupFailedClientIds,
           backupSavedAt: latestReadAt(ev.snap.items),
           items: this.replaceSource('BACKUP', ev.snap.items),
         });
@@ -179,16 +189,17 @@ export class MonitoringStore {
       case 'client': {
         const p = this.state.backupProgress;
         const backupProgress = p ? { ...p, done: p.done + 1 } : null;
+        const otherFailed = this.state.backupFailedClientIds.filter(id => id !== ev.clientId);
         // Si la lectura en vivo de un cliente falla se conserva lo que había de ese cliente.
         if (!ev.result?.ok) {
-          this.patch({ backupProgress });
+          this.patch({ backupProgress, backupFailedClientIds: [...otherFailed, ev.clientId] });
           return;
         }
         const items = [
           ...this.state.items.filter(i => !(i.source === 'BACKUP' && i.clientId === ev.clientId)),
           ...this.withLocalTickets('BACKUP', ev.result.items),
         ];
-        this.patch({ backupProgress, items });
+        this.patch({ backupProgress, items, backupFailedClientIds: otherFailed });
         return;
       }
     }
@@ -202,6 +213,7 @@ export class MonitoringStore {
           loading: { ...this.state.loading, PRTG: false },
           sourceErrors: this.withoutError('PRTG'),
           prtgFailingSince: null,
+          prtgPending: result.status === 'pending',
           items: this.replaceSource('PRTG', result.items),
         });
         return;
@@ -215,6 +227,7 @@ export class MonitoringStore {
         sourceErrors: this.withoutError('PRTG'),
         prtgFailingSince: null,
         prtgHasData: true,
+        prtgPending: false,
         items: this.replaceSource('PRTG', result.items),
       });
       return;
@@ -227,6 +240,7 @@ export class MonitoringStore {
     this.patch({
       loading: { ...this.state.loading, [source]: false },
       sourceErrors: this.withoutError(source),
+      ...(source === 'BACKUP' ? { backupFailedClientIds: [] } : {}),
       items: this.replaceSource(source, result.items),
     });
   }
@@ -239,6 +253,7 @@ export class MonitoringStore {
     this.patch({
       loading: { ...this.state.loading, PRTG: false },
       sourceErrors: this.withoutError('PRTG'),
+      prtgPending: false,
       prtgFailingSince: failingSince ?? this.state.prtgFailingSince ?? new Date().toISOString(),
     });
   }

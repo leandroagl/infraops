@@ -4,29 +4,42 @@ Accesible para todos los roles.
 
 ## Lista de clientes
 
-Vista de todos los clientes activos sincronizados desde InfraDoc. Incluye una barra de búsqueda por nombre y dos KPI cards junto al buscador:
+Muestra los clientes activos con sus servicios, las horas del abono del mes y lo que necesita atención. Arriba se elige el mes, se busca por nombre y se filtra por servicio. Los filtros se conservan al cambiar de mes.
 
-- **Horas del mes:** anillo de progreso con el total de horas contratadas, usadas y disponibles de toda la cartera (respeta el filtro de búsqueda por nombre).
-- **Clientes por consumo:** conteo de clientes agrupados por zona de consumo. Cada tile es clickeable y filtra la tabla a esa zona; hacer clic de nuevo sobre la misma tile quita el filtro.
+### Horas del mes
 
-La tabla muestra dos columnas:
+Cada cliente muestra horas **contratadas**, **usadas** y **disponibles**. El estado compara lo usado con lo que se espera **a esa altura del mes**: el día 15, por ejemplo, se espera alrededor de la mitad de lo contratado. En un mes cerrado se compara contra el total.
 
-| Columna | Descripción |
+| Estado | Cuándo |
 |---|---|
-| **Cliente** | Nombre del cliente. Hacer clic navega al detalle. |
-| **Horas del mes** | Horas del contrato de soporte Odoo para el mes en curso: contratadas · usadas · disponibles, con barra de progreso. |
+| **Sin actividad** (rojo) | 0 horas y ya pasó el día 10 |
+| **Uso bajo** (celeste) | Menos del 60 % de lo esperado a esa fecha |
+| **Normal** (verde) | Acorde a lo esperado. Hasta el día 10, 0 horas también es normal |
+| **Excedente** (amarillo) | Más horas usadas que contratadas |
 
-**Semáforo de horas (% usado sobre contratado):**
-- **Rojo — 0%:** sin actividad, todavía no se usó ninguna hora contratada.
-- **Celeste — 1% a 59%:** uso bajo.
-- **Verde — 60% a 100%:** uso normal.
-- **Amarillo — más de 100%:** excedente, superó las horas contratadas.
+Los números de arriba cuentan clientes por estado. Hacer clic en uno filtra la lista; otro clic quita el filtro.
 
-Los clientes sin contrato de horas en Odoo muestran `—` en esa columna y quedan excluidos tanto de las KPI cards como del filtro por zona. Los datos se cargan al abrir la vista; mientras se obtienen aparece un skeleton loader.
+Cuando no hay horas para mostrar, el texto dice por qué:
 
-## Detalle de cliente
+- **Sin abono de horas:** el cliente no tiene contrato de horas en Odoo.
+- **Sin datos de horas:** no se guardaron las horas de ese mes cerrado.
+- **Odoo no responde:** no se pudieron leer. No significa que el cliente no tenga abono.
 
-Al hacer clic en un cliente se ve:
-- **Datos generales** del cliente
-- **Infraestructura** (servidores, routers, QNAP, etc.) obtenida en tiempo real de InfraDoc
-- **Historial de mantenimientos:** todas las tareas ejecutadas para ese cliente con sus logs
+### Atención
+
+- **crít.:** alertas críticas activas en Monitoreo.
+- **pend.:** mantenimientos del mes elegido sin cerrar.
+- **Al día:** no hay ninguna de las dos cosas.
+- **—:** todavía se está leyendo o alguna fuente no respondió, así que no se puede asegurar que esté al día.
+
+## Detalle del cliente
+
+Un clic en la fila abre el panel de la derecha. Con **↑** y **↓** se pasa de un cliente a otro y con **Esc** se cierra.
+
+- **Tickets abiertos:** los de Odoo en este momento, del cliente y de sus contactos, de todos los equipos. Los que no son de Soporte llevan el nombre del equipo, por ejemplo Laboratorio. Los que tienen el SLA vencido van primero.
+- **Cerrados en el mes en curso:** con las horas cargadas en cada uno. No cambian al elegir otro mes en la lista. No incluye los cancelados ni los "No realizadas".
+- **Mantenimientos del mes:** los del mes elegido, con técnico y estado. Un clic abre Mis tareas filtrado por el cliente.
+
+Los tickets de mantenimientos también aparecen entre los tickets de Odoo. Un clic en cualquier ticket lo abre en Odoo.
+
+Si aparece **Cliente sin vincular a Odoo**, InfraOps no encontró su contacto en Odoo: avisar a un administrador.

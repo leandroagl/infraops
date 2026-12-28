@@ -1,0 +1,104 @@
+<app-drawer-shell [title]="client.name" [iconStyle]="iconStyle" (closed)="drawerClosed.emit()">
+  <svg drawer-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+    <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>
+  </svg>
+  <ng-container ngProjectAs="[drawer-meta]">
+    @if (zoneBadge; as z) {
+      <span class="badge" [ngClass]="z.badge">{{ z.label }}</span>
+    }
+    <span class="services">{{ services }}</span>
+  </ng-container>
+
+  <!-- ── Tickets de Odoo ── -->
+  @if (tickets?.linked) {
+    <ng-container [ngTemplateOutlet]="openTickets"></ng-container>
+    <ng-container [ngTemplateOutlet]="closedTickets"></ng-container>
+  } @else {
+    <div class="sec-label"><span class="sec-title">Tickets de Odoo</span></div>
+    <div class="box">
+      @if (ticketsError) {
+        <div class="note note--warn">
+          <span>Odoo no responde, no se pudieron leer los tickets.</span>
+          <button mat-stroked-button type="button" class="retry" (click)="loadTickets()">Reintentar</button>
+        </div>
+      } @else if (tickets) {
+        <div class="note">Cliente sin vincular a Odoo</div>
+      } @else {
+        <div class="note"><mat-spinner diameter="16"></mat-spinner><span>Leyendo tickets…</span></div>
+      }
+    </div>
+  }
+
+  <!-- ── Mantenimientos ── -->
+  <div class="sec-label sec-label--gap">
+    <span class="sec-title">Mantenimientos de {{ monthName }}</span>
+    @if (tasks) { <span class="sec-count">{{ doneCount }}/{{ maintenance.length }}</span> }
+  </div>
+  <div class="box">
+    @for (t of maintenance; track t.id) {
+      <a class="line maint" routerLink="/tasks" [queryParams]="taskParams">
+        <span class="dot" [style.background]="typeColor(t.type)"></span>
+        <span class="line-main">{{ typeLabel(t.type) }}</span>
+        <span class="line-sub">{{ t.technician?.user?.name ?? 'Sin asignar' }}</span>
+        <span class="badge" [ngClass]="statusBadge(t.status)">{{ statusLabel(t.status) }}</span>
+      </a>
+    }
+    @if (tasksError) {
+      <div class="note note--warn">No se pudieron cargar los mantenimientos.</div>
+    } @else if (!tasks) {
+      <div class="note">Cargando mantenimientos…</div>
+    } @else if (maintenance.length === 0) {
+      <div class="note">Sin mantenimientos en el ciclo</div>
+    }
+  </div>
+</app-drawer-shell>
+
+<ng-template #openTickets>
+  <div class="sec-label"><span class="sec-title">Tickets abiertos</span><span class="sec-count">{{ tickets?.open?.length }}</span></div>
+  <div class="box">
+    @for (t of tickets?.open; track t.id) {
+      <a class="line ticket" [href]="ticketUrl(t.id)" target="_blank" rel="noopener">
+        <span class="num">{{ ticketLabel(t.id) }}</span>
+        <span class="line-main">
+          <span class="name" [title]="t.name">{{ t.name }}</span>
+          <span class="line-sub">{{ t.assignee ?? 'Sin asignar' }} · hace {{ age(t.createdAt) }}</span>
+        </span>
+        @if (t.team) { <span class="team" [title]="t.team">{{ t.team }}</span> }
+        @if (t.slaOverdue) {
+          <span class="badge badge--crit">SLA vencido</span>
+        } @else {
+          <span class="badge badge--neutral">{{ t.stage }}</span>
+        }
+      </a>
+    } @empty {
+      <div class="note">Sin tickets abiertos</div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #closedTickets>
+  <div class="sec-label sec-label--gap"><span class="sec-title">Cerrados en {{ closedMonthName }}</span><span class="sec-count">{{ tickets?.closedTotal }}</span></div>
+  <div class="box">
+    @for (t of visibleClosed; track t.id) {
+      <a class="line ticket ticket--closed" [href]="ticketUrl(t.id)" target="_blank" rel="noopener">
+        <span class="num">{{ ticketLabel(t.id) }}</span>
+        <span class="line-main">
+          <span class="name" [title]="t.name">{{ t.name }}</span>
+          <span class="line-sub">{{ t.assignee ?? 'Sin asignar' }} · hace {{ age(t.closedAt) }} · {{ t.stage }}</span>
+        </span>
+        @if (t.team) { <span class="team" [title]="t.team">{{ t.team }}</span> }
+        <span class="spent">{{ hours(t) }}</span>
+      </a>
+    } @empty {
+      <div class="note">Ninguno en {{ closedMonthName }}</div>
+    }
+    @if ((tickets?.closed?.length ?? 0) > closedPreview) {
+      <button mat-button type="button" class="more" (click)="showAllClosed = !showAllClosed">
+        {{ showAllClosed ? 'Ver menos' : 'Ver los ' + tickets?.closed?.length }}
+      </button>
+    }
+    @if (tickets && tickets.closedTotal > tickets.closed.length) {
+      <div class="note">Se muestran {{ tickets.closed.length }} de {{ tickets.closedTotal }}.</div>
+    }
+  </div>
+</ng-template>

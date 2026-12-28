@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Clientes v1 (Hoy / A / B)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  Mockup de comparación. Datos ficticios. Parámetros: ?v=hoy|a|b &d=5|15|27 &c=<índice cliente> &down=1
+  Regla nueva de estado (una sola, para badge y barra): consumo vs. lo esperado al día del mes.
+-->
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --neutral:#8896a4;--neutral-bg:rgba(84,110,122,.12);--neutral-bd:rgba(84,110,122,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --srv:#60a5fa;--purple:#a78bfa;--win:#818cf8;--nas:#2dd4bf;--bkp:#a3e635;--net:#f97316;--ups:#f5a623;--av:#d946ef;
+  --font-ui:'DM Sans',-apple-system,'Segoe UI',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-sm:4px;--ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.45;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:14px;height:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mono{font-family:var(--font-mono);font-size:11px}
+.grow{flex:1}
+
+/* Barra del mockup (no es parte de la app) */
+.demo{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:8px 16px;background:#1b1530;border-bottom:1px solid rgba(167,139,250,.35);color:#cfc4f7;font-size:12px}
+.demo .g{display:flex;align-items:center;gap:6px}
+.demo .g>span{color:#9d8fd6}
+.demo button{padding:4px 11px;border-radius:6px;border:1px solid rgba(167,139,250,.3)}
+.demo button.on{background:#a78bfa;color:#150f28;font-weight:600}
+.demo p{flex:1;min-width:280px;color:#b8abe8}
+
+.app{flex:1;display:flex;min-height:0}
+.sb{width:212px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border-lo);padding:14px 10px;display:flex;flex-direction:column;gap:12px}
+.sb__logo{font-family:var(--font-mono);font-weight:700;padding:2px 6px}.sb__logo span{color:var(--accent)}
+.sb__card{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);padding:6px}
+.sb__item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;color:var(--tx-md);font-size:12.5px}
+.sb__item svg{width:15px;height:15px;stroke-width:1.8}
+.sb__item--on{background:var(--accent-bg);color:var(--accent)}
+.page{flex:1;min-width:0;display:flex;flex-direction:column}
+
+/* Mes + buscador */
+.bar{display:flex;align-items:center;gap:8px;padding:8px 24px;background:var(--surface);border-bottom:1px solid var(--border-lo)}
+.nb{width:28px;height:28px;border:1px solid var(--border-lo);border-radius:4px;color:var(--tx-md);display:flex;align-items:center;justify-content:center}
+.nb:hover:not(:disabled){background:var(--elevated);color:var(--tx-hi)}.nb:disabled{opacity:.35;cursor:default}
+.month{font-size:15px;font-weight:600;min-width:150px;text-align:center}
+.pill{font-size:9px;text-transform:uppercase;letter-spacing:.6px;padding:2px 8px;border-radius:10px;background:var(--neutral-bg);border:1px solid var(--neutral-bd);color:var(--tx-md)}
+.search{display:flex;align-items:center;gap:8px;height:32px;width:220px;padding:0 10px;border:1px solid var(--border);border-radius:6px;color:var(--tx-md)}
+.search:focus-within{border-color:var(--accent)}
+.search input{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--tx-hi);font:inherit;font-size:12px}
+select{height:32px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--tx-hi);font:inherit;font-size:12px;padding:0 8px}
+
+/* KPIs */
+.kpis{display:flex;background:var(--card);border-bottom:1px solid var(--border-lo);min-height:88px;padding:0 24px;flex-shrink:0}
+.k{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;padding:0 20px;border-right:1px solid var(--border-lo);color:var(--c,var(--tx-hi));text-align:left;white-space:nowrap}
+.k:first-child{padding-left:0}
+button.k:hover{background:var(--elevated)}
+button.k.on{background:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:inset 0 3px 0 var(--c)}
+.k small{font-size:9px;text-transform:uppercase;letter-spacing:.7px;opacity:.85}
+.k b{font-size:25px;font-weight:500;line-height:1}
+.k i{font-style:normal;font-size:10px;color:var(--tx-md)}
+.kh{flex:1;min-width:150px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding-left:24px}
+.kh>div:first-child{display:flex;justify-content:space-between;font-size:11px;color:var(--tx-md)}
+.kh>div:first-child b{color:var(--c);font-size:18px;line-height:1}
+
+/* Lista */
+.wrap{flex:1;display:flex;min-height:0}
+.list{flex:1;overflow-y:auto;min-width:0}
+.hd,.row{display:grid;grid-template-columns:var(--cols);gap:16px;align-items:center;padding:0 24px}
+.v-new{--cols:minmax(150px,.7fr) minmax(150px,1.2fr) 300px 105px 140px 20px}
+.v-hoy{--cols:minmax(180px,.7fr) minmax(220px,1.4fr) 340px 110px}
+.v-new.open{--cols:minmax(120px,1fr) 270px 105px}
+.open .c-svc,.open .c-att,.open .go,.open .c-go{display:none}
+.hd{position:sticky;top:0;z-index:1;height:32px;background:var(--surface);border-bottom:1px solid var(--border);font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-md)}
+.row{width:100%;min-height:60px;border-bottom:1px solid var(--border-lo);text-align:left;cursor:pointer}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}
+.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.svc{font:10px/1.4 var(--font-mono);padding:2px 10px;border-radius:10px;background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok)}
+.hrs{display:flex;flex-direction:column;gap:5px}
+.hm{display:flex;gap:20px}
+.hm span{display:flex;flex-direction:column;gap:2px;font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-lo);line-height:1.2}
+.hm b{text-transform:none;font:600 13px/1 var(--font-mono);color:var(--tx-hi)}
+.hm span:first-child b{color:var(--tx-md)}.hm span:nth-child(2) b{color:var(--c)}
+.hb{display:flex;align-items:center;gap:8px}.hb .track{flex:1;height:4px}
+.hb em{font:10px/1 var(--font-mono);color:var(--c);min-width:32px;text-align:right}
+.kh .hm b{font:600 16px/1 var(--font-ui)}.kh .hm{gap:0}.kh .hm span+span{border-left:1px solid var(--border-lo);padding-left:24px;margin-left:24px}
+.track{position:relative;height:6px;border-radius:3px;background:var(--elevated)}
+.track i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--c)}
+.none{color:var(--tx-lo);font-size:11.5px}
+.fail{color:var(--warn);font-size:11.5px;display:flex;align-items:center;gap:6px}
+.bd{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap;width:max-content;color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 28%,var(--card))}
+.s-crit{--c:var(--crit)}.s-low{--c:var(--accent)}.s-ok{--c:var(--ok)}.s-warn{--c:var(--warn)}.s-neutral{--c:var(--neutral)}
+.go{color:var(--tx-lo);display:flex}.row:hover .go{color:var(--accent)}
+.empty{padding:50px;text-align:center;color:var(--tx-md)}
+
+/* Drawer (B) */
+.drawer{width:0;flex-shrink:0;overflow:hidden;background:var(--surface);transition:width .2s var(--ease)}
+.open+.drawer{width:500px;border-left:1px solid var(--border)}
+.dw{width:500px;height:100%;display:flex;flex-direction:column}
+.dw-h{padding:14px 18px 12px;border-bottom:1px solid var(--border-lo);display:flex;gap:10px;align-items:flex-start}
+.dw-h h2{font-size:16px;font-weight:600}
+.dw-h p{font-size:11.5px;color:var(--tx-md);margin-top:2px}
+.dw-b{flex:1;overflow-y:auto;padding:14px 18px 20px}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--border-md);font-weight:500;font-size:12.5px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.sec{display:flex;align-items:center;gap:8px;margin:18px 0 7px;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-md);white-space:nowrap}
+.sec:first-child{margin-top:0}.sec::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+.sec b{font-family:var(--font-mono);color:var(--tx-hi);font-size:10px}
+.box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.t{display:grid;grid-template-columns:58px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border-lo);text-decoration:none;color:inherit;cursor:pointer}
+.t:last-child{border-bottom:none}.t:hover{background:var(--hover)}
+.t .id{color:var(--accent)}
+.t .ti{min-width:0}.t .ti div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+.t .ti small{color:var(--tx-md);font-size:11px}
+.t.cl .ti div{color:var(--tx-md)}
+.m{display:flex;align-items:center;gap:9px;padding:7px 12px;border-bottom:1px solid var(--border-lo);font-size:12.5px;cursor:pointer}
+.m:last-child{border-bottom:none}.m:hover{background:var(--hover)}
+.m .dot{width:7px;height:7px;border-radius:50%;background:var(--t)}
+.m small{color:var(--tx-md);font-size:11px}
+.al{position:relative;padding:9px 12px 9px 16px;background:var(--card);border:1px solid color-mix(in srgb,var(--c) 28%,var(--card));border-radius:var(--radius-sm);margin-bottom:6px;overflow:hidden;cursor:pointer}
+.al::before{content:'';position:absolute;inset:0 auto 0 0;width:3px;background:var(--c)}
+.al b{color:var(--c);font-size:12.5px}.al p{font-size:11px;color:var(--tx-md)}
+.zero{padding:11px 12px;color:var(--tx-md);font-size:12px}
+.more{width:100%;padding:7px;font-size:11.5px;color:var(--accent);border-top:1px solid var(--border-lo)}
+.more:hover{background:var(--hover)}
+
+/* Odoo simulado (A) */
+.odoo{position:fixed;inset:70px 5% 5%;background:#fff;color:#24292f;border-radius:10px;box-shadow:0 20px 80px #000;display:none;flex-direction:column;overflow:hidden;z-index:5}
+.odoo.show{display:flex}
+.odoo .tab{background:#dfe1e5;padding:8px 14px;display:flex;align-items:center;gap:10px;font-size:12px;color:#444}
+.odoo .top{padding:12px 18px;border-bottom:1px solid #ddd;display:flex;align-items:center;gap:12px;font-size:15px}
+.odoo .fc{font-size:12px;background:#714b67;color:#fff;border-radius:4px;padding:2px 9px}
+.odoo .sc{overflow:auto}
+.odoo table{width:100%;border-collapse:collapse;font-size:12.5px}
+.odoo th,.odoo td{text-align:left;padding:8px 18px;border-bottom:1px solid #eee;white-space:nowrap}
+.odoo th{background:#f6f6f7}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:4}.back.show{display:block}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--elevated);border:1px solid var(--border-md);border-left:3px solid var(--accent);border-radius:6px;padding:9px 16px;font-size:12.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="g" id="d-v"><span>Versión</span><button data-v="hoy">Hoy</button><button data-v="a">A · abre Odoo</button><button data-v="b">B · drawer</button></div>
+  <div class="g" id="d-d"><span>Día del mes</span><button data-d="5">5</button><button data-d="15">15</button><button data-d="27">27</button></div>
+  <div class="g"><button id="d-down">Odoo caído</button></div>
+  <p id="d-note"></p>
+</div>
+
+<div class="app">
+  <aside class="sb">
+    <div class="sb__logo">Infra<span>Ops</span></div>
+    <div class="sb__card">
+      <div class="sb__item"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</div>
+      <div class="sb__item"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Mis tareas</div>
+      <div class="sb__item"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Monitoreo</div>
+    </div>
+    <div class="sb__card">
+      <div class="sb__item sb__item--on"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>Clientes</div>
+      <div class="sb__item"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>Documentación</div>
+    </div>
+  </aside>
+  <main class="page">
+    <div class="bar">
+      <button class="nb" id="prev" aria-label="Mes anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="month" id="month"></span>
+      <button class="nb" id="next" aria-label="Mes siguiente"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+      <span class="pill" id="closed">Período cerrado</span>
+      <span class="grow"></span>
+      <label class="search" id="searchbox"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" placeholder="Buscar cliente" aria-label="Buscar cliente"></label>
+      <select id="svc" aria-label="Servicio"></select>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="wrap"><div class="list" id="list"></div><aside class="drawer" id="drawer"></aside></div>
+  </main>
+</div>
+
+<div class="back" id="back"></div>
+<div class="odoo" id="odoo"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// ── Datos ficticios ── [nombre, horas contratadas, uso proyectado a fin de mes, servicios, críticos, advertencias, tareas pendientes]
+const RAW=[
+ ['Agro del Litoral',20,17,['Abono IT','Backup'],0,1,1],
+ ['Bodega San Telmo',12,0,['Abono IT'],0,0,2],
+ ['Clínica Los Robles',40,55,['Abono IT','Backup','Antivirus'],2,1,3],
+ ['Constructora Vértice',16,15,['Abono IT','Antivirus'],0,0,0],
+ ['Distribuidora Paraná',24,9,['Abono IT','Backup'],1,0,1],
+ ['Estudio Ferrari & Asoc.',8,8,['Abono IT'],0,0,0],
+ ['Fundación Horizonte',10,3,['Abono IT','Hosting'],0,2,1],
+ ['Grupo Andén',30,29,['Abono IT','Backup','Antivirus'],0,0,2],
+ ['Hotel Mirador',0,0,['Hosting'],0,0,0],
+ ['Laboratorio Quintana',32,27,['Abono IT','Backup'],0,1,0],
+ ['Logística Norte Sur',18,21,['Abono IT','Backup'],1,1,1],
+ ['Metalúrgica Oeste',20,18,['Abono IT','Antivirus'],0,0,1],
+ ['Óptica Central',6,0,['Abono IT'],0,0,0],
+ ['Transportes Ibarra',14,12,['Abono IT','Backup'],0,0,0]];
+const C=RAW.map((r,i)=>({i,name:r[0],con:r[1],end:r[2],svc:r[3],crit:r[4],warn:r[5],pend:r[6]}));
+const MONTHS=['Diciembre 2026','Noviembre 2026','Octubre 2026'];
+const DIM=31;
+const TITLES=['No imprime en recepción','Alta de usuario nuevo','Lentitud en sistema de gestión','Outlook pide contraseña','VPN no conecta desde casa','Cambio de disco en PC','Permisos en carpeta compartida','Actualizar certificado del sitio','Configurar notebook nueva','Sin internet en depósito','Restaurar archivo borrado','Error al abrir planilla'];
+const TECH=['Valen','Enzo','Tow','Santi','Gian'];
+const LBL={crit:'Sin actividad',low:'Uso bajo',ok:'Normal',warn:'Excedente'};
+const TYPES=[['Servidores','--srv'],['Windows','--win'],['NAS','--nas'],['Veeam','--bkp'],['Router','--net'],['UPS','--ups'],['Antivirus','--av'],['Visita','--purple']];
+
+const P=new URLSearchParams(location.search);
+const S={v:P.get('v')||'b',d:+(P.get('d')||15),down:P.has('down'),m:0,zone:null,q:'',svc:'',sel:P.has('c')?+P.get('c'):null,allClosed:false};
+const $=id=>document.getElementById(id);
+const ext='<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>';
+const chev='<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>';
+const alertIc='<svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
+
+const day=()=>S.m?DIM:S.d;
+const used=c=>Math.round(c.end*(S.m?[1,.9,1.05][S.m]:day()/DIM)*2)/2;
+const pct=c=>c.con?Math.round(used(c)/c.con*100):0;
+// Regla actual (badge 60 % fijo, barra 50/15 %) vs. regla nueva (contra lo esperado al día)
+const oldState=c=>pct(c)>100?'warn':pct(c)>=60?'ok':pct(c)>0?'low':'crit';
+const oldBar=c=>pct(c)>=50?'ok':pct(c)>=15?'warn':'crit';
+function newState(c){
+  const exp=day()/DIM;
+  if(used(c)>c.con) return 'warn';
+  if(used(c)===0) return exp>=.33?'crit':'ok';
+  return used(c)/c.con < exp*.6 ? 'low':'ok';
+}
+const st=c=>S.v==='hoy'?oldState(c):newState(c);
+const tickets=c=>{const n=c.crit+Math.min(3,c.pend)+(c.i%3?1:0);
+  return Array.from({length:c.con?n:0},(_,k)=>({id:8400-c.i*17-k*5,t:TITLES[(c.i*3+k)%12],who:TECH[(c.i+k)%5],age:1+((c.i*2+k*4)%11),late:k===0&&c.crit>0,st:['En progreso','Nuevo','Esperando cliente'][(c.i+k)%3]}));};
+const closed=c=>Array.from({length:Math.round(c.end/3)},(_,k)=>({id:8290-c.i*17-k*7,t:TITLES[(c.i+k*5+4)%12],who:TECH[(c.i+k+2)%5],ago:1+Math.floor(k*29/Math.round(c.end/3)),h:[.5,1,1.5,2][(c.i+k)%4]}));
+
+function visible(){
+  const q=S.q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  return C.filter(c=>(!q||c.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q))
+    &&(!S.svc||c.svc.includes(S.svc))&&(!S.zone||(c.con&&!S.down&&st(c)===S.zone)));
+}
+// Mismo formato que la app hoy: Contratadas / Usadas / Disponibles + barra + %
+const metrics=(con,us,h='')=>`<div class="hm"><span><b>${con}${h}</b>Contratadas</span><span><b>${us}${h}</b>Usadas</span><span><b>${Math.max(0,con-us)}${h}</b>Disponibles</span></div>`;
+function hoursCell(c){
+  const hoy=S.v==='hoy';
+  if(S.down&&!hoy) return `<span class="fail">${alertIc}Odoo no responde</span>`;
+  if(S.down||(!c.con&&hoy)) return '<span class="none">—</span>';
+  if(!c.con) return '<span class="none">Sin abono de horas</span>';
+  const s=hoy?oldBar(c):st(c);
+  return `<div class="hrs s-${s}">${metrics(c.con,used(c))}<div class="hb"><div class="track"><i style="width:${Math.min(100,pct(c))}%"></i></div><em>${pct(c)}%</em></div></div>`;
+}
+const badge=c=>(!c.con||S.down)?'':`<span class="bd s-${st(c)}">${LBL[st(c)]}</span>`;
+const attention=c=>`<div class="chips">${c.crit?`<span class="bd s-crit">${c.crit} crít.</span>`:''}${c.pend?`<span class="bd s-neutral">${c.pend} pend.</span>`:''}${c.crit||c.pend?'':'<span class="none">Al día</span>'}</div>`;
+
+function render(){
+  const hoy=S.v==='hoy',b=S.v==='b';
+  document.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===S.v));
+  document.querySelectorAll('[data-d]').forEach(e=>e.classList.toggle('on',+e.dataset.d===S.d));
+  $('d-down').classList.toggle('on',S.down);
+  $('d-note').textContent={hoy:'Así funciona hoy: al día 5 casi todos dan "Uso bajo", y badge y barra usan umbrales distintos. El click lleva a un overview vacío.',
+    a:'Lista corregida. El click abre Odoo en otra pestaña con los tickets del cliente filtrados.',
+    b:'Lista corregida. El click abre el drawer. ↑ ↓ cambia de cliente, Esc cierra.'}[S.v];
+  $('month').textContent=MONTHS[S.m];$('prev').disabled=S.m===2;$('next').disabled=S.m===0;
+  $('closed').style.visibility=S.m?'visible':'hidden';
+  $('searchbox').style.display=hoy?'none':'';
+
+  const w=C.filter(c=>c.con),n=z=>S.down?'—':w.filter(c=>st(c)===z).length;
+  const con=w.reduce((a,c)=>a+c.con,0),us=w.reduce((a,c)=>a+used(c),0),gp=Math.round(us/con*100);
+  const foot=hoy?{crit:'0% uso',low:'1–59%',ok:'60–100%',warn:'>100%'}:{crit:'0 h pasados 10 días',low:'menos de lo esperado',ok:'acorde al día',warn:'más de lo contratado'};
+  const list=visible();
+  $('kpis').innerHTML=`<div class="k"><small>Clientes</small><b>${list.length}</b><i>${list.length<C.length?'de '+C.length:'activos'}</i></div>`
+    +['crit','low','ok','warn'].map(z=>`<button class="k s-${z} ${S.zone===z?'on':''}" data-z="${z}" aria-pressed="${S.zone===z}"><small>${LBL[z]}</small><b>${n(z)}</b><i>${foot[z]}</i></button>`).join('')
+    +(S.down?`<div class="kh"><div><span>Horas del mes</span></div>${hoy?'<span class="none">0h</span>':`<span class="fail">${alertIc}Odoo no responde: horas y tickets no disponibles</span>`}</div>`
+    :`<div class="kh s-${hoy?(gp>=50?'ok':gp>=15?'warn':'crit'):(gp>100?'warn':gp/100<day()/DIM*.6?'low':'ok')}"><div><span>Horas del mes · ${MONTHS[S.m]}</span><span><b>${gp}%</b> consumido</span></div><div class="track"><i style="width:${Math.min(100,gp)}%"></i></div>${metrics(con,us,'h')}</div>`);
+
+  const open=b&&S.sel!==null;
+  $('list').className=`list ${hoy?'v-hoy':'v-new'} ${open?'open':''}`;
+  $('list').innerHTML=`<div class="hd"><span>Cliente</span><span class="c-svc">Servicios</span><span>Horas del mes</span><span>Estado</span>${hoy?'':'<span class="c-att">Atención</span><span class="c-go"></span>'}</div>`
+    +(list.map(c=>`<button class="row ${open&&S.sel===c.i?'sel':''}" data-c="${c.i}">
+      <span class="name">${c.name}</span><span class="chips c-svc">${c.svc.map(s=>`<span class="svc">${s}</span>`).join('')}</span>
+      ${hoursCell(c)}<span>${badge(c)}</span>${hoy?'':`<span class="c-att">${attention(c)}</span><span class="go">${b?chev:ext}</span>`}</button>`).join('')
+    ||'<div class="empty">Ningún cliente coincide con los filtros</div>');
+  $('drawer').innerHTML=open?drawer(C[S.sel]):'';
+}
+
+function drawer(c){
+  const op=tickets(c),cl=closed(c),show=S.allClosed?cl:cl.slice(0,4);
+  const tk=S.down?`<div class="sec">Tickets</div><div class="box"><div class="zero fail">${alertIc}Odoo no responde, no se pudieron leer los tickets.<span class="grow"></span><button class="btn" data-toast="Reintentando…">Reintentar</button></div></div>`
+   :`<div class="sec">Tickets abiertos <b>${op.length}</b></div><div class="box">${op.map(t=>`<div class="t" data-toast="Abre el ticket #${t.id} en Odoo"><span class="mono id">#${t.id}</span><div class="ti"><div>${t.t}</div><small>${t.who} · hace ${t.age} d</small></div><span class="bd s-${t.late?'crit':'neutral'}">${t.late?'SLA vencido':t.st}</span></div>`).join('')||'<div class="zero">Sin tickets abiertos</div>'}</div>
+     <div class="sec">Cerrados, últimos 30 días <b>${cl.length}</b></div><div class="box">${show.map(t=>`<div class="t cl" data-toast="Abre el ticket #${t.id} en Odoo"><span class="mono id">#${t.id}</span><div class="ti"><div>${t.t}</div><small>${t.who} · hace ${t.ago} d</small></div><span class="mono">${t.h} h</span></div>`).join('')||'<div class="zero">Ninguno en los últimos 30 días</div>'}${cl.length>4?`<button class="more" id="more">${S.allClosed?'Ver menos':`Ver los ${cl.length}`}</button>`:''}</div>`;
+  const nT=c.con?Math.min(7,3+c.svc.length+c.i%2):0;
+  const mt=Array.from({length:nT},(_,k)=>{const p=k<c.pend,t=TYPES[(k+c.i)%8];return `<div class="m" data-toast="Abre la tarea en Mis tareas"><span class="dot" style="--t:var(${t[1]})"></span>${t[0]}<span class="grow"></span><small>${TECH[(c.i+k)%5]}</small><span class="bd s-${p?'neutral':'ok'}">${p?'Pendiente':'Hecho'}</span></div>`}).join('');
+  const AL=[['Backup fallido','Job diario · último OK hace 3 d'],['Sitio sin conexión','WAN principal caída hace 2 h']],WL=[['Garantía por vencer','Servidor · vence en 18 d']];
+  const al=[...AL.slice(0,c.crit).map(a=>['crit',...a]),...Array.from({length:c.warn},(_,k)=>['warn',...WL[0]]).slice(0,1)];
+  return `<div class="dw"><div class="dw-h"><div class="grow"><h2>${c.name}</h2><p>${c.svc.join(' · ')}</p></div>${badge(c)}<button class="nb" id="x" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+   <div class="dw-b">${tk}
+     <div class="sec">Alertas activas <b>${al.length}</b></div>${al.map(a=>`<div class="al s-${a[0]}" data-toast="Abre Monitoreo filtrado por el cliente"><b>${a[1]}</b><p>${a[2]}</p></div>`).join('')||'<div class="box"><div class="zero">Sin alertas en Monitoreo</div></div>'}
+     <div class="sec">Mantenimientos de ${MONTHS[S.m].split(' ')[0].toLowerCase()} <b>${nT-Math.min(nT,c.pend)}/${nT}</b></div><div class="box">${mt||'<div class="zero">Sin mantenimientos en el ciclo</div>'}</div>
+   </div></div>`;
+}
+function odoo(c){
+  const r=[...tickets(c).map(t=>[t.id,t.t,t.who,t.st,'hace '+t.age+' d']),...closed(c).map(t=>[t.id,t.t,t.who,'Hecho','hace '+t.ago+' d'])];
+  $('odoo').innerHTML=`<div class="tab">Pestaña nueva · Odoo (simulado)<span class="grow"></span><button id="ox">Cerrar ✕</button></div><div class="top">Tickets <span class="fc">Cliente: ${c.name}</span></div>
+   <div class="sc"><table><tr><th>Nº</th><th>Asunto</th><th>Asignado a</th><th>Etapa</th><th>Fecha</th></tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="5">Sin tickets</td></tr>'}</table></div>`;
+  $('odoo').classList.add('show');$('back').classList.add('show');
+}
+const closeOdoo=()=>{$('odoo').classList.remove('show');$('back').classList.remove('show')};
+let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),2200)}
+
+$('svc').innerHTML='<option value="">Todos los servicios</option>'+[...new Set(C.flatMap(c=>c.svc))].sort().map(s=>`<option>${s}</option>`).join('');
+document.addEventListener('click',e=>{
+  const g=s=>e.target.closest(s);let x;
+  if(x=g('[data-v]')){S.v=x.dataset.v;S.sel=null;S.zone=null;if(S.v==='hoy'){S.q='';$('q').value=''}}
+  else if(x=g('[data-d]')){S.d=+x.dataset.d;S.m=0}
+  else if(g('#d-down')){S.down=!S.down;S.zone=null}
+  else if(g('#prev')||g('#next')){S.m+=g('#prev')?1:-1;if(S.v==='hoy'){S.zone=null;S.svc='';$('svc').value=''}}
+  else if(x=g('[data-z]')){S.zone=S.zone===x.dataset.z?null:x.dataset.z}
+  else if(g('#ox')||g('#back')) return closeOdoo();
+  else if(x=g('[data-odoo]')) return odoo(C[x.dataset.odoo]);
+  else if(x=g('[data-toast]')) return toast(x.dataset.toast);
+  else if(g('#more')) S.allClosed=!S.allClosed;
+  else if(g('#x')) S.sel=null;
+  else if(x=g('[data-c]')){const c=C[x.dataset.c];
+    if(S.v==='hoy') return toast('Hoy: abre el overview del cliente, que está vacío');
+    if(S.v==='a') return odoo(c);
+    S.sel=S.sel===c.i?null:c.i;S.allClosed=false}
+  else return;
+  render();
+});
+$('q').oninput=e=>{S.q=e.target.value;render()};
+$('svc').onchange=e=>{S.svc=e.target.value;render()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeOdoo();S.sel=null;render()}
+  if(S.v==='b'&&S.sel!==null&&(e.key==='ArrowDown'||e.key==='ArrowUp')&&e.target.tagName!=='SELECT'){
+    e.preventDefault();const l=visible(),k=l.findIndex(c=>c.i===S.sel),n=l[k+(e.key==='ArrowDown'?1:-1)];
+    if(n){S.sel=n.i;S.allClosed=false;render();document.querySelector('.row.sel').scrollIntoView({block:'nearest'})}}
+});
+render();
+if(S.v==='a'&&S.sel!==null) odoo(C[S.sel]);
+</script>
+</body>
+</html>

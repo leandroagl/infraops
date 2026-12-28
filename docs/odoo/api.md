@@ -76,7 +76,9 @@ Solo los campos que usamos o que sirven para filtrar. El listado completo: `npm 
 | `team_id` | many2one → `helpdesk.team` | Equipo |
 | `stage_id` | many2one → `helpdesk.stage` | Etapa |
 | `user_id` | many2one → `res.users` | Asignado a (`false` = sin asignar) |
-| `partner_id` | many2one → `res.partner` | Cliente |
+| `partner_id` | many2one → `res.partner` | Cliente: puede ser un **contacto**, no la empresa (65 % de los tickets) |
+| `commercial_partner_id` | many2one → `res.partner` | Empresa del `partner_id`: usar este para buscar todos los tickets de un cliente |
+| `total_hours_spent` | float | Horas cargadas en el ticket |
 | `sla_deadline` | datetime | Próximo vencimiento de SLA |
 | `sla_fail` / `sla_reached` | boolean | SLA fallido / alcanzado |
 | `sla_status_ids` | one2many → `helpdesk.sla.status` | Estados de SLA del ticket. Para métricas se consulta directo `helpdesk.sla.status` |

@@ -558,7 +558,13 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   **Formato único de Admin:** header `dr-*` (`_rules-layout.scss`, ancho completo) + banda resumen + cards `.dr-group`;
   las listas (Backups, Sites UniFi, Usuarios) suman `_admin-list.scss` (filas `.adm-row`, buscador con `matchesSearch`
   de `shared/utils/search.ts`, toggles inline con guardado optimista). Sin `mat-table` en las pantallas de Admin (sí en popups)
-- `/clients` — Lista de clientes con horas de suscripción y detalle por cliente
+- `/clients` — Lista de clientes con horas del abono, columna Atención (críticos de Monitoreo + tareas abiertas del mes) y drawer por
+  cliente (`app-client-drawer`): tickets de Odoo y mantenimientos del mes. Mockup `docs/mockups/clientes-v1.html`.
+  Estado de horas = `hoursZone` (`client.models.ts`): usado vs. esperado al día del mes, una sola regla para badge, barra, % y KPIs
+  (el dashboard de la tele sigue con `hoursBarState`, umbrales fijos: pendiente alinearlo).
+  Tickets en vivo por `GET /clients/:clientId/odoo-tickets`: busca por `commercial_partner_id` (la mayoría está a nombre de un contacto),
+  todos los equipos, abiertos + cerrados del mes en curso (sin cancelados). `/tasks?client=&year=&month=` abre filtrado desde el drawer, sin tocar los filtros guardados.
+  No hay páginas por cliente: `/clients/:id` vuelve a la lista
 - `/docs` — Manual de usuario integrado (`frontend/src/assets/docs/*.md` + `docs-sections.ts`), filtrado por rol; grupo
   "Integraciones y conectividad" (todos los roles): qué tiene que existir de cada sistema (usuarios, NAT, servicios), sin datos sensibles
 - `/profile` — Perfil del usuario, cambio de contraseña, avatar upload

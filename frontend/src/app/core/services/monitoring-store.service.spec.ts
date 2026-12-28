@@ -141,6 +141,35 @@ describe('MonitoringStore', () => {
     });
   });
 
+  it('un cliente de Backups que no se pudo leer queda marcado hasta que se lea bien', () => {
+    service.getBackupClient.and.returnValue(of(result('BACKUP', [], false)));
+    store.refresh();
+    expect(store.state.backupFailedClientIds).toEqual(['c1']);
+    service.getBackupClient.and.returnValue(throwError(() => new Error('x')));
+    store.refresh();
+    expect(store.state.backupFailedClientIds).toEqual(['c1']);
+    service.getBackupClient.and.returnValue(of(result('BACKUP', [live])));
+    store.refresh();
+    expect(store.state.backupFailedClientIds).toEqual([]);
+  });
+
+  it('un cliente que ya no tiene Backups por leer deja de figurar como fallido', () => {
+    service.getBackupClient.and.returnValue(of(result('BACKUP', [], false)));
+    store.refresh();
+    service.getBackupSnapshot.and.returnValue(of<BackupSnapshotResult>({ ...result('BACKUP', []), pendingClientIds: [] }));
+    store.refresh();
+    expect(store.state.backupFailedClientIds).toEqual([]);
+  });
+
+  it('prtgPending es true solo mientras PRTG no tuvo su primera lectura', () => {
+    service.getSource.and.callFake((s: string) => of({ ...result(SOURCE_OF[s], []), status: s === 'prtg' ? 'pending' as const : undefined }));
+    store.refresh();
+    expect(store.state.prtgPending).toBeTrue();
+    service.getSource.and.callFake((s: string) => of(result(SOURCE_OF[s], [])));
+    store.refresh();
+    expect(store.state.prtgPending).toBeFalse();
+  });
+
   it('setTicket con varios ítems (ticket agrupado de Red) actualiza todos', () => {
     store.open();
     store.setTicket([live.id, network.id], 777);

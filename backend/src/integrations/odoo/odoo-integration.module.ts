@@ -11,11 +11,13 @@ import { OdooDashboardService } from './odoo-dashboard.service';
 import { OdooController } from './odoo.controller';
 import { SubscriptionHoursController } from './subscription-hours.controller';
 import { ClientServicesController } from './client-services.controller';
+import { ClientTicketsController } from './client-tickets.controller';
+import { ClientTicketsService } from './client-tickets.service';
 
 @Module({
   imports: [ClientsModule, UsersModule, TechniciansModule, TaskConfigModule, IntegrationConfigModule, ExpirationSettingsModule],
-  controllers: [OdooController, SubscriptionHoursController, ClientServicesController],
-  providers: [OdooSystemRpcService, OdooService, OdooDashboardService],
+  controllers: [OdooController, SubscriptionHoursController, ClientServicesController, ClientTicketsController],
+  providers: [OdooSystemRpcService, OdooService, OdooDashboardService, ClientTicketsService],
   exports: [OdooService, OdooDashboardService, OdooSystemRpcService],
 })
 export class OdooIntegrationModule {}

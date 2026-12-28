@@ -10,4 +10,4 @@ No hay barra superior: todo vive en el panel de la izquierda.
 
 **Contraer a íconos:** el botón junto a la campana (o la tecla `[`, cuando no estás escribiendo) achica el panel y deja solo los íconos, para ganar espacio en pantalla. Pasando el mouse por un ícono aparece su nombre. Se vuelve a expandir con el mismo botón o la misma tecla, y el navegador recuerda cómo lo dejaste.
 
-Dentro de un cliente, la navegación cambia a Volver a Clientes · Overview · Mantenimientos. La tele de la oficina (rol DISPLAY) ve solo el dashboard a pantalla completa, sin panel.
+La tele de la oficina (rol DISPLAY) ve solo el dashboard a pantalla completa, sin panel.

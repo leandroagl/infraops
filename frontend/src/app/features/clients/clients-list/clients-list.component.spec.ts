@@ -1,4 +1,6 @@
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -6,14 +8,17 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSelectModule } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
-import { of, NEVER, Subject } from 'rxjs';
+import { BehaviorSubject, of, NEVER, Subject, throwError } from 'rxjs';
 import { ClientsListComponent } from './clients-list.component';
 import { ClientsService } from '../../../core/services/clients.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { TasksService } from '../../../core/services/tasks.service';
+import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
+import { MonitoringItem } from '../../../core/models/monitoring.models';
+import { Task } from '../../../core/models/task.models';
 import { Client, ClientSubscriptionHours, hoursBarState } from '../../../core/models/client.models';
 
 const mockAuthService = { getCurrentUser: () => ({ role: 'ADMIN' }) } as unknown as AuthService;
@@ -21,6 +26,36 @@ const mockAuthService = { getCurrentUser: () => ({ role: 'ADMIN' }) } as unknown
 const makeClient = (override: Partial<Client> = {}): Client => ({
   id: 'c1', name: 'ACME Corp', primaryAddress: null, isActive: true, createdAt: '2026-01-01', ...override,
 });
+
+@Component({
+    selector: 'app-client-drawer', template: '{{ client.name }}', standalone: false,
+    changeDetection: ChangeDetectionStrategy.Eager,
+})
+class ClientDrawerStubComponent {
+  @Input() client!: Client;
+  @Input() zone: unknown;
+  @Input() tasks: unknown;
+  @Input() tasksError: unknown;
+  @Input() period: unknown;
+  @Output() drawerClosed = new EventEmitter<void>();
+}
+
+const monitoringState = (o: Partial<MonitoringState> = {}): MonitoringState => ({
+  items: [], loading: { BACKUP: false, NETWORK: false, EXPIRATION: false, PRTG: false }, sourceErrors: {},
+  backupProgress: null, backupSavedAt: null, prtgFailingSince: null, prtgHasData: true, backupFailedClientIds: [], prtgPending: false, ...o,
+});
+let monitoring$: BehaviorSubject<MonitoringState>;
+let storeOpenSpy: jasmine.Spy;
+let getTasksSpy: jasmine.Spy;
+const attentionProviders = () => {
+  monitoring$ = new BehaviorSubject(monitoringState());
+  storeOpenSpy = jasmine.createSpy('open');
+  getTasksSpy = jasmine.createSpy('getAll').and.returnValue(of([]));
+  return [
+    { provide: TasksService, useValue: { getAll: getTasksSpy } },
+    { provide: MonitoringStore, useValue: { state$: monitoring$, open: storeOpenSpy } },
+  ];
+};
 
 const MATERIAL_IMPORTS = [
   NoopAnimationsModule,
@@ -31,7 +66,6 @@ const MATERIAL_IMPORTS = [
   MatInputModule,
   MatButtonModule,
   MatIconModule,
-  MatMenuModule,
   MatTooltipModule,
   MatSelectModule,
 ];
@@ -47,11 +81,12 @@ async function buildFixture(
     getActiveServices: getActiveServices ?? jasmine.createSpy('getActiveServices').and.returnValue(of([])),
   } as unknown as ClientsService;
   await TestBed.configureTestingModule({
-    declarations: [ClientsListComponent],
+    declarations: [ClientsListComponent, ClientDrawerStubComponent],
     imports: MATERIAL_IMPORTS,
     providers: [
       { provide: ClientsService, useValue: svc },
       { provide: AuthService, useValue: mockAuthService },
+      ...attentionProviders(),
     ],
   }).compileComponents();
   const f = TestBed.createComponent(ClientsListComponent);
@@ -71,6 +106,13 @@ describe('hoursBarState', () => {
 });
 
 describe('ClientsListComponent', () => {
+  // Fecha fija: 15/12/2026. Se espera 15/31 (48 %) de lo contratado.
+  beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 11, 15, 12));
+  });
+  afterEach(() => jasmine.clock().uninstall());
+
   let component: ClientsListComponent;
   let fixture: ComponentFixture<ClientsListComponent>;
   let getAllSpy: jasmine.Spy;
@@ -83,11 +125,12 @@ describe('ClientsListComponent', () => {
     getActiveServicesSpy = jasmine.createSpy('getActiveServices').and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
-      declarations: [ClientsListComponent],
+      declarations: [ClientsListComponent, ClientDrawerStubComponent],
       imports: MATERIAL_IMPORTS,
       providers: [
         { provide: ClientsService, useValue: { getAll: getAllSpy, getSubscriptionHours: getHoursSpy, getActiveServices: getActiveServicesSpy } },
         { provide: AuthService, useValue: mockAuthService },
+      ...attentionProviders(),
       ],
     }).compileComponents();
 
@@ -240,54 +283,269 @@ describe('ClientsListComponent', () => {
       expect(component.filteredClients.map(c => c.id)).toEqual(['c2']);
     });
 
-    it('filtra por cliente cuando nameFilter tiene valor', () => {
-      component.setNameFilter('c2');
-      expect(component.filteredClients.map(c => c.id)).toEqual(['c2']);
+    it('busca por nombre sin distinguir mayúsculas ni acentos', () => {
+      component.allClients = [...component.allClients, makeClient({ id: 'c4', name: 'Clínica Los Robles' })];
+      component.nameQuery = 'clinica';
+      expect(component.filteredClients.map(c => c.id)).toEqual(['c4']);
     });
 
-    it('setNameFilter(null) limpia el filtro y muestra todos', () => {
-      component.setNameFilter('c1');
-      component.setNameFilter(null);
-      expect(component.filteredClients).toHaveSize(3);
-    });
-
-    it('nameFilter se resetea al navegar de mes', () => {
-      component.setNameFilter('c1');
-      component.selectedMonth = 9;
-      component.selectedYear  = 2026;
+    it('cambiar de mes conserva búsqueda, servicio y zona', () => {
+      component.nameQuery = 'be';
+      component.serviceFilter = 'Soporte';
+      component.selectedZone = 'ok';
       component.navigateMonth(-1);
-      expect(component.nameFilter).toBeNull();
+      expect(component.nameQuery).toBe('be');
+      expect(component.serviceFilter).toBe('Soporte');
+      expect(component.selectedZone).toBe('ok');
     });
   });
 
-  describe('getHoursState', () => {
-    it('retorna crit cuando uso es 0% (sin actividad)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 20, delivered: 0, available: 20 };
-      expect(component.getHoursState(h)).toBe('crit');
+  describe('estado de horas', () => {
+    const load = async (hours: ClientSubscriptionHours[]) => {
+      TestBed.resetTestingModule();
+      return buildFixture(
+        jasmine.createSpy('getAll').and.returnValue(of([makeClient()])),
+        jasmine.createSpy('getSubscriptionHours').and.returnValue(of(hours)),
+      );
+    };
+    const h = (contracted: number, delivered: number): ClientSubscriptionHours =>
+      ({ clientId: 'c1', contracted, delivered, available: Math.max(0, contracted - delivered) });
+    const row = (f: ComponentFixture<ClientsListComponent>) =>
+      (f.nativeElement as HTMLElement).querySelector('.client-row') as HTMLElement;
+
+    it('compara contra lo esperado al día del mes', () => {
+      expect(component.getHoursState(h(20, 2))).toBe('low');
+      expect(component.getHoursState(h(20, 8))).toBe('ok');
+      expect(component.getHoursState(h(20, 0))).toBe('crit');
     });
-    it('retorna low cuando uso está entre 1% y 59% (uso bajo)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 20, delivered: 8, available: 12 };
-      expect(component.getHoursState(h)).toBe('low');
+
+    it('badge, usadas, barra y % comparten el color', async () => {
+      const el = row(await load([h(20, 2)]));
+      for (const cls of ['zone-badge--low', 'metric__value--low', 'bar-fill--low', 'bar-pct--low']) {
+        expect(el.querySelector('.' + cls)).withContext(cls).not.toBeNull();
+      }
     });
-    it('retorna low en el límite exacto de 1%', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 100, delivered: 1, available: 99 };
-      expect(component.getHoursState(h)).toBe('low');
+
+    it('mantiene el formato Contratadas / Usadas / Disponibles con %', async () => {
+      const el = row(await load([h(20, 8)]));
+      expect(Array.from(el.querySelectorAll('.metric__label')).map(l => l.textContent?.trim()))
+        .toEqual(['Contratadas', 'Usadas', 'Disponibles']);
+      expect(el.querySelector('.bar-pct')?.textContent?.trim()).toBe('40%');
     });
-    it('retorna ok cuando uso está entre 60% y 100% (uso normal)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 8, available: 2 };
-      expect(component.getHoursState(h)).toBe('ok');
+
+    it('sin contrato en el mes actual dice "Sin abono de horas"', async () => {
+      expect(row(await load([])).textContent).toContain('Sin abono de horas');
     });
-    it('retorna ok en el límite exacto de 60%', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 6, available: 4 };
-      expect(component.getHoursState(h)).toBe('ok');
+
+    it('mes cerrado sin snapshot dice "Sin datos de horas"', async () => {
+      const f = await load([]);
+      f.componentInstance.navigateMonth(-1);
+      f.detectChanges();
+      expect(row(f).textContent).toContain('Sin datos de horas');
     });
-    it('retorna ok en el límite exacto de 100%', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 10, available: 0 };
-      expect(component.getHoursState(h)).toBe('ok');
+
+    it('Odoo caído se avisa y no se confunde con "sin abono"; otro mes que responde lo limpia', async () => {
+      TestBed.resetTestingModule();
+      const hoursSpy = jasmine.createSpy('getSubscriptionHours').and.returnValue(throwError(() => new Error('503')));
+      const f = await buildFixture(jasmine.createSpy('getAll').and.returnValue(of([makeClient()])), hoursSpy);
+      const el = f.nativeElement as HTMLElement;
+      expect(row(f).textContent).toContain('Odoo no responde');
+      expect(row(f).textContent).not.toContain('Sin abono');
+      expect(Array.from(el.querySelectorAll('.kpi-zone__val')).map(v => v.textContent?.trim())).toEqual(['—', '—', '—', '—']);
+      expect(el.querySelector('.kpi-hours')?.textContent).toContain('Odoo no responde');
+      expect(el.querySelector('.kpi-hours__metrics')).toBeNull();
+
+      hoursSpy.and.returnValue(of([h(20, 20)]));
+      f.componentInstance.navigateMonth(-1);
+      f.detectChanges();
+      expect(el.textContent).not.toContain('Odoo no responde');
+      expect(row(f).querySelector('.zone-badge--ok')).not.toBeNull();
     });
-    it('retorna warn cuando uso supera el 100% (excedente)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 12, available: 0 };
-      expect(component.getHoursState(h)).toBe('warn');
+  });
+
+  describe('columna Atención', () => {
+    const task = (o: Partial<Task>): Task => ({ id: 't', clientId: 'c1', type: 'UPS_CONTROL', status: 'PENDING', ...o } as Task);
+    const cell = () => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.attention-cell')?.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    beforeEach(() => { component.allClients = [makeClient()]; });
+    const reload = () => component.navigateMonth(-1);
+
+    it('muestra críticos y pendientes', () => {
+      getTasksSpy.and.returnValue(of([task({}), task({ id: 't2', status: 'IN_PROGRESS' })]));
+      reload();
+      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT', detail: { kind: 'BACKUP' } } as MonitoringItem] }));
+      expect(cell()).toBe('1 crít.2 pend.');
+    });
+
+    it('sin nada pendiente dice "Al día"', () => expect(cell()).toBe('Al día'));
+
+    it('si fallan las tareas no dice "Al día" y los críticos se siguen viendo', () => {
+      getTasksSpy.and.returnValue(throwError(() => new Error('500')));
+      reload();
+      expect(cell()).toBe('—');
+      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT', detail: { kind: 'BACKUP' } } as MonitoringItem] }));
+      expect(cell()).toBe('1 crít.');
+    });
+
+    it('con una fuente de Monitoreo cargando o caída no dice "Al día"', () => {
+      monitoring$.next(monitoringState({ sourceErrors: { NETWORK: 'x' } }));
+      expect(cell()).toBe('—');
+      monitoring$.next(monitoringState({ loading: { BACKUP: true, NETWORK: false, EXPIRATION: false, PRTG: false } }));
+      expect(cell()).toBe('—');
+      monitoring$.next(monitoringState({ prtgFailingSince: '2026-12-15T10:00:00Z' }));
+      expect(cell()).toBe('—');
+    });
+
+    it('cambiar de mes pide las tareas de ese mes; Monitoreo se abre una sola vez', () => {
+      reload();
+      expect(getTasksSpy.calls.mostRecent().args[0]).toEqual({ year: 2026, month: 11 });
+      expect(storeOpenSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('drawer', () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+    const rows = () => Array.from(host().querySelectorAll<HTMLElement>('.client-row'));
+    const drawer = () => fixture.debugElement.query(By.directive(ClientDrawerStubComponent))?.componentInstance as ClientDrawerStubComponent | undefined;
+    const press = (key: string, target: EventTarget = document.body) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+    };
+    const open = (i: number) => { rows()[i].click(); fixture.detectChanges(); };
+
+    beforeEach(() => {
+      component.allClients = [
+        makeClient({ id: 'b', name: 'Beta' }), makeClient({ id: 'a', name: 'Acme' }), makeClient({ id: 'g', name: 'Gamma' }),
+      ];
+      fixture.detectChanges();
+    });
+
+    it('click abre, y en la misma fila cierra', () => {
+      open(0);
+      expect(drawer()?.client.name).toBe('Acme');
+      open(0);
+      expect(drawer()).toBeUndefined();
+    });
+
+    it('se cierra con drawerClosed y con Esc', () => {
+      open(0);
+      drawer()?.drawerClosed.emit();
+      fixture.detectChanges();
+      expect(drawer()).toBeUndefined();
+      open(0);
+      press('Escape');
+      expect(drawer()).toBeUndefined();
+    });
+
+    it('↓ y ↑ recorren el orden visible y se detienen en los extremos', () => {
+      open(0);
+      press('ArrowUp');
+      expect(drawer()?.client.name).toBe('Acme');
+      press('ArrowDown');
+      expect(drawer()?.client.name).toBe('Beta');
+      press('ArrowDown');
+      press('ArrowDown');
+      expect(drawer()?.client.name).toBe('Gamma');
+    });
+
+    it('ignora las teclas mientras se escribe o hay un select abierto', () => {
+      open(0);
+      const input = host().querySelector('input') as HTMLInputElement;
+      press('ArrowDown', input);
+      press('Escape', input);
+      const combo = host().querySelector('[role="combobox"]') as HTMLElement;
+      press('Escape', combo);
+      expect(drawer()?.client.name).toBe('Acme');
+    });
+
+    it('ignora teclas que ya atendió otro control o que vienen de un menú o diálogo', () => {
+      open(0);
+      const handled = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+      handled.preventDefault();
+      document.body.dispatchEvent(handled);
+      for (const role of ['menu', 'dialog']) {
+        const overlay = document.createElement('div');
+        overlay.setAttribute('role', role);
+        document.body.appendChild(overlay);
+        press('ArrowDown', overlay);
+        press('Escape', overlay);
+        overlay.remove();
+      }
+      expect(component.selectedId).toBe('a');
+    });
+
+    it('con el foco en una fila, las flechas lo mueven a la fila nueva', () => {
+      rows()[0].focus();
+      open(0);
+      press('ArrowDown', rows()[0]);
+      expect(document.activeElement).toBe(rows()[1]);
+    });
+
+    it('con el foco fuera de las filas, las flechas no lo roban', () => {
+      open(0);
+      (document.activeElement as HTMLElement | null)?.blur();
+      press('ArrowDown');
+      expect(component.selectedId).toBe('b');
+      expect(rows()).not.toContain(document.activeElement as HTMLElement);
+    });
+
+    it('Backups sin leer para un cliente o PRTG sin primera lectura: no se afirma "al día"', () => {
+      getTasksSpy.and.returnValue(of([]));
+      component.navigateMonth(-1);
+      open(0);
+      monitoring$.next(monitoringState({ backupFailedClientIds: ['a'] }));
+      fixture.detectChanges();
+      expect(component.attention('a').complete).toBeFalse();
+      expect(component.attention('b').complete).toBeTrue();
+      monitoring$.next(monitoringState({ prtgPending: true }));
+      fixture.detectChanges();
+      expect(component.attention('b').complete).toBeFalse();
+    });
+
+    it('se cierra si la búsqueda o el filtro excluyen al cliente', () => {
+      open(0);
+      component.onSearch('gam');
+      fixture.detectChanges();
+      expect(drawer()).toBeUndefined();
+      component.onSearch('');
+      fixture.detectChanges();
+      expect(drawer()).toBeUndefined();
+    });
+
+    it('cambiar de mes lo mantiene abierto con el período nuevo', () => {
+      open(0);
+      component.navigateMonth(-1);
+      fixture.detectChanges();
+      expect(drawer()?.client.name).toBe('Acme');
+      expect(drawer()?.period).toEqual({ year: 2026, month: 11 });
+    });
+
+    it('recibe solo las tareas del cliente', () => {
+      getTasksSpy.and.returnValue(of([{ id: '1', clientId: 'a' }, { id: '2', clientId: 'b' }] as Task[]));
+      component.navigateMonth(-1);
+      open(0);
+      expect((drawer()?.tasks as Task[]).map(t => t.id)).toEqual(['1']);
+    });
+
+    it('el panel ocupa lugar solo abierto: se desliza y la tabla se ajusta, sin taparla', () => {
+      host().style.cssText = 'display:block;width:1300px;height:500px';
+      const slot = host().querySelector('.drawer') as HTMLElement;
+      const table = host().querySelector('.clients-table-wrap') as HTMLElement;
+      expect(slot.offsetWidth).toBe(0);
+      slot.style.transition = 'none';
+      open(0);
+      expect(slot.offsetWidth).toBe(500);
+      expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(slot.getBoundingClientRect().left + 1);
+    });
+
+    it('con el drawer abierto oculta Servicios y Atención', () => {
+      expect(host().querySelector('.services-cell')).not.toBeNull();
+      open(0);
+      expect(host().querySelector('.services-cell')).toBeNull();
+      expect(host().querySelector('.attention-cell')).toBeNull();
+      expect(rows()[0].classList).toContain('client-row--selected');
     });
   });
 
@@ -314,27 +572,6 @@ describe('ClientsListComponent', () => {
     it('cappea en 100 cuando delivered > contracted (excedente)', () => {
       const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 15, available: 0 };
       expect(component.getHoursBarWidth(h)).toBe(100);
-    });
-  });
-
-  describe('getHoursBarState', () => {
-    const makeH = (contracted: number, delivered: number): ClientSubscriptionHours =>
-      ({ clientId: 'c', contracted, delivered, available: contracted - delivered });
-
-    it('retorna crit cuando contracted es 0', () => {
-      expect(component.getHoursBarState(makeH(0, 0))).toBe('crit');
-    });
-    it('retorna crit cuando pct < 15% (uso casi nulo)', () => {
-      expect(component.getHoursBarState(makeH(20, 2))).toBe('crit');   // 10%
-    });
-    it('retorna warn en rango 15-49%', () => {
-      expect(component.getHoursBarState(makeH(20, 8))).toBe('warn');   // 40%
-    });
-    it('retorna ok en rango 50-100%', () => {
-      expect(component.getHoursBarState(makeH(10, 7))).toBe('ok');     // 70%
-    });
-    it('retorna warn cuando excede 100% (excedente)', () => {
-      expect(component.getHoursBarState(makeH(10, 12))).toBe('warn');  // 120%
     });
   });
 
@@ -375,7 +612,7 @@ describe('ClientsListComponent', () => {
 
     it('clasifica correctamente clientes por rango de consumo', () => {
       component.allClients = [
-        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 4,  available: 6  } }, // 40% low
+        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 2,  available: 8  } }, // 20% low
         { id: 'c2', name: 'B', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c2', contracted: 10, delivered: 8,  available: 2  } }, // 80% ok
         { id: 'c3', name: 'C', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c3', contracted: 10, delivered: 12, available: 0  } }, // 120% warn
         { id: 'c4', name: 'D', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c4', contracted: 10, delivered: 0,  available: 10 } }, // 0% crit
@@ -393,7 +630,7 @@ describe('ClientsListComponent', () => {
 
     it('no se ve afectado por el filtro de zona seleccionado', () => {
       component.allClients = [
-        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 4, available: 6 } }, // low
+        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 2, available: 8 } }, // low
         { id: 'c2', name: 'B', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c2', contracted: 10, delivered: 8, available: 2 } }, // ok
       ];
       component.toggleZone('low');
@@ -476,14 +713,6 @@ describe('ClientsListComponent', () => {
       component.onServiceFilterChange(null);
       expect(component.filteredClients).toHaveSize(3);
     });
-
-    it('navigateMonth resetea el serviceFilter', () => {
-      component.onServiceFilterChange('Antivirus');
-      component.selectedMonth = 9;
-      component.selectedYear  = 2026;
-      component.navigateMonth(-1);
-      expect(component.serviceFilter).toBeNull();
-    });
   });
 
   describe('toggleZone', () => {
@@ -492,7 +721,7 @@ describe('ClientsListComponent', () => {
         { id: 'c1', name: 'Acme', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 0,  available: 10 } }, // crit
         { id: 'c2', name: 'Beta', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c2', contracted: 10, delivered: 8,  available: 2 } }, // ok
         { id: 'c3', name: 'Gamma', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c3', contracted: 10, delivered: 12, available: 0 } }, // warn
-        { id: 'c4', name: 'Delta', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c4', contracted: 10, delivered: 4,  available: 6 } }, // low
+        { id: 'c4', name: 'Delta', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c4', contracted: 10, delivered: 2,  available: 8 } }, // low
       ];
     });
 
@@ -502,7 +731,7 @@ describe('ClientsListComponent', () => {
       expect(component.filteredClients.map((c) => c.id)).toEqual(['c1']);
     });
 
-    it('filtra la tabla a la zona low (uso entre 1% y 59%)', () => {
+    it('filtra la tabla a la zona low (menos de lo esperado)', () => {
       component.toggleZone('low');
       expect(component.selectedZone).toBe('low');
       expect(component.filteredClients.map((c) => c.id)).toEqual(['c4']);
