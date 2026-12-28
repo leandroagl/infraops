@@ -33,7 +33,7 @@
       @if (isWindowsHost(host)) {
         <div class="sec-label">Windows Server</div>
         <app-card-shell [title]="host.name" [state]="windowsCardState(host.assetId)" [collapsible]="false" [expanded]="true">
-          <span sub class="mono">{{ host.ip ?? '—' }}</span>
+          <span sub class="mono shf-win-ip">{{ host.ip ?? '—' }}</span>
           <app-windows-control-fields
             [group]="windowsControls.get(host.assetId)!"
             [showMissing]="submitAttempted && !readOnly"

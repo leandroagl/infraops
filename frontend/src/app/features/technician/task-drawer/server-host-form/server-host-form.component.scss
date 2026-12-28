@@ -60,6 +60,9 @@ mat-form-field {
   }
 }
 
+// Igual que la IP de la card de BMC (.bhc-ip)
+.shf-win-ip { font-size: 11px; color: var(--tx-md); }
+
 .shf-vmware-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
