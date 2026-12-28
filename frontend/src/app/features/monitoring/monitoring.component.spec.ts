@@ -209,23 +209,6 @@ describe('MonitoringComponent', () => {
     });
   });
 
-  it('?client= filtra por cliente; "limpiar" y la campana lo quitan', async () => {
-    queryParams.next(convertToParamMap({ client: 'c1' }));
-    await setup();
-    fixture.detectChanges();
-    expect(component.visible.length).toBeGreaterThan(0);
-    expect(component.visible.every(i => i.clientId === 'c1')).toBeTrue();
-    expect(component.hasExtraFilters).toBeTrue();
-
-    component.resetFilters();
-    expect(component.filters.clientId).toBeNull();
-
-    queryParams.next(convertToParamMap({ client: 'c1' }));
-    queryParams.next(convertToParamMap({ source: 'EXPIRATION' }));
-    expect(component.filters.clientId).toBeNull();
-    expect(component.filters.sources).toEqual(['EXPIRATION']);
-  });
-
   describe('carga de Backups en dos etapas', () => {
     const c1Saved = makeItem({ id: 'BACKUP:c1:backup.stale', severity: 'WARN', detail: { kind: 'BACKUP', jobs: [], affectedJobIds: [], lastReadAt: '2026-12-09T10:15:00Z' } });
     const c2Saved = makeItem({ id: 'BACKUP:c2:ok', clientId: 'c2', clientName: 'Beta', severity: 'OK' });

@@ -36,9 +36,6 @@ class ClientDrawerStubComponent {
   @Input() zone: unknown;
   @Input() tasks: unknown;
   @Input() tasksError: unknown;
-  @Input() alerts: MonitoringItem[] = [];
-  @Input() alertsReady: unknown;
-  @Input() alertsFailed: unknown;
   @Input() period: unknown;
   @Output() drawerClosed = new EventEmitter<void>();
 }
@@ -502,12 +499,9 @@ describe('ClientsListComponent', () => {
       fixture.detectChanges();
       expect(component.attention('a').complete).toBeFalse();
       expect(component.attention('b').complete).toBeTrue();
-      expect(drawer()?.alertsFailed).toBeTrue();
       monitoring$.next(monitoringState({ prtgPending: true }));
       fixture.detectChanges();
       expect(component.attention('b').complete).toBeFalse();
-      expect(drawer()?.alertsReady).toBeFalse();
-      expect(drawer()?.alertsFailed).toBeFalse();
     });
 
     it('se cierra si la búsqueda o el filtro excluyen al cliente', () => {
@@ -528,17 +522,10 @@ describe('ClientsListComponent', () => {
       expect(drawer()?.period).toEqual({ year: 2026, month: 11 });
     });
 
-    it('recibe solo las alertas activas y las tareas del cliente', () => {
+    it('recibe solo las tareas del cliente', () => {
       getTasksSpy.and.returnValue(of([{ id: '1', clientId: 'a' }, { id: '2', clientId: 'b' }] as Task[]));
       component.navigateMonth(-1);
-      monitoring$.next(monitoringState({ items: [
-        { id: 'x', clientId: 'a', severity: 'WARN', source: 'BACKUP', detail: { kind: 'BACKUP' } },
-        { id: 'y', clientId: 'a', severity: 'CRIT', source: 'BACKUP', detail: { kind: 'BACKUP' } },
-        { id: 'z', clientId: 'a', severity: 'OK', source: 'BACKUP', detail: { kind: 'BACKUP' } },
-        { id: 'w', clientId: 'b', severity: 'CRIT', source: 'BACKUP', detail: { kind: 'BACKUP' } },
-      ] as MonitoringItem[] }));
       open(0);
-      expect(drawer()?.alerts.map(a => a.id)).toEqual(['y', 'x']);
       expect((drawer()?.tasks as Task[]).map(t => t.id)).toEqual(['1']);
     });
 

@@ -6,11 +6,9 @@ import { catchError, of, Subject, switchMap } from 'rxjs';
 import {
   ClientTicket, ClientTickets, ClientWithHoursAndServices, HoursZone,
 } from '../../../core/models/client.models';
-import { MonitoringItem } from '../../../core/models/monitoring.models';
 import { Task } from '../../../core/models/task.models';
 import { ClientsService } from '../../../core/services/clients.service';
 import { OdooUrlService } from '../../../core/services/odoo-url.service';
-import { CardState } from '../../../shared/components/card-shell/card-shell.component';
 import { formatOdooTicketId } from '../../../shared/utils/odoo';
 import { statusBadge, statusLabel, typeColor, typeLabelLong } from '../../../shared/utils/task-labels';
 import { formatMinutes } from '../../../shared/utils/time-format';
@@ -29,8 +27,8 @@ const ZONE: Record<HoursZone, { label: string; badge: string }> = {
 };
 
 /**
- * Detalle del cliente: tickets de Odoo (los pide este componente, en vivo) + alertas de Monitoreo y
- * mantenimientos del mes (los recibe de la lista, que ya los cargó). Cada sección falla por separado.
+ * Detalle del cliente: tickets de Odoo (los pide este componente, en vivo) + mantenimientos del mes
+ * (los recibe de la lista, que ya los cargó). Cada sección falla por separado.
  */
 @Component({
     selector: 'app-client-drawer',
@@ -46,11 +44,6 @@ export class ClientDrawerComponent implements OnChanges {
   /** Tareas del cliente en el mes elegido; null = cargando o falló (ver tasksError). */
   @Input() tasks: Task[] | null = null;
   @Input() tasksError = false;
-  /** Alertas activas del cliente, ordenadas. */
-  @Input() alerts: MonitoringItem[] = [];
-  /** Todas las fuentes de Monitoreo leídas: sin esto no se afirma "sin alertas". */
-  @Input() alertsReady = false;
-  @Input() alertsFailed = false;
   @Input({ required: true }) period!: { year: number; month: number };
   @Output() drawerClosed = new EventEmitter<void>();
 
@@ -116,8 +109,4 @@ export class ClientDrawerComponent implements OnChanges {
 
   ticketUrl(id: number): string { return this.odooUrl.ticketUrl(id); }
   hours(ticket: ClientTicket): string { return formatMinutes(Math.round(ticket.hoursSpent * 60)); }
-  alertState(item: MonitoringItem): CardState {
-    if (item.severity === 'CRIT') return 'crit';
-    return item.severity === 'WARN' ? 'warn' : 'ok';
-  }
 }

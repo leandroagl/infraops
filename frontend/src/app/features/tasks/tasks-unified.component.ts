@@ -91,6 +91,9 @@ export class TasksUnifiedComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly load$ = new Subject<void>();
 
+  /** Se llegó desde el drawer de Clientes: esta visita no toca los filtros guardados. */
+  private fromClientLink = false;
+
   constructor(
     private tasksService: TasksService,
     private clientsService: ClientsService,
@@ -227,12 +230,13 @@ export class TasksUnifiedComponent implements OnInit {
 
   /**
    * Link del drawer de Clientes (`?client=&year=&month=`): abre solo con ese cliente y mes, sin los filtros
-   * guardados. No se persiste al entrar; recién cuando el usuario cambia algo.
+   * guardados. En esa visita no se guarda nada: los filtros habituales quedan como estaban.
    */
   private applyQueryParams(): boolean {
     const params = this.route.snapshot.queryParamMap;
     const client = params.get('client');
     if (!client) return false;
+    this.fromClientLink = true;
     this.clientFilter = client;
     const year = Number(params.get('year'));
     const month = Number(params.get('month'));
@@ -244,6 +248,7 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   private persistFilters(): void {
+    if (this.fromClientLink) return;
     const value: StoredTaskFilters = {
       techFilter: this.techFilter,
       clientFilter: this.clientFilter,

@@ -50,7 +50,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   /** PRTG: desde cuándo no responde (banner CRIT); null si responde. */
   prtgFailingSince: string | null = null;
   prtgHasData = false;
-  filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '', clientId: null };
+  filters: MonitoringFilters = { mode: 'active', sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
   view: MonitoringView = 'client';
   selectedId: string | null = null;
 
@@ -81,10 +81,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   /** El estado vive en MonitoringStore: al volver se ve lo último al instante y se refresca atrás. */
   ngOnInit(): void {
     this.stateSub = this.store.state$.subscribe(state => this.applyState(state));
-    this.paramSub = this.route.queryParamMap.subscribe(params => {
-      this.applyClientParam(params.get('client'));
-      this.applySourceParam(params.get('source'));
-    });
+    this.paramSub = this.route.queryParamMap.subscribe(params => this.applySourceParam(params.get('source')));
     this.store.open();
     interval(PRTG_POLL_MS).pipe(takeUntil(this.destroy$)).subscribe(() => this.store.pollPrtg());
   }
@@ -97,13 +94,6 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     const source = param as MonitoringSource | null;
     if (!source || !ALL_SOURCES.includes(source)) return;
     this.setSources([source]);
-  }
-
-  /** `?client=<id>` (drawer de Clientes) deja solo ese cliente; otro link sin el param lo quita. */
-  private applyClientParam(clientId: string | null): void {
-    if (clientId === this.filters.clientId) return;
-    this.filters = { ...this.filters, clientId };
-    this.recompute();
   }
 
   /** Solo se deja de escuchar: las lecturas en curso siguen y quedan en el store. */
@@ -206,13 +196,13 @@ export class MonitoringComponent implements OnInit, OnDestroy {
   }
 
   resetFilters(): void {
-    this.filters = { ...this.filters, sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '', clientId: null };
+    this.filters = { ...this.filters, sources: [...ALL_SOURCES], onlyNoTicket: false, severity: null, query: '' };
     this.recompute();
   }
 
   get hasExtraFilters(): boolean {
     const f = this.filters;
-    return f.severity !== null || f.onlyNoTicket || f.query.trim() !== '' || f.clientId !== null || f.sources.length < ALL_SOURCES.length;
+    return f.severity !== null || f.onlyNoTicket || f.query.trim() !== '' || f.sources.length < ALL_SOURCES.length;
   }
 
   isGroupOpen(group: ClientGroup): boolean {
@@ -271,7 +261,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     this.sourceTotals = sourceCounts(this.items, f.mode, f.query);
     for (const mode of this.modes) {
       this.modeCounts[mode.key] = filterItems(this.items, {
-        mode: mode.key, sources: f.sources, onlyNoTicket: false, severity: null, query: '', clientId: f.clientId,
+        mode: mode.key, sources: f.sources, onlyNoTicket: false, severity: null, query: '',
       }).length;
     }
     this.horizonCount = this.items.filter(i => i.source === 'EXPIRATION' && i.severity === 'UPCOMING').length;

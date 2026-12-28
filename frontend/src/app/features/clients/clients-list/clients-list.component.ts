@@ -14,7 +14,6 @@ import { MonitoringItem } from '../../../core/models/monitoring.models';
 import { Task } from '../../../core/models/task.models';
 import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
 import { TasksService } from '../../../core/services/tasks.service';
-import { compareItems, filterItems } from '../../monitoring/monitoring-view.utils';
 import { buildAttention, ClientAttention } from './client-attention.util';
 import { matchesSearch } from '../../../shared/utils/search';
 
@@ -45,7 +44,6 @@ export class ClientsListComponent implements OnInit {
   monitoringItems: MonitoringItem[] = [];
   /** Todas las fuentes de Monitoreo leídas: recién ahí "sin alertas" es cierto. */
   monitoringReady = false;
-  monitoringFailed = false;
   /** Clientes con la lectura de Backups fallida: solo de ellos no se puede afirmar que estén al día. */
   private backupFailed = new Set<string>();
 
@@ -53,7 +51,6 @@ export class ClientsListComponent implements OnInit {
   selectedId: string | null = null;
   // Datos del drawer: se recalculan solo cuando cambian (referencias estables para sus @Input).
   selectedTasks: Task[] | null = null;
-  selectedAlerts: MonitoringItem[] = [];
   period: { year: number; month: number };
 
   private readonly attentionCache = new Map<string, ClientAttention>();
@@ -169,11 +166,10 @@ export class ClientsListComponent implements OnInit {
 
   private applyMonitoring(state: MonitoringState): void {
     this.monitoringItems = state.items;
-    this.monitoringFailed = Object.keys(state.sourceErrors).length > 0 || state.prtgFailingSince !== null;
+    const failed = Object.keys(state.sourceErrors).length > 0 || state.prtgFailingSince !== null;
     this.backupFailed = new Set(state.backupFailedClientIds);
-    this.monitoringReady = !this.monitoringFailed && !state.prtgPending && !Object.values(state.loading).some(Boolean);
+    this.monitoringReady = !failed && !state.prtgPending && !Object.values(state.loading).some(Boolean);
     this.attentionCache.clear();
-    this.updateDrawerData();
   }
 
   /** Críticos y tareas abiertas del cliente; se recalcula solo cuando cambian tareas o Monitoreo. */
@@ -311,10 +307,6 @@ export class ClientsListComponent implements OnInit {
     return hours && hours.contracted > 0 ? this.getHoursState(hours) : null;
   }
 
-  get selectedAlertsFailed(): boolean {
-    return this.monitoringFailed || (this.selectedId !== null && this.backupFailed.has(this.selectedId));
-  }
-
   toggleClient(id: string): void {
     this.selectClient(this.selectedId === id ? null : id);
   }
@@ -351,9 +343,6 @@ export class ClientsListComponent implements OnInit {
   private updateDrawerData(): void {
     const id = this.selectedId;
     this.selectedTasks = this.tasks && id ? this.tasks.filter((t) => t.clientId === id) : null;
-    this.selectedAlerts = !id ? [] : filterItems(this.monitoringItems, {
-      mode: 'active', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '', clientId: id,
-    }).sort(compareItems);
   }
 
   /** El cliente abierto dejó de cumplir los filtros: el drawer no puede quedar sobre una fila que no se ve. */

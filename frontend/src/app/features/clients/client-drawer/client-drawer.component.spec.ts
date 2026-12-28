@@ -5,7 +5,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { of, Subject, throwError } from 'rxjs';
 import { ClientTicket, ClientTickets } from '../../../core/models/client.models';
-import { MonitoringItem } from '../../../core/models/monitoring.models';
 import { Task } from '../../../core/models/task.models';
 import { ClientsService } from '../../../core/services/clients.service';
 import { OdooUrlService } from '../../../core/services/odoo-url.service';
@@ -32,7 +31,7 @@ describe('ClientDrawerComponent', () => {
 
   const render = (inputs: Record<string, unknown> = {}) => {
     const values: Record<string, unknown> = {
-      client: client(), zone: 'ok', tasks: [], tasksError: false, alerts: [], alertsReady: true,
+      client: client(), zone: 'ok', tasks: [], tasksError: false,
       period: { year: 2026, month: 12 }, ...inputs,
     };
     for (const [k, v] of Object.entries(values)) fixture.componentRef.setInput(k, v);
@@ -55,7 +54,7 @@ describe('ClientDrawerComponent', () => {
   it('muestra las secciones en orden', () => {
     render();
     expect(all('.sec-label').map(s => s.querySelector('.sec-title')?.textContent?.trim())).toEqual([
-      'Tickets abiertos', `Cerrados en ${currentMonth}`, 'Alertas activas', 'Mantenimientos de diciembre',
+      'Tickets abiertos', `Cerrados en ${currentMonth}`, 'Mantenimientos de diciembre',
     ]);
   });
 
@@ -149,19 +148,6 @@ describe('ClientDrawerComponent', () => {
     render();
     expect(text()).toContain('Cliente sin vincular a Odoo');
     expect(text()).not.toContain('Sin tickets abiertos');
-  });
-
-  it('alertas: enlaza a Monitoreo filtrado; sin lectura completa no dice "sin alertas"', () => {
-    render({ alertsReady: false });
-    expect(text()).toContain('Leyendo Monitoreo…');
-    expect(text()).not.toContain('Sin alertas en Monitoreo');
-    render({ alertsReady: false, alertsFailed: true });
-    expect(text()).toContain('Alguna fuente de Monitoreo no respondió');
-    render({ alertsReady: true, alertsFailed: false });
-    expect(text()).toContain('Sin alertas en Monitoreo');
-    render({ alerts: [{ id: 'a', severity: 'CRIT', title: 'Backup fallido', subtitle: 'Job diario', clientId: 'c1' } as MonitoringItem] });
-    expect(all('.alert')[0].getAttribute('href')).toBe('/monitoreo?client=c1');
-    expect(all('.alert')[0].textContent).toContain('Backup fallido');
   });
 
   it('mantenimientos: hechos/total y link al mes elegido; error y carga no se confunden con vacío', () => {

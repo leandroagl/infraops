@@ -29,21 +29,6 @@
     </div>
   }
 
-  <!-- ── Alertas ── -->
-  <div class="sec-label sec-label--gap"><span class="sec-title">Alertas activas</span><span class="sec-count">{{ alerts.length }}</span></div>
-  @for (item of alerts; track item.id) {
-    <a class="alert" routerLink="/monitoreo" [queryParams]="{ client: client.id }">
-      <app-card-shell [title]="item.title" [subtitle]="item.subtitle" [state]="alertState(item)" [collapsible]="false"></app-card-shell>
-    </a>
-  }
-  @if (alertsFailed) {
-    <div class="box"><div class="note note--warn">Alguna fuente de Monitoreo no respondió</div></div>
-  } @else if (!alertsReady) {
-    <div class="box"><div class="note">Leyendo Monitoreo…</div></div>
-  } @else if (alerts.length === 0) {
-    <div class="box"><div class="note">Sin alertas en Monitoreo</div></div>
-  }
-
   <!-- ── Mantenimientos ── -->
   <div class="sec-label sec-label--gap">
     <span class="sec-title">Mantenimientos de {{ monthName }}</span>

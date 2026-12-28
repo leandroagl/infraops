@@ -298,6 +298,9 @@ describe('TasksUnifiedComponent', () => {
       recreate();
       expect(tasksServiceSpy.getAll.calls.mostRecent().args[0]).toEqual({ clientId: 'c1', year: 2026, month: 11 });
       expect(localStorage.getItem(TASKS_FILTERS_KEY)).toBe(stored);
+      component.onStatusFilterChange('PENDING');
+      component.prevMonth();
+      expect(localStorage.getItem(TASKS_FILTERS_KEY)).withContext('tampoco al cambiar algo en esa visita').toBe(stored);
     });
 
     it('un período inválido en la URL usa el mes actual', () => {
