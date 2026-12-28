@@ -6,47 +6,55 @@
     <span badges class="badge badge--bmc">{{ bmcTypeLabel }}</span>
   }
 
-  <!-- Estado hardware -->
-  <div class="bhc-section-lbl">Estado hardware</div>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic"
-                  [ngClass]="{ 'mf-bmc--ok': alertStatusCtrl.value === 'ok',
-                               'mf-bmc--crit': alertStatusCtrl.value === 'alerta' }">
-    <mat-select [formControl]="alertStatusCtrl">
-      <mat-option value="ok">Todo OK</mat-option>
-      <mat-option value="alerta">Hay alertas</mat-option>
-    </mat-select>
-  </mat-form-field>
-
-  <!-- Detalle de alertas -->
-  @if (showAlertDetails) {
-    <div class="bhc-section-lbl">Categorías</div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Categorías afectadas</mat-label>
-      <mat-select multiple [formControl]="categoriesCtrl">
-        @for (cat of allCategories; track cat) {
-          <mat-option [value]="cat">{{ cat }}</mat-option>
-        }
+  @if (notCheckedCtrl.value && readOnly) {
+    <span class="bhc-reason-text">Motivo: {{ notCheckedReasonCtrl.value }}</span>
+  } @else if (notCheckedCtrl.value) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" [class.mf-bmc--missing]="missing">
+      <mat-label>Motivo</mat-label>
+      <input matInput [formControl]="notCheckedReasonCtrl" maxlength="200" />
+    </mat-form-field>
+  } @else {
+    <!-- Estado hardware -->
+    <div class="bhc-section-lbl">Estado hardware</div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+                    [ngClass]="{ 'mf-bmc--missing': missing,
+                                 'mf-bmc--ok': alertStatusCtrl.value === 'ok',
+                                 'mf-bmc--crit': alertStatusCtrl.value === 'alerta' }">
+      <mat-select [formControl]="alertStatusCtrl" placeholder="Sin controlar">
+        <mat-option [value]="null">Sin controlar</mat-option>
+        <mat-option value="ok">Todo OK</mat-option>
+        <mat-option value="alerta">Hay alertas</mat-option>
       </mat-select>
     </mat-form-field>
-    <div class="bhc-section-lbl">Detalle</div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Descripción de la alerta</mat-label>
-      <textarea matInput [formControl]="alertLogsCtrl" rows="2"
-      placeholder="Ej: Fan 3 running at reduced speed…"></textarea>
-    </mat-form-field>
-  }
 
-  <!-- Firmware -->
-  <div class="bhc-section-lbl">Firmware</div>
+    <!-- Detalle de alertas -->
+    @if (showAlertDetails) {
+      <div class="bhc-section-lbl">Categorías</div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Categorías afectadas</mat-label>
+        <mat-select multiple [formControl]="categoriesCtrl">
+          @for (cat of allCategories; track cat) {
+            <mat-option [value]="cat">{{ cat }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <div class="bhc-section-lbl">Detalle</div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Descripción de la alerta</mat-label>
+        <textarea matInput [formControl]="alertLogsCtrl" rows="2"
+        placeholder="Ej: Fan 3 running at reduced speed…"></textarea>
+      </mat-form-field>
+    }
 
-  <div class="bhc-fw-row">
-    <mat-checkbox [formControl]="firmwareUpdatedCtrl">Firmware BMC actualizado</mat-checkbox>
-    @if (firmwareUpdatedCtrl.value) {
-      <mat-form-field
-        appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
-        <mat-label>Versión</mat-label>
-        <input matInput [formControl]="firmwareVersionCtrl" class="mono"
-          placeholder="ej. 6.10.30.20" />
+    <!-- Firmware -->
+    <div class="bhc-section-lbl">Firmware</div>
+
+    <div class="bhc-fw-row">
+      <mat-checkbox [formControl]="firmwareUpdatedCtrl">Firmware BMC actualizado</mat-checkbox>
+      @if (firmwareUpdatedCtrl.value) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
+          <mat-label>Versión</mat-label>
+          <input matInput [formControl]="firmwareVersionCtrl" class="mono" placeholder="ej. 6.10.30.20" />
         </mat-form-field>
       }
     </div>
@@ -54,12 +62,12 @@
     <div class="bhc-fw-row">
       <mat-checkbox [formControl]="biosUpdatedCtrl">BIOS / UEFI actualizado</mat-checkbox>
       @if (biosUpdatedCtrl.value) {
-        <mat-form-field
-          appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="bhc-fw-field">
           <mat-label>Versión</mat-label>
-          <input matInput [formControl]="biosVersionCtrl" class="mono"
-            placeholder="ej. 2.20.1" />
-          </mat-form-field>
-        }
-      </div>
-    </app-card-shell>
+          <input matInput [formControl]="biosVersionCtrl" class="mono" placeholder="ej. 2.20.1" />
+        </mat-form-field>
+      }
+    </div>
+  }
+  <mat-checkbox [formControl]="notCheckedCtrl">No se pudo controlar</mat-checkbox>
+</app-card-shell>

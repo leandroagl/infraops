@@ -241,7 +241,8 @@ registeredAt, notes?
    hasta que cada uno tenga updates + script de reinicio (los DC, además, el JSON de `Get-DCHealthSnapshot.ps1`) o "No se pudo
    controlar" con motivo (`notChecked`, señal de desvío `anyServerNotChecked`). Guardar progreso nunca se bloquea. Los DC van en
    `windows.servers` con `isDc`, y su snapshot en `windows.domainControllers` con `assetId`. Reglas en `windows-control.util.ts`;
-   el bloqueo es solo del front.
+   el bloqueo es solo del front. La misma regla vale en `SERVER_HOST_MAINTENANCE` para los hosts Windows (Hyper-V o baremetal, mismo
+   `app-windows-control-fields`) y el BMC de cada host (`isBmcComplete`); el control ESXi sin ejecutar no bloquea.
 
 8. **Payload jsonb:** el payload de MaintenanceLog varía según TaskType. Usar jsonb
    en PostgreSQL. No crear tablas separadas por tipo de control.

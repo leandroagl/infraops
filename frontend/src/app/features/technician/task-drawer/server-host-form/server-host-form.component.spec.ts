@@ -3,6 +3,7 @@ import { ServerHostFormComponent } from './server-host-form.component';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import { BmcEntry, ServerHostPayload, VmwareHealthResult } from '../../../../core/models/maintenance-log.models';
 import { Task } from '../../../../core/models/task.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
 import { ServerDoc } from '../../../../core/models/server-doc.models';
 
 const makeDoc = (o: Partial<ServerDoc> = {}): ServerDoc => ({
@@ -53,6 +54,7 @@ const MOCK_RESULT: VmwareHealthResult = {
 describe('ServerHostFormComponent', () => {
   let component: ServerHostFormComponent;
   let mockVmwareApi: { healthCheck: jasmine.Spy };
+  let toast: jasmine.SpyObj<ToastService>;
   let mockInfradoc: { getServerDoc: jasmine.Spy; probeAccess: jasmine.Spy };
 
   beforeEach(() => {
@@ -61,11 +63,17 @@ describe('ServerHostFormComponent', () => {
       getServerDoc: jasmine.createSpy('getServerDoc').and.returnValue(of([])),
       probeAccess: jasmine.createSpy('probeAccess').and.returnValue(of([])),
     };
-    component = new ServerHostFormComponent(mockVmwareApi as any, mockInfradoc as any);
+    toast = jasmine.createSpyObj('ToastService', ['warn']);
+    component = new ServerHostFormComponent(mockVmwareApi as any, mockInfradoc as any, toast);
     component.task = makeTask();
     component.infrastructure = makeInfra();
     component.ngOnChanges({ infrastructure: {} as any });
   });
+
+  const setInfra = (...hosts: InfraAsset[]): void => {
+    component.infrastructure = makeInfra(hosts);
+    component.ngOnChanges({ infrastructure: {} as any });
+  };
 
   // ── isWindowsHost ──────────────────────────────────────────────────────────
 
@@ -100,12 +108,12 @@ describe('ServerHostFormComponent', () => {
       expect(component.windowsControls.has(1)).toBe(false);
     });
 
-    it('inicializa updates y restartScript en "ok"', () => {
+    it('inicializa updates y restartScript sin controlar', () => {
       component.infrastructure = makeInfra([makeWinHost()]);
       component.ngOnChanges({ infrastructure: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.value).toBe('ok');
-      expect(ctrl.restartScript.value).toBe('ok');
+      expect(ctrl.get('updates')!.value).toBeNull();
+      expect(ctrl.get('restartScript')!.value).toBeNull();
     });
 
     it('reinicia controles al cambiar infrastructure', () => {
@@ -160,8 +168,8 @@ describe('ServerHostFormComponent', () => {
       expect(payload.bmc![0].hostId).toBe(1);
     });
 
-    it('incluye alertStatus "ok" por defecto en cada bmc entry', () => {
-      expect(component.buildPayload().bmc![0].alertStatus).toBe('ok');
+    it('el bmc sin tocar va sin controlar', () => {
+      expect(component.buildPayload().bmc![0].alertStatus).toBeNull();
     });
 
     it('refleja cambios de BMC en el payload cuando onBmcChange es llamado', () => {
@@ -196,17 +204,19 @@ describe('ServerHostFormComponent', () => {
       expect(win.serverName).toBe('srv-win01');
     });
 
-    it('windowsHost tiene updates "ok" por defecto', () => {
-      expect(component.buildPayload().windowsHosts![0].updates).toBe('ok');
+    it('windowsHost sin tocar va sin controlar', () => {
+      const win = component.buildPayload().windowsHosts![0];
+      expect(win.updates).toBeNull();
+      expect(win.restartScript).toBeNull();
     });
 
     it('windowsHost refleja el valor del control cuando se modifica', () => {
-      component.windowsControls.get(2)!.updates.setValue('failed');
+      component.windowsControls.get(2)!.patchValue({ updates: 'failed' });
       expect(component.buildPayload().windowsHosts![0].updates).toBe('failed');
     });
 
     it('windowsHost refleja restartScript cuando se modifica', () => {
-      component.windowsControls.get(2)!.restartScript.setValue('error');
+      component.windowsControls.get(2)!.patchValue({ restartScript: 'error' });
       expect(component.buildPayload().windowsHosts![0].restartScript).toBe('error');
     });
 
@@ -244,42 +254,47 @@ describe('ServerHostFormComponent', () => {
     });
   });
 
-  // ── windowsRowState ────────────────────────────────────────────────────────
+  // ── windowsCardState ────────────────────────────────────────────────────────
 
-  describe('windowsRowState()', () => {
+  describe('windowsCardState()', () => {
     beforeEach(() => {
       component.infrastructure = makeInfra([makeWinHost()]);
       component.ngOnChanges({ infrastructure: {} as any });
     });
 
+    it('retorna "info" sin controlar', () => {
+      expect(component.windowsCardState(2)).toBe('info');
+    });
+
     it('retorna "ok" cuando ambos controles son ok', () => {
-      expect(component.windowsRowState(2)).toBe('ok');
+      component.windowsControls.get(2)!.patchValue({ updates: 'ok', restartScript: 'ok' });
+      expect(component.windowsCardState(2)).toBe('ok');
     });
 
     it('retorna "warn" cuando updates es "pending"', () => {
-      component.windowsControls.get(2)!.updates.setValue('pending');
-      expect(component.windowsRowState(2)).toBe('warn');
+      component.windowsControls.get(2)!.patchValue({ updates: 'pending', restartScript: 'ok' });
+      expect(component.windowsCardState(2)).toBe('warn');
     });
 
     it('retorna "warn" cuando restartScript es "no_task"', () => {
-      component.windowsControls.get(2)!.restartScript.setValue('no_task');
-      expect(component.windowsRowState(2)).toBe('warn');
+      component.windowsControls.get(2)!.patchValue({ updates: 'ok', restartScript: 'no_task' });
+      expect(component.windowsCardState(2)).toBe('warn');
     });
 
     it('retorna "crit" cuando updates es "failed"', () => {
-      component.windowsControls.get(2)!.updates.setValue('failed');
-      expect(component.windowsRowState(2)).toBe('crit');
+      component.windowsControls.get(2)!.patchValue({ updates: 'failed' });
+      expect(component.windowsCardState(2)).toBe('crit');
     });
 
     it('retorna "crit" cuando restartScript es "error"', () => {
-      component.windowsControls.get(2)!.restartScript.setValue('error');
-      expect(component.windowsRowState(2)).toBe('crit');
+      component.windowsControls.get(2)!.patchValue({ restartScript: 'error' });
+      expect(component.windowsCardState(2)).toBe('crit');
     });
 
     it('crit tiene prioridad sobre warn', () => {
-      component.windowsControls.get(2)!.updates.setValue('failed');
-      component.windowsControls.get(2)!.restartScript.setValue('no_task');
-      expect(component.windowsRowState(2)).toBe('crit');
+      component.windowsControls.get(2)!.patchValue({ updates: 'failed' });
+      component.windowsControls.get(2)!.patchValue({ restartScript: 'no_task' });
+      expect(component.windowsCardState(2)).toBe('crit');
     });
   });
 
@@ -381,8 +396,22 @@ describe('ServerHostFormComponent', () => {
       };
       component.ngOnChanges({ savedPayload: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.value).toBe('pending');
-      expect(ctrl.restartScript.value).toBe('no_task');
+      expect(ctrl.get('updates')!.value).toBe('pending');
+      expect(ctrl.get('restartScript')!.value).toBe('no_task');
+    });
+
+    it('restaura "No se pudo controlar" con su motivo', () => {
+      setInfra(makeWinHost());
+      component.savedPayload = {
+        type: 'SERVER_HOST_MAINTENANCE',
+        esxiHosts: [],
+        windowsHosts: [{
+          serverId: 2, serverName: 'srv-win01', updates: null, restartScript: null, notChecked: true, notCheckedReason: 'apagado',
+        }],
+      };
+      component.ngOnChanges({ savedPayload: {} as any });
+      expect(component.buildPayload().windowsHosts![0].notCheckedReason).toBe('apagado');
+      expect(component.windowsCardState(2)).toBe('warn');
     });
 
     it('no falla si el payload no tiene windowsHosts', () => {
@@ -409,8 +438,14 @@ describe('ServerHostFormComponent', () => {
       component.readOnly = true;
       component.ngOnChanges({ readOnly: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.disabled).toBe(true);
-      expect(ctrl.restartScript.disabled).toBe(true);
+      expect(ctrl.get('updates')!.disabled).toBe(true);
+      expect(ctrl.get('restartScript')!.disabled).toBe(true);
+    });
+
+    it('infrastructure posterior a readOnly: controles deshabilitados', () => {
+      component.readOnly = true;
+      setInfra(makeWinHost());
+      expect(component.windowsControls.get(2)!.disabled).toBeTrue();
     });
 
     it('habilita controles Windows cuando readOnly vuelve a false', () => {
@@ -421,14 +456,64 @@ describe('ServerHostFormComponent', () => {
       component.readOnly = false;
       component.ngOnChanges({ readOnly: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.enabled).toBe(true);
+      expect(ctrl.get('updates')!.enabled).toBe(true);
     });
   });
 
   // ── outputs ────────────────────────────────────────────────────────────────
 
+  describe('completar', () => {
+    const okBmc = (hostId: number, hostName: string): BmcEntry => ({ hostId, hostName, alertStatus: 'ok' });
+
+    it('sin controlar avisa y no emite', () => {
+      setInfra(makeWinHost());
+      const spy = spyOn(component.requestComplete, 'emit');
+      component.submit();
+      expect(toast.warn).toHaveBeenCalledWith('Falta controlar: srv-win01, srv-win01 (BMC)');
+      expect(component.submitAttempted).toBeTrue();
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('completa con todo controlado o con motivo; recorta el del BMC', () => {
+      setInfra(makeWinHost());
+      component.windowsControls.get(2)!.patchValue({ updates: 'ok', restartScript: 'ok' });
+      component.onBmcChange({ hostId: 2, hostName: 'srv-win01', alertStatus: null, notChecked: true, notCheckedReason: 'no tiene ' });
+      const spy = spyOn(component.requestComplete, 'emit');
+      component.submit();
+      expect(spy.calls.mostRecent().args[0]!.bmc![0].notCheckedReason).toBe('no tiene');
+    });
+
+    it('motivo solo con espacios no alcanza', () => {
+      setInfra(makeWinHost());
+      component.onBmcChange(okBmc(2, 'srv-win01'));
+      component.windowsControls.get(2)!.patchValue({ notChecked: true, notCheckedReason: '  ' });
+      expect(component.missingNames).toEqual(['srv-win01']);
+    });
+
+    it('ESXi: el control sin ejecutar no bloquea, el BMC sí', () => {
+      expect(component.missingNames).toEqual(['esxi01 (BMC)']);
+      component.onBmcChange(okBmc(1, 'esxi01'));
+      expect(component.missingNames).toEqual([]);
+    });
+
+    it('guardar progreso no se bloquea', () => {
+      const spy = spyOn(component.requestSave, 'emit');
+      component.save();
+      expect(spy).toHaveBeenCalled();
+      expect(toast.warn).not.toHaveBeenCalled();
+    });
+
+    it('cambiar de tarea limpia submitAttempted', () => {
+      component.submit();
+      component.task = { ...makeTask(), id: '9' };
+      component.ngOnChanges({ task: {} as any });
+      expect(component.submitAttempted).toBeFalse();
+    });
+  });
+
   describe('outputs', () => {
     it('submit() emite requestComplete con el payload', () => {
+      component.onBmcChange({ hostId: 1, hostName: 'esxi01', alertStatus: 'ok' });
       let emitted: ServerHostPayload | undefined;
       component.requestComplete.subscribe(p => (emitted = p));
       component.submit();

@@ -6,6 +6,15 @@ Muestra los hosts ESXi del cliente obtenidos de InfraDoc. Para cada host se regi
 - Alertas de datastore
 - Observaciones
 
+## Hosts Windows y BMC
+
+Los hosts con Windows (Hyper-V o instalado directo en el equipo) y el BMC de cada host arrancan en **Sin controlar**. Para completar la tarea, cada uno necesita:
+- **Host Windows:** estado de updates y del script de reinicio.
+- **BMC:** estado del hardware.
+- Si no se puede revisar, marcá **No se pudo controlar** y escribí el motivo (ej. "apagado", "no tiene BMC").
+
+Si falta alguno, al completar aparece un aviso con los nombres y los campos quedan marcados en rojo. **Guardar progreso** funciona siempre.
+
 ## Ficha InfraDoc
 
 Arriba de cada host aparece la **Ficha InfraDoc**: lo que InfraDoc tiene documentado de ese servidor, leído en el momento. Si le falta algo, la ficha abre sola y muestra el chip **doc incompleta · N**. Si está completa, queda colapsada con el chip **doc completa**.

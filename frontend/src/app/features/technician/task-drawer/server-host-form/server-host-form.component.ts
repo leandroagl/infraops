@@ -7,7 +7,7 @@ import {
   SimpleChanges,
   ChangeDetectionStrategy
 } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { FormControl, FormGroup } from '@angular/forms';
 import { Task } from '../../../../core/models/task.models';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import {
@@ -17,19 +17,22 @@ import {
   MaintenancePayload,
   ServerHostPayload,
   VmwareHealthResult,
-  WindowsServerEntry,
 } from '../../../../core/models/maintenance-log.models';
 import { VmwareApiService } from '../../services/vmware-api.service';
 import { InfradocService } from '../../../../core/services/infradoc.service';
 import { AccessProbe, ServerDoc } from '../../../../core/models/server-doc.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
+import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
+import {
+  controlState,
+  emptyControlValue,
+  isControlComplete,
+  toControlValue,
+  toWindowsEntry,
+  WindowsControlValue,
+} from '../maintenance-form/windows-control.util';
+import { isBmcComplete } from './bmc-host-card/bmc-host-card.component';
 import { buildDocCheckEntry } from './server-doc-card/server-doc-card.component';
-
-type RowState = 'ok' | 'warn' | 'crit';
-
-interface WindowsHostControls {
-  updates: FormControl<string | null>;
-  restartScript: FormControl<string | null>;
-}
 
 @Component({
     selector: 'app-server-host-form',
@@ -52,8 +55,11 @@ export class ServerHostFormComponent implements OnChanges {
   loadingHosts    = new Set<number>();
   hostErrors      = new Map<number, string>();
   bmcData         = new Map<number, BmcEntry>();
-  windowsControls = new Map<number, WindowsHostControls>();
+  windowsControls = new Map<number, FormGroup>();
   notesControl    = new FormControl('');
+  /** Se intentó completar: marca lo que falta controlar. */
+  submitAttempted = false;
+  private currentTaskId: string | null = null;
 
   // Ficha InfraDoc (en vivo) y lo guardado en el log (solo lectura)
   serverDocs      = new Map<number, ServerDoc>();
@@ -67,9 +73,14 @@ export class ServerHostFormComponent implements OnChanges {
   constructor(
     private readonly vmwareApiService: VmwareApiService,
     private readonly infradocService: InfradocService,
+    private readonly toast: ToastService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['task'] && this.task && this.task.id !== this.currentTaskId) {
+      this.currentTaskId = this.task.id;
+      this.submitAttempted = false;
+    }
     if (changes['infrastructure'] && this.infrastructure) {
       this.initWindowsControls();
     }
@@ -79,16 +90,10 @@ export class ServerHostFormComponent implements OnChanges {
     if (changes['readOnly']) {
       if (this.readOnly) {
         this.notesControl.disable({ emitEvent: false });
-        this.windowsControls.forEach(c => {
-          c.updates.disable({ emitEvent: false });
-          c.restartScript.disable({ emitEvent: false });
-        });
+        this.windowsControls.forEach(group => group.disable({ emitEvent: false }));
       } else {
         this.notesControl.enable({ emitEvent: false });
-        this.windowsControls.forEach(c => {
-          c.updates.enable({ emitEvent: false });
-          c.restartScript.enable({ emitEvent: false });
-        });
+        this.windowsControls.forEach(group => group.enable({ emitEvent: false }));
       }
     }
     if ((changes['task'] || changes['readOnly']) && this.task && !this.readOnly
@@ -101,26 +106,17 @@ export class ServerHostFormComponent implements OnChanges {
     return (host.os ?? '').toLowerCase().startsWith('windows');
   }
 
-  getWindowsCtrl(assetId: number): WindowsHostControls {
-    return this.windowsControls.get(assetId)!;
+  windowsCardState(assetId: number): CardState {
+    const state = controlState(this.windowsValue(assetId));
+    return state === 'na' ? 'info' : state;
   }
 
-  selectClass(value: string | null): string {
-    if (!value) return '';
-    if (value === 'ok') return 'shf-sel--ok';
-    if (value === 'pending' || value === 'no_task') return 'shf-sel--warn';
-    if (value === 'failed' || value === 'error') return 'shf-sel--crit';
-    return '';
-  }
-
-  windowsRowState(assetId: number): RowState {
-    const ctrl = this.windowsControls.get(assetId);
-    if (!ctrl) return 'ok';
-    const updates       = ctrl.updates.value;
-    const restartScript = ctrl.restartScript.value;
-    if (updates === 'failed' || restartScript === 'error') return 'crit';
-    if (updates === 'pending' || restartScript === 'no_task') return 'warn';
-    return 'ok';
+  /** Lo que falta controlar para completar, por host: Windows y después BMC. */
+  get missingNames(): string[] {
+    return this.infrastructure.esxiHosts.flatMap((host) => [
+      ...(this.isWindowsHost(host) && !isControlComplete(this.windowsValue(host.assetId)) ? [host.name] : []),
+      ...(isBmcComplete(this.bmcData.get(host.assetId)) ? [] : [`${host.name} (BMC)`]),
+    ]);
   }
 
   onRunCheck(assetId: number): void {
@@ -173,6 +169,12 @@ export class ServerHostFormComponent implements OnChanges {
   }
 
   submit(): void {
+    this.submitAttempted = true;
+    const missing = this.missingNames;
+    if (missing.length > 0) {
+      this.toast.warn(`Falta controlar: ${missing.join(', ')}`);
+      return;
+    }
     this.requestComplete.emit(this.buildPayload());
   }
 
@@ -198,13 +200,7 @@ export class ServerHostFormComponent implements OnChanges {
         assetId:     host.assetId,
         vmwareCheck: this.vmwareResults.get(host.assetId) ?? null,
       })),
-      bmc: this.infrastructure.esxiHosts.map((host): BmcEntry =>
-        this.bmcData.get(host.assetId) ?? {
-          hostId:      host.assetId,
-          hostName:    host.name,
-          alertStatus: 'ok',
-        }
-      ),
+      bmc: this.infrastructure.esxiHosts.map((host) => this.toBmcEntry(host)),
       notes: this.notesControl.value || undefined,
     };
 
@@ -217,28 +213,36 @@ export class ServerHostFormComponent implements OnChanges {
     if (docCheck.length > 0) payload.docCheck = docCheck;
 
     if (windowsHosts.length > 0) {
-      payload.windowsHosts = windowsHosts.map((host): WindowsServerEntry => {
-        const ctrl = this.windowsControls.get(host.assetId);
-        return {
-          serverId:      host.assetId,
-          serverName:    host.name,
-          updates:       (ctrl?.updates.value ?? 'ok') as WindowsServerEntry['updates'],
-          restartScript: (ctrl?.restartScript.value ?? 'ok') as WindowsServerEntry['restartScript'],
-        };
-      });
+      payload.windowsHosts = windowsHosts.map((host) => toWindowsEntry(host, this.windowsValue(host.assetId)));
     }
 
     return payload;
+  }
+
+  private toBmcEntry(host: InfraAsset): BmcEntry {
+    const entry = this.bmcData.get(host.assetId);
+    if (!entry) return { hostId: host.assetId, hostName: host.name, alertStatus: null };
+    return entry.notChecked ? { ...entry, notCheckedReason: (entry.notCheckedReason ?? '').trim() } : entry;
+  }
+
+  // getRawValue: en solo lectura los controles están deshabilitados y .value no los incluye.
+  private windowsValue(assetId: number): WindowsControlValue {
+    return (this.windowsControls.get(assetId)?.getRawValue() ?? emptyControlValue()) as WindowsControlValue;
   }
 
   private initWindowsControls(): void {
     this.windowsControls.clear();
     for (const host of this.infrastructure.esxiHosts) {
       if (this.isWindowsHost(host)) {
-        this.windowsControls.set(host.assetId, {
-          updates:       new FormControl('ok'),
-          restartScript: new FormControl('ok'),
+        const { updates, restartScript, notChecked, notCheckedReason } = emptyControlValue();
+        const group = new FormGroup({
+          updates:          new FormControl(updates),
+          restartScript:    new FormControl(restartScript),
+          notChecked:       new FormControl(notChecked),
+          notCheckedReason: new FormControl(notCheckedReason),
         });
+        if (this.readOnly) group.disable({ emitEvent: false });
+        this.windowsControls.set(host.assetId, group);
       }
     }
   }
@@ -257,11 +261,7 @@ export class ServerHostFormComponent implements OnChanges {
     }
     this.savedDocCheck = new Map((srv.docCheck ?? []).map(d => [d.hostId, d]));
     for (const win of (srv.windowsHosts ?? [])) {
-      const ctrl = this.windowsControls.get(win.serverId);
-      if (ctrl) {
-        ctrl.updates.setValue(win.updates, { emitEvent: false });
-        ctrl.restartScript.setValue(win.restartScript, { emitEvent: false });
-      }
+      this.windowsControls.get(win.serverId)?.patchValue(toControlValue(win), { emitEvent: false });
     }
   }
 }

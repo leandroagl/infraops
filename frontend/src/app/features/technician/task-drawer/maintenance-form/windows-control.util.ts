@@ -9,6 +9,30 @@ export interface WindowsControlValue {
   notCheckedReason: string;
 }
 
+export function emptyControlValue(): WindowsControlValue {
+  return { updates: null, restartScript: null, notChecked: false, notCheckedReason: '' };
+}
+
+/** "No se pudo controlar" descarta los valores cargados y guarda solo el motivo. */
+export function toWindowsEntry(asset: InfraAsset, value: WindowsControlValue): WindowsServerEntry {
+  return {
+    serverId: asset.assetId,
+    serverName: asset.name,
+    updates: value.notChecked ? null : value.updates,
+    restartScript: value.notChecked ? null : value.restartScript,
+    ...(value.notChecked ? { notChecked: true, notCheckedReason: (value.notCheckedReason ?? '').trim() } : {}),
+  };
+}
+
+export function toControlValue(entry: WindowsServerEntry): WindowsControlValue {
+  return {
+    updates: entry.updates ?? null,
+    restartScript: entry.restartScript ?? null,
+    notChecked: entry.notChecked ?? false,
+    notCheckedReason: entry.notCheckedReason ?? '',
+  };
+}
+
 /** Chequeos que usan los desvíos: el script siempre los informa (null = no aplica o no se pudo medir). */
 const REQUIRED_CHECKS = ['repl_healthy', 'dns_test_pass', 'sysvol_state_ok'] as const;
 

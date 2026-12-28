@@ -1,6 +1,14 @@
 import { InfraAsset } from '../../../../core/models/infradoc.models';
 import { DcHealthSnapshot } from '../../../../core/models/maintenance-log.models';
-import { findDcSnapshot, isControlComplete, parseDcSnapshot, WindowsControlValue } from './windows-control.util';
+import {
+  emptyControlValue,
+  findDcSnapshot,
+  isControlComplete,
+  parseDcSnapshot,
+  toControlValue,
+  toWindowsEntry,
+  WindowsControlValue,
+} from './windows-control.util';
 
 const dc = (assetId: number, name: string): InfraAsset => ({
   assetId, name, ip: null, bmcIp: null, bmcType: null, os: null, make: null, model: null, uri1: null, uri2: null,
@@ -91,6 +99,29 @@ ${JSON.stringify(snap(), null, 2)}
     });
     it('no se pudo, motivo en blanco', () => {
       expect(isControlComplete({ ...v, notChecked: true, notCheckedReason: '   ' })).toBe(false);
+    });
+  });
+
+  describe('conversión valor ↔ entry', () => {
+    const asset = dcs[0];
+
+    it('emptyControlValue: todo sin controlar', () => {
+      expect(emptyControlValue()).toEqual({ updates: null, restartScript: null, notChecked: false, notCheckedReason: '' });
+    });
+
+    it('toWindowsEntry: notChecked descarta valores y recorta el motivo', () => {
+      expect(toWindowsEntry(asset, { updates: 'ok', restartScript: 'ok', notChecked: true, notCheckedReason: ' apagado ' }))
+        .toEqual({ serverId: 5, serverName: 'DC01', updates: null, restartScript: null, notChecked: true, notCheckedReason: 'apagado' });
+    });
+
+    it('toWindowsEntry: controlado no agrega notChecked', () => {
+      expect(toWindowsEntry(asset, { updates: 'ok', restartScript: 'no_task', notChecked: false, notCheckedReason: '' }))
+        .toEqual({ serverId: 5, serverName: 'DC01', updates: 'ok', restartScript: 'no_task' });
+    });
+
+    it('toControlValue: log viejo sin notChecked', () => {
+      expect(toControlValue({ serverId: 1, serverName: 'a', updates: 'ok', restartScript: 'ok' }))
+        .toEqual({ updates: 'ok', restartScript: 'ok', notChecked: false, notCheckedReason: '' });
     });
   });
 });

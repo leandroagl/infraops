@@ -29,36 +29,16 @@
           (runCheck)="onRunCheck(host.assetId)"
         ></app-esxi-host-card>
       }
-      <!-- Windows bare-metal host -->
+      <!-- Host Windows (Hyper-V o baremetal) -->
       @if (isWindowsHost(host)) {
         <div class="sec-label">Windows Server</div>
-        <div class="shf-win-row" [ngClass]="'st-' + windowsRowState(host.assetId)">
-          <div class="shf-win-stripe"></div>
-          <div class="shf-win-inner">
-            <div class="shf-win-name-cell">
-              <span class="shf-win-name">{{ host.name }}</span>
-              <span class="shf-win-ip">{{ host.ip ?? '—' }}</span>
-            </div>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic"
-              class="shf-win-ff"
-              [ngClass]="selectClass(getWindowsCtrl(host.assetId).updates.value)">
-              <mat-select [formControl]="getWindowsCtrl(host.assetId).updates">
-                <mat-option value="ok">Al día</mat-option>
-                <mat-option value="pending">Pendientes</mat-option>
-                <mat-option value="failed">Error</mat-option>
-              </mat-select>
-            </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic"
-              class="shf-win-rs-ff"
-              [ngClass]="selectClass(getWindowsCtrl(host.assetId).restartScript.value)">
-              <mat-select [formControl]="getWindowsCtrl(host.assetId).restartScript">
-                <mat-option value="ok">Ejecutándose ✓</mat-option>
-                <mat-option value="no_task">Sin tarea</mat-option>
-                <mat-option value="error">Error de ejecución</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-        </div>
+        <app-card-shell [title]="host.name" [state]="windowsCardState(host.assetId)" [collapsible]="false" [expanded]="true">
+          <span sub class="mono shf-win-ip">{{ host.ip ?? '—' }}</span>
+          <app-windows-control-fields
+            [group]="windowsControls.get(host.assetId)!"
+            [showMissing]="submitAttempted && !readOnly"
+          ></app-windows-control-fields>
+        </app-card-shell>
       }
       <!-- BMC (todos los hosts) -->
       <div class="sec-label">BMC</div>
@@ -66,6 +46,7 @@
         [host]="host"
         [savedEntry]="bmcData.get(host.assetId) ?? null"
         [readOnly]="readOnly"
+        [showMissing]="submitAttempted && !readOnly"
         (bmcChange)="onBmcChange($event)"
       ></app-bmc-host-card>
     }
