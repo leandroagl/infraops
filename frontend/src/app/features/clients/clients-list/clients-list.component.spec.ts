@@ -19,7 +19,7 @@ import { TasksService } from '../../../core/services/tasks.service';
 import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
 import { MonitoringItem } from '../../../core/models/monitoring.models';
 import { Task } from '../../../core/models/task.models';
-import { Client, ClientSubscriptionHours, hoursBarState } from '../../../core/models/client.models';
+import { Client, ClientSubscriptionHours } from '../../../core/models/client.models';
 
 const mockAuthService = { getCurrentUser: () => ({ role: 'ADMIN' }) } as unknown as AuthService;
 
@@ -93,17 +93,6 @@ async function buildFixture(
   f.detectChanges();
   return f;
 }
-
-describe('hoursBarState', () => {
-  it('retorna crit cuando pct < 15 (0%)', () => expect(hoursBarState(0)).toBe('crit'));
-  it('retorna crit cuando pct es 14', () => expect(hoursBarState(14)).toBe('crit'));
-  it('retorna warn en el límite exacto 15%', () => expect(hoursBarState(15)).toBe('warn'));
-  it('retorna warn en el rango 15-49%', () => expect(hoursBarState(40)).toBe('warn'));
-  it('retorna ok en el límite 50%', () => expect(hoursBarState(50)).toBe('ok'));
-  it('retorna ok en el rango 50-100%', () => expect(hoursBarState(75)).toBe('ok'));
-  it('retorna ok en 100%', () => expect(hoursBarState(100)).toBe('ok'));
-  it('retorna warn cuando excede 100% (excedente)', () => expect(hoursBarState(112)).toBe('warn'));
-});
 
 describe('ClientsListComponent', () => {
   // Fecha fija: 15/12/2026. Se espera 15/31 (48 %) de lo contratado.

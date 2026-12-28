@@ -120,7 +120,7 @@
           </div>
           <div class="card__body">
             <div class="hours-main">
-              <span class="hours-consumed" [ngClass]="getHoursState(getHoursPct(stats.hours.consumed, stats.hours.contracted))">{{ stats.hours.consumed }}</span><span class="hours-unit">h</span>
+              <span class="hours-consumed" [ngClass]="getHoursState(stats.hours.consumed, stats.hours.contracted)">{{ stats.hours.consumed }}</span><span class="hours-unit">h</span>
               <span class="hours-of">de</span>
               <span class="hours-contracted">{{ stats.hours.contracted }}</span><span class="hours-unit">h</span>
             </div>
@@ -128,9 +128,9 @@
               <div class="hours-bar-track">
                 <div class="hours-bar-fill"
                   [style.width.%]="getHoursWidth(stats.hours.consumed, stats.hours.contracted)"
-                [style.background]="'var(--' + getHoursState(getHoursPct(stats.hours.consumed, stats.hours.contracted)) + ')'"></div>
+                [style.background]="getHoursColor(stats.hours.consumed, stats.hours.contracted)"></div>
               </div>
-              <div class="hours-pct" [ngClass]="getHoursState(getHoursPct(stats.hours.consumed, stats.hours.contracted))">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
+              <div class="hours-pct" [ngClass]="getHoursState(stats.hours.consumed, stats.hours.contracted)">{{ getHoursPct(stats.hours.consumed, stats.hours.contracted) }}% consumido</div>
             </div>
             <div class="hours-clients">
               @for (c of sortedTopClients(); track c) {
@@ -138,10 +138,10 @@
                   <span class="client-name">{{ c.name }}</span>
                   <div class="client-bar-wrap">
                     <div class="client-bar-track">
-                      <div class="client-bar-fill" [style.width.%]="getClientWidth(c)" [style.background]="'var(--' + getHoursState(getClientPct(c)) + ')'"></div>
+                      <div class="client-bar-fill" [style.width.%]="getClientWidth(c)" [style.background]="getHoursColor(c.consumed, c.contracted)"></div>
                     </div>
                   </div>
-                  <span class="client-hrs" [ngClass]="getHoursState(getClientPct(c))">{{ getClientPct(c) }}%</span>
+                  <span class="client-hrs" [ngClass]="getHoursState(c.consumed, c.contracted)">{{ getClientPct(c) }}%</span>
                 </div>
               }
             </div>

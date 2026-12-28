@@ -171,14 +171,14 @@
 /* ── Horas mes ──────────────────────────────── */
 .hours-main { display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
 .hours-consumed { font-size: 48px; font-weight: 700; font-family: var(--font-mono); color: var(--accent); line-height: 1; letter-spacing: -2px;
-  &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
+  &.low { color: var(--accent); } &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
 .hours-unit { font-size: 15px; color: var(--tx-md); font-family: var(--font-mono); }
 .hours-of { font-size: 15px; color: var(--tx-lo); margin-left: 4px; }
 .hours-contracted { font-size: 26px; font-weight: 600; font-family: var(--font-mono); color: var(--tx-md); }
 .hours-bar-track { height: 8px; background: var(--elevated); border-radius: 4px; overflow: hidden; }
 .hours-bar-fill { height: 100%; border-radius: 4px; transition: width .3s; }
 .hours-pct { font-size: 13px; color: var(--tx-md); font-family: var(--font-mono); margin-top: 6px;
-  &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
+  &.low { color: var(--accent); } &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
 .hours-clients { display: flex; flex-direction: column; gap: 7px; flex: 0 1 auto;
   max-height: 241px; /* ~8 filas (24px + 7px gap); el resto queda en el scroll */
   overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
@@ -194,7 +194,7 @@
 .client-bar-track { height: 5px; background: var(--elevated); border-radius: 3px; overflow: hidden; }
 .client-bar-fill { height: 100%; border-radius: 3px; }
 .client-hrs { font-size: 13px; font-family: var(--font-mono); color: var(--tx-lo); flex-shrink: 0; width: 44px; text-align: right;
-  &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
+  &.low { color: var(--accent); } &.ok { color: var(--ok); } &.warn { color: var(--warn); } &.crit { color: var(--crit); } }
 
 /* ── Satisfacción · caritas ─────────────────── */
 .sat-head { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }

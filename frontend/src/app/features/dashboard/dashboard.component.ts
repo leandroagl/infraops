@@ -4,7 +4,7 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from './dashboard.service';
 import { DashboardStats, DashboardHoursClient } from './dashboard.models';
-import { hoursBarState, HoursBarState } from '../../core/models/client.models';
+import { hoursZone, HoursZone } from '../../core/models/client.models';
 
 @Component({
     selector: 'app-dashboard',
@@ -94,10 +94,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return Math.min(100, this.getHoursPct(consumed, contracted));
   }
 
-  // Color semáforo de consumo de horas — misma semántica que el módulo de clientes
-  // (poco consumo = crit/rojo, buen consumo = ok/verde, excedente = warn/ámbar).
-  getHoursState(pct: number): HoursBarState {
-    return hoursBarState(pct);
+  // Misma regla que Clientes: lo usado contra lo esperado al día del mes (el dashboard siempre muestra el mes en curso).
+  getHoursState(consumed: number, contracted: number): HoursZone {
+    const today = new Date();
+    return hoursZone({ delivered: consumed, contracted }, { year: today.getFullYear(), month: today.getMonth() + 1 }, today);
+  }
+
+  getHoursColor(consumed: number, contracted: number): string {
+    const state = this.getHoursState(consumed, contracted);
+    return `var(--${state === 'low' ? 'accent' : state})`;
   }
 
   getClientPct(c: DashboardHoursClient): number {

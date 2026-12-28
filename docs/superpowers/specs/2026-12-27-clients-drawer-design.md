@@ -122,3 +122,4 @@ Si en un par de meses el drawer no se usa, se vuelve a A.
 - Cerrados del mes en curso, en lugar de los últimos 30 días.
 - Llegar a Mis tareas desde el drawer nunca modifica los filtros guardados.
 - Los cancelados ("Cancelled" y "No realizadas") no figuran entre los cerrados.
+- El dashboard de la tele usa la misma regla de colores de horas que la lista.

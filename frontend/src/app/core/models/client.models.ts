@@ -31,17 +31,7 @@ export interface ClientWithHoursAndServices extends ClientWithHours {
   activeServices?: ClientActiveServices;
 }
 
-/** Calidad de consumo: mayor consumo = mejor. Distinto de la zona de filtrado. */
-export type HoursBarState = 'ok' | 'warn' | 'crit';
-
-export function hoursBarState(pct: number): HoursBarState {
-  if (pct > 100) return 'warn';   // excedente
-  if (pct >= 50)  return 'ok';    // buen consumo
-  if (pct >= 15)  return 'warn';  // consumo bajo
-  return 'crit';                   // consumo crítico (<15%)
-}
-
-/** Zona de consumo de horas: color y texto de badge, barra, % y KPIs en Clientes. */
+/** Zona de consumo de horas: color y texto de badge, barra, % y KPIs en Clientes, y de la card de horas del dashboard. */
 export type HoursZone = 'crit' | 'low' | 'ok' | 'warn';
 
 /** Hasta este día del mes, 0 h todavía es normal. */
