@@ -254,6 +254,7 @@
           }
         </svg>
       </div>
+      <div class="col-hdr-cell">Atención</div>
     </div>
 
     @for (row of filteredClients; track row.id) {
@@ -324,6 +325,22 @@
             <span class="zone-badge" [ngClass]="'zone-badge--' + getHoursState(row.hours)">
               {{ zoneLabels[getHoursState(row.hours)] }}
             </span>
+          }
+        </div>
+        @let att = attention(row.id);
+        <div class="attention-cell">
+          @if (att.crit > 0) {
+            <span class="att-chip att-chip--crit" matTooltip="Alertas críticas activas en Monitoreo">{{ att.crit }} crít.</span>
+          }
+          @if (att.pending > 0) {
+            <span class="att-chip" matTooltip="Mantenimientos del mes sin cerrar">{{ att.pending }} pend.</span>
+          }
+          @if (att.crit === 0 && att.pending === 0) {
+            @if (att.complete) {
+              <span class="no-data">Al día</span>
+            } @else {
+              <span class="no-data" matTooltip="Leyendo, o alguna fuente no respondió">—</span>
+            }
           }
         </div>
       </div>

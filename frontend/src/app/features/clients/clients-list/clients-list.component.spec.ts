@@ -10,10 +10,14 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSelectModule } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
-import { of, NEVER, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, NEVER, Subject, throwError } from 'rxjs';
 import { ClientsListComponent } from './clients-list.component';
 import { ClientsService } from '../../../core/services/clients.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { TasksService } from '../../../core/services/tasks.service';
+import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
+import { MonitoringItem } from '../../../core/models/monitoring.models';
+import { Task } from '../../../core/models/task.models';
 import { Client, ClientSubscriptionHours, hoursBarState } from '../../../core/models/client.models';
 
 const mockAuthService = { getCurrentUser: () => ({ role: 'ADMIN' }) } as unknown as AuthService;
@@ -21,6 +25,23 @@ const mockAuthService = { getCurrentUser: () => ({ role: 'ADMIN' }) } as unknown
 const makeClient = (override: Partial<Client> = {}): Client => ({
   id: 'c1', name: 'ACME Corp', primaryAddress: null, isActive: true, createdAt: '2026-01-01', ...override,
 });
+
+const monitoringState = (o: Partial<MonitoringState> = {}): MonitoringState => ({
+  items: [], loading: { BACKUP: false, NETWORK: false, EXPIRATION: false, PRTG: false }, sourceErrors: {},
+  backupProgress: null, backupSavedAt: null, prtgFailingSince: null, prtgHasData: true, ...o,
+});
+let monitoring$: BehaviorSubject<MonitoringState>;
+let storeOpenSpy: jasmine.Spy;
+let getTasksSpy: jasmine.Spy;
+const attentionProviders = () => {
+  monitoring$ = new BehaviorSubject(monitoringState());
+  storeOpenSpy = jasmine.createSpy('open');
+  getTasksSpy = jasmine.createSpy('getAll').and.returnValue(of([]));
+  return [
+    { provide: TasksService, useValue: { getAll: getTasksSpy } },
+    { provide: MonitoringStore, useValue: { state$: monitoring$, open: storeOpenSpy } },
+  ];
+};
 
 const MATERIAL_IMPORTS = [
   NoopAnimationsModule,
@@ -52,6 +73,7 @@ async function buildFixture(
     providers: [
       { provide: ClientsService, useValue: svc },
       { provide: AuthService, useValue: mockAuthService },
+      ...attentionProviders(),
     ],
   }).compileComponents();
   const f = TestBed.createComponent(ClientsListComponent);
@@ -95,6 +117,7 @@ describe('ClientsListComponent', () => {
       providers: [
         { provide: ClientsService, useValue: { getAll: getAllSpy, getSubscriptionHours: getHoursSpy, getActiveServices: getActiveServicesSpy } },
         { provide: AuthService, useValue: mockAuthService },
+      ...attentionProviders(),
       ],
     }).compileComponents();
 
@@ -324,6 +347,48 @@ describe('ClientsListComponent', () => {
       f.detectChanges();
       expect(el.textContent).not.toContain('Odoo no responde');
       expect(row(f).querySelector('.zone-badge--ok')).not.toBeNull();
+    });
+  });
+
+  describe('columna Atención', () => {
+    const task = (o: Partial<Task>): Task => ({ id: 't', clientId: 'c1', type: 'UPS_CONTROL', status: 'PENDING', ...o } as Task);
+    const cell = () => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.attention-cell')?.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    beforeEach(() => { component.allClients = [makeClient()]; });
+    const reload = () => component.navigateMonth(-1);
+
+    it('muestra críticos y pendientes', () => {
+      getTasksSpy.and.returnValue(of([task({}), task({ id: 't2', status: 'IN_PROGRESS' })]));
+      reload();
+      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT' } as MonitoringItem] }));
+      expect(cell()).toBe('1 crít.2 pend.');
+    });
+
+    it('sin nada pendiente dice "Al día"', () => expect(cell()).toBe('Al día'));
+
+    it('si fallan las tareas no dice "Al día" y los críticos se siguen viendo', () => {
+      getTasksSpy.and.returnValue(throwError(() => new Error('500')));
+      reload();
+      expect(cell()).toBe('—');
+      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT' } as MonitoringItem] }));
+      expect(cell()).toBe('1 crít.');
+    });
+
+    it('con una fuente de Monitoreo cargando o caída no dice "Al día"', () => {
+      monitoring$.next(monitoringState({ sourceErrors: { NETWORK: 'x' } }));
+      expect(cell()).toBe('—');
+      monitoring$.next(monitoringState({ loading: { BACKUP: true, NETWORK: false, EXPIRATION: false, PRTG: false } }));
+      expect(cell()).toBe('—');
+      monitoring$.next(monitoringState({ prtgFailingSince: '2026-12-15T10:00:00Z' }));
+      expect(cell()).toBe('—');
+    });
+
+    it('cambiar de mes pide las tareas de ese mes; Monitoreo se abre una sola vez', () => {
+      reload();
+      expect(getTasksSpy.calls.mostRecent().args[0]).toEqual({ year: 2026, month: 11 });
+      expect(storeOpenSpy).toHaveBeenCalledTimes(1);
     });
   });
 

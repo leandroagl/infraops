@@ -11,6 +11,11 @@ import {
   hoursZone,
   HoursZone,
 } from '../../../core/models/client.models';
+import { MonitoringItem } from '../../../core/models/monitoring.models';
+import { Task } from '../../../core/models/task.models';
+import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
+import { TasksService } from '../../../core/services/tasks.service';
+import { buildAttention, ClientAttention } from './client-attention.util';
 import { matchesSearch } from '../../../shared/utils/search';
 
 const MONTH_NAMES = [
@@ -34,6 +39,14 @@ export class ClientsListComponent implements OnInit {
   /** Odoo no respondió las horas del mes elegido (distinto de "sin abono"). */
   hoursError = false;
 
+  /** Tareas del mes elegido, de todos los clientes; null = cargando o falló. */
+  tasks: Task[] | null = null;
+  tasksError = false;
+  monitoringItems: MonitoringItem[] = [];
+  /** Todas las fuentes de Monitoreo leídas: recién ahí "sin alertas" es cierto. */
+  monitoringReady = false;
+  private readonly attentionCache = new Map<string, ClientAttention>();
+
   readonly zoneLabels: Record<HoursZone, string> = {
     crit: 'Sin actividad', low: 'Uso bajo', ok: 'Normal', warn: 'Excedente',
   };
@@ -54,6 +67,8 @@ export class ClientsListComponent implements OnInit {
   constructor(
     private readonly clientsService: ClientsService,
     private readonly router: Router,
+    private readonly tasksService: TasksService,
+    private readonly monitoringStore: MonitoringStore,
   ) {
     const now     = new Date();
     this.selectedMonth = now.getMonth() + 1;
@@ -88,6 +103,23 @@ export class ClientsListComponent implements OnInit {
         this.allClients = this.mergeData(this.allClients);
       });
 
+    this.load$
+      .pipe(
+        switchMap(() => this.tasksService.getAll({ year: this.selectedYear, month: this.selectedMonth })
+          .pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((tasks) => {
+        this.tasks = tasks;
+        this.tasksError = tasks === null;
+        this.attentionCache.clear();
+      });
+
+    this.monitoringStore.state$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((state) => this.applyMonitoring(state));
+    this.monitoringStore.open();
+
     // Carga servicios activos una sola vez en paralelo
     this.clientsService.getActiveServices()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -121,6 +153,24 @@ export class ClientsListComponent implements OnInit {
     }));
   }
 
+  private applyMonitoring(state: MonitoringState): void {
+    this.monitoringItems = state.items;
+    this.monitoringReady = !Object.values(state.loading).some(Boolean)
+      && Object.keys(state.sourceErrors).length === 0
+      && state.prtgFailingSince === null;
+    this.attentionCache.clear();
+  }
+
+  /** Críticos y tareas abiertas del cliente; se recalcula solo cuando cambian tareas o Monitoreo. */
+  attention(clientId: string): ClientAttention {
+    let value = this.attentionCache.get(clientId);
+    if (!value) {
+      value = buildAttention(clientId, this.tasks, this.monitoringItems, this.monitoringReady);
+      this.attentionCache.set(clientId, value);
+    }
+    return value;
+  }
+
   // ── Month navigation ────────────────────────────────────────
   get monthLabel(): string {
     return `${MONTH_NAMES[this.selectedMonth - 1]} ${this.selectedYear}`;
@@ -151,6 +201,9 @@ export class ClientsListComponent implements OnInit {
     this.selectedYear  = y;
     this.hoursError    = false;
     this.hoursLoaded   = false;
+    this.tasks         = null;
+    this.tasksError    = false;
+    this.attentionCache.clear();
     this.load$.next();
   }
 
