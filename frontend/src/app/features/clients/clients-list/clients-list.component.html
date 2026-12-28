@@ -275,7 +275,7 @@
         <div class="services-cell">
           @if (row.activeServices) {
             @if (row.activeServices.services.length > 0) {
-              @for (svc of row.activeServices.services; track svc) {
+              @for (svc of row.activeServices.services; track svc.name) {
                 <span
                   class="svc-chip"
                   [class.svc-chip--active]="svc.active"

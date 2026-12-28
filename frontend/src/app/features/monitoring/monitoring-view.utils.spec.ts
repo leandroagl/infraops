@@ -13,7 +13,7 @@ function mk(o: Partial<MonitoringItem> = {}): MonitoringItem {
   };
 }
 const sev = (s: MonitoringSeverity, o: Partial<MonitoringItem> = {}) => mk({ severity: s, ...o });
-const base: MonitoringFilters = { mode: 'all', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '' };
+const base: MonitoringFilters = { mode: 'all', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '', clientId: null };
 const ids = (xs: MonitoringItem[]) => xs.map(x => x.id);
 
 describe('filterItems', () => {
@@ -39,6 +39,11 @@ describe('filterItems', () => {
   });
   it('severity CRIT', () => {
     expect(ids(filterItems(all, { ...base, severity: 'CRIT' }))).toEqual([crit.id]);
+  });
+  it('clientId deja solo los ítems de ese cliente', () => {
+    const a = mk({ clientId: 'c1' }), b = mk({ clientId: 'c2' }), c = mk({ clientId: null });
+    expect(ids(filterItems([a, b, c], { ...base, clientId: 'c1' }))).toEqual([a.id]);
+    expect(filterItems([a, b, c], base).length).toBe(3);
   });
   it('query busca en clientName/title/subtitle/provider sin mayúsculas', () => {
     const a = mk({ clientName: 'Zeta SA' }), b = mk({ title: 'Disco ZETA' }),

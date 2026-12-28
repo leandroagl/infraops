@@ -18,7 +18,7 @@ import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';
 import { ToastService } from '../../shared/components/toast/toast.service';
-import { Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 function makeTask(id: string, clientId: string, clientName: string, status: Task['status'] = 'PENDING'): Task {
   return {
@@ -43,6 +43,7 @@ function makeDeviation(taskId: string, overrides: Partial<MaintenanceDeviationDt
 }
 
 describe('TasksUnifiedComponent', () => {
+  let queryParams: Record<string, string>;
   let component: TasksUnifiedComponent;
   let fixture: ComponentFixture<TasksUnifiedComponent>;
   let tasksServiceSpy: jasmine.SpyObj<TasksService>;
@@ -54,6 +55,7 @@ describe('TasksUnifiedComponent', () => {
 
   beforeEach(async () => {
     localStorage.removeItem(TASKS_FILTERS_KEY);
+    queryParams = {};
     tasksServiceSpy      = jasmine.createSpyObj('TasksService', ['getAll']);
     authServiceSpy       = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
     clientsServiceSpy    = jasmine.createSpyObj('ClientsService', ['getAll']);
@@ -83,6 +85,7 @@ describe('TasksUnifiedComponent', () => {
         { provide: MaintenanceDeviationsService, useValue: maintenanceDeviationsServiceSpy },
         { provide: MatDialog,      useValue: jasmine.createSpyObj('MatDialog', ['open']) },
         { provide: ToastService,   useValue: jasmine.createSpyObj('ToastService', ['ok', 'error']) },
+        { provide: ActivatedRoute, useValue: { snapshot: { get queryParamMap() { return convertToParamMap(queryParams); } } } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -285,6 +288,26 @@ describe('TasksUnifiedComponent', () => {
       localStorage.setItem(TASKS_FILTERS_KEY, '{no json');
       recreate();
       expect(component.hasActiveFilters).toBe(false);
+    });
+
+    it('?client=&year=&month= abre filtrado por ese cliente y mes, sin aplicar ni pisar los filtros guardados', () => {
+      const stored = JSON.stringify({ statusFilter: 'DONE', clientFilter: 'c9' });
+      localStorage.setItem(TASKS_FILTERS_KEY, stored);
+      queryParams = { client: 'c1', year: '2026', month: '11' };
+      tasksServiceSpy.getAll.calls.reset();
+      recreate();
+      expect(tasksServiceSpy.getAll.calls.mostRecent().args[0]).toEqual({ clientId: 'c1', year: 2026, month: 11 });
+      expect(localStorage.getItem(TASKS_FILTERS_KEY)).toBe(stored);
+    });
+
+    it('un período inválido en la URL usa el mes actual', () => {
+      const now = new Date();
+      for (const month of ['13', 'x']) {
+        queryParams = { client: 'c1', year: '2026', month };
+        recreate();
+        expect(component.currentMonth).toBe(now.getMonth() + 1);
+        expect(component.currentYear).toBe(now.getFullYear());
+      }
     });
   });
 

@@ -11,7 +11,7 @@ import { Client } from '../../core/models/client.models';
 import { Technician } from '../../core/models/technician.models';
 import { UserRole } from '../../core/models/auth.models';
 import { MatDialog } from '@angular/material/dialog';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
@@ -99,6 +99,7 @@ export class TasksUnifiedComponent implements OnInit {
     private dialog: MatDialog,
     private toast: ToastService,
     private router: Router,
+    private route: ActivatedRoute,
     private maintenanceDeviationsService: MaintenanceDeviationsService,
   ) {
     const now = new Date();
@@ -183,7 +184,7 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.restoreFilters();
+    if (!this.applyQueryParams()) this.restoreFilters();
 
     this.clientsService.getAll().pipe(
       takeUntilDestroyed(this.destroyRef),
@@ -222,6 +223,24 @@ export class TasksUnifiedComponent implements OnInit {
   load(): void {
     this.persistFilters();
     this.load$.next();
+  }
+
+  /**
+   * Link del drawer de Clientes (`?client=&year=&month=`): abre solo con ese cliente y mes, sin los filtros
+   * guardados. No se persiste al entrar; recién cuando el usuario cambia algo.
+   */
+  private applyQueryParams(): boolean {
+    const params = this.route.snapshot.queryParamMap;
+    const client = params.get('client');
+    if (!client) return false;
+    this.clientFilter = client;
+    const year = Number(params.get('year'));
+    const month = Number(params.get('month'));
+    if (Number.isInteger(year) && year >= 2020 && Number.isInteger(month) && month >= 1 && month <= 12) {
+      this.currentYear = year;
+      this.currentMonth = month;
+    }
+    return true;
   }
 
   private persistFilters(): void {

@@ -339,8 +339,8 @@ export class ClientsListComponent implements OnInit {
   private updateDrawerData(): void {
     const id = this.selectedId;
     this.selectedTasks = this.tasks && id ? this.tasks.filter((t) => t.clientId === id) : null;
-    this.selectedAlerts = !id ? [] : filterItems(this.monitoringItems.filter((i) => i.clientId === id), {
-      mode: 'active', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '',
+    this.selectedAlerts = !id ? [] : filterItems(this.monitoringItems, {
+      mode: 'active', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '', clientId: id,
     }).sort(compareItems);
   }
 

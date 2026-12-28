@@ -8,6 +8,8 @@ export interface MonitoringFilters {
   onlyNoTicket: boolean;
   severity: 'CRIT' | 'WARN' | null;
   query: string;
+  /** Un solo cliente (link desde Clientes); null = todos. */
+  clientId: string | null;
 }
 
 export interface ClientGroup {
@@ -56,6 +58,7 @@ export function compareItems(a: MonitoringItem, b: MonitoringItem): number {
 export function filterItems(items: MonitoringItem[], f: MonitoringFilters): MonitoringItem[] {
   return items.filter(i =>
     f.sources.includes(i.source) &&
+    (f.clientId === null || i.clientId === f.clientId) &&
     matchesMode(i, f.mode) &&
     (!f.onlyNoTicket || (isActive(i) && i.odooTicketId === null)) &&
     (f.severity === null || i.severity === f.severity) &&
