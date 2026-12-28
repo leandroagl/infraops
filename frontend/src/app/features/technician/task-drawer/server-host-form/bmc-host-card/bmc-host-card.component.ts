@@ -10,7 +10,7 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import { FormControl } from '@angular/forms';
-import { merge, Subject } from 'rxjs';
+import { merge, Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { InfraAsset } from '../../../../../core/models/infradoc.models';
 import { BmcAlertCategory, BmcEntry } from '../../../../../core/models/maintenance-log.models';
@@ -52,33 +52,29 @@ export class BmcHostCardComponent implements OnInit, OnChanges, OnDestroy {
   biosUpdatedCtrl     = new FormControl(false, { nonNullable: true });
   biosVersionCtrl     = new FormControl('', { nonNullable: true });
 
+  private readonly controls: FormControl[] = [
+    this.notCheckedCtrl, this.notCheckedReasonCtrl, this.alertStatusCtrl, this.categoriesCtrl, this.alertLogsCtrl,
+    this.firmwareUpdatedCtrl, this.firmwareVersionCtrl, this.biosUpdatedCtrl, this.biosVersionCtrl,
+  ];
+  private lastEmitted: BmcEntry | null = null;
   private readonly destroy$ = new Subject<void>();
 
   ngOnInit(): void {
-    merge(
-      this.notCheckedCtrl.valueChanges,
-      this.notCheckedReasonCtrl.valueChanges,
-      this.alertStatusCtrl.valueChanges,
-      this.categoriesCtrl.valueChanges,
-      this.alertLogsCtrl.valueChanges,
-      this.firmwareUpdatedCtrl.valueChanges,
-      this.firmwareVersionCtrl.valueChanges,
-      this.biosUpdatedCtrl.valueChanges,
-      this.biosVersionCtrl.valueChanges,
-    ).pipe(takeUntil(this.destroy$)).subscribe(() => {
-      this.bmcChange.emit(this.buildEntry());
+    merge(...this.controls.map((ctrl): Observable<unknown> => ctrl.valueChanges))
+      .pipe(takeUntil(this.destroy$)).subscribe(() => {
+      this.lastEmitted = this.buildEntry();
+      this.bmcChange.emit(this.lastEmitted);
     });
 
-    if (this.readOnly) this.disableAll();
+    this.applyReadOnly();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['savedEntry'] && this.savedEntry) {
+    // Lo emitido vuelve del padre como savedEntry: reaplicarlo borraría los campos ocultos.
+    if (changes['savedEntry'] && this.savedEntry && this.savedEntry !== this.lastEmitted) {
       this.setValue(this.savedEntry);
     }
-    if (changes['readOnly'] && this.readOnly) {
-      this.disableAll();
-    }
+    if (changes['readOnly']) this.applyReadOnly();
   }
 
   ngOnDestroy(): void {
@@ -88,7 +84,7 @@ export class BmcHostCardComponent implements OnInit, OnChanges, OnDestroy {
 
   buildEntry(): BmcEntry {
     if (this.notCheckedCtrl.value) {
-      // Motivo sin recortar: el entry vuelve como savedEntry y se comería el espacio al tipear.
+      // Motivo sin recortar: lo recorta el form al armar el payload.
       return {
         hostId:           this.host.assetId,
         hostName:         this.host.name,
@@ -156,15 +152,10 @@ export class BmcHostCardComponent implements OnInit, OnChanges, OnDestroy {
     return raw;
   }
 
-  private disableAll(): void {
-    this.notCheckedCtrl.disable(      { emitEvent: false });
-    this.notCheckedReasonCtrl.disable({ emitEvent: false });
-    this.alertStatusCtrl.disable(    { emitEvent: false });
-    this.categoriesCtrl.disable(     { emitEvent: false });
-    this.alertLogsCtrl.disable(      { emitEvent: false });
-    this.firmwareUpdatedCtrl.disable( { emitEvent: false });
-    this.firmwareVersionCtrl.disable( { emitEvent: false });
-    this.biosUpdatedCtrl.disable(     { emitEvent: false });
-    this.biosVersionCtrl.disable(     { emitEvent: false });
+  private applyReadOnly(): void {
+    for (const ctrl of this.controls) {
+      if (this.readOnly) ctrl.disable({ emitEvent: false });
+      else ctrl.enable({ emitEvent: false });
+    }
   }
 }

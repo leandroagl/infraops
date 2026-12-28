@@ -293,7 +293,40 @@ describe('BmcHostCardComponent', () => {
     });
   });
 
+  describe('ida y vuelta con el form padre', () => {
+    beforeEach(() => {
+      // El padre guarda lo emitido y lo devuelve como savedEntry.
+      component.bmcChange.subscribe(e => {
+        component.savedEntry = e;
+        component.ngOnChanges({ savedEntry: new SimpleChange(null, e, false) });
+      });
+    });
+
+    it('marcar y desmarcar "No se pudo controlar" conserva lo cargado', () => {
+      component.alertStatusCtrl.setValue('alerta');
+      component.categoriesCtrl.setValue(['fan']);
+      component.alertLogsCtrl.setValue('Fan 3 lento');
+      component.notCheckedCtrl.setValue(true);
+      component.notCheckedReasonCtrl.setValue('sin acceso');
+      component.notCheckedCtrl.setValue(false);
+      expect(component.buildEntry()).toEqual(
+        { hostId: 1, hostName: 'esxi01', alertStatus: 'alerta', alertCategories: ['fan'], alertLogs: 'Fan 3 lento' });
+      expect(component.notCheckedReasonCtrl.value).toBe('sin acceso');
+    });
+  });
+
   describe('readOnly', () => {
+    it('vuelve a habilitar los controles cuando readOnly pasa a false (tarea recién asignada)', () => {
+      component.readOnly = true;
+      component.ngOnChanges({ readOnly: new SimpleChange(null, true, true) });
+      expect(component.alertStatusCtrl.disabled).toBeTrue();
+      component.readOnly = false;
+      component.ngOnChanges({ readOnly: new SimpleChange(true, false, false) });
+      expect(component.alertStatusCtrl.enabled).toBeTrue();
+      expect(component.notCheckedCtrl.enabled).toBeTrue();
+      expect(component.biosVersionCtrl.enabled).toBeTrue();
+    });
+
     it('deshabilita todos los controles cuando readOnly es true en ngOnInit', () => {
       component.ngOnDestroy();
       component = new BmcHostCardComponent();
