@@ -92,7 +92,7 @@
 </ng-template>
 
 <ng-template #closedTickets>
-  <div class="sec-label sec-label--gap"><span class="sec-title">Cerrados, últimos 30 días</span><span class="sec-count">{{ tickets?.closedTotal }}</span></div>
+  <div class="sec-label sec-label--gap"><span class="sec-title">Cerrados en {{ closedMonthName }}</span><span class="sec-count">{{ tickets?.closedTotal }}</span></div>
   <div class="box">
     @for (t of visibleClosed; track t.id) {
       <a class="line ticket ticket--closed" [href]="ticketUrl(t.id)" target="_blank" rel="noopener">
@@ -105,7 +105,7 @@
         <span class="spent">{{ hours(t) }}</span>
       </a>
     } @empty {
-      <div class="note">Ninguno en los últimos 30 días</div>
+      <div class="note">Ninguno en {{ closedMonthName }}</div>
     }
     @if ((tickets?.closed?.length ?? 0) > closedPreview) {
       <button mat-button type="button" class="more" (click)="showAllClosed = !showAllClosed">

@@ -18,6 +18,7 @@
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="service-field">
       <mat-select [value]="serviceFilter" placeholder="Servicios" aria-label="Servicio"
+        panelWidth="360" panelClass="roomy-options"
         (selectionChange)="onServiceFilterChange($event.value)">
         <mat-option [value]="null">Todos los servicios</mat-option>
         @for (svc of availableServices; track svc) {
@@ -368,8 +369,9 @@
 
     </div><!-- /clients-table-wrap -->
 
+    <div class="drawer" [class.open]="selectedClient">
     @if (selectedClient; as client) {
-      <app-client-drawer class="clients-drawer"
+      <app-client-drawer
         [client]="client"
         [zone]="selectedZoneBadge"
         [tasks]="selectedTasks"
@@ -380,6 +382,7 @@
         [period]="period"
         (drawerClosed)="closeDrawer()"></app-client-drawer>
     }
+    </div>
   </div><!-- /clients-body -->
 
   </div><!-- /page -->

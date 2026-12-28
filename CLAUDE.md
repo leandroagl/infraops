@@ -563,7 +563,7 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   Estado de horas = `hoursZone` (`client.models.ts`): usado vs. esperado al día del mes, una sola regla para badge, barra, % y KPIs
   (el dashboard de la tele sigue con `hoursBarState`, umbrales fijos: pendiente alinearlo).
   Tickets en vivo por `GET /clients/:clientId/odoo-tickets`: busca por `commercial_partner_id` (la mayoría está a nombre de un contacto),
-  todos los equipos, abiertos + cerrados de 30 días. `/tasks?client=&year=&month=` y `/monitoreo?client=` abren filtrados desde el drawer.
+  todos los equipos, abiertos + cerrados del mes en curso. `/tasks?client=&year=&month=` y `/monitoreo?client=` abren filtrados desde el drawer.
   No hay páginas por cliente: `/clients/:id` vuelve a la lista
 - `/docs` — Manual de usuario integrado (`frontend/src/assets/docs/*.md` + `docs-sections.ts`), filtrado por rol; grupo
   "Integraciones y conectividad" (todos los roles): qué tiene que existir de cada sistema (usuarios, NAT, servicios), sin datos sensibles

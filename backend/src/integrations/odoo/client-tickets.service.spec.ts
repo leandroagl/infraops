@@ -8,7 +8,7 @@ import { OdooSystemRpcService } from './odoo-system-rpc.service';
 const NOW = new Date('2026-12-27T15:00:00Z');
 const OPEN_DOMAIN = [['commercial_partner_id', '=', 50], ['stage_id.fold', '=', false]];
 const CLOSED_DOMAIN = [
-  ['commercial_partner_id', '=', 50], ['stage_id.fold', '=', true], ['close_date', '>=', '2026-11-27 15:00:00'],
+  ['commercial_partner_id', '=', 50], ['stage_id.fold', '=', true], ['close_date', '>=', '2026-12-01 03:00:00'],
 ];
 
 const row = (o: Record<string, unknown> = {}) => ({
@@ -48,6 +48,11 @@ describe('ClientTicketsService', () => {
     expect(calls).toContainEqual(['helpdesk.ticket', 'search_count', [CLOSED_DOMAIN], {}]);
     expect(result.linked).toBe(true);
     expect(result.closedTotal).toBe(130);
+  });
+
+  it('cerrados: desde el 1° del mes en hora argentina, aunque en UTC ya sea otro mes', async () => {
+    await svc.getClientTickets('c1', new Date('2027-01-01T01:00:00Z')); // 31/12 22:00 en Argentina
+    expect(callKw).toHaveBeenCalledWith('helpdesk.ticket', 'search_count', [CLOSED_DOMAIN], {});
   });
 
   it('mapea el ticket: equipo solo si no es Soporte, fechas ISO y horas', async () => {

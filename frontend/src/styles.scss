@@ -100,6 +100,16 @@ $infraops-theme: mat.m2-define-dark-theme((
   }
 }
 
+// Listas con nombres largos: un renglón por opción, más aire y línea separadora.
+.mat-mdc-select-panel.roomy-options .mat-mdc-option {
+  min-height: 38px !important;
+  padding: 0 16px;
+
+  & + .mat-mdc-option { border-top: 1px solid var(--border-lo); }
+  &:first-child { color: var(--tx-md); border-bottom: 1px solid var(--border-md); }
+  .mdc-list-item__primary-text { line-height: 1.4; }
+}
+
 .mat-mdc-form-field .mdc-text-field--filled {
   background-color: var(--card) !important;
 }

@@ -51,7 +51,7 @@ Click en la fila abre; ✕, Esc o click en la misma fila cierra; ↑ ↓ cambia 
 Servicios y Atención. Secciones, en orden:
 
 1. **Tickets abiertos:** nº, asunto, técnico, antigüedad y etapa, o "SLA vencido". Primero los vencidos.
-2. **Cerrados, últimos 30 días:** nº, asunto, técnico, hace cuánto y horas cargadas. Se ven 4 y "Ver los N".
+2. **Cerrados del mes en curso:** nº, asunto, técnico, hace cuánto y horas cargadas. Se ven 4 y "Ver los N".
 3. **Alertas activas** de Monitoreo, con `app-card-shell`.
 4. **Mantenimientos del mes elegido:** tipo, técnico y estado, con hechos/total.
 
@@ -68,7 +68,7 @@ Cada sección falla por separado: con Odoo caído hay aviso y "Reintentar", y al
     nombre de un contacto y no de la empresa.
   - Equipos: todos (**Soporte, Laboratorio**, Mantenimientos, Gestiones y los que se creen), sin configurar nada. Los de
     Mantenimientos se repiten con la sección Mantenimientos: aceptado por Leandro.
-    Cada ticket que no es de Soporte lleva un chip con su equipo. Abierto = etapa no plegada; cerrado = `close_date` en los últimos 30 días.
+    Cada ticket que no es de Soporte lleva un chip con su equipo. Abierto = etapa no plegada; cerrado = `close_date` desde el 1° del mes en curso (hora argentina).
   - Horas = `total_hours_spent`. Vencido = `sla_deadline` anterior a ahora, en tickets abiertos.
   - Tope de 100 cerrados; si hay más, se dice cuántos.
   - Cliente sin `odooPartnerId`: "Cliente sin vincular a Odoo", no una lista vacía.

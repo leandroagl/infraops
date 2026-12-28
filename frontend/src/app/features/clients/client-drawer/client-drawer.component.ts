@@ -109,6 +109,8 @@ export class ClientDrawerComponent implements OnChanges {
     return this.showAllClosed ? closed : closed.slice(0, CLOSED_PREVIEW);
   }
   get monthName(): string { return MONTHS[this.period.month - 1]; }
+  /** Los tickets son siempre los actuales: los cerrados son del mes en curso, no del mes elegido en la lista. */
+  get closedMonthName(): string { return MONTHS[new Date().getMonth()]; }
   get doneCount(): number { return this.maintenance.filter(t => t.status === 'DONE').length; }
   get taskParams(): { client: string; year: number; month: number } { return { client: this.client.id, ...this.period }; }
 

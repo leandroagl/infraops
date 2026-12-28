@@ -12,6 +12,7 @@ import { OdooUrlService } from '../../../core/services/odoo-url.service';
 import { SharedModule } from '../../../shared/shared.module';
 import { ClientDrawerComponent } from './client-drawer.component';
 
+const currentMonth = new Intl.DateTimeFormat('es-AR', { month: 'long' }).format(new Date());
 const client = (id = 'c1', name = 'ACME') => ({ id, name, primaryAddress: null, isActive: true, createdAt: '' });
 const ticket = (o: Partial<ClientTicket> = {}): ClientTicket => ({
   id: 1, name: 'No imprime', assignee: 'Valen', stage: 'In Progress', team: null,
@@ -54,8 +55,15 @@ describe('ClientDrawerComponent', () => {
   it('muestra las secciones en orden', () => {
     render();
     expect(all('.sec-label').map(s => s.querySelector('.sec-title')?.textContent?.trim())).toEqual([
-      'Tickets abiertos', 'Cerrados, últimos 30 días', 'Alertas activas', 'Mantenimientos de diciembre',
+      'Tickets abiertos', `Cerrados en ${currentMonth}`, 'Alertas activas', 'Mantenimientos de diciembre',
     ]);
+  });
+
+  it('los cerrados son siempre del mes en curso, aunque la lista esté en otro mes', () => {
+    render({ period: { year: 2025, month: 3 } });
+    expect(text()).toContain(`Cerrados en ${currentMonth}`);
+    expect(text()).toContain(`Ninguno en ${currentMonth}`);
+    expect(text()).toContain('Mantenimientos de marzo');
   });
 
   it('con más contenido que alto disponible las secciones no se recortan: scrollea el cuerpo', () => {

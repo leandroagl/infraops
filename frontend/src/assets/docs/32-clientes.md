@@ -37,7 +37,7 @@ Cuando no hay horas para mostrar, el texto dice por qué:
 Un clic en la fila abre el panel de la derecha. Con **↑** y **↓** se pasa de un cliente a otro y con **Esc** se cierra.
 
 - **Tickets abiertos:** los de Odoo en este momento, del cliente y de sus contactos, de todos los equipos. Los que no son de Soporte llevan el nombre del equipo, por ejemplo Laboratorio. Los que tienen el SLA vencido van primero.
-- **Cerrados, últimos 30 días:** con las horas cargadas en cada uno. Incluye los cancelados.
+- **Cerrados en el mes en curso:** con las horas cargadas en cada uno. No cambian al elegir otro mes en la lista. Incluye los cancelados.
 - **Alertas activas:** las de Monitoreo. Un clic abre Monitoreo filtrado por el cliente.
 - **Mantenimientos del mes:** los del mes elegido, con técnico y estado. Un clic abre Mis tareas filtrado por el cliente.
 

@@ -2,12 +2,12 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Client } from '../../clients/client.entity';
+import { monthStartArt } from '../../common/utils/local-time.util';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
 import { parseOdooDatetime } from '../../sla-digest/sla-digest.format';
 import { ClientTicketDto, ClientTicketsDto } from './dto/client-tickets.dto';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 
-const CLOSED_WINDOW_DAYS = 30;
 const CLOSED_LIMIT = 100;
 const FIELDS = [
   'id', 'name', 'user_id', 'stage_id', 'team_id', 'create_date', 'close_date', 'sla_deadline', 'total_hours_spent',
@@ -43,8 +43,8 @@ export class ClientTicketsService {
 
     // commercial_partner_id y no partner_id: la mayoría de los tickets está a nombre de un contacto de la empresa.
     const partner = ['commercial_partner_id', '=', client.odooPartnerId];
-    const since = new Date(now.getTime() - CLOSED_WINDOW_DAYS * 86_400_000)
-      .toISOString().replace('T', ' ').substring(0, 19);
+    // Cerrados del mes en curso.
+    const since = monthStartArt(now).toISOString().replace('T', ' ').substring(0, 19);
     const closedDomain = [partner, ['stage_id.fold', '=', true], ['close_date', '>=', since]];
 
     const [{ supportHelpdeskTeamId }, open, closed, closedTotal] = await Promise.all([

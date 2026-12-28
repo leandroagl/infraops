@@ -83,7 +83,7 @@
 .month-nav-spacer { flex: 1; }
 
 .search-field { width: 220px; }
-.service-field { width: 180px; }
+.service-field { width: 220px; }
 
 // ── KPI total (primer bloque del strip) ───────────────────────
 .kpi-total {
@@ -370,23 +370,25 @@
 // ── Table ─────────────────────────────────────────────────────
 .clients-body { flex: 1; min-height: 0; display: flex; }
 
-.clients-drawer {
-  width: 500px;
+// Mismo deslizamiento que Mis Tareas y Monitoreo (.2s ease), pero animando el ancho: la tabla se ajusta en vez de quedar tapada.
+.drawer {
+  width: 0;
   flex-shrink: 0;
-  border-left: 1px solid var(--border);
-  background: var(--base);
-  animation: drawer-in var(--dur) var(--ease-out);
-}
+  overflow: hidden;
+  background: var(--surface);
+  transition: width .2s ease;
 
-@keyframes drawer-in {
-  from { opacity: 0; transform: translateX(12px); }
-  to   { opacity: 1; transform: none; }
+  &.open { width: 500px; }
+
+  // Ancho fijo: el contenido entra deslizándose, no se reacomoda mientras abre.
+  app-client-drawer { box-sizing: border-box; width: 500px; border-left: 1px solid var(--border-lo); }
 }
 
 .clients-table-wrap {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  animation: clip-x .2s; // al cerrar, las columnas vuelven antes que el ancho: evita la barra horizontal fugaz
   background: var(--base);
 }
 
@@ -430,7 +432,11 @@
   }
 }
 
+@keyframes clip-x { from, to { overflow-x: hidden; } }
+
 .clients-table-wrap--narrow {
+  animation: none;
+
   .col-hdr, .client-row { grid-template-columns: minmax(120px, 1fr) 270px 105px; }
 }
 
@@ -478,7 +484,7 @@
   flex-wrap: wrap;
   align-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 4px 12px 4px 0;
 }
 

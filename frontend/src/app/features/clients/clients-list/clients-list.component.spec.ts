@@ -542,6 +542,17 @@ describe('ClientsListComponent', () => {
       expect((drawer()?.tasks as Task[]).map(t => t.id)).toEqual(['1']);
     });
 
+    it('el panel ocupa lugar solo abierto: se desliza y la tabla se ajusta, sin taparla', () => {
+      host().style.cssText = 'display:block;width:1300px;height:500px';
+      const slot = host().querySelector('.drawer') as HTMLElement;
+      const table = host().querySelector('.clients-table-wrap') as HTMLElement;
+      expect(slot.offsetWidth).toBe(0);
+      slot.style.transition = 'none';
+      open(0);
+      expect(slot.offsetWidth).toBe(500);
+      expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(slot.getBoundingClientRect().left + 1);
+    });
+
     it('con el drawer abierto oculta Servicios y Atención', () => {
       expect(host().querySelector('.services-cell')).not.toBeNull();
       open(0);
