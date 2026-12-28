@@ -46,6 +46,8 @@ export class ClientsListComponent implements OnInit {
   /** Todas las fuentes de Monitoreo leídas: recién ahí "sin alertas" es cierto. */
   monitoringReady = false;
   monitoringFailed = false;
+  /** Clientes con la lectura de Backups fallida: solo de ellos no se puede afirmar que estén al día. */
+  private backupFailed = new Set<string>();
 
   /** Cliente abierto en el drawer. */
   selectedId: string | null = null;
@@ -168,7 +170,8 @@ export class ClientsListComponent implements OnInit {
   private applyMonitoring(state: MonitoringState): void {
     this.monitoringItems = state.items;
     this.monitoringFailed = Object.keys(state.sourceErrors).length > 0 || state.prtgFailingSince !== null;
-    this.monitoringReady = !this.monitoringFailed && !Object.values(state.loading).some(Boolean);
+    this.backupFailed = new Set(state.backupFailedClientIds);
+    this.monitoringReady = !this.monitoringFailed && !state.prtgPending && !Object.values(state.loading).some(Boolean);
     this.attentionCache.clear();
     this.updateDrawerData();
   }
@@ -177,7 +180,9 @@ export class ClientsListComponent implements OnInit {
   attention(clientId: string): ClientAttention {
     let value = this.attentionCache.get(clientId);
     if (!value) {
-      value = buildAttention(clientId, this.tasks, this.monitoringItems, this.monitoringReady);
+      value = buildAttention(
+        clientId, this.tasks, this.monitoringItems, this.monitoringReady && !this.backupFailed.has(clientId),
+      );
       this.attentionCache.set(clientId, value);
     }
     return value;
@@ -306,6 +311,10 @@ export class ClientsListComponent implements OnInit {
     return hours && hours.contracted > 0 ? this.getHoursState(hours) : null;
   }
 
+  get selectedAlertsFailed(): boolean {
+    return this.monitoringFailed || (this.selectedId !== null && this.backupFailed.has(this.selectedId));
+  }
+
   toggleClient(id: string): void {
     this.selectClient(this.selectedId === id ? null : id);
   }
@@ -314,12 +323,12 @@ export class ClientsListComponent implements OnInit {
     this.selectClient(null);
   }
 
-  /** ↑ ↓ cambian de cliente y Esc cierra, salvo mientras se escribe o hay un select enfocado. */
+  /** ↑ ↓ cambian de cliente y Esc cierra, salvo que la tecla sea de otro control (campo, select, menú, diálogo). */
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    if (this.selectedId === null || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (this.selectedId === null || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest?.('input, textarea, [role="combobox"], [role="listbox"]')) return;
+    if (target?.closest?.('input, textarea, [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"]')) return;
     if (event.key === 'Escape') { this.closeDrawer(); return; }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
@@ -328,7 +337,10 @@ export class ClientsListComponent implements OnInit {
     const next = visible[index + (event.key === 'ArrowDown' ? 1 : -1)];
     if (!next) return;
     this.selectClient(next.id);
-    this.host.nativeElement.querySelector(`[data-client="${next.id}"]`)?.scrollIntoView({ block: 'nearest' });
+    const row = this.host.nativeElement.querySelector<HTMLElement>(`[data-client="${next.id}"]`);
+    row?.scrollIntoView({ block: 'nearest' });
+    // El foco acompaña solo si estaba en una fila: así Enter actúa sobre el cliente que se ve.
+    if (document.activeElement?.closest('.client-row')) row?.focus();
   }
 
   private selectClient(id: string | null): void {

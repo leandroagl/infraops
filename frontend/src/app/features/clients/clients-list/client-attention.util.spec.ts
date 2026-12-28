@@ -30,6 +30,12 @@ describe('client-attention.util', () => {
     expect(buildAttention('c1', [], items, true).crit).toBe(1);
   });
 
+  it('PRTG silenciado, reconocido o con ticket cerrado no cuenta como crítico (igual que los KPIs de Monitoreo)', () => {
+    const prtg = (o: object) => item({ source: 'PRTG', detail: { kind: 'PRTG', state: 'ACTIVE', muted: false, acknowledged: false, ...o } as MonitoringItem['detail'] });
+    const items = [prtg({}), prtg({ muted: true }), prtg({ acknowledged: true }), prtg({ state: 'TICKET_CLOSED' })];
+    expect(buildAttention('c1', [], items, true).crit).toBe(1);
+  });
+
   it('sin tareas o sin Monitoreo completo no se puede afirmar que está al día', () => {
     expect(buildAttention('c1', null, [], true).complete).toBeFalse();
     expect(buildAttention('c1', [], [], false).complete).toBeFalse();

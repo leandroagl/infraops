@@ -1,5 +1,6 @@
 import { MonitoringItem } from '../../../core/models/monitoring.models';
 import { Task } from '../../../core/models/task.models';
+import { countsForKpis } from '../../monitoring/monitoring-view.utils';
 
 export interface ClientAttention {
   crit: number;
@@ -18,7 +19,7 @@ export function buildAttention(
   clientId: string, tasks: Task[] | null, items: MonitoringItem[], monitoringReady: boolean,
 ): ClientAttention {
   return {
-    crit: items.filter(i => i.clientId === clientId && i.severity === 'CRIT').length,
+    crit: items.filter(i => i.clientId === clientId && i.severity === 'CRIT' && countsForKpis(i)).length,
     pending: cycleTasks(tasks ?? [])
       .filter(t => t.clientId === clientId && (t.status === 'PENDING' || t.status === 'IN_PROGRESS')).length,
     complete: tasks !== null && monitoringReady,

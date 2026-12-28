@@ -58,6 +58,15 @@ describe('ClientDrawerComponent', () => {
     ]);
   });
 
+  it('con más contenido que alto disponible las secciones no se recortan: scrollea el cuerpo', () => {
+    getOdooTickets.and.returnValue(of(tickets({ open: Array.from({ length: 20 }, (_, i) => ticket({ id: i + 1 })) })));
+    el().style.height = '400px';
+    render({ tasks: Array.from({ length: 7 }, (_, i) => task({ id: `t${i}` })) });
+    for (const box of all('.box')) expect(box.scrollHeight).toBeLessThanOrEqual(box.clientHeight + 1);
+    const body = el().querySelector('.d-body') as HTMLElement;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+  });
+
   it('ticket abierto: etapa o SLA vencido, sin asignar, equipo y link a Odoo', () => {
     getOdooTickets.and.returnValue(of(tickets({ open: [
       ticket({ id: 7, slaOverdue: true }), ticket({ id: 8, assignee: null, team: 'Laboratorio' }),

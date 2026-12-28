@@ -3,6 +3,7 @@
 .services { font-size: 11px; color: var(--tx-md); }
 .sec-count { font-family: var(--font-mono); color: var(--tx-hi); }
 
+.box, .alert { flex-shrink: 0; } // el cuerpo del drawer es flex: sin esto se achican y recortan en vez de scrollear
 .box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 
 .line {

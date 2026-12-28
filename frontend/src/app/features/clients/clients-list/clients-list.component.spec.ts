@@ -45,7 +45,7 @@ class ClientDrawerStubComponent {
 
 const monitoringState = (o: Partial<MonitoringState> = {}): MonitoringState => ({
   items: [], loading: { BACKUP: false, NETWORK: false, EXPIRATION: false, PRTG: false }, sourceErrors: {},
-  backupProgress: null, backupSavedAt: null, prtgFailingSince: null, prtgHasData: true, ...o,
+  backupProgress: null, backupSavedAt: null, prtgFailingSince: null, prtgHasData: true, backupFailedClientIds: [], prtgPending: false, ...o,
 });
 let monitoring$: BehaviorSubject<MonitoringState>;
 let storeOpenSpy: jasmine.Spy;
@@ -378,7 +378,7 @@ describe('ClientsListComponent', () => {
     it('muestra críticos y pendientes', () => {
       getTasksSpy.and.returnValue(of([task({}), task({ id: 't2', status: 'IN_PROGRESS' })]));
       reload();
-      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT' } as MonitoringItem] }));
+      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT', detail: { kind: 'BACKUP' } } as MonitoringItem] }));
       expect(cell()).toBe('1 crít.2 pend.');
     });
 
@@ -388,7 +388,7 @@ describe('ClientsListComponent', () => {
       getTasksSpy.and.returnValue(throwError(() => new Error('500')));
       reload();
       expect(cell()).toBe('—');
-      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT' } as MonitoringItem] }));
+      monitoring$.next(monitoringState({ items: [{ clientId: 'c1', severity: 'CRIT', detail: { kind: 'BACKUP' } } as MonitoringItem] }));
       expect(cell()).toBe('1 crít.');
     });
 
@@ -461,6 +461,53 @@ describe('ClientsListComponent', () => {
       const combo = host().querySelector('[role="combobox"]') as HTMLElement;
       press('Escape', combo);
       expect(drawer()?.client.name).toBe('Acme');
+    });
+
+    it('ignora teclas que ya atendió otro control o que vienen de un menú o diálogo', () => {
+      open(0);
+      const handled = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+      handled.preventDefault();
+      document.body.dispatchEvent(handled);
+      for (const role of ['menu', 'dialog']) {
+        const overlay = document.createElement('div');
+        overlay.setAttribute('role', role);
+        document.body.appendChild(overlay);
+        press('ArrowDown', overlay);
+        press('Escape', overlay);
+        overlay.remove();
+      }
+      expect(component.selectedId).toBe('a');
+    });
+
+    it('con el foco en una fila, las flechas lo mueven a la fila nueva', () => {
+      rows()[0].focus();
+      open(0);
+      press('ArrowDown', rows()[0]);
+      expect(document.activeElement).toBe(rows()[1]);
+    });
+
+    it('con el foco fuera de las filas, las flechas no lo roban', () => {
+      open(0);
+      (document.activeElement as HTMLElement | null)?.blur();
+      press('ArrowDown');
+      expect(component.selectedId).toBe('b');
+      expect(rows()).not.toContain(document.activeElement as HTMLElement);
+    });
+
+    it('Backups sin leer para un cliente o PRTG sin primera lectura: no se afirma "al día"', () => {
+      getTasksSpy.and.returnValue(of([]));
+      component.navigateMonth(-1);
+      open(0);
+      monitoring$.next(monitoringState({ backupFailedClientIds: ['a'] }));
+      fixture.detectChanges();
+      expect(component.attention('a').complete).toBeFalse();
+      expect(component.attention('b').complete).toBeTrue();
+      expect(drawer()?.alertsFailed).toBeTrue();
+      monitoring$.next(monitoringState({ prtgPending: true }));
+      fixture.detectChanges();
+      expect(component.attention('b').complete).toBeFalse();
+      expect(drawer()?.alertsReady).toBeFalse();
+      expect(drawer()?.alertsFailed).toBeFalse();
     });
 
     it('se cierra si la búsqueda o el filtro excluyen al cliente', () => {
