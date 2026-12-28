@@ -64,3 +64,25 @@ export function hoursZone(
   // Tolerancia: 60 % exacto no puede caer en "bajo" por redondeo de punto flotante.
   return hours.delivered < expected * LOW_USAGE_RATIO - 1e-9 ? 'low' : 'ok';
 }
+
+/** Ticket de Odoo del cliente (lectura en vivo, `GET /clients/:id/odoo-tickets`). */
+export interface ClientTicket {
+  id: number;
+  name: string;
+  assignee: string | null;
+  stage: string;
+  /** null = Soporte; nombre del equipo para el resto (ej. Laboratorio). */
+  team: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  slaOverdue: boolean;
+  hoursSpent: number;
+}
+
+export interface ClientTickets {
+  /** false = el cliente no tiene partner de Odoo asociado. */
+  linked: boolean;
+  open: ClientTicket[];
+  closed: ClientTicket[];
+  closedTotal: number;
+}

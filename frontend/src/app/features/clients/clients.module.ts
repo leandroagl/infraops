@@ -6,13 +6,14 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ClientsRoutingModule } from './clients-routing.module';
 import { ClientsListComponent } from './clients-list/clients-list.component';
+import { ClientDrawerComponent } from './client-drawer/client-drawer.component';
 import { ClientDetailComponent } from './client-detail/client-detail.component';
 import { ClientOverviewComponent } from './client-overview/client-overview.component';
 import { ClientMantenimientosComponent } from './client-mantenimientos/client-mantenimientos.component';
@@ -21,6 +22,7 @@ import { SharedModule } from '../../shared/shared.module';
 @NgModule({
   declarations: [
     ClientsListComponent,
+    ClientDrawerComponent,
     ClientDetailComponent,
     ClientOverviewComponent,
     ClientMantenimientosComponent,
@@ -33,7 +35,7 @@ import { SharedModule } from '../../shared/shared.module';
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatMenuModule,
+    MatProgressSpinnerModule,
     MatTooltipModule,
     MatSelectModule,
     MatTableModule,

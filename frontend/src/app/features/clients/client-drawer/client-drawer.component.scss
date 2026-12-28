@@ -1,0 +1,52 @@
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+.services { font-size: 11px; color: var(--tx-md); }
+.sec-count { font-family: var(--font-mono); color: var(--tx-hi); }
+
+.box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--tx-hi);
+  font-size: 12px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--border-lo);
+
+  &:last-child { border-bottom: none; }
+  &:hover { background: var(--hover); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+
+.line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.line-sub { font-size: 11px; color: var(--tx-md); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+.ticket--closed .name { color: var(--tx-md); }
+.spent { font-family: var(--font-mono); font-size: 11px; color: var(--tx-md); white-space: nowrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.badge { flex-shrink: 0; white-space: nowrap; }
+
+.team {
+  max-width: 96px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--purple);
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--purple-bg);
+  border: 1px solid var(--purple-bd);
+}
+
+.alert { display: block; margin-bottom: 6px; text-decoration: none; border-radius: var(--radius-sm); }
+.alert:focus-visible { outline: 2px solid var(--accent); }
+
+.note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 12px; color: var(--tx-md); }
+.note--warn { color: var(--warn); }
+.retry { margin-left: auto; }
+.more { width: 100%; --mat-button-text-label-text-color: var(--accent); --mat-button-text-label-text-size: 12px; }
