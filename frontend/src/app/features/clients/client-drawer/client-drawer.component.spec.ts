@@ -152,7 +152,7 @@ describe('ClientDrawerComponent', () => {
 
   it('mantenimientos: hechos/total y link al mes elegido; error y carga no se confunden con vacío', () => {
     render({ tasks: [task({ status: 'DONE' }), task({ id: 't2' }), task({ id: 't3', type: 'EXPIRATION_CONTROL' })] });
-    expect(all('.sec-label')[3].textContent).toContain('1/2');
+    expect(all('.sec-label')[2].textContent).toContain('1/2');
     expect(all('.maint')).toHaveSize(2);
     expect(all('.maint')[0].getAttribute('href')).toBe('/tasks?client=c1&year=2026&month=12');
     render({ tasks: [task({ technician: { id: 'x', user: { id: 'u', name: 'Enzo', email: '', avatarUrl: null } } })] });
