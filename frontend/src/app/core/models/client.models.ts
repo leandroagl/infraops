@@ -40,3 +40,27 @@ export function hoursBarState(pct: number): HoursBarState {
   if (pct >= 15)  return 'warn';  // consumo bajo
   return 'crit';                   // consumo crítico (<15%)
 }
+
+/** Zona de consumo de horas: color y texto de badge, barra, % y KPIs en Clientes. */
+export type HoursZone = 'crit' | 'low' | 'ok' | 'warn';
+
+/** Hasta este día del mes, 0 h todavía es normal. */
+const NO_USAGE_GRACE_DAYS = 10;
+/** Por debajo de esta fracción de lo esperado al día, el uso es bajo. */
+const LOW_USAGE_RATIO = 0.6;
+
+/** Compara lo usado con lo esperado al día del mes (contratadas × día / días); un mes cerrado espera el 100 %. */
+export function hoursZone(
+  hours: Pick<ClientSubscriptionHours, 'contracted' | 'delivered'>,
+  period: { year: number; month: number },
+  today: Date,
+): HoursZone {
+  if (hours.delivered > hours.contracted) return 'warn';
+  const daysInMonth = new Date(period.year, period.month, 0).getDate();
+  const isCurrent = period.year === today.getFullYear() && period.month === today.getMonth() + 1;
+  const day = isCurrent ? today.getDate() : daysInMonth;
+  if (hours.delivered <= 0) return day > NO_USAGE_GRACE_DAYS ? 'crit' : 'ok';
+  const expected = (hours.contracted * day) / daysInMonth;
+  // Tolerancia: 60 % exacto no puede caer en "bajo" por redondeo de punto flotante.
+  return hours.delivered < expected * LOW_USAGE_RATIO - 1e-9 ? 'low' : 'ok';
+}

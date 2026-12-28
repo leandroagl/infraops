@@ -10,7 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSelectModule } from '@angular/material/select';
 import { FormsModule } from '@angular/forms';
-import { of, NEVER, Subject } from 'rxjs';
+import { of, NEVER, Subject, throwError } from 'rxjs';
 import { ClientsListComponent } from './clients-list.component';
 import { ClientsService } from '../../../core/services/clients.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -71,6 +71,13 @@ describe('hoursBarState', () => {
 });
 
 describe('ClientsListComponent', () => {
+  // Fecha fija: 15/12/2026. Se espera 15/31 (48 %) de lo contratado.
+  beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 11, 15, 12));
+  });
+  afterEach(() => jasmine.clock().uninstall());
+
   let component: ClientsListComponent;
   let fixture: ComponentFixture<ClientsListComponent>;
   let getAllSpy: jasmine.Spy;
@@ -240,54 +247,83 @@ describe('ClientsListComponent', () => {
       expect(component.filteredClients.map(c => c.id)).toEqual(['c2']);
     });
 
-    it('filtra por cliente cuando nameFilter tiene valor', () => {
-      component.setNameFilter('c2');
-      expect(component.filteredClients.map(c => c.id)).toEqual(['c2']);
+    it('busca por nombre sin distinguir mayúsculas ni acentos', () => {
+      component.allClients = [...component.allClients, makeClient({ id: 'c4', name: 'Clínica Los Robles' })];
+      component.nameQuery = 'clinica';
+      expect(component.filteredClients.map(c => c.id)).toEqual(['c4']);
     });
 
-    it('setNameFilter(null) limpia el filtro y muestra todos', () => {
-      component.setNameFilter('c1');
-      component.setNameFilter(null);
-      expect(component.filteredClients).toHaveSize(3);
-    });
-
-    it('nameFilter se resetea al navegar de mes', () => {
-      component.setNameFilter('c1');
-      component.selectedMonth = 9;
-      component.selectedYear  = 2026;
+    it('cambiar de mes conserva búsqueda, servicio y zona', () => {
+      component.nameQuery = 'be';
+      component.serviceFilter = 'Soporte';
+      component.selectedZone = 'ok';
       component.navigateMonth(-1);
-      expect(component.nameFilter).toBeNull();
+      expect(component.nameQuery).toBe('be');
+      expect(component.serviceFilter).toBe('Soporte');
+      expect(component.selectedZone).toBe('ok');
     });
   });
 
-  describe('getHoursState', () => {
-    it('retorna crit cuando uso es 0% (sin actividad)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 20, delivered: 0, available: 20 };
-      expect(component.getHoursState(h)).toBe('crit');
+  describe('estado de horas', () => {
+    const load = async (hours: ClientSubscriptionHours[]) => {
+      TestBed.resetTestingModule();
+      return buildFixture(
+        jasmine.createSpy('getAll').and.returnValue(of([makeClient()])),
+        jasmine.createSpy('getSubscriptionHours').and.returnValue(of(hours)),
+      );
+    };
+    const h = (contracted: number, delivered: number): ClientSubscriptionHours =>
+      ({ clientId: 'c1', contracted, delivered, available: Math.max(0, contracted - delivered) });
+    const row = (f: ComponentFixture<ClientsListComponent>) =>
+      (f.nativeElement as HTMLElement).querySelector('.client-row') as HTMLElement;
+
+    it('compara contra lo esperado al día del mes', () => {
+      expect(component.getHoursState(h(20, 2))).toBe('low');
+      expect(component.getHoursState(h(20, 8))).toBe('ok');
+      expect(component.getHoursState(h(20, 0))).toBe('crit');
     });
-    it('retorna low cuando uso está entre 1% y 59% (uso bajo)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 20, delivered: 8, available: 12 };
-      expect(component.getHoursState(h)).toBe('low');
+
+    it('badge, usadas, barra y % comparten el color', async () => {
+      const el = row(await load([h(20, 2)]));
+      for (const cls of ['zone-badge--low', 'metric__value--low', 'bar-fill--low', 'bar-pct--low']) {
+        expect(el.querySelector('.' + cls)).withContext(cls).not.toBeNull();
+      }
     });
-    it('retorna low en el límite exacto de 1%', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 100, delivered: 1, available: 99 };
-      expect(component.getHoursState(h)).toBe('low');
+
+    it('mantiene el formato Contratadas / Usadas / Disponibles con %', async () => {
+      const el = row(await load([h(20, 8)]));
+      expect(Array.from(el.querySelectorAll('.metric__label')).map(l => l.textContent?.trim()))
+        .toEqual(['Contratadas', 'Usadas', 'Disponibles']);
+      expect(el.querySelector('.bar-pct')?.textContent?.trim()).toBe('40%');
     });
-    it('retorna ok cuando uso está entre 60% y 100% (uso normal)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 8, available: 2 };
-      expect(component.getHoursState(h)).toBe('ok');
+
+    it('sin contrato en el mes actual dice "Sin abono de horas"', async () => {
+      expect(row(await load([])).textContent).toContain('Sin abono de horas');
     });
-    it('retorna ok en el límite exacto de 60%', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 6, available: 4 };
-      expect(component.getHoursState(h)).toBe('ok');
+
+    it('mes cerrado sin snapshot dice "Sin datos de horas"', async () => {
+      const f = await load([]);
+      f.componentInstance.navigateMonth(-1);
+      f.detectChanges();
+      expect(row(f).textContent).toContain('Sin datos de horas');
     });
-    it('retorna ok en el límite exacto de 100%', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 10, available: 0 };
-      expect(component.getHoursState(h)).toBe('ok');
-    });
-    it('retorna warn cuando uso supera el 100% (excedente)', () => {
-      const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 12, available: 0 };
-      expect(component.getHoursState(h)).toBe('warn');
+
+    it('Odoo caído se avisa y no se confunde con "sin abono"; otro mes que responde lo limpia', async () => {
+      TestBed.resetTestingModule();
+      const hoursSpy = jasmine.createSpy('getSubscriptionHours').and.returnValue(throwError(() => new Error('503')));
+      const f = await buildFixture(jasmine.createSpy('getAll').and.returnValue(of([makeClient()])), hoursSpy);
+      const el = f.nativeElement as HTMLElement;
+      expect(row(f).textContent).toContain('Odoo no responde');
+      expect(row(f).textContent).not.toContain('Sin abono');
+      expect(Array.from(el.querySelectorAll('.kpi-zone__val')).map(v => v.textContent?.trim())).toEqual(['—', '—', '—', '—']);
+      expect(el.querySelector('.kpi-hours')?.textContent).toContain('Odoo no responde');
+      expect(el.querySelector('.kpi-hours__metrics')).toBeNull();
+
+      hoursSpy.and.returnValue(of([h(20, 20)]));
+      f.componentInstance.navigateMonth(-1);
+      f.detectChanges();
+      expect(el.textContent).not.toContain('Odoo no responde');
+      expect(row(f).querySelector('.zone-badge--ok')).not.toBeNull();
     });
   });
 
@@ -314,27 +350,6 @@ describe('ClientsListComponent', () => {
     it('cappea en 100 cuando delivered > contracted (excedente)', () => {
       const h: ClientSubscriptionHours = { clientId: 'c1', contracted: 10, delivered: 15, available: 0 };
       expect(component.getHoursBarWidth(h)).toBe(100);
-    });
-  });
-
-  describe('getHoursBarState', () => {
-    const makeH = (contracted: number, delivered: number): ClientSubscriptionHours =>
-      ({ clientId: 'c', contracted, delivered, available: contracted - delivered });
-
-    it('retorna crit cuando contracted es 0', () => {
-      expect(component.getHoursBarState(makeH(0, 0))).toBe('crit');
-    });
-    it('retorna crit cuando pct < 15% (uso casi nulo)', () => {
-      expect(component.getHoursBarState(makeH(20, 2))).toBe('crit');   // 10%
-    });
-    it('retorna warn en rango 15-49%', () => {
-      expect(component.getHoursBarState(makeH(20, 8))).toBe('warn');   // 40%
-    });
-    it('retorna ok en rango 50-100%', () => {
-      expect(component.getHoursBarState(makeH(10, 7))).toBe('ok');     // 70%
-    });
-    it('retorna warn cuando excede 100% (excedente)', () => {
-      expect(component.getHoursBarState(makeH(10, 12))).toBe('warn');  // 120%
     });
   });
 
@@ -375,7 +390,7 @@ describe('ClientsListComponent', () => {
 
     it('clasifica correctamente clientes por rango de consumo', () => {
       component.allClients = [
-        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 4,  available: 6  } }, // 40% low
+        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 2,  available: 8  } }, // 20% low
         { id: 'c2', name: 'B', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c2', contracted: 10, delivered: 8,  available: 2  } }, // 80% ok
         { id: 'c3', name: 'C', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c3', contracted: 10, delivered: 12, available: 0  } }, // 120% warn
         { id: 'c4', name: 'D', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c4', contracted: 10, delivered: 0,  available: 10 } }, // 0% crit
@@ -393,7 +408,7 @@ describe('ClientsListComponent', () => {
 
     it('no se ve afectado por el filtro de zona seleccionado', () => {
       component.allClients = [
-        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 4, available: 6 } }, // low
+        { id: 'c1', name: 'A', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 2, available: 8 } }, // low
         { id: 'c2', name: 'B', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c2', contracted: 10, delivered: 8, available: 2 } }, // ok
       ];
       component.toggleZone('low');
@@ -476,14 +491,6 @@ describe('ClientsListComponent', () => {
       component.onServiceFilterChange(null);
       expect(component.filteredClients).toHaveSize(3);
     });
-
-    it('navigateMonth resetea el serviceFilter', () => {
-      component.onServiceFilterChange('Antivirus');
-      component.selectedMonth = 9;
-      component.selectedYear  = 2026;
-      component.navigateMonth(-1);
-      expect(component.serviceFilter).toBeNull();
-    });
   });
 
   describe('toggleZone', () => {
@@ -492,7 +499,7 @@ describe('ClientsListComponent', () => {
         { id: 'c1', name: 'Acme', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c1', contracted: 10, delivered: 0,  available: 10 } }, // crit
         { id: 'c2', name: 'Beta', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c2', contracted: 10, delivered: 8,  available: 2 } }, // ok
         { id: 'c3', name: 'Gamma', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c3', contracted: 10, delivered: 12, available: 0 } }, // warn
-        { id: 'c4', name: 'Delta', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c4', contracted: 10, delivered: 4,  available: 6 } }, // low
+        { id: 'c4', name: 'Delta', isActive: true, primaryAddress: null, createdAt: '', hours: { clientId: 'c4', contracted: 10, delivered: 2,  available: 8 } }, // low
       ];
     });
 
@@ -502,7 +509,7 @@ describe('ClientsListComponent', () => {
       expect(component.filteredClients.map((c) => c.id)).toEqual(['c1']);
     });
 
-    it('filtra la tabla a la zona low (uso entre 1% y 59%)', () => {
+    it('filtra la tabla a la zona low (menos de lo esperado)', () => {
       component.toggleZone('low');
       expect(component.selectedZone).toBe('low');
       expect(component.filteredClients.map((c) => c.id)).toEqual(['c4']);

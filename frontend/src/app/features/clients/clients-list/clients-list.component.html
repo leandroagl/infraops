@@ -13,6 +13,9 @@
     <span class="month-nav-sep"></span>
     <span class="month-past-badge" [class.visible]="isPastMonth">Período cerrado</span>
     <span class="month-nav-spacer"></span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+      <input matInput [(ngModel)]="nameQuery" placeholder="Buscar cliente" aria-label="Buscar cliente" />
+    </mat-form-field>
   </div>
 
   @if (loading) {
@@ -29,8 +32,8 @@
         <span class="kpi-total__label">Clientes</span>
       </div>
       <div class="kpi-total__main">
-        <span class="kpi-total__val">{{ (selectedZone || serviceFilter || nameFilter) ? filteredClients.length : allClients.length }}</span>
-        @if (selectedZone || serviceFilter || nameFilter) {
+        <span class="kpi-total__val">{{ hasFilters ? filteredClients.length : allClients.length }}</span>
+        @if (hasFilters) {
           <span class="kpi-total__sub">de {{ allClients.length }}</span>
         }
       </div>
@@ -49,13 +52,15 @@
         <span class="kpi-zone__icon-label">Sin actividad</span>
       </div>
       <div class="kpi-zone__main">
-        <span class="kpi-zone__val">{{ kpiStates.crit }}</span>
-        <span class="kpi-zone__pct">{{ zonePct(kpiStates.crit) }}%</span>
+        <span class="kpi-zone__val">{{ hoursError ? '—' : kpiStates.crit }}</span>
+        @if (!hoursError) {
+          <span class="kpi-zone__pct">{{ zonePct(kpiStates.crit) }}%</span>
+        }
         <span class="kpi-zone__check">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
         </span>
       </div>
-      <div class="kpi-zone__foot">0% uso</div>
+      <div class="kpi-zone__foot">0 h pasados 10 días</div>
     </div>
 
     <!-- Uso bajo -->
@@ -70,13 +75,15 @@
         <span class="kpi-zone__icon-label">Uso bajo</span>
       </div>
       <div class="kpi-zone__main">
-        <span class="kpi-zone__val">{{ kpiStates.low }}</span>
-        <span class="kpi-zone__pct">{{ zonePct(kpiStates.low) }}%</span>
+        <span class="kpi-zone__val">{{ hoursError ? '—' : kpiStates.low }}</span>
+        @if (!hoursError) {
+          <span class="kpi-zone__pct">{{ zonePct(kpiStates.low) }}%</span>
+        }
         <span class="kpi-zone__check">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
         </span>
       </div>
-      <div class="kpi-zone__foot">1–59%</div>
+      <div class="kpi-zone__foot">menos de lo esperado</div>
     </div>
 
     <!-- Uso normal -->
@@ -91,13 +98,15 @@
         <span class="kpi-zone__icon-label">Uso normal</span>
       </div>
       <div class="kpi-zone__main">
-        <span class="kpi-zone__val">{{ kpiStates.ok }}</span>
-        <span class="kpi-zone__pct">{{ zonePct(kpiStates.ok) }}%</span>
+        <span class="kpi-zone__val">{{ hoursError ? '—' : kpiStates.ok }}</span>
+        @if (!hoursError) {
+          <span class="kpi-zone__pct">{{ zonePct(kpiStates.ok) }}%</span>
+        }
         <span class="kpi-zone__check">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
         </span>
       </div>
-      <div class="kpi-zone__foot">60–100%</div>
+      <div class="kpi-zone__foot">acorde al día</div>
     </div>
 
     <!-- Excedente -->
@@ -112,26 +121,33 @@
         <span class="kpi-zone__icon-label">Excedente</span>
       </div>
       <div class="kpi-zone__main">
-        <span class="kpi-zone__val">{{ kpiStates.warn }}</span>
-        <span class="kpi-zone__pct">{{ zonePct(kpiStates.warn) }}%</span>
+        <span class="kpi-zone__val">{{ hoursError ? '—' : kpiStates.warn }}</span>
+        @if (!hoursError) {
+          <span class="kpi-zone__pct">{{ zonePct(kpiStates.warn) }}%</span>
+        }
         <span class="kpi-zone__check">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
         </span>
       </div>
-      <div class="kpi-zone__foot">&gt;100%</div>
+      <div class="kpi-zone__foot">más de lo contratado</div>
     </div>
 
     <!-- Horas del mes -->
     <div class="kpi-hours">
       <div class="kpi-hours__head">
         <span class="kpi-hours__label">Horas del mes · {{ monthLabel }}</span>
+        @if (!hoursError) {
         <div class="kpi-hours__pct-badge">
-          <span class="kpi-hours__pct" [ngClass]="'kpi-hours__pct--' + globalHoursBarState">{{ kpiHoursPct }}%</span>
+          <span class="kpi-hours__pct" [ngClass]="'kpi-hours__pct--' + globalHoursZone">{{ kpiHoursPct }}%</span>
           <span class="kpi-hours__pct-lbl">consumido</span>
         </div>
+        }
       </div>
+      @if (hoursError) {
+        <span class="odoo-down">Odoo no responde</span>
+      } @else {
       <div class="kpi-hours__bar">
-        <div class="kpi-hours__fill" [ngClass]="'kpi-hours__fill--' + globalHoursBarState"
+        <div class="kpi-hours__fill" [ngClass]="'kpi-hours__fill--' + globalHoursZone"
         [style.width.%]="kpiHoursPct > 100 ? 100 : kpiHoursPct"></div>
       </div>
       <div class="kpi-hours__metrics">
@@ -140,7 +156,7 @@
           <span class="kpi-hours__metric-lbl">Contratadas</span>
         </div>
         <div class="kpi-hours__metric">
-          <span class="kpi-hours__metric-val" [ngClass]="'kpi-hours__metric-val--' + globalHoursBarState">{{ kpiHours.delivered }}h</span>
+          <span class="kpi-hours__metric-val" [ngClass]="'kpi-hours__metric-val--' + globalHoursZone">{{ kpiHours.delivered }}h</span>
           <span class="kpi-hours__metric-lbl">Usadas</span>
         </div>
         <div class="kpi-hours__metric">
@@ -148,6 +164,7 @@
           <span class="kpi-hours__metric-lbl">Disponibles</span>
         </div>
       </div>
+      }
     </div>
 
   </div><!-- /kpi-strip -->
@@ -163,26 +180,7 @@
   <div class="clients-table-wrap">
 
     <div class="col-hdr">
-      <div class="col-hdr-cell col-hdr-cell--sortable col-hdr-cell--with-filter" [class.sort-active]="sortCol === 'name'" (click)="setSort('name')">
-        <button mat-icon-button class="client-filter-btn"
-          [class.client-filter-btn--active]="nameFilter !== null"
-          [matMenuTriggerFor]="clientNameMenu"
-          (click)="$event.stopPropagation()"
-          matTooltip="Filtrar por cliente">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        </button>
-        <mat-menu #clientNameMenu="matMenu" panelClass="client-filter-menu">
-          <button mat-menu-item (click)="setNameFilter(null)" [class.client-menu-item--active]="nameFilter === null">
-            Todos los clientes
-          </button>
-          @for (c of allClients; track c) {
-            <button mat-menu-item
-              (click)="setNameFilter(c.id)"
-              [class.client-menu-item--active]="c.id === nameFilter">
-              {{ c.name }}
-            </button>
-          }
-        </mat-menu>
+      <div class="col-hdr-cell col-hdr-cell--sortable" [class.sort-active]="sortCol === 'name'" (click)="setSort('name')">
         Cliente
         <svg class="sort-icon" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
           @if (sortCol !== 'name') {
@@ -258,7 +256,7 @@
       </div>
     </div>
 
-    @for (row of filteredClients; track row) {
+    @for (row of filteredClients; track row.id) {
       <div class="client-row"
         (click)="navigateToClient(row.id)">
         <div class="client-name">
@@ -284,7 +282,9 @@
           }
         </div>
         <div class="hours-cell">
-          @if (row.hours) {
+          @if (hoursError) {
+            <span class="odoo-down">Odoo no responde</span>
+          } @else if (row.hours) {
             @if (row.hours.contracted > 0) {
               <div class="hours-metrics">
                 <div class="metric">
@@ -292,7 +292,7 @@
                   <span class="metric__label">Contratadas</span>
                 </div>
                 <div class="metric">
-                  <span class="metric__value" [ngClass]="'metric__value--' + getHoursBarState(row.hours)">{{ row.hours.delivered }}</span>
+                  <span class="metric__value" [ngClass]="'metric__value--' + getHoursState(row.hours)">{{ row.hours.delivered }}</span>
                   <span class="metric__label">Usadas</span>
                 </div>
                 <div class="metric">
@@ -302,13 +302,13 @@
               </div>
               <div class="hours-bar">
                 <div class="bar-track">
-                  <div class="bar-fill" [ngClass]="'bar-fill--' + getHoursBarState(row.hours)"
+                  <div class="bar-fill" [ngClass]="'bar-fill--' + getHoursState(row.hours)"
                   [style.width.%]="getHoursBarWidth(row.hours)"></div>
                 </div>
-                <span class="bar-pct" [ngClass]="'bar-pct--' + getHoursBarState(row.hours)">{{ getHoursPct(row.hours) }}%</span>
+                <span class="bar-pct" [ngClass]="'bar-pct--' + getHoursState(row.hours)">{{ getHoursPct(row.hours) }}%</span>
               </div>
             } @else {
-              <span class="no-data">—</span>
+              <span class="no-data">{{ isPastMonth ? 'Sin datos de horas' : 'Sin abono de horas' }}</span>
             }
           } @else {
             <div class="hours-metrics">
@@ -322,7 +322,7 @@
         <div class="status-col">
           @if (row.hours && row.hours.contracted > 0) {
             <span class="zone-badge" [ngClass]="'zone-badge--' + getHoursState(row.hours)">
-              {{ { crit: 'Sin actividad', low: 'Uso bajo', ok: 'Normal', warn: 'Excedente' }[getHoursState(row.hours)] }}
+              {{ zoneLabels[getHoursState(row.hours)] }}
             </span>
           }
         </div>

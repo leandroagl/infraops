@@ -1,18 +1,17 @@
 import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Subject } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { of, Subject } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { ClientsService } from '../../../core/services/clients.service';
 import {
   ClientActiveServices,
   ClientSubscriptionHours,
   ClientWithHoursAndServices,
-  hoursBarState,
-  HoursBarState,
+  hoursZone,
+  HoursZone,
 } from '../../../core/models/client.models';
-
-export type HoursZone = 'crit' | 'low' | 'ok' | 'warn';
+import { matchesSearch } from '../../../shared/utils/search';
 
 const MONTH_NAMES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -30,8 +29,14 @@ export class ClientsListComponent implements OnInit {
   allClients: ClientWithHoursAndServices[] = [];
   selectedZone: HoursZone | null = null;
   serviceFilter: string | null = null;
-  nameFilter: string | null = null;
+  nameQuery = '';
   loadError = false;
+  /** Odoo no respondió las horas del mes elegido (distinto de "sin abono"). */
+  hoursError = false;
+
+  readonly zoneLabels: Record<HoursZone, string> = {
+    crit: 'Sin actividad', low: 'Uso bajo', ok: 'Normal', warn: 'Excedente',
+  };
 
   get loading(): boolean { return !this.hoursLoaded || !this.servicesLoaded; }
   selectedMonth: number;
@@ -69,22 +74,18 @@ export class ClientsListComponent implements OnInit {
     // Carga horas reactivamente al navegar entre meses
     this.load$
       .pipe(
+        // El error se maneja adentro: si cortara el stream, cambiar de mes dejaría de pedir horas.
         switchMap(() =>
           this.clientsService.getSubscriptionHours(this.selectedMonth, this.selectedYear)
+            .pipe(catchError(() => of(null)))
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: (hoursData) => {
-          this.hoursData = hoursData;
-          this.hoursLoaded = true;
-          this.allClients = this.mergeData(this.allClients);
-        },
-        error: () => {
-          this.hoursData = [];
-          this.hoursLoaded = true;
-          this.allClients = this.mergeData(this.allClients);
-        },
+      .subscribe((hoursData) => {
+        this.hoursError = hoursData === null;
+        this.hoursData = hoursData ?? [];
+        this.hoursLoaded = true;
+        this.allClients = this.mergeData(this.allClients);
       });
 
     // Carga servicios activos una sola vez en paralelo
@@ -113,7 +114,7 @@ export class ClientsListComponent implements OnInit {
     const servicesMap = new Map(this.servicesData.map((s) => [s.clientId, s]));
     return clients.map((c) => ({
       ...c,
-      hours: this.hoursLoaded
+      hours: this.hoursLoaded && !this.hoursError
         ? (hoursMap.get(c.id) ?? { clientId: c.id, contracted: 0, delivered: 0, available: 0 })
         : undefined,
       activeServices: this.servicesLoaded ? (servicesMap.get(c.id) ?? { clientId: c.id, services: [] }) : undefined,
@@ -148,9 +149,8 @@ export class ClientsListComponent implements OnInit {
     this.allClients = this.allClients.map((c) => ({ ...c, hours: undefined }));
     this.selectedMonth = m;
     this.selectedYear  = y;
-    this.selectedZone  = null;
-    this.serviceFilter = null;
-    this.nameFilter    = null;
+    this.hoursError    = false;
+    this.hoursLoaded   = false;
     this.load$.next();
   }
 
@@ -167,20 +167,20 @@ export class ClientsListComponent implements OnInit {
     this.serviceFilter = value;
   }
 
-  setNameFilter(id: string | null): void {
-    this.nameFilter = id;
+  get hasFilters(): boolean {
+    return !!(this.selectedZone || this.serviceFilter || this.nameQuery.trim());
   }
 
   get filteredClients(): ClientWithHoursAndServices[] {
     const zone = this.selectedZone;
     const svc  = this.serviceFilter;
-    const name = this.nameFilter;
     const dir  = this.sortDir === 'asc' ? 1 : -1;
 
     return this.allClients
       .filter((c) => {
-        const nameMatch = !name || c.id === name;
-        const zoneMatch = !zone || (c.hours != null && c.hours.contracted > 0
+        const nameMatch = matchesSearch(this.nameQuery, c.name);
+        // Sin horas todavía (cargando) o con Odoo caído, la zona no se puede evaluar: no oculta clientes.
+        const zoneMatch = !zone || c.hours == null || (c.hours.contracted > 0
           && this.getHoursState(c.hours) === zone);
         const svcMatch  = !svc || (c.activeServices?.services.some(s => s.name === svc) ?? false);
         return nameMatch && zoneMatch && svcMatch;
@@ -265,21 +265,9 @@ export class ClientsListComponent implements OnInit {
   }
 
   // ── Hour state methods ───────────────────────────────────────
-  /** Zona de consumo — para filtros del KPI strip (sin cambios). */
+  /** Zona de consumo: una sola regla para KPIs, badge, barra y %. */
   getHoursState(hours: ClientSubscriptionHours): HoursZone {
-    if (hours.contracted === 0) return 'ok';
-    const pct = hours.delivered / hours.contracted;
-    if (pct > 1)    return 'warn';
-    if (pct >= 0.6) return 'ok';
-    if (pct > 0)    return 'low';
-    return 'crit';
-  }
-
-  /** Calidad de consumo — para color de barras (mayor consumo = mejor). */
-  getHoursBarState(hours: ClientSubscriptionHours): HoursBarState {
-    if (hours.contracted === 0) return 'crit';
-    const pct = Math.round((hours.delivered / hours.contracted) * 100);
-    return hoursBarState(pct);
+    return hoursZone(hours, { year: this.selectedYear, month: this.selectedMonth }, new Date());
   }
 
   getHoursPct(hours: ClientSubscriptionHours): number {
@@ -291,7 +279,7 @@ export class ClientsListComponent implements OnInit {
     return Math.min(100, this.getHoursPct(hours));
   }
 
-  get globalHoursBarState(): HoursBarState {
-    return hoursBarState(this.kpiHoursPct);
+  get globalHoursZone(): HoursZone {
+    return hoursZone(this.kpiHours, { year: this.selectedYear, month: this.selectedMonth }, new Date());
   }
 }
