@@ -20,9 +20,12 @@ import {
 } from '../../../../core/models/maintenance-log.models';
 import {
   controlState,
+  emptyControlValue,
   findDcSnapshot,
   isControlComplete,
   parseDcSnapshot,
+  toControlValue,
+  toWindowsEntry,
   WindowsControlValue,
 } from './windows-control.util';
 
@@ -160,18 +163,14 @@ export class MaintenanceFormComponent implements OnChanges {
 
   // ── Form construction ───────────────────────────────────────────────────────
 
-  private controlFields() {
-    return { updates: [null], restartScript: [null], notChecked: [false], notCheckedReason: [''] };
-  }
-
   private buildForm(): void {
     this.form = this.fb.group({
       servers: this.fb.array(
-        this.infrastructure.windowsVMs.map(() => this.fb.group(this.controlFields()))
+        this.infrastructure.windowsVMs.map(() => this.fb.group(emptyControlValue()))
       ),
       domainControllers: this.fb.array(
         (this.infrastructure.domainControllers ?? []).map(() =>
-          this.fb.group({ ...this.controlFields(), rawJson: [''] })
+          this.fb.group({ ...emptyControlValue(), rawJson: '' })
         )
       ),
       cleanedTemp:    [false],
@@ -224,8 +223,8 @@ export class MaintenanceFormComponent implements OnChanges {
       type: 'WINDOWS_DOMAIN_MAINTENANCE',
       windows: {
         servers: [
-          ...this.infrastructure.windowsVMs.map((vm, i) => this.toServerEntry(vm, this.serverValue(i))),
-          ...dcs.map((dc, i) => this.toServerEntry(dc, this.dcValue(i), true)),
+          ...this.infrastructure.windowsVMs.map((vm, i) => toWindowsEntry(vm, this.serverValue(i))),
+          ...dcs.map((dc, i) => ({ ...toWindowsEntry(dc, this.dcValue(i)), isDc: true })),
         ],
         domainControllers: dcs.flatMap((dc, i) => {
           const value = this.dcValue(i);
@@ -239,26 +238,9 @@ export class MaintenanceFormComponent implements OnChanges {
     return payload;
   }
 
-  private toServerEntry(asset: InfraAsset, value: WindowsControlValue, isDc = false): WindowsServerEntry {
-    return {
-      serverId: asset.assetId,
-      serverName: asset.name,
-      ...(isDc ? { isDc: true } : {}),
-      updates: value.notChecked ? null : value.updates,
-      restartScript: value.notChecked ? null : value.restartScript,
-      ...(value.notChecked ? { notChecked: true, notCheckedReason: (value.notCheckedReason ?? '').trim() } : {}),
-    };
-  }
-
   private patchControl(group: FormGroup, asset: InfraAsset, saved: WindowsServerEntry[]): void {
     const entry = saved.find(s => s.serverId === asset.assetId);
-    if (!entry) return;
-    group.patchValue({
-      updates:          entry.updates ?? null,
-      restartScript:    entry.restartScript ?? null,
-      notChecked:       entry.notChecked ?? false,
-      notCheckedReason: entry.notCheckedReason ?? '',
-    });
+    if (entry) group.patchValue(toControlValue(entry));
   }
 
   private patchFormFromPayload(payload: MaintenancePayload): void {
