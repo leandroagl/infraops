@@ -54,7 +54,7 @@
       <a class="line maint" routerLink="/tasks" [queryParams]="taskParams">
         <span class="dot" [style.background]="typeColor(t.type)"></span>
         <span class="line-main">{{ typeLabel(t.type) }}</span>
-        <span class="line-sub">{{ t.technician?.name ?? 'Sin asignar' }}</span>
+        <span class="line-sub">{{ t.technician?.user?.name ?? 'Sin asignar' }}</span>
         <span class="badge" [ngClass]="statusBadge(t.status)">{{ statusLabel(t.status) }}</span>
       </a>
     }

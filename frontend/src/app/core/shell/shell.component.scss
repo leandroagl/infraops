@@ -337,14 +337,12 @@ mat-sidenav.sidenav--collapsed {
     margin: 2px 4px 3px;
   }
 
-  .nav-item,
-  .client-nav-item {
+  .nav-item {
     justify-content: center;
     padding: 0;
   }
 
-  .nav-item__label,
-  .client-nav-item__label {
+  .nav-item__label {
     display: none;
   }
 
@@ -381,8 +379,7 @@ $sb-ease: cubic-bezier(0.2, 0, 0, 1); // desacelera al final: arranca rápido, f
     .sb-brand,
     .sb-user__info,
     .sb-card__head,
-    .nav-item__label,
-    .client-nav-item__label {
+    .nav-item__label {
       animation: sb-fade-in 180ms 60ms ease-out both;
     }
   }
@@ -423,55 +420,4 @@ $sb-ease: cubic-bezier(0.2, 0, 0, 1); // desacelera al final: arranca rápido, f
   padding: 24px;
   height: 100%;
   box-sizing: border-box;
-}
-
-// ── Client sidebar mode ────────────────────────────────────────
-.sidebar__nav--client {
-  flex: 0 0 auto;
-  gap: 2px;
-  margin-top: 8px;
-}
-
-.client-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  height: 34px;
-  margin: 0;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  text-decoration: none;
-  color: var(--tx-md);
-  font-size: 12px;
-  font-family: var(--font-ui);
-  transition: color var(--transition), background var(--transition);
-  flex-shrink: 0;
-
-  &__label {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  svg {
-    flex-shrink: 0;
-  }
-
-  &:hover {
-    background: var(--hover);
-    color: var(--tx-hi);
-  }
-
-  &.active {
-    background: var(--accent-bg);
-    border-color: var(--accent-bd);
-    color: var(--accent);
-  }
-
-  &--back {
-    color: var(--tx-lo);
-    font-size: 11px;
-    font-family: var(--font-mono);
-  }
 }

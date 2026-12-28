@@ -14,7 +14,16 @@
     <span class="month-past-badge" [class.visible]="isPastMonth">Período cerrado</span>
     <span class="month-nav-spacer"></span>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
-      <input matInput [(ngModel)]="nameQuery" placeholder="Buscar cliente" aria-label="Buscar cliente" />
+      <input matInput [ngModel]="nameQuery" (ngModelChange)="onSearch($event)" placeholder="Buscar cliente" aria-label="Buscar cliente" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="service-field">
+      <mat-select [value]="serviceFilter" placeholder="Servicios" aria-label="Servicio"
+        (selectionChange)="onServiceFilterChange($event.value)">
+        <mat-option [value]="null">Todos los servicios</mat-option>
+        @for (svc of availableServices; track svc) {
+          <mat-option [value]="svc">{{ svc }}</mat-option>
+        }
+      </mat-select>
     </mat-form-field>
   </div>
 
@@ -177,7 +186,8 @@
   }
 
   <!-- ── Table ── -->
-  <div class="clients-table-wrap">
+  <div class="clients-body">
+  <div class="clients-table-wrap" [class.clients-table-wrap--narrow]="selectedClient">
 
     <div class="col-hdr">
       <div class="col-hdr-cell col-hdr-cell--sortable" [class.sort-active]="sortCol === 'name'" (click)="setSort('name')">
@@ -201,17 +211,9 @@
           }
         </svg>
       </div>
-      <div class="col-hdr-cell col-hdr-cell--filter">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="th-filter-field">
-          <mat-select [value]="serviceFilter" placeholder="Servicios"
-            (selectionChange)="onServiceFilterChange($event.value)">
-            <mat-option [value]="null">Todos</mat-option>
-            @for (svc of availableServices; track svc) {
-              <mat-option [value]="svc">{{ svc }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      </div>
+      @if (!selectedClient) {
+        <div class="col-hdr-cell">Servicios</div>
+      }
       <div class="col-hdr-cell col-hdr-cell--sortable" [class.sort-active]="sortCol === 'hours'" (click)="setSort('hours')">
         Horas del mes
         <svg class="sort-icon" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -254,15 +256,22 @@
           }
         </svg>
       </div>
-      <div class="col-hdr-cell">Atención</div>
+      @if (!selectedClient) {
+        <div class="col-hdr-cell">Atención</div>
+      }
     </div>
 
     @for (row of filteredClients; track row.id) {
-      <div class="client-row"
-        (click)="navigateToClient(row.id)">
+      <div class="client-row" role="button" tabindex="0"
+        [class.client-row--selected]="row.id === selectedId"
+        [attr.aria-expanded]="row.id === selectedId"
+        [attr.data-client]="row.id"
+        (click)="toggleClient(row.id)"
+        (keydown.enter)="toggleClient(row.id)">
         <div class="client-name">
           <span class="client-name-text">{{ row.name }}</span>
         </div>
+        @if (!selectedClient) {
         <div class="services-cell">
           @if (row.activeServices) {
             @if (row.activeServices.services.length > 0) {
@@ -282,6 +291,7 @@
             <span class="skeleton svc-sk svc-sk--short"></span>
           }
         </div>
+        }
         <div class="hours-cell">
           @if (hoursError) {
             <span class="odoo-down">Odoo no responde</span>
@@ -327,6 +337,7 @@
             </span>
           }
         </div>
+        @if (!selectedClient) {
         @let att = attention(row.id);
         <div class="attention-cell">
           @if (att.crit > 0) {
@@ -343,6 +354,7 @@
             }
           }
         </div>
+        }
       </div>
       }<!-- /ngFor -->
 
@@ -355,5 +367,19 @@
       }
 
     </div><!-- /clients-table-wrap -->
+
+    @if (selectedClient; as client) {
+      <app-client-drawer class="clients-drawer"
+        [client]="client"
+        [zone]="selectedZoneBadge"
+        [tasks]="selectedTasks"
+        [tasksError]="tasksError"
+        [alerts]="selectedAlerts"
+        [alertsReady]="monitoringReady"
+        [alertsFailed]="monitoringFailed"
+        [period]="period"
+        (drawerClosed)="closeDrawer()"></app-client-drawer>
+    }
+  </div><!-- /clients-body -->
 
   </div><!-- /page -->

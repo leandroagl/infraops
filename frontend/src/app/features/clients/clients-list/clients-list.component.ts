@@ -1,6 +1,5 @@
-import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { ClientsService } from '../../../core/services/clients.service';
@@ -15,6 +14,7 @@ import { MonitoringItem } from '../../../core/models/monitoring.models';
 import { Task } from '../../../core/models/task.models';
 import { MonitoringState, MonitoringStore } from '../../../core/services/monitoring-store.service';
 import { TasksService } from '../../../core/services/tasks.service';
+import { compareItems, filterItems } from '../../monitoring/monitoring-view.utils';
 import { buildAttention, ClientAttention } from './client-attention.util';
 import { matchesSearch } from '../../../shared/utils/search';
 
@@ -45,6 +45,15 @@ export class ClientsListComponent implements OnInit {
   monitoringItems: MonitoringItem[] = [];
   /** Todas las fuentes de Monitoreo leídas: recién ahí "sin alertas" es cierto. */
   monitoringReady = false;
+  monitoringFailed = false;
+
+  /** Cliente abierto en el drawer. */
+  selectedId: string | null = null;
+  // Datos del drawer: se recalculan solo cuando cambian (referencias estables para sus @Input).
+  selectedTasks: Task[] | null = null;
+  selectedAlerts: MonitoringItem[] = [];
+  period: { year: number; month: number };
+
   private readonly attentionCache = new Map<string, ClientAttention>();
 
   readonly zoneLabels: Record<HoursZone, string> = {
@@ -59,6 +68,7 @@ export class ClientsListComponent implements OnInit {
 
   private readonly load$ = new Subject<void>();
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private hoursData: ClientSubscriptionHours[] = [];
   private hoursLoaded = false;
   private servicesData: ClientActiveServices[] = [];
@@ -66,13 +76,13 @@ export class ClientsListComponent implements OnInit {
 
   constructor(
     private readonly clientsService: ClientsService,
-    private readonly router: Router,
     private readonly tasksService: TasksService,
     private readonly monitoringStore: MonitoringStore,
   ) {
     const now     = new Date();
     this.selectedMonth = now.getMonth() + 1;
     this.selectedYear  = now.getFullYear();
+    this.period = { year: this.selectedYear, month: this.selectedMonth };
   }
 
   ngOnInit(): void {
@@ -101,6 +111,7 @@ export class ClientsListComponent implements OnInit {
         this.hoursData = hoursData ?? [];
         this.hoursLoaded = true;
         this.allClients = this.mergeData(this.allClients);
+        this.closeIfHidden();
       });
 
     this.load$
@@ -113,6 +124,7 @@ export class ClientsListComponent implements OnInit {
         this.tasks = tasks;
         this.tasksError = tasks === null;
         this.attentionCache.clear();
+        this.updateDrawerData();
       });
 
     this.monitoringStore.state$
@@ -155,10 +167,10 @@ export class ClientsListComponent implements OnInit {
 
   private applyMonitoring(state: MonitoringState): void {
     this.monitoringItems = state.items;
-    this.monitoringReady = !Object.values(state.loading).some(Boolean)
-      && Object.keys(state.sourceErrors).length === 0
-      && state.prtgFailingSince === null;
+    this.monitoringFailed = Object.keys(state.sourceErrors).length > 0 || state.prtgFailingSince !== null;
+    this.monitoringReady = !this.monitoringFailed && !Object.values(state.loading).some(Boolean);
     this.attentionCache.clear();
+    this.updateDrawerData();
   }
 
   /** Críticos y tareas abiertas del cliente; se recalcula solo cuando cambian tareas o Monitoreo. */
@@ -203,7 +215,9 @@ export class ClientsListComponent implements OnInit {
     this.hoursLoaded   = false;
     this.tasks         = null;
     this.tasksError    = false;
+    this.period        = { year: y, month: m };
     this.attentionCache.clear();
+    this.updateDrawerData();
     this.load$.next();
   }
 
@@ -218,6 +232,12 @@ export class ClientsListComponent implements OnInit {
 
   onServiceFilterChange(value: string | null): void {
     this.serviceFilter = value;
+    this.closeIfHidden();
+  }
+
+  onSearch(value: string): void {
+    this.nameQuery = value;
+    this.closeIfHidden();
   }
 
   get hasFilters(): boolean {
@@ -273,10 +293,60 @@ export class ClientsListComponent implements OnInit {
 
   toggleZone(zone: HoursZone): void {
     this.selectedZone = this.selectedZone === zone ? null : zone;
+    this.closeIfHidden();
   }
 
-  navigateToClient(id: string): void {
-    this.router.navigate(['/clients', id]);
+  // ── Drawer ──────────────────────────────────────────────────
+  get selectedClient(): ClientWithHoursAndServices | null {
+    return this.allClients.find((c) => c.id === this.selectedId) ?? null;
+  }
+
+  get selectedZoneBadge(): HoursZone | null {
+    const hours = this.selectedClient?.hours;
+    return hours && hours.contracted > 0 ? this.getHoursState(hours) : null;
+  }
+
+  toggleClient(id: string): void {
+    this.selectClient(this.selectedId === id ? null : id);
+  }
+
+  closeDrawer(): void {
+    this.selectClient(null);
+  }
+
+  /** ↑ ↓ cambian de cliente y Esc cierra, salvo mientras se escribe o hay un select enfocado. */
+  @HostListener('document:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    if (this.selectedId === null || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('input, textarea, [role="combobox"], [role="listbox"]')) return;
+    if (event.key === 'Escape') { this.closeDrawer(); return; }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const visible = this.filteredClients;
+    const index = visible.findIndex((c) => c.id === this.selectedId);
+    const next = visible[index + (event.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    this.selectClient(next.id);
+    this.host.nativeElement.querySelector(`[data-client="${next.id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private selectClient(id: string | null): void {
+    this.selectedId = id;
+    this.updateDrawerData();
+  }
+
+  private updateDrawerData(): void {
+    const id = this.selectedId;
+    this.selectedTasks = this.tasks && id ? this.tasks.filter((t) => t.clientId === id) : null;
+    this.selectedAlerts = !id ? [] : filterItems(this.monitoringItems.filter((i) => i.clientId === id), {
+      mode: 'active', sources: ['BACKUP', 'NETWORK', 'EXPIRATION', 'PRTG'], onlyNoTicket: false, severity: null, query: '',
+    }).sort(compareItems);
+  }
+
+  /** El cliente abierto dejó de cumplir los filtros: el drawer no puede quedar sobre una fila que no se ve. */
+  private closeIfHidden(): void {
+    if (this.selectedId && !this.filteredClients.some((c) => c.id === this.selectedId)) this.closeDrawer();
   }
 
   // ── KPI helpers ─────────────────────────────────────────────

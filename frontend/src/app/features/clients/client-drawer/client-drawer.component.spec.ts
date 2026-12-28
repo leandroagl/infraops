@@ -152,6 +152,8 @@ describe('ClientDrawerComponent', () => {
     expect(all('.sec-label')[3].textContent).toContain('1/2');
     expect(all('.maint')).toHaveSize(2);
     expect(all('.maint')[0].getAttribute('href')).toBe('/tasks?client=c1&year=2026&month=12');
+    render({ tasks: [task({ technician: { id: 'x', user: { id: 'u', name: 'Enzo', email: '', avatarUrl: null } } })] });
+    expect(all('.maint')[0].textContent).toContain('Enzo');
     render({ tasks: null, tasksError: true });
     expect(text()).toContain('No se pudieron cargar los mantenimientos.');
     render({ tasks: null, tasksError: false });

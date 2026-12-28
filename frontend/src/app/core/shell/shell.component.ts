@@ -1,10 +1,8 @@
-import { Component, DestroyRef, HostListener, inject, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { MatSidenavContainer } from '@angular/material/sidenav';
 import { AuthService } from '../services/auth.service';
 import { AuthUser } from '../models/auth.models';
-import { SidenavContextService, ClientSidenavContext } from '../services/sidenav-context.service';
 import { AppNotificationsService } from '../services/app-notifications.service';
 
 interface NavItem {
@@ -60,24 +58,20 @@ export class ShellComponent implements OnInit {
   // Mes actual para el header de Operación, ej. "dic · 2026"
   readonly monthLabel = ShellComponent.buildMonthLabel(new Date());
 
-  @ViewChild(MatSidenavContainer) private readonly sidenavContainer!: MatSidenavContainer;
-
   private readonly destroyRef = inject(DestroyRef);
 
   currentUser: AuthUser | null;
-  clientContext: ClientSidenavContext | null = null;
   // Modo pantalla (tele): sin sidenav ni notificaciones, solo el dashboard
   readonly isDisplay: boolean;
   // Sidebar contraído a íconos (tooltips activos solo en este modo)
   collapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
-  // Transiciones activas solo mientras se contrae/expande (no en la carga inicial ni en modo cliente)
+  // Transiciones activas solo mientras se contrae/expande (no en la carga inicial)
   animating = false;
   private animationTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly router: Router,
     private readonly auth: AuthService,
-    private readonly sidenavCtx: SidenavContextService,
     private readonly appNotifications: AppNotificationsService,
   ) {
     this.currentUser = this.auth.getCurrentUser();
@@ -88,15 +82,6 @@ export class ShellComponent implements OnInit {
     this.auth.user$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(user => { this.currentUser = user; });
-
-    this.sidenavCtx.client$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(ctx => {
-        this.clientContext = ctx;
-        // mat-sidenav width cambia via CSS class; Angular Material no detecta
-        // el cambio automáticamente en v17, forzamos el recálculo del margen.
-        setTimeout(() => this.sidenavContainer?.updateContentMargins());
-      });
 
     if (!this.isDisplay) {
       this.appNotifications.startPolling();

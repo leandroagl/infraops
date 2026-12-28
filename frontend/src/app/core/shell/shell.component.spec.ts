@@ -5,22 +5,19 @@ import { Router } from '@angular/router';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
-import { BehaviorSubject, of } from 'rxjs';
+import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { ShellComponent, SIDEBAR_ANIMATION_MS, SIDEBAR_COLLAPSED_KEY } from './shell.component';
 import { AuthService } from '../services/auth.service';
 import { AuthUser } from '../models/auth.models';
-import { SidenavContextService, ClientSidenavContext } from '../services/sidenav-context.service';
 import { AppNotificationsService } from '../services/app-notifications.service';
 
 describe('ShellComponent', () => {
   let fixture: ComponentFixture<ShellComponent>;
-  let clientSubject: BehaviorSubject<ClientSidenavContext | null>;
   let displayMode: boolean;
   let startPolling: jasmine.Spy;
 
   beforeEach(async () => {
-    clientSubject = new BehaviorSubject<ClientSidenavContext | null>(null);
     displayMode = false;
     startPolling = jasmine.createSpy('startPolling');
     localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
@@ -43,10 +40,6 @@ describe('ShellComponent', () => {
           },
         },
         {
-          provide: SidenavContextService,
-          useValue: { client$: clientSubject.asObservable() },
-        },
-        {
           provide: AppNotificationsService,
           useValue: { startPolling, stopPolling: () => {} },
         },
@@ -60,28 +53,9 @@ describe('ShellComponent', () => {
 
   afterEach(() => localStorage.removeItem(SIDEBAR_COLLAPSED_KEY));
 
-  it('muestra el nav global cuando no hay cliente activo', () => {
+  it('muestra el nav global', () => {
     const globalNav = fixture.nativeElement.querySelector('.sidebar__nav--global');
     expect(globalNav).toBeTruthy();
-  });
-
-  it('no muestra el nav de cliente cuando no hay cliente activo', () => {
-    const clientNav = fixture.nativeElement.querySelector('.sidebar__nav--client');
-    expect(clientNav).toBeFalsy();
-  });
-
-  it('muestra el nav de cliente cuando hay cliente activo', () => {
-    clientSubject.next({ id: '1', name: 'ACME Corp' });
-    fixture.detectChanges();
-    const clientNav = fixture.nativeElement.querySelector('.sidebar__nav--client');
-    expect(clientNav).toBeTruthy();
-  });
-
-  it('no muestra el nav global cuando hay cliente activo', () => {
-    clientSubject.next({ id: '1', name: 'ACME Corp' });
-    fixture.detectChanges();
-    const globalNav = fixture.nativeElement.querySelector('.sidebar__nav--global');
-    expect(globalNav).toBeFalsy();
   });
 
   it('usa mat-sidenav-container como contenedor principal', () => {
@@ -129,28 +103,6 @@ describe('ShellComponent', () => {
     it('septiembre (abreviatura de 4 letras en es-AR) → sin punto', () => {
       expect(labelAt(new Date(2026, 8, 15))).toMatch(/^sept? · 2026$/);
     });
-  });
-
-  it('en modo cliente mantiene header y card de usuario', () => {
-    clientSubject.next({ id: '1', name: 'ACME Corp' });
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.sb-head')).toBeTruthy();
-    expect(el.querySelector('.sb-user')).toBeTruthy();
-    expect(el.querySelector('.sb-card--ops')).toBeFalsy();
-  });
-
-  it('en modo cliente el link Volver vive dentro de la card de nav del cliente', () => {
-    clientSubject.next({ id: '1', name: 'ACME Corp' });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.sb-card.sidebar__nav--client .client-nav-item--back')).toBeTruthy();
-  });
-
-  it('aplica sidenav--wide en mat-sidenav cuando hay cliente activo', () => {
-    clientSubject.next({ id: '1', name: 'ACME Corp' });
-    fixture.detectChanges();
-    const sidenav = fixture.nativeElement.querySelector('mat-sidenav');
-    expect(sidenav?.classList.contains('sidenav--wide')).toBeTrue();
   });
 
   it('muestra la card de usuario en el sidenav', () => {
@@ -276,16 +228,6 @@ describe('ShellComponent', () => {
       expect(tips.every(t => !t.disabled)).toBeTrue();
       expect(tips.map(t => t.message)).toContain('Monitoreo');
       expect(tips.every(t => t.position === 'right')).toBeTrue();
-    });
-
-    it('en modo cliente los ítems también tienen tooltip al colapsar', () => {
-      clientSubject.next({ id: '1', name: 'ACME Corp' });
-      fixture.detectChanges();
-      toggleBtn().click();
-      fixture.detectChanges();
-      const tips = tooltipsOf('.client-nav-item');
-      expect(tips.length).toBe(3);
-      expect(tips.every(t => !t.disabled)).toBeTrue();
     });
 
     it('la tecla [ alterna el sidebar', () => {
