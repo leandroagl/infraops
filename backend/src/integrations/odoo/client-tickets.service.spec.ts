@@ -8,7 +8,8 @@ import { OdooSystemRpcService } from './odoo-system-rpc.service';
 const NOW = new Date('2026-12-27T15:00:00Z');
 const OPEN_DOMAIN = [['commercial_partner_id', '=', 50], ['stage_id.fold', '=', false]];
 const CLOSED_DOMAIN = [
-  ['commercial_partner_id', '=', 50], ['stage_id.fold', '=', true], ['close_date', '>=', '2026-12-01 03:00:00'],
+  ['commercial_partner_id', '=', 50], ['stage_id.fold', '=', true],
+  ['stage_id.name', 'not in', ['No realizadas', 'Cancelled']], ['close_date', '>=', '2026-12-01 03:00:00'],
 ];
 
 const row = (o: Record<string, unknown> = {}) => ({
@@ -35,7 +36,7 @@ describe('ClientTicketsService', () => {
     svc = new ClientTicketsService(
       { findOne } as unknown as Repository<Client>,
       { callKw } as unknown as OdooSystemRpcService,
-      { getOdooConfigDecrypted: jest.fn().mockResolvedValue({ supportHelpdeskTeamId: 2 }) } as unknown as IntegrationConfigService,
+      { getOdooConfigDecrypted: jest.fn().mockResolvedValue({ supportHelpdeskTeamId: 2, stageNotDoneName: 'No realizadas' }) } as unknown as IntegrationConfigService,
     );
   });
 

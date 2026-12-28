@@ -9,6 +9,8 @@ import { ClientTicketDto, ClientTicketsDto } from './dto/client-tickets.dto';
 import { OdooSystemRpcService } from './odoo-system-rpc.service';
 
 const CLOSED_LIMIT = 100;
+/** Etapa de cancelados de Soporte, Laboratorio y Gestiones; la de Mantenimientos sale de la config (stageNotDoneName). */
+const CANCELLED_STAGE = 'Cancelled';
 const FIELDS = [
   'id', 'name', 'user_id', 'stage_id', 'team_id', 'create_date', 'close_date', 'sla_deadline', 'total_hours_spent',
 ];
@@ -43,12 +45,15 @@ export class ClientTicketsService {
 
     // commercial_partner_id y no partner_id: la mayoría de los tickets está a nombre de un contacto de la empresa.
     const partner = ['commercial_partner_id', '=', client.odooPartnerId];
-    // Cerrados del mes en curso.
+    const { supportHelpdeskTeamId, stageNotDoneName } = await this.integrationConfigService.getOdooConfigDecrypted();
+    // Cerrados del mes en curso, sin los cancelados. Se excluyen por nombre: una etapa de cierre nueva aparece sola.
     const since = monthStartArt(now).toISOString().replace('T', ' ').substring(0, 19);
-    const closedDomain = [partner, ['stage_id.fold', '=', true], ['close_date', '>=', since]];
+    const closedDomain = [
+      partner, ['stage_id.fold', '=', true],
+      ['stage_id.name', 'not in', [stageNotDoneName, CANCELLED_STAGE]], ['close_date', '>=', since],
+    ];
 
-    const [{ supportHelpdeskTeamId }, open, closed, closedTotal] = await Promise.all([
-      this.integrationConfigService.getOdooConfigDecrypted(),
+    const [open, closed, closedTotal] = await Promise.all([
       this.systemRpc.callKw<OdooTicketRow[]>('helpdesk.ticket', 'search_read',
         [[partner, ['stage_id.fold', '=', false]]], { fields: FIELDS, order: 'create_date asc' }),
       this.systemRpc.callKw<OdooTicketRow[]>('helpdesk.ticket', 'search_read',

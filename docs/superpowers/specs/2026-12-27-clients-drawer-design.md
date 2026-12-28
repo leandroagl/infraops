@@ -116,12 +116,9 @@ Si en un par de meses el drawer no se usa, se vuelve a A.
 - Sin botón "Ver todo en Odoo" ni "Ver ficha en Odoo".
 - Los tickets de Mantenimientos se muestran, aunque se repitan con su sección.
 
-## Decisiones propias a revisar
-
-- Los cancelados figuran entre los cerrados, con su etapa a la vista.
-
 ## Cambios tras la prueba de Leandro (2026-12-27)
 
 - El drawer ya no muestra las alertas de Monitoreo (demasiada información); quedan solo como "crít." en la columna Atención. Se quitó `/monitoreo?client=`.
 - Cerrados del mes en curso, en lugar de los últimos 30 días.
 - Llegar a Mis tareas desde el drawer nunca modifica los filtros guardados.
+- Los cancelados ("Cancelled" y "No realizadas") no figuran entre los cerrados.
