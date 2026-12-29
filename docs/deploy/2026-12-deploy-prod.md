@@ -183,6 +183,9 @@ ls -lh backups/db                       # primer dump automático
 - [ ] Probar **escrituras** contra el Odoo 20 de prueba: abrir, reasignar y cerrar ticket, cargar horas, chat del Resumen SLA.
 - [ ] Migrar Odoo a 20 solo con este deploy ya en prod (la versión anterior usa `read_group` y rompe el dashboard).
 - [ ] Repetir en prod: probar conexión, dashboard, abrir y cerrar un ticket.
+- [ ] Deploy de **Equipo** (`feature/team-monthly-sheet` → `develop` → `main`), **antes** de generar enero para que la ficha tenga el mes
+  completo: dump de la base (paso 3), `docker compose up -d --build`, 1 migración nueva (`TaskDocReview`, tres columnas nullable en `tasks`).
+  Verificar: `/equipo` abre en enero 2027 para ADMIN/TL/Coordinación y un técnico no lo ve. Si no llega, generar enero igual.
 - [ ] Generar enero **al final**: también cierra lo que quedó abierto de diciembre como "No realizada" en Odoo.
   Antes, completar lo que falte de diciembre.
 
