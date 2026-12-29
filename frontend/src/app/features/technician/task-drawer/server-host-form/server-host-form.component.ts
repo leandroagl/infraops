@@ -51,7 +51,7 @@ export class ServerHostFormComponent implements OnChanges {
   @Output() requestComplete = new EventEmitter<ServerHostPayload>();
   @Output() requestSave     = new EventEmitter<ServerHostPayload>();
   @Output() requestNotDone  = new EventEmitter<void>();
-  /** Primera lectura completa de la ficha: lo que faltaba al empezar. */
+  /** Lo que falta en la ficha: al cargarla y cuando el control ESXi detecta VMs. */
   @Output() docLoaded = new EventEmitter<DocCheckEntry[]>();
 
   vmwareResults   = new Map<number, VmwareHealthResult>();
@@ -125,10 +125,12 @@ export class ServerHostFormComponent implements OnChanges {
   onRunCheck(assetId: number): void {
     this.loadingHosts.add(assetId);
     this.hostErrors.delete(assetId);
+    const taskId = this.task.id;
     this.vmwareApiService.healthCheck(assetId).subscribe({
       next: (result) => {
         this.vmwareResults.set(assetId, result);
         this.loadingHosts.delete(assetId);
+        if (this.task.id === taskId) this.emitDocCheck();
       },
       error: (err) => {
         this.hostErrors.set(assetId, err?.error?.message ?? 'Error al ejecutar el control');
@@ -145,11 +147,15 @@ export class ServerHostFormComponent implements OnChanges {
       next: (docs) => {
         this.serverDocs = new Map(docs.map(d => [d.assetId, d]));
         this.docLoading = false;
-        const docCheck = this.buildDocCheck();
-        if (docCheck.length > 0) this.docLoaded.emit(docCheck);
+        this.emitDocCheck();
       },
       error: () => { this.docLoadError = true; this.docLoading = false; },
     });
+  }
+
+  private emitDocCheck(): void {
+    const docCheck = this.buildDocCheck();
+    if (docCheck.length > 0) this.docLoaded.emit(docCheck);
   }
 
   /** Relee la ficha al completar, sin tocar lo cargado. null = no se pudo: vale la primera lectura. */

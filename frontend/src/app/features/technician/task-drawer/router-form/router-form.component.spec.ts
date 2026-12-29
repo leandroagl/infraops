@@ -377,6 +377,23 @@ describe('RouterFormComponent', () => {
       expect(spy.calls.mostRecent().args[0].missing).toEqual(['wan']);
     });
 
+    it('avisa de nuevo si al probar accesos el par HA comparte IP', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      init(infra(), of(withPair()));
+      const probeWith = (ip: (id: number) => string) => infradoc.probeRouterAccess.and.callFake(
+        (id: number) => of({ assetId: id, reachable: true, resolvedIp: ip(id) }));
+
+      probeWith(id => `181.1.1.${id}`);
+      component.probeHa([15, 16]);
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      probeWith(() => '181.1.1.10');
+      component.probeHa([15, 16]);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.calls.mostRecent().args[0].errors).toEqual(['HA_SAME_IP:15-16']);
+    });
+
     it('no avisa en solo lectura, con error ni si no se leyeron las redes', () => {
       const spy = jasmine.createSpy('docLoaded');
       component.docLoaded.subscribe(spy);

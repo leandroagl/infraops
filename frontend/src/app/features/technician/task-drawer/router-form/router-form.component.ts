@@ -75,7 +75,7 @@ export class RouterFormComponent implements OnChanges {
   @Output() requestComplete = new EventEmitter<RouterMaintenancePayload>();
   @Output() requestSave     = new EventEmitter<RouterMaintenancePayload>();
   @Output() requestNotDone  = new EventEmitter<void>();
-  /** Primera lectura completa de la ficha: lo que faltaba al empezar. */
+  /** Lo que falta en la ficha: al cargarla y si el par HA resulta con la misma IP. */
   @Output() docLoaded = new EventEmitter<RouterDocCheck>();
 
   form!: FormGroup;
@@ -173,10 +173,20 @@ export class RouterFormComponent implements OnChanges {
       this.infradocService.probeRouterAccess(id)
         .pipe(finalize(() => this.probingIds.delete(id)))
         .subscribe({
-          next: (probe) => { this.probes = new Map(this.probes).set(id, probe); },
+          next: (probe) => {
+            this.probes = new Map(this.probes).set(id, probe);
+            this.emitIfHaSameIp();
+          },
           error: () => { /* el botón queda habilitado para reintentar */ },
         });
     }
+  }
+
+  /** Este error de ficha recién aparece al probar los accesos: hay que avisarlo de nuevo. */
+  private emitIfHaSameIp(): void {
+    const doc = this.routerDoc;
+    if (!doc || doc.networkLoadError || !doc.haPairs.some(p => haSameIp(p, this.probes))) return;
+    this.docLoaded.emit(this.buildDocCheck(doc));
   }
 
   buildPayload(): RouterMaintenancePayload {

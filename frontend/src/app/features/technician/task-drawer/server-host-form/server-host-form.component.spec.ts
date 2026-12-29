@@ -650,6 +650,35 @@ describe('ServerHostFormComponent', () => {
       expect(spy.calls.mostRecent().args[0][0].missing).toEqual(['cpu']);
     });
 
+    it('avisa de nuevo cuando el control ESXi detecta VMs sin documentar', () => {
+      const spy = loaded();
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc({ missing: [] })]));
+      component.ngOnChanges({ task: {} as any });
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual([]);
+
+      mockVmwareApi.healthCheck.and.returnValue(of({ ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } }));
+      component.onRunCheck(1);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual(['vm:NUEVA']);
+    });
+
+    it('el control ESXi no avisa sin ficha ni si ya se cambió de tarea', () => {
+      const spy = loaded();
+      mockVmwareApi.healthCheck.and.returnValue(of(MOCK_RESULT));
+      component.onRunCheck(1);
+      expect(spy).not.toHaveBeenCalled();
+
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      const check = new Subject<VmwareHealthResult>();
+      mockVmwareApi.healthCheck.and.returnValue(check);
+      component.onRunCheck(1);
+      component.task = { ...makeTask(), id: 'otra' };
+      spy.calls.reset();
+      check.next(MOCK_RESULT);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
     it('no avisa en solo lectura, con error ni sin fichas', () => {
       const spy = loaded();
       component.ngOnChanges({ task: {} as any });
