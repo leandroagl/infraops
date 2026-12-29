@@ -1,7 +1,6 @@
 import { TaskType } from './task.models';
 
 export type ScheduleGroup = 'BIMONTHLY_ODD' | 'BIMONTHLY_EVEN' | null;
-export type RotationFrequency = 'EVERY_GENERATION' | 'EVERY_TWO_GENERATIONS';
 
 export interface ClientSchedule {
   id: string;
@@ -11,13 +10,6 @@ export interface ClientSchedule {
   technicianId: string | null;
   technician: { id: string; user: { name: string } } | null;
   isActive: boolean;
-}
-
-export interface RotationConfig {
-  id: string;
-  isActive: boolean;
-  frequency: RotationFrequency;
-  generationsSinceLastRotation: number;
 }
 
 export interface MonthlyPreviewClient {
@@ -73,13 +65,3 @@ export interface VeeamGaps {
   clients: { clientId: string; clientName: string }[];
   unreadable: number;
 }
-
-export interface RotationPreview {
-  technicians: Array<{
-    technicianId: string;
-    name: string;
-    clientCount: number;
-    clients: string[];
-  }>;
-}
-

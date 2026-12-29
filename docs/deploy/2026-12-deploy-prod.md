@@ -1,6 +1,6 @@
 # Deploy a producción — diciembre 2026
 
-Pasa `develop` completo a `main` (22 migraciones nuevas, NestJS 12, Angular 22, sesiones con cookie, rol de DB sin superusuario).
+Pasa `develop` completo a `main` (23 migraciones nuevas, NestJS 12, Angular 22, sesiones con cookie, rol de DB sin superusuario).
 Se hace **con Odoo 19**; Odoo 20 va después (sección 8).
 
 **Reglas**
