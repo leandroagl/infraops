@@ -1,0 +1,5 @@
+.gaps {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
+  font-size: 11px; color: var(--tx-md); word-break: break-word;
+  strong { color: var(--tx-hi); font-weight: 600; margin-right: 4px; }
+}

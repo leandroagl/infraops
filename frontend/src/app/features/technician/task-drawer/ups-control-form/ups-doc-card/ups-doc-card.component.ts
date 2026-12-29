@@ -1,14 +1,7 @@
 import { Component, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { UpsAsset, UpsDocField } from '../../../../../core/models/infradoc.models';
 import { UpsDocCheckEntry } from '../../../../../core/models/maintenance-log.models';
-
-/** Etiquetas de la ficha InfraDoc de UPS (chips de faltantes guardados). */
-const FIELD_LABELS: Record<UpsDocField, string> = {
-  make: 'Marca', model: 'Modelo', serial: 'Serie', purchaseDate: 'Compra',
-  va: 'VA', watts: 'W', outlets: 'Bocas',
-  batteryInstalled: 'Batería instalada', batteryReplace: 'Reemplazo de batería',
-  ip: 'IP', mac: 'MAC',
-};
+import { upsGapLabel } from '../../../../../shared/utils/doc-gaps';
 
 /** Ficha InfraDoc de una UPS — mismo formato que la de NAS (app-nas-doc-card). */
 @Component({
@@ -55,7 +48,7 @@ export class UpsDocCardComponent implements OnChanges {
   }
 
   label(key: string): string {
-    return FIELD_LABELS[key as UpsDocField] ?? key;
+    return upsGapLabel(key);
   }
 
   date(value: string | null): string | null {
