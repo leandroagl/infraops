@@ -13,6 +13,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { TechniciansModule } from './technicians/technicians.module';
 import { TasksModule } from './tasks/tasks.module';
+import { TeamModule } from './team/team.module';
 import { MaintenanceLogsModule } from './maintenance-logs/maintenance-logs.module';
 import { InfradocIntegrationModule } from './integrations/infradoc/infradoc-integration.module';
 import { OdooIntegrationModule } from './integrations/odoo/odoo-integration.module';
@@ -86,6 +87,7 @@ import { VeeamControlModule } from './veeam-control/veeam-control.module';
     DashboardModule,
     MonitoringModule,
     VeeamControlModule,
+    TeamModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
