@@ -31,6 +31,7 @@ El manual vive en `frontend/src/assets/docs/` y es lo mismo que se ve en la app,
 
 - [Monitoreo](../frontend/src/assets/docs/30-monitoreo.md) — incluye Vencimientos
 - [Clientes](../frontend/src/assets/docs/32-clientes.md)
+- [Equipo](../frontend/src/assets/docs/33-equipo.md) — TL, COORDINATOR, ADMIN
 
 ## Coordinación
 
