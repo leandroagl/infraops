@@ -62,6 +62,17 @@ export class Task {
   @Column({ name: 'doc_gap_count', type: 'int', nullable: true, default: null })
   docGapCount: number | null;
 
+  // Máximo de faltantes visto con la tarea abierta ("había para documentar"). NULL = sin dato.
+  @Column({ name: 'doc_gap_start', type: 'int', nullable: true, default: null })
+  docGapStart: number | null;
+
+  // Motivos del cierre: solo los lee la ficha de Equipo, no viajan en GET /tasks (select: false).
+  @Column({ name: 'doc_gap_reason', type: 'text', nullable: true, default: null, select: false })
+  docGapReason?: string | null;
+
+  @Column({ name: 'not_done_reason', type: 'text', nullable: true, default: null, select: false })
+  notDoneReason?: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

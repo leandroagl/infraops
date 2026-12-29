@@ -108,6 +108,7 @@ describe('TasksService', () => {
     odooTicketId: null,
     expirationType: null,
     docGapCount: null,
+    docGapStart: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -924,6 +925,55 @@ describe('TasksService', () => {
     });
   });
 
+  describe('reasignar una tarea cerrada', () => {
+    beforeEach(() => technicianRepository.findOne.mockResolvedValue(mockTechnician));
+
+    it.each([TaskStatus.DONE, TaskStatus.ESCALATED, TaskStatus.NOT_DONE])('se rechaza en %s, sin tocar la tarea ni Odoo', async (status) => {
+      taskRepository.findOne.mockResolvedValue({ ...mockTask, status, odooTicketId: 99 });
+      await expect(service.update('task-1', { technicianId: 'tech-2' })).rejects.toThrow(
+        new BadRequestException('No se puede reasignar una tarea cerrada'),
+      );
+      expect(taskRepository.update).not.toHaveBeenCalled();
+      expect(odooService.assignTechnicianToTicket).not.toHaveBeenCalled();
+    });
+
+    it('cambiar solo la fecha de una cerrada sigue permitido', async () => {
+      taskRepository.findOne.mockResolvedValue({ ...mockTask, status: TaskStatus.DONE });
+      await service.update('task-1', { scheduledDate: '2026-07-01' });
+      expect(taskRepository.update).toHaveBeenCalledWith('task-1', { scheduledDate: '2026-07-01' });
+    });
+  });
+
+  describe('motivos del cierre', () => {
+    const close = async (docGapCount: number | null, docGapReason?: string) => {
+      taskRepository.findOne.mockResolvedValue({ ...mockTask, status: TaskStatus.IN_PROGRESS, docGapCount });
+      await service.updateStatus('task-1', TaskStatus.DONE, { docGapReason });
+      return taskRepository.update.mock.calls[0][1] as Partial<Task>;
+    };
+
+    it('DONE con faltantes guarda el motivo sin espacios de más', async () => {
+      expect((await close(3, '  Sin factura ')).docGapReason).toBe('Sin factura');
+    });
+
+    it('un motivo de solo espacios es como no cargarlo', async () => {
+      expect((await close(3, '   ')).docGapReason).toBeNull();
+    });
+
+    it('sin faltantes no guarda motivo', async () => {
+      expect(await close(0, 'Sin factura')).not.toHaveProperty('docGapReason');
+    });
+
+    it('NOT_DONE guarda el motivo, o el del cierre automático', async () => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      await service.updateStatus('task-1', TaskStatus.NOT_DONE, { reason: 'Cliente canceló' });
+      await service.updateStatus('task-1', TaskStatus.NOT_DONE);
+      expect(taskRepository.update.mock.calls.map((c) => (c[1] as Partial<Task>).notDoneReason)).toEqual([
+        'Cliente canceló',
+        'Cierre automático de fin de mes',
+      ]);
+    });
+  });
+
   describe('historial de la tarea', () => {
     beforeEach(() => {
       taskRepository.findOne.mockResolvedValue(mockTask);
@@ -1024,6 +1074,7 @@ describe('TasksService', () => {
       expect(taskRepository.update).toHaveBeenCalledWith('task-1', {
         status: TaskStatus.NOT_DONE,
         completedDate: now,
+        notDoneReason: 'Cierre automático de fin de mes',
       });
       expect(result.completedDate).toEqual(now);
 

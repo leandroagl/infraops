@@ -35,6 +35,8 @@ const INFRA_ERROR_MESSAGES: Partial<Record<TaskType, string>> = {
   [TaskType.UPS_CONTROL]:                'El cliente no tiene equipos UPS registrados en InfraDoc',
 };
 
+const AUTO_CLOSE_REASON = 'Cierre automático de fin de mes';
+
 const OPEN_STATUSES: TaskStatus[] = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
 
 const VALID_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
@@ -241,6 +243,11 @@ export class TasksService {
     const task = await this.taskRepository.findOne({ where: { id } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
 
+    // El técnico de una tarea cerrada es quien la cerró: la ficha de Equipo se apoya en eso.
+    if (dto.technicianId !== undefined && dto.technicianId !== task.technicianId && !OPEN_STATUSES.includes(task.status)) {
+      throw new BadRequestException('No se puede reasignar una tarea cerrada');
+    }
+
     if (dto.technicianId !== undefined) {
       const technician = await this.technicianRepository.findOne({
         where: { id: dto.technicianId },
@@ -270,7 +277,7 @@ export class TasksService {
   async updateStatus(
     id: string,
     newStatus: TaskStatus,
-    options: { timeSpentMinutes?: number; reason?: string; userId?: string } = {},
+    options: { timeSpentMinutes?: number; reason?: string; docGapReason?: string; userId?: string } = {},
   ): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
@@ -297,6 +304,7 @@ export class TasksService {
 
     const isTerminal = VALID_TRANSITIONS[newStatus].length === 0;
     const completedDate = isTerminal ? new Date() : null;
+    const notDoneReason = options.reason ?? AUTO_CLOSE_REASON;
 
     if (newStatus === TaskStatus.NOT_DONE && task.odooTicketId !== null) {
       const userId = task.technician?.user?.id;
@@ -307,8 +315,7 @@ export class TasksService {
       if (employeeId === null)
         throw new BadRequestException('El técnico no tiene odooEmployeeId sincronizado');
 
-      const reason = options.reason ?? 'Cierre automático de fin de mes';
-      await this.odooService.markTicketNotDone(task.odooTicketId, employeeId, reason);
+      await this.odooService.markTicketNotDone(task.odooTicketId, employeeId, notDoneReason);
     }
 
     if (newStatus === TaskStatus.DONE && task.odooTicketId !== null) {
@@ -328,6 +335,10 @@ export class TasksService {
     }
 
     const updates: Partial<Task> = { status: newStatus, completedDate };
+    if (newStatus === TaskStatus.NOT_DONE) updates.notDoneReason = notDoneReason;
+    if (newStatus === TaskStatus.DONE && (task.docGapCount ?? 0) > 0) {
+      updates.docGapReason = options.docGapReason?.trim() || null;
+    }
     if (isTerminal && completedDate && task.type === TaskType.EXPIRATION_CONTROL) {
       // Refechar al mes en que se resolvió, no al mes en que se creó el ticket —
       // así el histórico por mes muestra el vencimiento donde efectivamente se cerró.

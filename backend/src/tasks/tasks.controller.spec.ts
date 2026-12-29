@@ -66,6 +66,7 @@ describe('TasksController', () => {
     expirationType: null,
     odooTicketId: null,
     docGapCount: null,
+    docGapStart: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -218,6 +219,19 @@ describe('TasksController', () => {
         'task-1',
         TaskStatus.DONE,
         { timeSpentMinutes: 90, reason: 'Completado sin incidentes', userId: 'user-1' },
+      );
+    });
+
+    it('pasa docGapReason al service', async () => {
+      await controller.updateStatus(
+        'task-1',
+        { status: TaskStatus.DONE, timeSpentMinutes: 90, docGapReason: 'Sin factura' },
+        { sub: 'user-1' } as JwtPayload,
+      );
+      expect(tasksService.updateStatus).toHaveBeenCalledWith(
+        'task-1',
+        TaskStatus.DONE,
+        expect.objectContaining({ docGapReason: 'Sin factura' }),
       );
     });
 

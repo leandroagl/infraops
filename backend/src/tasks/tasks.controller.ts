@@ -71,6 +71,7 @@ export class TasksController {
     return this.tasksService.updateStatus(id, dto.status, {
       timeSpentMinutes: dto.timeSpentMinutes,
       reason: dto.reason,
+      docGapReason: dto.docGapReason,
       userId: user.sub,
     });
   }

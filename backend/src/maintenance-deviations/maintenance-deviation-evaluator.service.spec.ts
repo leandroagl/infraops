@@ -39,6 +39,7 @@ function task(overrides: Partial<Task> = {}): Task {
     expirationType: null,
     odooTicketId: null,
     docGapCount: null,
+    docGapStart: null,
     createdAt: new Date('2026-05-01'),
     ...overrides,
   };
