@@ -11,11 +11,6 @@
           Cambios guardados
         </span>
       }
-      <button mat-stroked-button (click)="openRotation()">
-        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
-        Rotación ·
-        <span [class.mp-rot-on]="rotation?.isActive" [class.mp-rot-off]="!rotation?.isActive">{{ rotation?.isActive ? 'activa' : 'inactiva' }}</span>
-      </button>
     </div>
   </div>
 

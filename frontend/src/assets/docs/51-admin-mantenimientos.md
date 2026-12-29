@@ -44,6 +44,4 @@ Si alguna tarea no se pudo crear, al terminar aparece la lista por cliente y tip
 
 Los cambios se guardan al instante ("Cambios guardados" arriba a la derecha) y se reflejan en la card del ciclo sin recargar. Si el guardado falla, la fila vuelve a su valor anterior.
 
-**Rotación** (botón del header, muestra si está activa): abre el popup para activar la rotación automática de técnicos. Cuando está activa, cada generación (o cada dos, según la frecuencia) redistribuye los clientes en round-robin equilibrado entre los técnicos; el popup muestra la distribución propuesta antes de guardar.
-
-> El **TL** no entra a Admin: genera el ciclo desde el banner de `/tasks` (ver Vista de Tareas). Las asignaciones y la rotación son solo ADMIN.
+> El **TL** no entra a Admin: genera el ciclo desde el banner de `/tasks` (ver Vista de Tareas). Las asignaciones son solo ADMIN.

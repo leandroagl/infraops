@@ -4,7 +4,7 @@ import { Observable, Subject } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  ClientSchedule, GenerationStatus, MonthlyPreview, RotationConfig, RotationFrequency, RotationPreview, ScheduleGroup, VeeamGaps,
+  ClientSchedule, GenerationStatus, MonthlyPreview, ScheduleGroup, VeeamGaps,
 } from '../models/schedule.models';
 
 @Injectable({ providedIn: 'root' })
@@ -61,18 +61,6 @@ export class SchedulesService {
   /** Solo desarrollo: pasa las tareas cíclicas del mes en curso al mes anterior. */
   devMoveCycleToPreviousMonth(): Observable<{ tasks: number }> {
     return this.http.post<{ tasks: number }>(`${this.base}/dev/previous-month`, {});
-  }
-
-  getRotationConfig(): Observable<RotationConfig> {
-    return this.http.get<RotationConfig>(`${this.base}/rotation`);
-  }
-
-  saveRotationConfig(body: { isActive: boolean; frequency: RotationFrequency }): Observable<RotationConfig> {
-    return this.http.put<RotationConfig>(`${this.base}/rotation`, body);
-  }
-
-  previewRotation(): Observable<RotationPreview> {
-    return this.http.get<RotationPreview>(`${this.base}/rotation/preview`);
   }
 
   getTechnicians(): Observable<Array<{ id: string; user: { name: string; avatarUrl: string | null } }>> {

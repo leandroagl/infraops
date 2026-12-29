@@ -7,9 +7,6 @@ import { SchedulesService } from './schedules.service';
 const mockService = {
   findAll: jest.fn().mockResolvedValue([]),
   upsert: jest.fn().mockResolvedValue({}),
-  getRotationConfig: jest.fn().mockResolvedValue({}),
-  saveRotationConfig: jest.fn().mockResolvedValue({}),
-  previewRotation: jest.fn().mockResolvedValue({ technicians: [] }),
   getMonthlyPreview: jest.fn().mockResolvedValue({}),
   startGeneration: jest.fn().mockReturnValue({ running: true }),
   getGenerationStatus: jest.fn().mockReturnValue(null),
@@ -37,17 +34,6 @@ describe('SchedulesController', () => {
     const dto = { scheduleGroup: null, technicianId: null };
     await controller.upsert('abc-uuid', dto);
     expect(mockService.upsert).toHaveBeenCalledWith('abc-uuid', dto);
-  });
-
-  it('getRotationConfig calls service.getRotationConfig', async () => {
-    await controller.getRotationConfig();
-    expect(mockService.getRotationConfig).toHaveBeenCalledTimes(1);
-  });
-
-  it('saveRotationConfig calls service.saveRotationConfig', async () => {
-    const dto = { isActive: true, frequency: 'EVERY_GENERATION' as any };
-    await controller.saveRotationConfig(dto);
-    expect(mockService.saveRotationConfig).toHaveBeenCalledWith(dto);
   });
 
   it('generateMonth arranca la generación en segundo plano a nombre del usuario', () => {

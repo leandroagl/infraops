@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { FormsModule } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -47,13 +46,12 @@ describe('MaintenancePlanningComponent', () => {
   let comp: MaintenancePlanningComponent;
   let svc: jasmine.SpyObj<SchedulesService>;
   let toast: jasmine.SpyObj<ToastService>;
-  let dialog: jasmine.SpyObj<MatDialog>;
   const el = (): HTMLElement => fixture.nativeElement;
 
   beforeEach(async () => {
     localStorage.removeItem(PLANNING_PREFS_KEY);
     svc = jasmine.createSpyObj('SchedulesService', [
-      'findAll', 'getClients', 'getTechnicians', 'getRotationConfig', 'getMonthlyPreview', 'upsert',
+      'findAll', 'getClients', 'getTechnicians', 'getMonthlyPreview', 'upsert',
     ]);
     svc.findAll.and.returnValue(of([
       sched('c1', 'ACME'),
@@ -69,10 +67,8 @@ describe('MaintenancePlanningComponent', () => {
       { id: 't-1', user: { name: 'Enzo', avatarUrl: null } },
       { id: 't-2', user: { name: 'Valen', avatarUrl: null } },
     ]));
-    svc.getRotationConfig.and.returnValue(of({ id: 'r', isActive: true, frequency: 'EVERY_GENERATION', generationsSinceLastRotation: 0 }));
     svc.getMonthlyPreview.and.callFake((_y: number, m: number) => of(preview(m)));
     toast = jasmine.createSpyObj('ToastService', ['ok', 'error']);
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
 
     await TestBed.configureTestingModule({
       declarations: [MaintenancePlanningComponent],
@@ -83,7 +79,6 @@ describe('MaintenancePlanningComponent', () => {
       providers: [
         { provide: SchedulesService, useValue: svc },
         { provide: ToastService, useValue: toast },
-        { provide: MatDialog, useValue: dialog },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -246,16 +241,6 @@ describe('MaintenancePlanningComponent', () => {
       comp.onGenerated();
       expect(svc.getMonthlyPreview).toHaveBeenCalledTimes(1);
       expect(comp.months[now.getMonth()].preview!.taskStats!.total).toBe(99);
-    });
-  });
-
-  describe('rotación', () => {
-    it('abre el popup con dlg-md y actualiza la config al guardar', () => {
-      const cfg = { id: 'r', isActive: false, frequency: 'EVERY_GENERATION' as const, generationsSinceLastRotation: 0 };
-      dialog.open.and.returnValue({ afterClosed: () => of(cfg) } as ReturnType<MatDialog['open']>);
-      comp.openRotation();
-      expect(dialog.open).toHaveBeenCalledWith(jasmine.any(Function), jasmine.objectContaining({ panelClass: 'dlg-md', maxWidth: '92vw' }));
-      expect(comp.rotation!.isActive).toBe(false);
     });
   });
 });

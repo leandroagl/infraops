@@ -4,16 +4,13 @@ import { Between, In, Not, Repository } from 'typeorm';
 import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
 import { ClientSchedule } from './client-schedule.entity';
-import { RotationConfig, RotationFrequency } from './rotation-config.entity';
 import { MONTH_TO_GROUP, ScheduleGroup } from './schedule-group.enum';
 import { UpsertClientScheduleDto } from './dto/upsert-client-schedule.dto';
-import { SaveRotationConfigDto } from './dto/save-rotation-config.dto';
 import { TasksService } from '../tasks/tasks.service';
 import { TaskNotApplicableException } from '../tasks/task-not-applicable.exception';
 import { TaskType } from '../tasks/task-type.enum';
 import { TaskStatus } from '../tasks/task-status.enum';
 import { Task } from '../tasks/task.entity';
-import { Technician } from '../technicians/technician.entity';
 import { TaskConfigService } from '../task-config/task-config.service';
 
 export interface MonthlyPreviewClientDto {
@@ -73,15 +70,6 @@ export interface VeeamGapsDto {
   unreadable: number;
 }
 
-export interface RotationPreviewDto {
-  technicians: Array<{
-    technicianId: string;
-    name: string;
-    clientCount: number;
-    clients: string[];
-  }>;
-}
-
 const V1_TASK_TYPES: TaskType[] = [
   TaskType.SERVER_HOST_MAINTENANCE,
   TaskType.WINDOWS_DOMAIN_MAINTENANCE,
@@ -103,12 +91,8 @@ export class SchedulesService {
   constructor(
     @InjectRepository(ClientSchedule)
     private readonly scheduleRepo: Repository<ClientSchedule>,
-    @InjectRepository(RotationConfig)
-    private readonly rotationRepo: Repository<RotationConfig>,
     @InjectRepository(Task)
     private readonly taskRepo: Repository<Task>,
-    @InjectRepository(Technician)
-    private readonly techRepo: Repository<Technician>,
     @InjectRepository(VeeamClientConfig)
     private readonly veeamConfigRepo: Repository<VeeamClientConfig>,
     private readonly infrastructure: InfrastructureService,
@@ -143,94 +127,6 @@ export class SchedulesService {
         },
       },
     }) as Promise<ClientSchedule>;
-  }
-
-  async getRotationConfig(): Promise<RotationConfig> {
-    const cfg = await this.rotationRepo.findOne({ where: {} });
-    if (cfg) return cfg;
-    const def = this.rotationRepo.create({
-      isActive: false,
-      frequency: RotationFrequency.EVERY_GENERATION,
-      generationsSinceLastRotation: 0,
-    });
-    return this.rotationRepo.save(def);
-  }
-
-  async saveRotationConfig(dto: SaveRotationConfigDto): Promise<RotationConfig> {
-    const cfg = await this.getRotationConfig();
-    Object.assign(cfg, dto);
-    return this.rotationRepo.save(cfg);
-  }
-
-  async previewRotation(): Promise<RotationPreviewDto> {
-    const [rules, technicians] = await Promise.all([
-      this.scheduleRepo.find({
-        where: { isActive: true },
-        relations: {
-          client: true,
-        },
-        order: { clientId: 'ASC' },
-      }),
-      this.techRepo.find({ relations: {
-        user: true,
-      } }),
-    ]);
-
-    if (technicians.length === 0) return { technicians: [] };
-
-    const distributed = this.distributeRoundRobin(rules, technicians);
-
-    return {
-      technicians: technicians.map((t) => {
-        const assigned = distributed.filter((d) => d.technicianId === t.id);
-        return {
-          technicianId: t.id,
-          name: t.user?.name ?? t.id,
-          clientCount: assigned.length,
-          clients: assigned.map((d) => (d.client)?.name ?? d.clientId),
-        };
-      }),
-    };
-  }
-
-  private distributeRoundRobin(
-    rules: ClientSchedule[],
-    technicians: Technician[],
-  ): Array<{ clientId: string; technicianId: string; client: ClientSchedule['client'] }> {
-    if (technicians.length === 0) return [];
-    return rules.map((rule, idx) => ({
-      clientId: rule.clientId,
-      technicianId: technicians[idx % technicians.length].id,
-      client: rule.client,
-    }));
-  }
-
-  private async applyRotationIfNeeded(): Promise<void> {
-    const cfg = await this.getRotationConfig();
-    if (!cfg.isActive) return;
-
-    if (cfg.frequency === RotationFrequency.EVERY_TWO_GENERATIONS) {
-      cfg.generationsSinceLastRotation += 1;
-      if (cfg.generationsSinceLastRotation < 2) {
-        await this.rotationRepo.save(cfg);
-        return;
-      }
-      cfg.generationsSinceLastRotation = 0;
-    }
-
-    const [rules, technicians] = await Promise.all([
-      this.scheduleRepo.find({ where: { isActive: true }, order: { clientId: 'ASC' } }),
-      this.techRepo.find(),
-    ]);
-
-    const distributed = this.distributeRoundRobin(rules, technicians);
-    await Promise.all(
-      distributed.map((d) =>
-        this.scheduleRepo.update({ clientId: d.clientId }, { technicianId: d.technicianId }),
-      ),
-    );
-
-    await this.rotationRepo.save(cfg);
   }
 
   async getMonthlyPreview(year: number, month: number): Promise<MonthlyPreviewDto> {
@@ -396,13 +292,6 @@ export class SchedulesService {
     const lastDay    = `${year}-${String(month).padStart(2, '0')}-${String(lastDayNum).padStart(2, '0')}`;
 
     await this.closeUnfinishedTasksFromPreviousMonth(year, month);
-
-    // Completar un ciclo ya empezado no cuenta como otra generación: no vuelve a rotar técnicos.
-    const alreadyStarted = await this.taskRepo.existsBy({
-      scheduledDate: Between(firstDay, lastDay),
-      type: Not(In(NON_CYCLICAL_TASK_TYPES)),
-    });
-    if (!alreadyStarted) await this.applyRotationIfNeeded();
 
     const rules = await this.findActiveRules(month);
     status.total = rules.length * V1_TASK_TYPES.length;

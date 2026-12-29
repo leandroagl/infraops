@@ -1,13 +1,11 @@
 import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatDialog } from '@angular/material/dialog';
 import { forkJoin } from 'rxjs';
 import { SchedulesService } from '../../../core/services/schedules.service';
-import { ClientSchedule, MonthlyPreview, RotationConfig, ScheduleGroup } from '../../../core/models/schedule.models';
+import { ClientSchedule, MonthlyPreview, ScheduleGroup } from '../../../core/models/schedule.models';
 import { ToastService } from '../../../shared/components/toast/toast.service';
 import { matchesSearch } from '../../../shared/utils/search';
 import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
-import { RotationModalComponent } from './rotation-modal/rotation-modal.component';
 import { expandCollapse, listHost, listItem } from '../../../shared/animations/motion';
 
 export const PLANNING_PREFS_KEY = 'infraops.admin.planning';
@@ -48,7 +46,7 @@ const MARKS_NONE = marks(() => false);
 
 /**
  * Admin → Mantenimientos → Planificación: grupo bimestral y técnico de cada cliente,
- * historial del año (tira de 12 meses), ciclo del mes (app-cycle-generation) y rotación.
+ * historial del año (tira de 12 meses) y ciclo del mes (app-cycle-generation).
  */
 @Component({
     selector: 'app-maintenance-planning',
@@ -61,7 +59,6 @@ const MARKS_NONE = marks(() => false);
 export class MaintenancePlanningComponent implements OnInit {
   rows: ClientSchedule[] = [];
   technicians: TechOption[] = [];
-  rotation: RotationConfig | null = null;
   months: PlanningMonth[] = [];
   year = new Date().getFullYear();
   loading = false;
@@ -77,16 +74,12 @@ export class MaintenancePlanningComponent implements OnInit {
 
   constructor(
     private readonly schedulesService: SchedulesService,
-    private readonly dialog: MatDialog,
     private readonly toast: ToastService,
   ) {}
 
   ngOnInit(): void {
     this.load();
     this.loadMonths();
-    this.schedulesService.getRotationConfig()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: cfg => { this.rotation = cfg; } });
   }
 
   // ── asignaciones ──────────────────────────────────────────────
@@ -248,11 +241,4 @@ export class MaintenancePlanningComponent implements OnInit {
       .subscribe({ next: p => { this.months = this.months.map((m, i) => (i === idx ? { ...m, preview: p } : m)); } });
   }
 
-  // ── rotación ──────────────────────────────────────────────────
-
-  openRotation(): void {
-    this.dialog.open(RotationModalComponent, { panelClass: 'dlg-md', maxWidth: '92vw', data: this.rotation })
-      .afterClosed()
-      .subscribe((cfg: RotationConfig | undefined) => { if (cfg) this.rotation = cfg; });
-  }
 }

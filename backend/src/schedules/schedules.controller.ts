@@ -6,10 +6,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/user-role.enum';
 import { UpsertClientScheduleDto } from './dto/upsert-client-schedule.dto';
-import { SaveRotationConfigDto } from './dto/save-rotation-config.dto';
 import { GenerateMonthDto } from './dto/generate-month.dto';
 import { ClientSchedule } from './client-schedule.entity';
-import { RotationConfig } from './rotation-config.entity';
 import { SchedulesService } from './schedules.service';
 import type { GenerationStatusDto, VeeamGapsDto } from './schedules.service';
 
@@ -22,21 +20,6 @@ export class SchedulesController {
   @Get()
   findAll(): Promise<ClientSchedule[]> {
     return this.schedulesService.findAll();
-  }
-
-  @Get('rotation')
-  getRotationConfig(): Promise<RotationConfig> {
-    return this.schedulesService.getRotationConfig();
-  }
-
-  @Put('rotation')
-  saveRotationConfig(@Body() dto: SaveRotationConfigDto): Promise<RotationConfig> {
-    return this.schedulesService.saveRotationConfig(dto);
-  }
-
-  @Get('rotation/preview')
-  previewRotation() {
-    return this.schedulesService.previewRotation();
   }
 
   @Get('preview')

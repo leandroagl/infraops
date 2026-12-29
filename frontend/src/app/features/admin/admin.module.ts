@@ -52,7 +52,6 @@ import { MaintenanceConfigComponent } from './maintenance-config/maintenance-con
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MaintenancePlanningComponent } from './maintenance-planning/maintenance-planning.component';
-import { RotationModalComponent } from './maintenance-planning/rotation-modal/rotation-modal.component';
 
 @NgModule({
   declarations: [
@@ -84,7 +83,6 @@ import { RotationModalComponent } from './maintenance-planning/rotation-modal/ro
     SourceRulesComponent,
     MaintenanceConfigComponent,
     MaintenancePlanningComponent,
-    RotationModalComponent,
   ],
   imports: [
     CommonModule,

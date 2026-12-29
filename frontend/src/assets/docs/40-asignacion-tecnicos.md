@@ -6,8 +6,6 @@
 
 Cada cliente tiene un técnico asignado, que es quien recibe sus tareas al generar el ciclo del mes. Se define en **Admin → Automatización → Mantenimientos → Planificación** (solo ADMIN), junto con el grupo bimestral del cliente. Un cliente con grupo pero sin técnico bloquea la generación del ciclo.
 
-La **rotación** (botón del header de Planificación) redistribuye los clientes entre los técnicos de forma equilibrada en cada generación.
-
 ## Reasignar una tarea
 
 1. Abrir el drawer de la tarea (clic en la fila de `/tasks`).
