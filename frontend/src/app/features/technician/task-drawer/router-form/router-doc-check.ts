@@ -1,9 +1,6 @@
-import { HaPairDoc, RouterDoc, RouterDocEntry, RouterDocField, RouterProbe } from '../../../../core/models/router-doc.models';
+import { HaPairDoc, RouterDoc, RouterDocEntry, RouterProbe } from '../../../../core/models/router-doc.models';
 import { RouterDocCheck } from '../../../../core/models/maintenance-log.models';
-
-export const ROUTER_FIELD_LABELS: Record<RouterDocField, string> = {
-  make: 'Marca', model: 'Modelo', firmware: 'Firmware', purchase: 'Compra', ip: 'IP', url: 'URL', haPeer: 'Par HA',
-};
+import { ROUTER_FIELD_LABELS } from '../../../../shared/utils/doc-gaps';
 
 /** Routers sueltos + master/backup de los pares (sin los lados faltantes). */
 export function allRouters(doc: RouterDoc): RouterDocEntry[] {

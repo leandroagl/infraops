@@ -633,4 +633,100 @@ describe('ServerHostFormComponent', () => {
       expect(component.showDocCard(1)).toBe(true);
     });
   });
+
+  describe('avisar y releer la ficha', () => {
+    const loaded = (): jasmine.Spy => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      return spy;
+    };
+
+    it('avisa una sola vez lo que faltaba al cargar la ficha', () => {
+      const spy = loaded();
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      component.ngOnChanges({ readOnly: {} as any });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual(['cpu']);
+    });
+
+    it('avisa de nuevo cuando el control ESXi detecta VMs sin documentar', () => {
+      const spy = loaded();
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc({ missing: [] })]));
+      component.ngOnChanges({ task: {} as any });
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual([]);
+
+      mockVmwareApi.healthCheck.and.returnValue(of({ ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } }));
+      component.onRunCheck(1);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual(['vm:NUEVA']);
+    });
+
+    it('el control ESXi no avisa sin ficha ni si ya se cambió de tarea', () => {
+      const spy = loaded();
+      mockVmwareApi.healthCheck.and.returnValue(of(MOCK_RESULT));
+      component.onRunCheck(1);
+      expect(spy).not.toHaveBeenCalled();
+
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      const check = new Subject<VmwareHealthResult>();
+      mockVmwareApi.healthCheck.and.returnValue(check);
+      component.onRunCheck(1);
+      component.task = { ...makeTask(), id: 'otra' };
+      spy.calls.reset();
+      check.next(MOCK_RESULT);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('no avisa en solo lectura, con error ni sin fichas', () => {
+      const spy = loaded();
+      component.ngOnChanges({ task: {} as any });
+      component.task = { ...makeTask(), id: 'otra' };
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      component.task = { ...makeTask(), id: 'tercera' };
+      component.readOnly = true;
+      component.ngOnChanges({ task: {} as any, readOnly: {} as any });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('al releer trae lo nuevo sin tocar lo cargado', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      component.notesControl.setValue('nota');
+      component.onBmcChange({ hostId: 1, hostName: 'esxi01', alertStatus: 'ok' });
+      component.vmwareResults.set(1, { ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } });
+
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc({ missing: [], linkedVms: ['SQL02'] })]));
+      let result: any;
+      component.refreshDocCheck().subscribe(r => { result = r; });
+
+      expect(result[0].missing).toEqual(['vm:NUEVA']);
+      expect(component.serverDocs.get(1)?.missing).toEqual([]);
+      expect(component.notesControl.value).toBe('nota');
+      expect(component.bmcData.get(1)?.alertStatus).toBe('ok');
+    });
+
+    it('si no se puede releer devuelve null y conserva la primera lectura', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      let result: unknown = 'sin emitir';
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      expect(result).toBeNull();
+      expect(component.docLoadError).toBe(false);
+      expect(component.buildPayload().docCheck?.[0].missing).toEqual(['cpu']);
+    });
+
+    it('si la primera lectura falló, la relectura la recupera', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      let result: any;
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      expect(result[0].missing).toEqual(['cpu']);
+      expect(component.docLoadError).toBe(false);
+    });
+  });
 });

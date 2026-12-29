@@ -9,7 +9,7 @@ import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
 import { ShellComponent, SIDEBAR_ANIMATION_MS, SIDEBAR_COLLAPSED_KEY } from './shell.component';
 import { AuthService } from '../services/auth.service';
-import { AuthUser } from '../models/auth.models';
+import { AuthUser, UserRole } from '../models/auth.models';
 import { AppNotificationsService } from '../services/app-notifications.service';
 
 describe('ShellComponent', () => {
@@ -80,6 +80,24 @@ describe('ShellComponent', () => {
     expect(labels('.sb-card--ops')).toEqual(['Dashboard', 'Mis tareas', 'Monitoreo']);
     expect(labels('.sb-card--clients')).toEqual(['Clientes']);
     expect(labels('.sb-card--tools')).toEqual(['Documentación', 'Admin']);
+  });
+
+  describe('Equipo', () => {
+    const itemsFor = (role: UserRole) => {
+      const user = { name: 'U', role } as AuthUser;
+      const auth = TestBed.inject(AuthService) as unknown as { getCurrentUser: () => AuthUser; user$: unknown };
+      auth.getCurrentUser = () => user;
+      auth.user$ = of(user);
+      const f = TestBed.createComponent(ShellComponent);
+      f.detectChanges();
+      return Array.from((f.nativeElement as HTMLElement).querySelectorAll('.sb-card--clients .nav-item')).map(e => e.textContent!.trim());
+    };
+
+    for (const role of ['ADMIN', 'TL', 'COORDINATOR'] as UserRole[]) {
+      it(`${role} lo ve debajo de Clientes`, () => expect(itemsFor(role)).toEqual(['Clientes', 'Equipo']));
+    }
+
+    it('TECHNICIAN no lo ve', () => expect(itemsFor('TECHNICIAN')).toEqual(['Clientes']));
   });
 
   it('el header de Operación muestra el mes actual', () => {

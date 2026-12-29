@@ -5,6 +5,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Task } from '../tasks/task.entity';
 import { User } from '../users/user.entity';
 import { MaintenanceDeviationsModule } from '../maintenance-deviations/maintenance-deviations.module';
+import { DocStartController } from './doc-start.controller';
 import { MaintenanceLog } from './maintenance-log.entity';
 import { MaintenanceLogsController } from './maintenance-logs.controller';
 import { MaintenanceLogsService } from './maintenance-logs.service';
@@ -14,7 +15,7 @@ import { MaintenanceLogsService } from './maintenance-logs.service';
     TypeOrmModule.forFeature([MaintenanceLog, Task, User]),
     MaintenanceDeviationsModule,
   ],
-  controllers: [MaintenanceLogsController],
+  controllers: [MaintenanceLogsController, DocStartController],
   providers: [MaintenanceLogsService, JwtAuthGuard, RolesGuard],
   exports: [MaintenanceLogsService],
 })

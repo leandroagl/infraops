@@ -3,16 +3,17 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
   ViewChild,
   ChangeDetectionStrategy
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subscription, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap, take, tap, throwError, timeout } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
-import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
+import { Task, TaskStatus, TaskType, UpdateTaskStatusPayload } from '../../../core/models/task.models';
 import { UserRole } from '../../../core/models/auth.models';
 import { ClientInfrastructure, SecurityLicense, UpsAsset } from '../../../core/models/infradoc.models';
 import { Technician } from '../../../core/models/technician.models';
@@ -48,14 +49,19 @@ import { RouterFormComponent } from './router-form/router-form.component';
 import {
   ConfirmCloseDialogComponent,
   ConfirmCloseDialogData,
+  ConfirmCloseDialogResult,
 } from './confirm-close-dialog/confirm-close-dialog.component';
 import { TaskConfigService } from '../../../core/services/task-config.service';
 import { TaskTypeConfigDto } from '../../../core/models/task.models';
 import { statusLabel, statusBadge, typeLabel, typeBadge, expirationTypeLabel } from '../../../shared/utils/task-labels';
 import { daysUntilCycleClose, urgencyLabel, urgencyClass, daysUntilLabel, daysUntilLevel } from '../../../shared/utils/urgency';
+import { DocCheckSource, docGapGroups, docGapTotal } from '../../../shared/utils/doc-gaps';
 import { formatOdooTicketId } from '../../../shared/utils/odoo';
 import { OdooUrlService } from '../../../core/services/odoo-url.service';
 import { ToastService } from '../../../shared/components/toast/toast.service';
+
+/** Tope de espera de la relectura (Veeam es el más lento): después se cierra con la primera lectura. */
+const DOC_REFRESH_TIMEOUT_MS = 20_000;
 
 @Component({
     selector: 'app-task-drawer',
@@ -64,7 +70,7 @@ import { ToastService } from '../../../shared/components/toast/toast.service';
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
-export class TaskDrawerComponent implements OnChanges {
+export class TaskDrawerComponent implements OnChanges, OnDestroy {
   @Input() task!: Task;
   @Input() userRole: UserRole = 'TECHNICIAN';
   @Input() cycleClosed = false;
@@ -102,6 +108,10 @@ export class TaskDrawerComponent implements OnChanges {
   saveProgressMsg = '';
   saveProgressError = '';
   completing = false;
+  /** Releyendo la ficha de InfraDoc antes de confirmar el cierre. */
+  refreshingDoc = false;
+  private refreshSub: Subscription | null = null;
+  private docGapStart: number | null = null;
   taskConfig: TaskTypeConfigDto | null = null;
   expirationDetail: ExpirationDetail | null = null;
   loadingExpirationDetail = false;
@@ -133,6 +143,8 @@ export class TaskDrawerComponent implements OnChanges {
     if (changes['task'] && this.task) {
       this._currentStatus = this.task.status;
       this._technicianOverride = null;
+      this.cancelDocRefresh();
+      this.docGapStart = this.task.docGapStart ?? null;
       this.loadInfrastructure();
       this.loadDeviations();
 
@@ -147,6 +159,10 @@ export class TaskDrawerComponent implements OnChanges {
         });
       }
     }
+  }
+
+  ngOnDestroy(): void {
+    this.cancelDocRefresh();
   }
 
   private get effectiveStatus(): string {
@@ -485,6 +501,8 @@ export class TaskDrawerComponent implements OnChanges {
     return 'El administrador debe configurar el tiempo estimado y los tags de Odoo para este tipo de tarea antes de poder trabajarla.';
   }
 
+  get busy(): boolean { return this.completing || this.refreshingDoc; }
+
   get canComplete(): boolean {
     return this.isActiveTask
       && this.canExecute
@@ -557,9 +575,63 @@ export class TaskDrawerComponent implements OnChanges {
     });
   }
 
+  // ── Documentación de InfraDoc ────────────────────────────────────────────────
+
+  /** La ficha terminó de cargar: se informa lo que faltaba. Si falla, solo se pierde ese dato. */
+  onDocLoaded(docCheck: unknown): void {
+    if (!this.canExecute || !this.isActiveTask || this.isUnassigned) return;
+    const { id, type } = this.task;
+    this.logsService.recordDocStart(id, { type, docCheck }).subscribe({
+      next: ({ docGapStart }) => { if (this.task.id === id) this.docGapStart = docGapStart; },
+      error: () => { /* sin aviso: no le cambia nada al técnico */ },
+    });
+  }
+
+  // Una relectura de la tarea anterior no debe abrir su popup sobre esta.
+  private cancelDocRefresh(): void {
+    this.refreshSub?.unsubscribe();
+    this.refreshingDoc = false;
+  }
+
+  /** Relectura de la ficha según el tipo; null = el tipo no tiene ficha. */
+  private refreshDocCheck(): Observable<unknown> | null {
+    switch (this.task.type) {
+      case 'SERVER_HOST_MAINTENANCE': return this.serverHostForm?.refreshDocCheck() ?? null;
+      case 'ROUTER_MAINTENANCE':      return this.routerForm?.refreshDocCheck() ?? null;
+      case 'QNAP_MAINTENANCE':        return this.qnapForm?.refreshDocCheck() ?? null;
+      case 'UPS_CONTROL':
+        return this.upsControlForm?.refreshDocCheck(this.infradocService.getUpsAssets(this.task.clientId)) ?? null;
+      case 'VEEAM_BACKUP':
+        return this.veeamControlService
+          ? this.veeamForm?.refreshDocCheck(this.veeamControlService.get(this.task.id)) ?? null
+          : null;
+      default: return null;
+    }
+  }
+
+  /** Antes de confirmar relee InfraDoc: lo que se completó con la tarea abierta tiene que contar. */
   onRequestComplete(payload: MaintenancePayload): void {
+    if (!this.taskConfig || this.refreshingDoc) return;
+    const refresh = this.refreshDocCheck();
+    if (!refresh) {
+      this.confirmComplete(payload);
+      return;
+    }
+    this.refreshingDoc = true;
+    this.refreshSub = refresh.pipe(
+      take(1),
+      timeout(DOC_REFRESH_TIMEOUT_MS),
+      catchError(() => of(null)),
+    ).subscribe(docCheck => {
+      this.refreshingDoc = false;
+      this.confirmComplete(docCheck ? { ...payload, docCheck } as MaintenancePayload : payload);
+    });
+  }
+
+  private confirmComplete(payload: MaintenancePayload): void {
     if (!this.taskConfig) return;
     this.pendingPayload = payload;
+    const groups = docGapGroups(payload as DocCheckSource);
 
     const data: ConfirmCloseDialogData = {
       mode: 'DONE',
@@ -567,16 +639,17 @@ export class TaskDrawerComponent implements OnChanges {
       config: this.taskConfig,
       odooTicketId: this.task.odooTicketId,
       issuesSummary: this.detectIssues(payload),
+      ...(groups.length > 0 ? { docGaps: { groups, total: docGapTotal(groups), start: this.docGapStart } } : {}),
     };
 
     this.dialog.open(ConfirmCloseDialogComponent, { data, panelClass: 'dlg-sm', maxWidth: '92vw' })
       .afterClosed()
-      .subscribe((result: { confirmed: boolean; reason?: string } | null) => {
-        if (result?.confirmed) this.saveAndComplete(this.taskConfig!.defaultTimeMinutes!);
+      .subscribe((result: ConfirmCloseDialogResult | null) => {
+        if (result?.confirmed) this.saveAndComplete(this.taskConfig!.defaultTimeMinutes!, result.docGapReason);
       });
   }
 
-  private saveAndComplete(timeSpentMinutes: number): void {
+  private saveAndComplete(timeSpentMinutes: number, docGapReason?: string): void {
     if (!this.pendingPayload) return;
     this.confirmError = '';
     this.completing = true;
@@ -584,7 +657,7 @@ export class TaskDrawerComponent implements OnChanges {
     let logSaved = false;
     this.upsertLog(this.pendingPayload).pipe(
       tap(() => { logSaved = true; }),
-      switchMap(() => this.transitionToDone(timeSpentMinutes))
+      switchMap(() => this.transitionToDone(timeSpentMinutes, docGapReason))
     ).subscribe({
       next: () => { this.completing = false; this.taskCompleted.emit(); this.loadDeviations(); },
       error: () => {
@@ -636,16 +709,17 @@ export class TaskDrawerComponent implements OnChanges {
     );
   }
 
-  private transitionToDone(timeSpentMinutes: number): Observable<Task> {
+  private transitionToDone(timeSpentMinutes: number, docGapReason?: string): Observable<Task> {
+    const done: UpdateTaskStatusPayload = { status: 'DONE', timeSpentMinutes, ...(docGapReason ? { docGapReason } : {}) };
     if (this.effectiveStatus === 'PENDING') {
       return this.tasksService.updateStatus(this.task.id, { status: 'IN_PROGRESS' }).pipe(
         tap(() => { this._currentStatus = 'IN_PROGRESS'; }),
         switchMap(() =>
-          this.tasksService.updateStatus(this.task.id, { status: 'DONE', timeSpentMinutes }),
+          this.tasksService.updateStatus(this.task.id, done),
         ),
       );
     }
-    return this.tasksService.updateStatus(this.task.id, { status: 'DONE', timeSpentMinutes });
+    return this.tasksService.updateStatus(this.task.id, done);
   }
 
   get odooLabel(): string | null {

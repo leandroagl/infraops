@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Documentación pendiente v1</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!-- Mockup de comparación. Datos ficticios. Parámetros: ?s=cierre|lista|ficha &m=0|1 (motivo) -->
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--dialog:#222a35;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--warn:#ffb300;--ok:#43d98a;--accent:#4dd0e1;
+  --srv:#60a5fa;--nas:#2dd4bf;--bkp:#a3e635;--net:#f97316;--ups:#f5a623;
+  --font-ui:'DM Sans',-apple-system,'Segoe UI',sans-serif;--font-mono:'Space Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 var(--font-ui);background:var(--base);color:var(--tx-hi);min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-align:left}
+svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:15px;height:15px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--font-mono);font-size:11.5px}
+.grow{flex:1}
+
+/* Barra del mockup (no es parte de la app) */
+.demo{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:9px 16px;background:#1b1530;border-bottom:1px solid #4a3d78;color:#cfc4f7;font-size:12px}
+.demo div{display:flex;align-items:center;gap:6px}
+.demo span{color:#a99be0}
+.demo button{padding:4px 11px;border-radius:6px;border:1px solid #4a3d78}
+.demo button.on{background:#a78bfa;color:#150f28;font-weight:600}
+.demo p{flex-basis:100%;color:#b8abe8}
+
+.page{max-width:1120px;margin:0 auto;padding:22px 24px 60px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.head h1{font-size:17px;font-weight:600}
+.head p{color:var(--tx-md);font-size:12px}
+.month{display:flex;align-items:center;gap:6px}
+.month b{min-width:120px;text-align:center;font-weight:600}
+.nb{width:28px;height:28px;border:1px solid var(--border);border-radius:4px;color:var(--tx-md);display:flex;align-items:center;justify-content:center}
+
+.lbl{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-md)}
+.s-ok{--c:var(--ok)}.s-warn{--c:var(--warn)}.s-crit{--c:var(--crit)}
+.badge{display:inline-block;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 28%,var(--card))}
+.track{height:5px;border-radius:3px;background:var(--hover);overflow:hidden}
+.track i{display:block;height:100%;background:var(--c)}
+
+/* Lista por técnico */
+.box{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.cols{display:grid;grid-template-columns:20px minmax(130px,1.3fr) 90px 90px 130px minmax(150px,1fr);gap:14px;align-items:center;padding:0 16px}
+.box>.cols{height:32px;border-bottom:1px solid var(--border);background:var(--surface)}
+.tr{width:100%;min-height:48px;border-bottom:1px solid var(--border-lo)}
+.tr:hover{background:var(--hover)}
+.tr .chev{color:var(--tx-md);transition:transform .15s}
+.tr[aria-expanded=true] .chev{transform:rotate(90deg)}
+.tr b{font-weight:600}
+.pc{display:flex;align-items:center;gap:10px}.pc .track{flex:1}.pc .mono{color:var(--c);min-width:38px;text-align:right}
+.det{padding:12px 16px 14px 50px;background:var(--surface);border-bottom:1px solid var(--border-lo)}
+
+/* Pendiente (se repite en lista y ficha) */
+.gap{position:relative;padding:10px 14px 10px 17px;background:var(--card);border:1px solid var(--border);border-radius:6px;margin-bottom:7px;overflow:hidden}
+.gap::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--t)}
+.gap header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.gap header em{font-style:normal;color:var(--t);font-size:11.5px}
+.gap header a{margin-left:auto;color:var(--accent);font-size:11.5px;text-decoration:none}
+.gap li{list-style:none;color:var(--tx-md);font-size:12px;margin-top:3px}
+.gap li b{font:400 11.5px var(--font-mono);color:var(--tx-hi)}
+.why{margin-top:8px;padding-top:7px;border-top:1px solid var(--border-lo);font-size:12px}
+.why span{color:var(--tx-md)}
+
+/* Ficha de un técnico */
+.md{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:start}
+.pick{width:100%;display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border-lo)}
+.pick:last-child{border:none}.pick:hover{background:var(--hover)}
+.pick.on{background:color-mix(in srgb,var(--accent) 12%,var(--card));box-shadow:inset 3px 0 0 var(--accent)}
+.pick .mono{margin-left:auto;color:var(--c)}
+.sum{display:flex;gap:26px;align-items:center;padding:16px 18px;margin-bottom:16px;flex-wrap:wrap}
+.sum .big{font-size:34px;font-weight:500;line-height:1;color:var(--c)}
+.sum p{color:var(--tx-md);font-size:12px;margin-top:3px}
+.sum .track{margin-top:9px;height:6px}
+.sec{display:flex;align-items:center;gap:8px;margin:18px 0 8px}
+.sec::after{content:"";flex:1;height:1px;background:var(--border)}
+.done{color:var(--tx-md);font-size:12px;padding:7px 14px;border-bottom:1px solid var(--border-lo);display:flex;gap:9px}
+.done:last-child{border:none}.done svg{color:var(--ok);width:14px;margin-top:1px}
+.zero{padding:14px;color:var(--ok)}
+
+/* Popup de cierre */
+.stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;align-items:start}
+.stage h2{font-size:13px;font-weight:600;margin-bottom:3px}
+.stage>div>p{color:var(--tx-md);font-size:12px;margin-bottom:14px;min-height:36px}
+.dlg{background:var(--dialog);border:1px solid var(--border-md);border-radius:12px;box-shadow:0 18px 50px #000;overflow:hidden;max-width:470px}
+.dh{display:flex;align-items:center;gap:12px;padding:14px 18px;border-top:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--dialog));border-bottom:1px solid color-mix(in srgb,var(--warn) 25%,var(--dialog))}
+.dh svg{color:var(--warn);width:18px;height:18px}
+.dh b{font-size:15px;font-weight:600;display:block}.dh small{color:#a3b0bd;font-size:11.5px}
+.db{padding:16px 18px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:12px;margin-bottom:14px}
+.kv dt{color:#a3b0bd}
+.miss{border:1px solid color-mix(in srgb,var(--warn) 30%,var(--dialog));background:color-mix(in srgb,var(--warn) 9%,var(--dialog));border-radius:7px;padding:11px 13px;font-size:12px}
+.miss strong{color:var(--warn);font-weight:600}
+.miss li{list-style:none;margin-top:5px;color:#b4bfca}.miss li b{font:400 11.5px var(--font-mono);color:var(--tx-hi)}
+.ff{position:relative;margin-top:18px;border:1px solid var(--border-md);border-radius:6px}
+.ff label{position:absolute;top:-8px;left:8px;padding:0 4px;background:var(--dialog);font-size:10.5px;color:#a3b0bd}
+.ff textarea{display:block;width:100%;height:56px;resize:none;background:none;border:none;outline:none;color:var(--tx-hi);font:12px/1.45 var(--font-ui);padding:10px}
+.ff:focus-within{border-color:var(--accent)}
+.df{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--border);background:#1c232d}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--border-md);font-weight:600;font-size:12px}
+.btn.pri{background:var(--warn);border-color:var(--warn);color:#2a1d00}
+[hidden]{display:none!important}
+@media(max-width:820px){.stage,.md{grid-template-columns:minmax(0,1fr)}.box{overflow-x:auto}.cols{min-width:720px}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <div id="d-s"><span>Pantalla</span>
+    <button data-s="cierre">1 · Cierre de la tarea</button>
+    <button data-s="lista">2A · Resumen: lista</button>
+    <button data-s="ficha">2B · Resumen: ficha por técnico</button></div>
+  <div id="d-m"><span>Nota del técnico</span><button data-m="0">Sin nota</button><button data-m="1">Con nota opcional</button></div>
+  <p id="note"></p>
+</div>
+<main class="page" id="page"></main>
+
+<script>
+// ── Datos ficticios ──
+const TYPES={srv:['Servidores','--srv'],nas:['NAS','--nas'],net:['Router y redes','--net'],ups:['UPS','--ups'],bkp:['Veeam','--bkp']};
+// controles con ficha: [cliente, tipo, [[equipo, faltantes]…], nota]
+const DATA=[
+ ['Técnico A',[
+  ['Agro del Litoral','srv',[['SRV-01','serie, garantía'],['SRV-02','URL BMC']],'El cliente no encuentra la factura del SRV-01.'],
+  ['Clínica Los Robles','nas',[['NAS-02','RAID, bahías']],''],
+  ['Agro del Litoral','net',[],''],['Agro del Litoral','bkp',[],''],['Clínica Los Robles','srv',[],''],
+  ['Clínica Los Robles','ups',[],''],['Bodega San Telmo','net',[],''],['Bodega San Telmo','srv',[],'']]],
+ ['Técnico B',[
+  ['Grupo Andén','srv',[],''],['Grupo Andén','net',[],''],['Óptica Central','net',[],''],
+  ['Óptica Central','ups',[],''],['Hotel Mirador','bkp',[],'']]],
+ ['Técnico C',[
+  ['Logística Norte Sur','net',[['RTR-01','firmware, fecha de compra'],['LAN Depósito','gateway']],''],
+  ['Logística Norte Sur','ups',[['UPS-RACK','batería instalada, MAC']],'Equipo apagado, vuelvo en la próxima visita.'],
+  ['Metalúrgica Oeste','bkp',[['SRV-ERP','VM sin cargar en InfraDoc']],''],
+  ['Metalúrgica Oeste','srv',[],''],['Transportes Ibarra','srv',[],''],['Transportes Ibarra','nas',[],'']]]
+].map(([name,ctl])=>{
+  const pend=ctl.filter(c=>c[2].length), ok=ctl.filter(c=>!c[2].length);
+  const n=pend.reduce((s,c)=>s+c[2].reduce((a,d)=>a+d[1].split(',').length,0),0);
+  const pct=Math.round(ok.length/ctl.length*100);
+  return {name,ctl,pend,ok,n,pct,cls:pct===100?'s-ok':pct>=70?'s-warn':'s-crit'};
+});
+const NOTES={
+ cierre:'Es el popup de cierre actual con un bloque nuevo. No bloquea: el técnico puede volver a completar o cerrar igual. Comparar las dos versiones.',
+ lista:'Todos los técnicos en una pantalla. Sirve para comparar y ver el estado general del ciclo. Clic en un técnico para ver el detalle.',
+ ficha:'Un técnico por vez, pensada para tener abierta en la devolución presencial sin mostrar los datos de los demás compañeros en detalle.'};
+const q=new URLSearchParams(location.search);
+const S={s:NOTES[q.get('s')]?q.get('s'):'cierre',m:q.get('m')==='1',open:new Set([0]),sel:0};
+const chev='<svg class="chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>';
+const check='<svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg>';
+
+const gap=c=>`<article class="gap" style="--t:var(${TYPES[c[1]][1]})"><header><b>${c[0]}</b><em>${TYPES[c[1]][0]}</em><a href="#" onclick="return false">Ver tarea</a></header>
+  <ul>${c[2].map(d=>`<li><b>${d[0]}</b> · ${d[1]}</li>`).join('')}</ul>
+  ${S.m&&c[3]?`<div class="why"><span>Nota al cerrar:</span> ${c[3]}</div>`:''}</article>`;
+
+const head=`<div class="head"><div><h1>Documentación pendiente</h1><p>Lo que faltaba en InfraDoc al cerrar cada mantenimiento</p></div><span class="grow"></span>
+  <div class="month"><button class="nb" aria-label="Mes anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><b>Enero 2027</b><button class="nb" aria-label="Mes siguiente"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div></div>`;
+
+function lista(){
+  return head+`<div class="box"><div class="cols lbl"><span></span><span>Técnico</span><span>Controles</span><span>Completos</span><span>Datos faltantes</span><span>Cumplimiento</span></div>
+  ${DATA.map((t,i)=>`<button class="cols tr ${t.cls}" data-i="${i}" aria-expanded="${S.open.has(i)}">${chev}<b>${t.name}</b><span class="mono">${t.ctl.length}</span><span class="mono">${t.ok.length}</span>
+    <span>${t.n?`<span class="badge">${t.n} ${t.n===1?'faltante':'faltantes'}</span>`:'<span style="color:var(--tx-md)">Ninguno</span>'}</span>
+    <span class="pc"><span class="track"><i style="width:${t.pct}%"></i></span><span class="mono">${t.pct}%</span></span></button>
+    ${S.open.has(i)?`<div class="det">${t.pend.map(gap).join('')||'<div class="zero">Cerró todos sus controles con la documentación completa.</div>'}</div>`:''}`).join('')}</div>`;
+}
+function ficha(){
+  const t=DATA[S.sel];
+  return head+`<div class="md"><nav class="box" aria-label="Técnicos">${DATA.map((x,i)=>`<button class="pick ${x.cls} ${i===S.sel?'on':''}" data-p="${i}">${x.name}<span class="mono">${x.pct}%</span></button>`).join('')}</nav>
+  <section><div class="box sum ${t.cls}"><div class="big">${t.pct}%</div><div class="grow"><b>${t.name}</b><p>${t.ok.length} de ${t.ctl.length} controles cerrados con la documentación completa</p><div class="track"><i style="width:${t.pct}%"></i></div></div></div>
+  <div class="sec lbl">Quedó sin documentar (${t.pend.length})</div>${t.pend.map(gap).join('')||'<div class="box zero">Nada pendiente en este ciclo.</div>'}
+  <div class="sec lbl">Completos (${t.ok.length})</div><div class="box">${t.ok.map(c=>`<div class="done">${check}<span>${c[0]} · ${TYPES[c[1]][0]}</span></div>`).join('')}</div></section></div>`;
+}
+const dlg=note=>`<div class="dlg"><div class="dh"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><div><b>Confirmar cierre</b><small>Servidores · Agro del Litoral</small></div></div>
+  <div class="db"><dl class="kv"><dt>Tiempo a imputar</dt><dd class="mono">01:30</dd><dt>Ticket</dt><dd class="mono">#10482</dd></dl>
+  <div class="miss"><strong>Quedan 3 datos sin documentar en InfraDoc</strong><ul><li><b>SRV-01</b> · serie, garantía</li><li><b>SRV-02</b> · URL BMC</li></ul></div>
+  ${note?'<div class="ff"><label for="nt">¿Por qué quedó pendiente? (opcional)</label><textarea id="nt">El cliente no encuentra la factura del SRV-01.</textarea></div>':''}</div>
+  <div class="df"><button class="btn">Volver y completar</button><button class="btn pri">Cerrar igual</button></div></div>`;
+const cierre=()=>`<div class="stage"><div><h2>Sin nota</h2><p>Avisa qué queda pendiente. El porqué se habla en la devolución.</p>${dlg(false)}</div>
+  <div><h2>Con nota opcional</h2><p>Igual, con un campo para dejar asentado el caso puntual. Si está vacío, cierra sin problema.</p>${dlg(true)}</div></div>`;
+
+function render(){
+  document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===S.s));
+  document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',(b.dataset.m==='1')===S.m));
+  document.getElementById('d-m').hidden=S.s==='cierre';
+  document.getElementById('note').textContent=NOTES[S.s];
+  document.getElementById('page').innerHTML={cierre,lista,ficha}[S.s]();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const d=b.dataset;
+  if(d.s) S.s=d.s; else if(d.m) S.m=d.m==='1'; else if(d.p) S.sel=+d.p;
+  else if(d.i){const i=+d.i; S.open.has(i)?S.open.delete(i):S.open.add(i);} else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

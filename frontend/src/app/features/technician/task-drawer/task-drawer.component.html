@@ -144,6 +144,8 @@
     }
   }
 
+  <!-- Formularios: inertes mientras se relee InfraDoc, para no perder cambios de último momento -->
+  <div class="d-forms" [attr.inert]="refreshingDoc ? '' : null">
   <!-- Formulario QNAP -->
   @if (infrastructure && task.type === 'QNAP_MAINTENANCE') {
     <app-qnap-form
@@ -152,6 +154,7 @@
       [savedPayload]="savedPayload"
       [readOnly]="formReadOnly"
       (requestComplete)="onRequestComplete($event)"
+      (docLoaded)="onDocLoaded($event)"
       (requestSave)="onRequestSave($event)"
       (requestNotDone)="onRequestNotDone()">
     </app-qnap-form>
@@ -166,6 +169,7 @@
       [existingPayload]="veeamPayload"
       [readOnly]="formReadOnly"
       (saved)="onRequestComplete($event)"
+      (docLoaded)="onDocLoaded($event)"
       (requestSave)="onRequestSave($event)"
       (cancelled)="drawerClosed.emit()">
     </app-veeam-form>
@@ -190,6 +194,7 @@
       [existingPayload]="upsPayload"
       [readOnly]="formReadOnly"
       (requestComplete)="onRequestComplete($event)"
+      (docLoaded)="onDocLoaded($event)"
       (requestSave)="onRequestSave($event)"
       (requestNotDone)="onRequestNotDone()">
     </app-ups-control-form>
@@ -203,6 +208,7 @@
       [savedPayload]="savedPayload"
       [readOnly]="formReadOnly"
       (requestComplete)="onRequestComplete($event)"
+      (docLoaded)="onDocLoaded($event)"
       (requestSave)="onRequestSave($event)"
       (requestNotDone)="onRequestNotDone()">
     </app-server-host-form>
@@ -216,6 +222,7 @@
       [savedPayload]="savedPayload"
       [readOnly]="formReadOnly"
       (requestComplete)="onRequestComplete($event)"
+      (docLoaded)="onDocLoaded($event)"
       (requestSave)="onRequestSave($event)"
       (requestNotDone)="onRequestNotDone()">
     </app-router-form>
@@ -233,7 +240,7 @@
       (requestNotDone)="onRequestNotDone()">
     </app-maintenance-form>
   }
-
+  </div>
 
   <!-- ── Footer ────────────────────────────────────────────── -->
   <ng-container ngProjectAs="[drawer-footer]">
@@ -247,114 +254,129 @@
     @if (isActiveTask && canExecute) {
       @if (task.type === 'WINDOWS_DOMAIN_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (!busy) {
             <span>Completar mantenimiento</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerFormSave()" [disabled]="busy || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'SERVER_HOST_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (refreshingDoc) {
+            <span>Revisando InfraDoc…</span>
+          }
+          @if (!busy) {
             <span>Completar mantenimiento</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerServerHostSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerServerHostSave()" [disabled]="busy || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'TERMINAL_MAINTENANCE' || task.type === 'SITE_VISIT') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (!busy) {
             <span>Marcar visita como realizada</span>
           }
         </button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'QNAP_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (refreshingDoc) {
+            <span>Revisando InfraDoc…</span>
+          }
+          @if (!busy) {
             <span>Completar mantenimiento</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerQnapSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerQnapSave()" [disabled]="busy || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'VEEAM_BACKUP') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (refreshingDoc) {
+            <span>Revisando InfraDoc…</span>
+          }
+          @if (!busy) {
             <span>Completar mantenimiento</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="completing || isConfigMissing || loadingVeeamControl" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerVeeamSave()" [disabled]="busy || isConfigMissing || loadingVeeamControl" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'ROUTER_MAINTENANCE') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (refreshingDoc) {
+            <span>Revisando InfraDoc…</span>
+          }
+          @if (!busy) {
             <span>Completar mantenimiento</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerRouterFormSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerRouterFormSave()" [disabled]="busy || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'AV_CONTROL') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (!busy) {
             <span>Completar control</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerAvSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerAvSave()" [disabled]="busy || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'UPS_CONTROL') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (refreshingDoc) {
+            <span>Revisando InfraDoc…</span>
+          }
+          @if (!busy) {
             <span>Completar control</span>
           }
         </button>
-        <button mat-stroked-button (click)="triggerUpsSave()" [disabled]="completing || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="triggerUpsSave()" [disabled]="busy || isConfigMissing" [matTooltip]="isConfigMissing ? configWarningMessage : ''">Guardar progreso</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (task.type === 'ENDPOINT_INVENTORY') {
         <button mat-flat-button color="primary" data-testid="btn-complete" disabled matTooltip="Formulario no disponible para este tipo de tarea">Completar</button>
@@ -362,20 +384,20 @@
       }
       @if (task.type === 'EXPIRATION_CONTROL') {
         <button mat-flat-button color="primary" data-testid="btn-complete" (click)="triggerFormComplete()"
-          [disabled]="!canComplete || completing"
+          [disabled]="!canComplete || busy"
           [matTooltip]="canComplete ? '' : configWarningMessage">
-          @if (completing) {
+          @if (busy) {
             <mat-spinner [diameter]="16"></mat-spinner>
           }
-          @if (!completing) {
+          @if (!busy) {
             <span>Marcar vencimiento resuelto</span>
           }
         </button>
-        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="completing">Cerrar</button>
+        <button mat-stroked-button (click)="drawerClosed.emit()" [disabled]="busy">Cerrar</button>
       }
       @if (canMarkNotDone) {
         <button mat-stroked-button color="warn"
-          (click)="onRequestNotDone()" [disabled]="completing">
+          (click)="onRequestNotDone()" [disabled]="busy">
           No realizada
         </button>
       }

@@ -1,14 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { NasDoc, NasDocField, NasProbe } from '../../../../../core/models/nas-doc.models';
 import { NasDocCheckEntry } from '../../../../../core/models/maintenance-log.models';
-
-const FIELD_LABELS: Record<NasDocField, string> = {
-  make: 'Marca', model: 'Modelo', serial: 'Serie', os: 'SO', purchaseDate: 'Compra',
-  driveBays: 'Bahías', drives: 'Discos', usableTb: 'Capacidad útil', raid: 'RAID', ports: 'Puertos',
-  ip: 'IP', mac: 'MAC', network: 'Red vinculada', url: 'URL',
-};
-
-const ERROR_LABELS: Record<string, string> = { DRIVES_EXCEED_BAYS: 'Discos > bahías' };
+import { nasGapLabel } from '../../../../../shared/utils/doc-gaps';
 
 /** Lo que se guarda del control de documentación de un NAS. Sin valores de InfraDoc (regla 3). */
 export function buildNasDocCheckEntry(doc: NasDoc, probe: NasProbe | null, checkedAt: string): NasDocCheckEntry {
@@ -83,7 +76,7 @@ export class NasDocCardComponent implements OnChanges {
   }
 
   label(key: string): string {
-    return FIELD_LABELS[key as NasDocField] ?? ERROR_LABELS[key] ?? key;
+    return nasGapLabel(key);
   }
 
   errorText(code: string): string {

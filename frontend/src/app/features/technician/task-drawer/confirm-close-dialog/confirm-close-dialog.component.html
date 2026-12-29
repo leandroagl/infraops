@@ -46,6 +46,21 @@
         </div>
       </div>
     }
+    @if (hasDocGaps) {
+      <div class="dlg-callout dlg-callout--warn ccd-callout">
+        <div class="ccd-gaps">
+          <strong>{{ docGapsTitle }}</strong>
+          <app-doc-gap-list [groups]="data.docGaps!.groups"></app-doc-gap-list>
+          @if (docCompleted > 0) {
+            <span>Completaste {{ docCompleted }} de los {{ data.docGaps!.start }} que faltaban al empezar.</span>
+          }
+        </div>
+      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reason-field ccd-callout">
+        <mat-label>¿Por qué quedó pendiente? (opcional)</mat-label>
+        <textarea matInput [formControl]="docReasonCtrl" rows="2" maxlength="500"></textarea>
+      </mat-form-field>
+    }
   }
 
   <!-- Modo NOT_DONE: motivo + aviso -->
@@ -65,7 +80,7 @@
   }
 
   <ng-container actions>
-    <button mat-stroked-button (click)="cancel()">Cancelar</button>
+    <button mat-stroked-button (click)="cancel()">{{ cancelLabel }}</button>
     <button mat-flat-button class="dlg-primary" (click)="confirm()">{{ confirmLabel }}</button>
   </ng-container>
 </app-dialog-shell>

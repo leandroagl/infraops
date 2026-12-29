@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
+import { Observable, of, throwError } from 'rxjs';
 import { UpsControlFormComponent } from './ups-control-form.component';
 import { CardShellComponent } from '../../../../shared/components/card-shell/card-shell.component';
 import { UpsAsset } from '../../../../core/models/infradoc.models';
@@ -318,6 +319,54 @@ describe('UpsControlFormComponent', () => {
       expect(component.form.disabled).toBe(true);
       expect(component.cardHealth(0)).toBe('crit');
       expect(component.statusBadgeLabel(0)).toBe('Crítico');
+    });
+  });
+
+  describe('avisar y releer la ficha', () => {
+    const refresh = (units$: Observable<UpsAsset[]>): any => {
+      let result: unknown = 'sin emitir';
+      component.refreshDocCheck(units$).subscribe(r => { result = r; });
+      return result;
+    };
+
+    it('avisa una vez lo que faltaba al recibir las unidades', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      init(component, fixture);
+      component.ngOnChanges({ readOnly: new SimpleChange(false, false, false) });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0].map((d: any) => d.missing.length)).toEqual([0, 11]);
+    });
+
+    it('avisa recién cuando deja de ser solo lectura, y nunca sin unidades', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      init(component, fixture, []);
+      component.readOnly = true;
+      init(component, fixture);
+      expect(spy).not.toHaveBeenCalled();
+      component.readOnly = false;
+      component.ngOnChanges({ readOnly: new SimpleChange(true, false, false) });
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('al releer actualiza cada UPS en su lugar sin tocar lo cargado', () => {
+      init(component, fixture);
+      component.unitRows.at(1).patchValue({ batteryState: 'degraded', notes: 'ver' });
+      const before = component.form.getRawValue();
+      const result = refresh(of([unit({ assetId: 99, missing: ['mac'] }), unit({ assetId: 21, name: 'UPS Recepción', missing: ['mac'] })]));
+      // La 20 ya no está en InfraDoc y la 99 no estaba al abrir: ninguna entra.
+      expect(result.map((d: any) => [d.assetId, d.missing])).toEqual([[21, ['mac']]]);
+      expect(component.units.map(u => u.assetId)).toEqual([20, 21]);
+      expect(component.units[1].missing).toEqual(['mac']);
+      expect(component.form.getRawValue()).toEqual(before);
+    });
+
+    it('con error o sin unidades devuelve null y conserva la primera lectura', () => {
+      init(component, fixture);
+      expect(refresh(throwError(() => new Error('down')))).toBeNull();
+      expect(refresh(of([]))).toBeNull();
+      expect(component.buildPayload().docCheck?.[1].missing.length).toBe(11);
     });
   });
 });

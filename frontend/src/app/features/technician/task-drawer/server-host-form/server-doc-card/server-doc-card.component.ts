@@ -2,12 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, Chang
 import { AccessProbe, DocField, ServerDoc } from '../../../../../core/models/server-doc.models';
 import { DocCheckEntry } from '../../../../../core/models/maintenance-log.models';
 import { compareVms } from '../../../utils/vm-compare';
-
-const FIELD_LABELS: Record<DocField, string> = {
-  make: 'Marca', model: 'Modelo', os: 'SO', serial: 'Serie', cpu: 'CPU', ram: 'RAM', storage: 'Storage',
-  purchaseDate: 'Compra', warrantyExpire: 'Garantía', primaryIp: 'IP principal', bmcIp: 'IP BMC',
-  vmwareUrl: 'URL VMware', bmcUrl: 'URL BMC', linkedVms: 'VMs vinculadas',
-};
+import { serverGapLabel } from '../../../../../shared/utils/doc-gaps';
 
 /**
  * Lo que se guarda del control de documentación de un host. Las VMs que corren en ESXi y no
@@ -100,7 +95,7 @@ export class ServerDocCardComponent implements OnChanges {
   }
 
   missingLabel(key: string): string {
-    return key.startsWith('vm:') ? `VM ${key.slice(3)}` : FIELD_LABELS[key as DocField] ?? key;
+    return serverGapLabel(key);
   }
 
   warningText(code: string): string {

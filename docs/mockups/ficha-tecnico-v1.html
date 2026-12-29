@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InfraOps — Ficha mensual del técnico v1</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<!-- Mockup. Datos ficticios. Evoluciona doc-pendiente-v1.html (opción 2B). Parámetros: ?s=ficha|cierre &t=0|1|2 -->
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--dialog:#222a35;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;
+  --crit:#f44336;--warn:#ffb300;--ok:#43d98a;--accent:#4dd0e1;
+  --srv:#60a5fa;--nas:#2dd4bf;--bkp:#a3e635;--net:#f97316;--ups:#f5a623;--win:#818cf8;--purple:#a78bfa;
+  --font-ui:'DM Sans',-apple-system,'Segoe UI',sans-serif;--font-mono:'Space Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 var(--font-ui);background:var(--base);color:var(--tx-hi);min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;text-align:left}
+svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:15px;height:15px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ul{list-style:none}
+.mono{font-family:var(--font-mono);font-size:11.5px}
+.grow{flex:1}.mut{color:var(--tx-md)}
+
+/* Barra del mockup (no es parte de la app) */
+.demo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 16px;background:#1b1530;border-bottom:1px solid #4a3d78;color:#cfc4f7;font-size:12px}
+.demo button{padding:4px 11px;border-radius:6px;border:1px solid #4a3d78}
+.demo button.on{background:#a78bfa;color:#150f28;font-weight:600}
+.demo p{flex-basis:100%;color:#b8abe8}
+
+.page{max-width:1120px;margin:0 auto;padding:22px 24px 60px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.head h1{font-size:17px;font-weight:600}
+.head p{color:var(--tx-md);font-size:12px}
+.month{display:flex;align-items:center;gap:6px}
+.month b{min-width:110px;text-align:center;font-weight:600}
+.nb{width:28px;height:28px;border:1px solid var(--border);border-radius:4px;color:var(--tx-md);display:flex;align-items:center;justify-content:center}
+
+.box{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.md{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:start}
+.pick{display:block;width:100%;padding:11px 14px;border-bottom:1px solid var(--border-lo)}
+.pick:last-child{border:none}.pick:hover{background:var(--hover)}
+.pick.on{background:color-mix(in srgb,var(--accent) 12%,var(--card));box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+
+/* Resumen: pregunta → respuesta */
+.s-ok{--c:var(--ok)}.s-warn{--c:var(--warn)}.s-crit{--c:var(--crit)}.s-mut{--c:var(--tx-md)}
+.qa{display:grid;grid-template-columns:190px 1fr;align-items:center;gap:4px 18px;padding:12px 18px;border-bottom:1px solid var(--border-lo)}
+.qa:last-child{border:none}
+.qa dt{color:var(--tx-md)}
+.qa dd{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.qa strong{font-size:15px;font-weight:600;color:var(--c)}
+.qa.main{background:color-mix(in srgb,var(--c) 7%,var(--card))}
+
+.sec{display:flex;align-items:center;gap:8px;margin:22px 0 8px;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-md)}
+.sec::after{content:"";flex:1;height:1px;background:var(--border)}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary .chev{width:13px;height:13px;color:var(--tx-md);transition:transform .14s;align-self:center}
+details[open]>summary .chev{transform:rotate(90deg)}
+summary.sec:hover{color:var(--tx-hi)}
+
+.item{position:relative;padding:10px 14px 10px 17px;background:var(--card);border:1px solid var(--border);border-radius:6px;margin-bottom:7px;overflow:hidden}
+.item::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--t)}
+.item summary{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.item .body{padding:4px 0 0 23px}
+.item .st{margin-left:auto;font-size:12px;color:var(--tx-md)}.item .st i{font-style:normal;color:var(--warn)}
+.item summary em{font-style:normal;color:var(--t);font-size:11.5px}
+.item .body>a{display:inline-block;margin-top:8px;color:var(--accent);font-size:11.5px;text-decoration:none}
+.item li{color:var(--tx-md);font-size:12px;margin-top:3px}
+.item li b{font:400 11.5px var(--font-mono);color:var(--tx-hi)}
+.why{margin-top:8px;padding-top:7px;border-top:1px solid var(--border-lo);font-size:12px}
+.why span{color:var(--tx-md)}.why.none{color:var(--warn)}
+
+.row{color:var(--tx-md);font-size:12px;padding:8px 14px;border-bottom:1px solid var(--border-lo);display:flex;gap:9px;align-items:center}
+.row:last-child{border:none}.row svg{width:14px;color:var(--ok)}.row b{font-weight:500;color:var(--tx-hi)}
+.row .r{margin-left:auto;text-align:right}
+.ctx{display:grid;grid-template-columns:repeat(4,1fr)}
+.ctx div{padding:12px 16px;border-right:1px solid var(--border-lo)}.ctx div:last-child{border:none}
+.ctx b{display:block;font:400 17px var(--font-mono)}.ctx span{color:var(--tx-md);font-size:12px}
+.note{color:var(--tx-md);font-size:12px;margin-bottom:8px}
+
+/* Popup de cierre */
+.dlg{background:var(--dialog);border:1px solid var(--border-md);border-radius:12px;box-shadow:0 18px 50px #000;overflow:hidden;max-width:470px;margin:20px auto}
+.dh{display:flex;align-items:center;gap:12px;padding:14px 18px;background:color-mix(in srgb,var(--warn) 12%,var(--dialog));border-bottom:1px solid color-mix(in srgb,var(--warn) 25%,var(--dialog))}
+.dh svg{color:var(--warn);width:18px;height:18px}
+.dh b{font-size:15px;font-weight:600;display:block}.dh small{color:#a3b0bd;font-size:11.5px}
+.db{padding:16px 18px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:12px;margin-bottom:14px}.kv dt{color:#a3b0bd}
+.miss{border:1px solid color-mix(in srgb,var(--warn) 30%,var(--dialog));background:color-mix(in srgb,var(--warn) 9%,var(--dialog));border-radius:7px;padding:11px 13px;font-size:12px}
+.miss strong{color:var(--warn);font-weight:600}
+.miss p,.miss li{margin-top:5px;color:#b4bfca}.miss li b{font:400 11.5px var(--font-mono);color:var(--tx-hi)}
+.ff{position:relative;margin-top:18px;border:1px solid var(--border-md);border-radius:6px}
+.ff label{position:absolute;top:-8px;left:8px;padding:0 4px;background:var(--dialog);font-size:10.5px;color:#a3b0bd}
+.ff textarea{display:block;width:100%;height:56px;resize:none;background:none;border:none;outline:none;color:var(--tx-hi);font:12px/1.45 var(--font-ui);padding:10px}
+.ff:focus-within{border-color:var(--accent)}
+.df{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--border);background:#1c232d}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--border-md);font-weight:600;font-size:12px}
+.btn.pri{background:var(--warn);border-color:var(--warn);color:#2a1d00}
+@media(max-width:820px){.md,.qa{grid-template-columns:minmax(0,1fr)}.ctx{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <button data-s="ficha">1 · Ficha del técnico</button>
+  <button data-s="cierre">2 · Cierre de la tarea</button>
+  <p id="note"></p>
+</div>
+<main class="page" id="page"></main>
+
+<script>
+// ── Datos ficticios ──
+const TYPES={srv:['Servidores','--srv'],nas:['NAS','--nas'],net:['Router y redes','--net'],ups:['UPS','--ups'],bkp:['Veeam','--bkp'],win:['Windows','--win'],vis:['Visita','--purple']};
+// docs: [cliente, tipo, faltaba al empezar, quedó sin completar [[equipo, [datos]]…], motivo]
+// done: tareas cerradas (con y sin ficha) · nd: no realizadas · un: no se pudo controlar
+const DATA=[
+ {name:'Técnico A',open:1,done:14,
+  docs:[
+   ['Agro del Litoral','srv',5,[['SRV-01',['serie','garantía']],['SRV-02',['URL BMC']]],'El cliente no encuentra la factura del SRV-01.'],
+   ['Clínica Los Robles','nas',2,[['NAS-02',['RAID','bahías']]],''],
+   ['Bodega San Telmo','net',4,[],''],['Clínica Los Robles','ups',1,[],''],
+   ['Agro del Litoral','net',0,[],''],['Agro del Litoral','bkp',0,[],''],['Clínica Los Robles','srv',0,[],''],['Bodega San Telmo','srv',0,[],'']],
+  nd:[['Bodega San Telmo','vis','El cliente canceló la visita.']],
+  un:[['Agro del Litoral','win','DC-02','Sin acceso por RDP, ticket abierto.']],
+  ctx:[4,1,2,'38 h']},
+ {name:'Técnico B',open:0,done:10,
+  docs:[
+   ['Grupo Andén','srv',3,[],''],['Óptica Central','ups',2,[],''],
+   ['Grupo Andén','net',0,[],''],['Óptica Central','net',0,[],''],['Hotel Mirador','bkp',0,[],'']],
+  nd:[],un:[],ctx:[2,0,0,'31 h']},
+ {name:'Técnico C',open:2,done:11,
+  docs:[
+   ['Logística Norte Sur','net',3,[['RTR-01',['firmware','fecha de compra']],['LAN Depósito',['gateway']]],''],
+   ['Logística Norte Sur','ups',2,[['UPS-RACK',['batería instalada','MAC']]],'Equipo apagado, vuelvo en la próxima visita.'],
+   ['Metalúrgica Oeste','bkp',1,[['SRV-ERP',['VM sin cargar en InfraDoc']]],''],
+   ['Transportes Ibarra','srv',2,[],''],
+   ['Metalúrgica Oeste','srv',0,[],''],['Transportes Ibarra','nas',0,[],'']],
+  nd:[],un:[['Metalúrgica Oeste','srv','BMC de SRV-ERP','Credencial vencida.'],['Transportes Ibarra','win','SRV-APP','Servidor en uso.']],
+  ctx:[1,2,5,'34 h']}
+];
+const NOTES={
+ ficha:'Un técnico por vez, sin números de los compañeros a la vista. Sin nota global ni porcentajes: cada pregunta se responde con su dato y debajo está la evidencia.',
+ cierre:'El popup de cierre actual con un bloque nuevo. No bloquea. El motivo es opcional; si queda vacío, la ficha lo muestra como "Sin motivo cargado".'};
+const q=new URLSearchParams(location.search);
+const S={s:NOTES[q.get('s')]?q.get('s'):'ficha',t:DATA[q.get('t')]?+q.get('t'):0};
+
+const check='<svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg>';
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const pl=(n,one,many)=>`${n} ${n===1?one:many}`;
+const left=d=>sum(d[3].map(x=>x[1].length));
+const chev='<svg class="chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>';
+const card=(cli,type,count,body,why)=>`<details class="item" style="--t:var(${TYPES[type][1]})"><summary>${chev}<b>${cli}</b><em>${TYPES[type][0]}</em><span class="st">${[count,why?'':'<i>Sin motivo cargado</i>'].filter(Boolean).join(' · ')}</span></summary><div class="body">${body}${motivo(why)}<a href="#" onclick="return false">Ver tarea</a></div></details>`;
+const motivo=w=>w?`<div class="why"><span>Por qué:</span> ${w}</div>`:'<div class="why none">Sin motivo cargado</div>';
+const qa=(cls,question,answer,extra='')=>`<div class="qa ${cls}"><dt>${question}</dt><dd><strong>${answer}</strong>${extra}</dd></div>`;
+const sec=(title,html,open=true)=>html?`<details ${open?'open':''}><summary class="sec">${chev}${title}</summary>${html}</details>`:'';
+
+function ficha(){
+  const t=DATA[S.t], done=t.done, total=done+t.nd.length+t.open;
+  const had=t.docs.filter(d=>d[2]>0), no=had.filter(d=>d[3].length), yes=had.filter(d=>!d[3].length);
+  const rest=[t.nd.length?pl(t.nd.length,'no realizada','no realizadas'):'',t.open?pl(t.open,'sin cerrar','sin cerrar'):''].filter(Boolean).join(' · ');
+  return `<div class="head"><div><h1>Ficha mensual</h1><p>Trabajo del ciclo por técnico, para la devolución</p></div><span class="grow"></span>
+    <div class="month"><button class="nb" aria-label="Mes anterior"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><b>Enero 2027</b><button class="nb" aria-label="Mes siguiente"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button></div></div>
+  <div class="md"><nav class="box" aria-label="Técnicos">${DATA.map((x,i)=>`<button class="pick ${i===S.t?'on':''}" data-t="${i}">${x.name}</button>`).join('')}</nav>
+  <section>
+    <dl class="box">
+      ${qa('s-mut','¿Había para documentar?',had.length?`Sí, en ${had.length} de ${t.docs.length} controles`:'No')}
+      ${had.length?qa('main '+(no.length?'s-warn':'s-ok'),'¿Se documentó?',no.length?(yes.length?`En ${yes.length} sí, en ${no.length} no`:'No'):'Sí, todo',no.length?`<span class="mut">${pl(sum(no.map(left)),'dato pendiente','datos pendientes')}</span>`:''):''}
+      ${qa(rest?'s-warn':'s-ok','¿Cerró sus tareas?',`${done} de ${total}`,rest?`<span class="mut">${rest}</span>`:'')}
+      ${qa(t.un.length?'s-warn':'s-ok','¿Quedó algo sin controlar?',t.un.length?pl(t.un.length,'equipo','equipos'):'No')}
+    </dl>
+    ${sec(`Había y no se documentó (${no.length})`,no.map(d=>card(d[0],d[1],pl(left(d),'dato','datos'),`<ul>${d[3].map(x=>`<li><b>${x[0]}</b> · ${x[1].join(', ')}</li>`).join('')}${d[2]>left(d)?`<li>Completó ${d[2]-left(d)} de ${d[2]} datos</li>`:''}</ul>`,d[4])).join(''))}
+    ${sec(`No se pudo controlar (${t.un.length})`,t.un.map(u=>card(u[0],u[1],u[2],'',u[3])).join(''))}
+    ${sec(`Tareas no realizadas (${t.nd.length})`,t.nd.map(u=>card(u[0],u[1],'','',u[2])).join(''))}
+    ${sec(`Había y se documentó (${yes.length})`,yes.length?`<div class="box">${yes.map(d=>`<div class="row">${check}<span><b>${d[0]}</b> · ${TYPES[d[1]][0]}</span><span class="r">${pl(d[2],'dato completado','datos completados')}</span></div>`).join('')}</div>`:'',false)}
+    <h2 class="sec">Contexto del mes</h2><p class="note">Solo informativo: detectar problemas o escalar no resta.</p>
+    <div class="box ctx"><div><b>${t.ctx[0]}</b><span>Tickets abiertos por hallazgos</span></div><div><b>${t.ctx[1]}</b><span>Tareas escaladas</span></div><div><b>${t.ctx[2]}</b><span>Tickets con SLA vencido (Odoo)</span></div><div><b>${t.ctx[3]}</b><span>Horas en tickets (Odoo)</span></div></div>
+  </section></div>`;
+}
+const cierre=()=>`<div class="dlg"><div class="dh"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><div><b>Confirmar cierre</b><small>Servidores · Agro del Litoral</small></div></div>
+  <div class="db"><dl class="kv"><dt>Tiempo a imputar</dt><dd class="mono">01:30</dd><dt>Ticket</dt><dd class="mono">#10482</dd></dl>
+  <div class="miss"><strong>Quedan 3 datos sin documentar en InfraDoc</strong><ul><li><b>SRV-01</b> · serie, garantía</li><li><b>SRV-02</b> · URL BMC</li></ul><p>Completaste 2 de los 5 que faltaban al empezar.</p></div>
+  <div class="ff"><label for="nt">¿Por qué quedó pendiente? (opcional)</label><textarea id="nt">El cliente no encuentra la factura del SRV-01.</textarea></div></div>
+  <div class="df"><button class="btn">Volver y completar</button><button class="btn pri">Cerrar igual</button></div></div>`;
+
+function render(){
+  document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===S.s));
+  document.getElementById('note').textContent=NOTES[S.s];
+  document.getElementById('page').innerHTML={ficha,cierre}[S.s]();
+}
+document.addEventListener('click',e=>{
+  const d=e.target.closest('button')?.dataset; if(!d) return;
+  if(d.s) S.s=d.s; else if(d.t) S.t=+d.t; else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

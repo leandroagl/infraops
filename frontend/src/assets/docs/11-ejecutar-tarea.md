@@ -10,6 +10,13 @@ Hacer clic en una fila de `/tasks` abre el **drawer de detalle** desde la derech
 4. Presionar **"Completar mantenimiento"** (o **"Completar control"**, según el tipo) → ingresar tiempo dedicado → confirmar
 5. El estado pasa a `COMPLETADO`, se cierra el ticket en Odoo y se registra el timesheet
 
+**Si queda documentación pendiente en InfraDoc:**
+
+En servidores, routers, NAS, UPS y Veeam, al presionar **"Completar mantenimiento"** InfraOps vuelve a leer la ficha de InfraDoc: lo que se completó con la tarea abierta ya cuenta, sin reabrirla ni perder lo cargado. Si todavía faltan datos, el popup de cierre dice cuántos y en qué equipo:
+
+- **"Volver y completar"** cierra el popup y deja la tarea como estaba, para cargar lo que falta en InfraDoc y volver a completar.
+- **"Cerrar igual"** cierra la tarea con esos datos pendientes. Se puede escribir **por qué quedó pendiente** (opcional).
+
 **Reasignar una tarea:**
 
 En el header del drawer, el selector **"Técnico"** permite asignarse la tarea o pasársela a otro técnico mientras esté activa (pendiente o en curso). Cualquier rol puede hacerlo, igual que en Odoo; el ticket de Odoo se reasigna al nuevo técnico. Si la reasignación falla, aparece un mensaje de error y el selector vuelve al técnico anterior.

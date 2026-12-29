@@ -2,13 +2,16 @@ import { Component, DestroyRef, HostListener, inject, OnInit, ChangeDetectionStr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
-import { AuthUser } from '../models/auth.models';
+import { AuthUser, UserRole } from '../models/auth.models';
+import { TEAM_ROLES } from '../guards/team.guard';
 import { AppNotificationsService } from '../services/app-notifications.service';
 
 interface NavItem {
   route: string;
   label: string;
-  icon: 'dashboard' | 'clients' | 'tasks' | 'monitoring' | 'admin' | 'docs';
+  icon: 'dashboard' | 'clients' | 'team' | 'tasks' | 'monitoring' | 'admin' | 'docs';
+  /** Sin roles = lo ven todos. */
+  roles?: UserRole[];
 }
 
 interface NavGroup {
@@ -30,7 +33,7 @@ export const SIDEBAR_ANIMATION_MS = 300;
     standalone: false
 })
 export class ShellComponent implements OnInit {
-  readonly navGroups: NavGroup[] = [
+  private readonly allGroups: NavGroup[] = [
     {
       id: 'ops',
       title: 'Operación',
@@ -42,7 +45,10 @@ export class ShellComponent implements OnInit {
     },
     {
       id: 'clients',
-      items: [{ route: '/clients', label: 'Clientes', icon: 'clients' }],
+      items: [
+        { route: '/clients', label: 'Clientes', icon: 'clients' },
+        { route: '/equipo',  label: 'Equipo',   icon: 'team', roles: TEAM_ROLES },
+      ],
     },
     {
       id: 'tools',
@@ -53,14 +59,17 @@ export class ShellComponent implements OnInit {
     },
   ];
 
-  readonly navItems: NavItem[] = this.navGroups.flatMap(g => g.items);
+  /** Lo que ve el rol del usuario. */
+  navGroups: NavGroup[] = [];
+
+  get navItems(): NavItem[] { return this.navGroups.flatMap(g => g.items); }
 
   // Mes actual para el header de Operación, ej. "dic · 2026"
   readonly monthLabel = ShellComponent.buildMonthLabel(new Date());
 
   private readonly destroyRef = inject(DestroyRef);
 
-  currentUser: AuthUser | null;
+  currentUser: AuthUser | null = null;
   // Modo pantalla (tele): sin sidenav ni notificaciones, solo el dashboard
   readonly isDisplay: boolean;
   // Sidebar contraído a íconos (tooltips activos solo en este modo)
@@ -74,19 +83,27 @@ export class ShellComponent implements OnInit {
     private readonly auth: AuthService,
     private readonly appNotifications: AppNotificationsService,
   ) {
-    this.currentUser = this.auth.getCurrentUser();
+    this.setUser(this.auth.getCurrentUser());
     this.isDisplay = this.auth.isDisplay();
   }
 
   ngOnInit(): void {
     this.auth.user$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(user => { this.currentUser = user; });
+      .subscribe(user => this.setUser(user));
 
     if (!this.isDisplay) {
       this.appNotifications.startPolling();
       this.destroyRef.onDestroy(() => this.appNotifications.stopPolling());
     }
+  }
+
+  private setUser(user: AuthUser | null): void {
+    this.currentUser = user;
+    this.navGroups = this.allGroups.map(group => ({
+      ...group,
+      items: group.items.filter(item => !item.roles || (!!user && item.roles.includes(user.role))),
+    }));
   }
 
   toggleCollapsed(): void {

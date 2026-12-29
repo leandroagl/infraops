@@ -7,9 +7,8 @@ import {
 } from '../../../core/models/schedule.models';
 import { typeLabelLong } from '../../utils/task-labels';
 import { ToastService } from '../toast/toast.service';
+import { MONTH_NAMES } from '../../utils/month-names';
 
-const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-                     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 const POLL_MS = 2000;
 

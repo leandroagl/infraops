@@ -449,4 +449,51 @@ describe('QnapFormComponent', () => {
       expect(component.buildPayload().docCheck![0].probe).toEqual({ port: 808, reachable: true });
     });
   });
+
+  describe('avisar y releer la ficha', () => {
+    it('avisa lo que faltaba al cargar; en solo lectura o con error, no', () => {
+      const load = (docs$: Observable<NasDoc[]>, readOnly = false): any[] => {
+        const seen: any[] = [];
+        infradoc.getNasDoc.and.returnValue(docs$);
+        component = TestBed.createComponent(QnapFormComponent).componentInstance;
+        component.docLoaded.subscribe(d => seen.push(d));
+        component.task = makeTask();
+        component.infrastructure = makeSingleNasInfra();
+        component.readOnly = readOnly;
+        component.ngOnChanges({ infrastructure: new SimpleChange(undefined, component.infrastructure, true) });
+        component.ngOnChanges({ readOnly: new SimpleChange(readOnly, readOnly, false) });
+        return seen;
+      };
+      const seen = load(of([makeNasDoc({ missing: ['raid'] })]));
+      expect(seen.length).toBe(1);
+      expect(seen[0][0].missing).toEqual(['raid']);
+      expect(load(of([makeNasDoc()]), true)).toEqual([]);
+      expect(load(of([]))).toEqual([]);
+      expect(load(throwError(() => new Error('boom')))).toEqual([]);
+    });
+
+    it('al releer trae lo nuevo sin tocar lo cargado', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ missing: ['raid'], os: 'QTS 5.2' })]));
+      init(makeSingleNasInfra());
+      component.getQnapGroup(0).patchValue({ usedSpaceGB: 7, firmwareVersion: 'QTS 5.1' });
+      const before = component.form.getRawValue();
+
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ missing: [], os: 'QTS 9' })]));
+      let result: any;
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      expect(result[0].missing).toEqual([]);
+      expect(component.form.getRawValue()).toEqual(before);
+    });
+
+    it('si no se puede releer devuelve null y conserva la primera lectura', () => {
+      infradoc.getNasDoc.and.returnValue(of([makeNasDoc({ missing: ['raid'] })]));
+      init(makeSingleNasInfra());
+      infradoc.getNasDoc.and.returnValue(throwError(() => new Error('boom')));
+      let result: unknown = 'sin emitir';
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      expect(result).toBeNull();
+      expect(component.docLoadError).toBe(false);
+      expect(component.buildPayload().docCheck?.[0].missing).toEqual(['raid']);
+    });
+  });
 });

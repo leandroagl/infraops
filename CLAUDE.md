@@ -73,6 +73,7 @@ backend/src/
 ├── technicians/       # Entidad Technician (relación con User)
 ├── tasks/             # MaintenanceTask + TaskStatus, transiciones validadas
 │                      # `task_history`: una fila por cambio de estado o de técnico (quién y cuándo; user null = automático). Base para métricas
+├── team/              # Equipo (`/equipo`): ficha mensual por técnico, solo lectura (ADMIN/TL/COORDINATOR). Reglas en `team-sheet.builder.ts`
 ├── maintenance-logs/  # MaintenanceLog + payload jsonb por tipo
 ├── schedules/         # Generación mensual de tareas, cierre automático de mes anterior (UI: Admin → Mantenimientos → Planificación)
 │                      # Generación en segundo plano (`startGeneration`, estado en memoria → `GET /schedules/generation`); re-ejecutarla
@@ -204,6 +205,11 @@ registeredAt, notes?
    claves de campo, avisos y resultados de accesos: **excepción acotada a la regla 3**, como
    `expiration_tickets`) y setea `tasks.doc_gap_count` → chip "doc incompleta · N" y filtro en `/tasks`.
    No es un TaskStatus ni bloquea el cierre.
+   **Inicio y cierre (los cinco tipos con ficha):** al cargar la ficha el drawer manda `PUT /tasks/:id/doc-start` y
+   `tasks.doc_gap_start` guarda el máximo de faltantes visto con la tarea abierta. Al completar se relee la ficha
+   (`refreshDocCheck()` de cada form: nunca toca lo cargado; si falla o pasan 20 s vale la primera lectura) y, si quedan
+   faltantes, el popup los lista y pide un motivo opcional (`doc_gap_reason`). `not_done_reason` guarda el de "No realizada".
+   Ambos motivos van con `select: false`: solo los devuelve `/team`. Una tarea cerrada no se reasigna.
    **Routers (`ROUTER_MAINTENANCE`):** mismo patrón con ficha de router (marca, modelo, firmware, compra, IP;
    URL solo UniFi y HA), **par HA MikroTik** por tags `HA Master`/`HA Backup` (probe de CNAME por `assetId`,
    error si ambos resuelven a la misma IP) y **ficha de redes del cliente por sede** (faltantes + errores de
@@ -290,7 +296,7 @@ InfraOps genera tarea → TL asigna → Laura coordina fecha con cliente
 ## UI — Patrones aprobados
 
 - **Shell sin toolbar:** el sidenav (`core/shell`, 212px) lleva logo + campana, card de usuario (menú perfil/logout) y la nav en
-  cards: Operación (Dashboard, Mis tareas, Monitoreo) · Clientes · Documentación + Admin abajo
+  cards: Operación (Dashboard, Mis tareas, Monitoreo) · Clientes + Equipo (`NavItem.roles`) · Documentación + Admin abajo
   (`navGroups` en `ShellComponent`, mockup `docs/mockups/sidebar-v2.html`). DISPLAY: sin panel, solo el dashboard.
   **Contraíble a íconos (60px)** con el botón `.sb-collapse` del header o la tecla `[` (fuera de inputs); estado en
   `localStorage` (`SIDEBAR_COLLAPSED_KEY`); contraído, cada ítem muestra `matTooltip` a la derecha (`[matTooltipDisabled]="!collapsed"`).
@@ -566,6 +572,9 @@ Todo aviso efímero va por **`ToastService`** (`shared/components/toast`): `ok(m
   Tickets en vivo por `GET /clients/:clientId/odoo-tickets`: busca por `commercial_partner_id` (la mayoría está a nombre de un contacto),
   todos los equipos, abiertos + cerrados del mes en curso (sin cancelados). `/tasks?client=&year=&month=` abre filtrado desde el drawer, sin tocar los filtros guardados.
   No hay páginas por cliente: `/clients/:id` vuelve a la lista
+- `/equipo` — Ficha mensual del técnico para la devolución (ADMIN, TL, COORDINATOR; `TeamGuard` + `TEAM_ROLES`): ¿había para documentar?,
+  ¿se documentó?, ¿cerró sus tareas?, ¿quedó algo sin controlar?, con la evidencia por tarea. Sin nota, porcentajes ni comparación entre
+  técnicos. Cuenta para el asignado al cerrar, sin mirar el rol; arranca en enero de 2027. Mockup `docs/mockups/ficha-tecnico-v1.html`
 - `/docs` — Manual de usuario integrado (`frontend/src/assets/docs/*.md` + `docs-sections.ts`), filtrado por rol; grupo
   "Integraciones y conectividad" (todos los roles): qué tiene que existir de cada sistema (usuarios, NAT, servicios), sin datos sensibles
 - `/profile` — Perfil del usuario, cambio de contraseña, avatar upload

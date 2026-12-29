@@ -56,6 +56,12 @@ describe('DOCS_SECTIONS', () => {
     expect(DOCS_SECTIONS.find(s => s.id === 'vencimientos')).toBeUndefined();
   });
 
+  it('Equipo la ven ADMIN, TL y Coordinación, no los técnicos', () => {
+    const section = DOCS_SECTIONS.find(s => s.id === 'equipo');
+    expect(section?.group).toBe('Módulos');
+    expect([...(section?.roles ?? [])].sort()).toEqual(['ADMIN', 'COORDINATOR', 'TL']);
+  });
+
   it('las secciones de administración solo son visibles para ADMIN', () => {
     const admin = DOCS_SECTIONS.filter(s => s.group === 'Administración');
     expect(admin.map(s => s.id)).toContain('usuarios');
