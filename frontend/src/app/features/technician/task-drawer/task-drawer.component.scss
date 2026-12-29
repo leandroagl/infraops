@@ -7,6 +7,9 @@
   height: 100%;
 }
 
+// Solo agrupa los formularios para poder dejarlos inertes: no altera el layout del cuerpo.
+.d-forms { display: contents; }
+
 .ds {
   display: flex;
   flex-direction: column;

@@ -7,4 +7,10 @@
   strong { color: inherit; }
 }
 
+.ccd-gaps {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  // Muchos faltantes: la lista scrollea y el motivo queda a la vista.
+  app-doc-gap-list { max-height: 180px; overflow-y: auto; }
+}
+
 .ccd-tags { display: flex; flex-wrap: wrap; gap: 4px; }

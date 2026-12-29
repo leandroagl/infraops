@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SimpleChange, NO_ERRORS_SCHEMA } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Subject, of, throwError } from 'rxjs';
+import { fakeAsync, tick } from '@angular/core/testing';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 
 import { DrawerShellComponent } from '../../../shared/components/drawer-shell/drawer-shell.component';
 import { VeeamControl } from '../../../core/models/veeam-control.models';
@@ -759,6 +760,165 @@ describe('TaskDrawerComponent — pure unit tests', () => {
 
       expect(updateStatusSpy.calls.count()).toBe(1);
       expect(updateStatusSpy).toHaveBeenCalledWith('task-1', { status: 'DONE', timeSpentMinutes: 90 });
+    });
+  });
+
+  describe('documentación de InfraDoc: inicio y cierre', () => {
+    let drawer: TaskDrawerComponent;
+    let logs: { create: jasmine.Spy; update: jasmine.Spy; recordDocStart: jasmine.Spy };
+    let updateStatus: jasmine.Spy;
+    let open: jasmine.Spy;
+    let getUpsAssets: jasmine.Spy;
+    let veeamGet: jasmine.Spy;
+    let result: unknown;
+
+    const gaps = (...missing: string[]) => [{ assetId: 1, hostName: 'NAS-01', missing, errors: [], warnings: [], checkedAt: 'x' }];
+    const nasPayload = (...missing: string[]) =>
+      ({ type: 'QNAP_MAINTENANCE', qnap: [{ deviceId: 1 }], notes: 'nota', docCheck: gaps(...missing) }) as unknown as MaintenancePayload;
+    const useNas = (fresh: unknown) => { drawer.qnapForm = { refreshDocCheck: () => fresh } as any; };
+    const dialogData = () => open.calls.mostRecent().args[1].data;
+
+    beforeEach(() => {
+      logs = {
+        create: jasmine.createSpy('create').and.returnValue(of({})),
+        update: jasmine.createSpy('update').and.returnValue(of({})),
+        recordDocStart: jasmine.createSpy('recordDocStart').and.returnValue(of({ docGapStart: 5 })),
+      };
+      updateStatus = jasmine.createSpy('updateStatus').and.returnValue(of({}));
+      result = null;
+      open = jasmine.createSpy('open').and.callFake(() => ({ afterClosed: () => of(result) }));
+      getUpsAssets = jasmine.createSpy('getUpsAssets').and.returnValue(of([]));
+      veeamGet = jasmine.createSpy('get').and.returnValue(of({}));
+      drawer = new TaskDrawerComponent(
+        { getClientInfrastructure: () => NEVER, getUpsAssets } as any, { ...logs, get: () => NEVER } as any,
+        { updateStatus } as any, { open } as any, makeMockTaskConfigService(), mockOdooUrl,
+        undefined, undefined, undefined, undefined, { get: veeamGet } as any,
+      );
+      drawer.taskConfig = mockTaskConfig;
+      drawer.task = makeTask({ type: 'QNAP_MAINTENANCE', status: 'PENDING' });
+    });
+
+    it('informa lo que faltaba al abrir y lo usa en el popup', () => {
+      drawer.onDocLoaded(gaps('raid'));
+      expect(logs.recordDocStart).toHaveBeenCalledOnceWith('task-1', { type: 'QNAP_MAINTENANCE', docCheck: gaps('raid') });
+      useNas(of(gaps('raid', 'mac')));
+      drawer.onRequestComplete(nasPayload('raid', 'mac', 'ip'));
+      expect(dialogData().docGaps).toEqual({ groups: [{ name: 'NAS-01', items: ['RAID', 'MAC'] }], total: 2, start: 5 });
+    });
+
+    it('no informa si no puede trabajar la tarea, y un error no molesta', () => {
+      drawer.userRole = 'COORDINATOR';
+      drawer.onDocLoaded(gaps('raid'));
+      drawer.userRole = 'TECHNICIAN';
+      drawer.cycleClosed = true;
+      drawer.onDocLoaded(gaps('raid'));
+      drawer.cycleClosed = false;
+      drawer.task = makeTask({ type: 'QNAP_MAINTENANCE', status: 'DONE' });
+      drawer.onDocLoaded(gaps('raid'));
+      drawer.task = makeTask({ type: 'QNAP_MAINTENANCE', technicianId: null });
+      drawer.onDocLoaded(gaps('raid'));
+      expect(logs.recordDocStart).not.toHaveBeenCalled();
+
+      drawer.task = makeTask({ type: 'QNAP_MAINTENANCE' });
+      logs.recordDocStart.and.returnValue(throwError(() => new Error('500')));
+      expect(() => drawer.onDocLoaded(gaps('raid'))).not.toThrow();
+    });
+
+    it('al completar guarda la ficha releída y el resto tal como se cargó', () => {
+      result = { confirmed: true, docGapReason: 'Sin factura' };
+      useNas(of(gaps('raid')));
+      drawer.onRequestComplete(nasPayload('raid', 'mac'));
+      expect(logs.create).toHaveBeenCalledOnceWith('task-1', { payload: { ...nasPayload(), docCheck: gaps('raid') }, notes: 'nota' });
+      expect(updateStatus.calls.allArgs()).toEqual([
+        ['task-1', { status: 'IN_PROGRESS' }],
+        ['task-1', { status: 'DONE', timeSpentMinutes: 90, docGapReason: 'Sin factura' }],
+      ]);
+    });
+
+    it('si no se pudo releer sigue con la primera lectura', () => {
+      for (const fresh of [of(null), throwError(() => new Error('down'))]) {
+        useNas(fresh);
+        drawer.onRequestComplete(nasPayload('raid', 'mac'));
+        expect(dialogData().docGaps.total).toBe(2);
+        expect(drawer.refreshingDoc).toBe(false);
+      }
+    });
+
+    it('a los 20 segundos deja de esperar', fakeAsync(() => {
+      useNas(NEVER);
+      drawer.onRequestComplete(nasPayload('raid'));
+      tick(19_999);
+      expect(open).not.toHaveBeenCalled();
+      expect(drawer.refreshingDoc).toBe(true);
+      tick(1);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(drawer.refreshingDoc).toBe(false);
+    }));
+
+    it('mientras relee, otro clic en Completar no hace nada', () => {
+      const fresh = new Subject<unknown>();
+      const refreshDocCheck = jasmine.createSpy('refreshDocCheck').and.returnValue(fresh);
+      drawer.qnapForm = { refreshDocCheck } as any;
+      drawer.onRequestComplete(nasPayload('raid'));
+      drawer.onRequestComplete(nasPayload('raid'));
+      fresh.next(gaps());
+      expect(refreshDocCheck).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('si se cambia de tarea o se cierra el drawer no abre el popup', () => {
+      const fresh = new Subject<unknown>();
+      useNas(fresh);
+      drawer.onRequestComplete(nasPayload('raid'));
+      drawer.task = makeTask({ id: 'task-2', type: 'QNAP_MAINTENANCE' });
+      drawer.ngOnChanges({ task: {} as any });
+      expect(drawer.refreshingDoc).toBe(false);
+      fresh.next(gaps());
+
+      drawer.taskConfig = mockTaskConfig;
+      drawer.onRequestComplete(nasPayload('raid'));
+      expect(drawer.refreshingDoc).toBe(true);
+      drawer.ngOnDestroy();
+      fresh.next(gaps());
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('el inicio de una tarea no pasa a la siguiente, aunque la respuesta llegue tarde', () => {
+      const start = new Subject<{ docGapStart: number | null }>();
+      logs.recordDocStart.and.returnValue(start);
+      drawer.onDocLoaded(gaps('raid'));
+      drawer.task = makeTask({ id: 'task-2', type: 'QNAP_MAINTENANCE', docGapStart: 3 });
+      drawer.ngOnChanges({ task: {} as any });
+      start.next({ docGapStart: 9 });
+      drawer.taskConfig = mockTaskConfig;
+      useNas(of(gaps('raid')));
+      drawer.onRequestComplete(nasPayload('raid'));
+      expect(dialogData().docGaps.start).toBe(3);
+    });
+
+    it('servidores, routers, UPS y Veeam también releen', () => {
+      const check = (type: TaskType, form: Partial<TaskDrawerComponent>) => {
+        drawer.task = makeTask({ type });
+        Object.assign(drawer, form);
+        open.calls.reset();
+        drawer.onRequestComplete({ type, docCheck: undefined } as unknown as MaintenancePayload);
+        expect(dialogData().docGaps.total).withContext(type).toBe(1);
+      };
+      const router = { missing: ['wan'], errors: [], warnings: [], labels: { wan: 'WAN' } };
+      check('SERVER_HOST_MAINTENANCE', { serverHostForm: { refreshDocCheck: () => of([{ hostName: 'H', missing: ['cpu'] }]) } as any });
+      check('ROUTER_MAINTENANCE', { routerForm: { refreshDocCheck: () => of(router) } as any });
+      const upsRefresh = jasmine.createSpy('ups').and.returnValue(of([{ name: 'U', missing: ['mac'] }]));
+      check('UPS_CONTROL', { upsControlForm: { refreshDocCheck: upsRefresh } as any });
+      expect(getUpsAssets).toHaveBeenCalledOnceWith('client-1');
+      check('VEEAM_BACKUP', { veeamForm: { refreshDocCheck: () => of({ missing: ['vm-not-in-vmware:X'] }) } as any });
+      expect(veeamGet).toHaveBeenCalledOnceWith('task-1');
+    });
+
+    it('los demás tipos abren el popup directo y sin aviso', () => {
+      drawer.task = makeTask();
+      drawer.onRequestComplete(makeWindowsDomainPayload());
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(dialogData().docGaps).toBeUndefined();
     });
   });
 
@@ -1579,5 +1739,23 @@ describe('TaskDrawerComponent — template tests', () => {
         expect(btn).toBeNull(`rol ${role} no debería ver btn-delete`);
       }
     });
+  });
+
+  it('mientras relee InfraDoc: botón con aviso, resto del pie deshabilitado y formulario inerte', () => {
+    component.task = makeTask({ type: 'QNAP_MAINTENANCE' });
+    component.userRole = 'TECHNICIAN';
+    component.taskConfig = { ...mockTaskConfig, taskType: 'QNAP_MAINTENANCE' };
+    component.refreshingDoc = true;
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const complete = el.querySelector<HTMLButtonElement>('[data-testid="btn-complete"]')!;
+    expect(complete.textContent).toContain('Revisando InfraDoc…');
+    expect(Array.from(el.querySelectorAll('.d-forms')).map(f => f.hasAttribute('inert'))).toEqual([true]);
+    expect(complete.disabled || complete.hasAttribute('ng-reflect-disabled')).toBe(true);
+
+    component.refreshingDoc = false;
+    fixture.detectChanges();
+    expect(el.querySelector('.d-forms')!.hasAttribute('inert')).toBe(false);
+    expect(complete.textContent).toContain('Completar mantenimiento');
   });
 });

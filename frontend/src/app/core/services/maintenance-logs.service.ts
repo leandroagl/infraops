@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { MaintenancePayload } from '../models/maintenance-log.models';
+import { TaskType } from '../models/task.models';
 
 export type LogResult = 'ok' | 'warn' | 'error';
 
@@ -44,5 +45,10 @@ export class MaintenanceLogsService {
 
   get(taskId: string): Observable<MaintenanceLog> {
     return this.http.get<MaintenanceLog>(this.url(taskId));
+  }
+
+  /** Lo que faltaba en la ficha de InfraDoc al abrir la tarea. */
+  recordDocStart(taskId: string, body: { type: TaskType; docCheck: unknown }): Observable<{ docGapStart: number | null }> {
+    return this.http.put<{ docGapStart: number | null }>(`${environment.apiUrl}/tasks/${taskId}/doc-start`, body);
   }
 }
