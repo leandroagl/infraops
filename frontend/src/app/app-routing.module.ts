@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AuthGuard } from './core/guards/auth.guard';
 import { AdminGuard } from './core/guards/admin.guard';
+import { TeamGuard } from './core/guards/team.guard';
 import { ShellComponent } from './core/shell/shell.component';
 
 const routes: Routes = [
@@ -25,6 +26,12 @@ const routes: Routes = [
         path: 'clients',
         loadChildren: () =>
           import('./features/clients/clients.module').then(m => m.ClientsModule),
+      },
+      {
+        path: 'equipo',
+        canActivate: [TeamGuard],
+        loadChildren: () =>
+          import('./features/team/team.module').then(m => m.TeamModule),
       },
       {
         path: 'tasks',

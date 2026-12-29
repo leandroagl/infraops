@@ -16,11 +16,8 @@ import { MonitoringState, MonitoringStore } from '../../../core/services/monitor
 import { TasksService } from '../../../core/services/tasks.service';
 import { buildAttention, ClientAttention } from './client-attention.util';
 import { matchesSearch } from '../../../shared/utils/search';
+import { MONTH_NAMES } from '../../../shared/utils/month-names';
 
-const MONTH_NAMES = [
-  'Enero','Febrero','Marzo','Abril','Mayo','Junio',
-  'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre',
-];
 
 @Component({
     selector: 'app-clients-list',
