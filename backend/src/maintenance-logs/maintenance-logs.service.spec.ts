@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { In } from 'typeorm';
 import { Task } from '../tasks/task.entity';
 import { TaskStatus } from '../tasks/task-status.enum';
 import { TaskType } from '../tasks/task-type.enum';
@@ -306,6 +307,73 @@ describe('MaintenanceLogsService', () => {
       ).rejects.toThrow('Tarea no encontrada');
     });
   });
+  describe('lo que faltaba documentar al empezar (doc_gap_start)', () => {
+    const upsCheck = (n: number) => [{ assetId: 1, name: 'UPS-01', missing: Array(n).fill('mac'), warnings: [], checkedAt: 'x' }];
+    const upsTask = (over: Partial<Task> = {}): Task => ({ ...mockTask, type: TaskType.UPS_CONTROL, ...over });
+    const record = async (task: Task | null, docCheck: unknown, type = TaskType.UPS_CONTROL) => {
+      taskRepository.findOne.mockResolvedValue(task);
+      return service.recordDocStart('task-1', { type, docCheck });
+    };
+    const startUpdates = (): unknown[] =>
+      taskRepository.update.mock.calls
+        .filter((c) => 'docGapStart' in (c[1] as object))
+        .map((c) => (c[1] as Partial<Task>).docGapStart);
+
+    it('la primera apertura fija el valor, también si no falta nada', async () => {
+      expect(await record(upsTask(), upsCheck(5))).toEqual({ docGapStart: 5 });
+      expect(await record(upsTask(), upsCheck(0))).toEqual({ docGapStart: 0 });
+      expect(startUpdates()).toEqual([5, 0]);
+    });
+
+    it('después solo puede subir', async () => {
+      expect(await record(upsTask({ docGapStart: 5 }), upsCheck(2))).toEqual({ docGapStart: 5 });
+      expect(await record(upsTask({ docGapStart: 5 }), upsCheck(7))).toEqual({ docGapStart: 7 });
+      expect(startUpdates()).toEqual([7]);
+    });
+
+    it('solo escribe si la tarea sigue abierta', async () => {
+      await record(upsTask(), upsCheck(5));
+      expect(taskRepository.update).toHaveBeenCalledWith(
+        { id: 'task-1', status: In([TaskStatus.PENDING, TaskStatus.IN_PROGRESS]) },
+        { docGapStart: 5 },
+      );
+      taskRepository.update.mockClear();
+      expect(await record(upsTask({ status: TaskStatus.DONE, docGapStart: 3 }), upsCheck(5))).toEqual({ docGapStart: 3 });
+      expect(taskRepository.update).not.toHaveBeenCalled();
+    });
+
+    it.each([[{ foo: 1 }], [[{ missing: { length: '1; x' } }]]])('ignora un docCheck que no se puede contar: %j', async (docCheck) => {
+      expect(await record(upsTask(), docCheck)).toEqual({ docGapStart: null });
+      expect(taskRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza otro tipo de tarea y tareas inexistentes', async () => {
+      await expect(record(upsTask(), upsCheck(1), TaskType.QNAP_MAINTENANCE)).rejects.toThrow(BadRequestException);
+      await expect(record(null, upsCheck(1))).rejects.toThrow(NotFoundException);
+    });
+
+    describe('al guardar el control', () => {
+      const save = async (task: Task, n: number) => {
+        taskRepository.findOne.mockResolvedValue(task);
+        logRepository.findOne.mockResolvedValue(mockLog);
+        await service.update('task-1', { payload: { type: 'UPS_CONTROL', units: [], docCheck: upsCheck(n) } as MaintenanceLog['payload'] });
+        return startUpdates();
+      };
+
+      it('suma los faltantes que aparecieron después de abrir', async () => {
+        expect(await save(upsTask({ docGapStart: 2 }), 4)).toEqual([4]);
+      });
+
+      it('sin faltantes no inventa un inicio', async () => {
+        expect(await save(upsTask(), 0)).toEqual([]);
+      });
+
+      it('en una tarea cerrada no lo toca', async () => {
+        expect(await save(upsTask({ status: TaskStatus.DONE, docGapStart: 2 }), 4)).toEqual([]);
+      });
+    });
+  });
+
   describe('doc_gap_count', () => {
     const serverPayload = {
       type: 'SERVER_HOST_MAINTENANCE',
