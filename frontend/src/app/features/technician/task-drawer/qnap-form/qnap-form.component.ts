@@ -8,6 +8,7 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
+import { catchError, map, Observable, of } from 'rxjs';
 import { Task } from '../../../../core/models/task.models';
 import { ClientInfrastructure } from '../../../../core/models/infradoc.models';
 import {
@@ -37,6 +38,8 @@ export class QnapFormComponent implements OnChanges {
   @Output() requestComplete = new EventEmitter<QnapPayload>();
   @Output() requestSave     = new EventEmitter<QnapPayload>();
   @Output() requestNotDone  = new EventEmitter<void>();
+  /** Primera lectura completa de la ficha: lo que faltaba al empezar. */
+  @Output() docLoaded = new EventEmitter<NasDocCheckEntry[]>();
 
   form!: FormGroup;
   nasDocs = new Map<number, NasDoc>();
@@ -159,12 +162,29 @@ export class QnapFormComponent implements OnChanges {
     };
 
     if (!this.docLoadError && this.nasDocs.size > 0) {
-      const checkedAt = new Date().toISOString();
-      payload.docCheck = this.infrastructure.nas
-        .filter(nas => this.nasDocs.has(nas.assetId))
-        .map(nas => buildNasDocCheckEntry(this.nasDocs.get(nas.assetId)!, this.probes.get(nas.assetId) ?? null, checkedAt));
+      payload.docCheck = this.buildDocCheck();
     }
     return payload;
+  }
+
+  /** Relee la ficha al completar, sin tocar lo cargado. null = no se pudo: vale la primera lectura. */
+  refreshDocCheck(): Observable<NasDocCheckEntry[] | null> {
+    return this.infradocService.getNasDoc(this.task.clientId).pipe(
+      map((docs) => {
+        if (docs.length === 0) return null;
+        this.nasDocs = new Map(docs.map(d => [d.assetId, d]));
+        this.docLoadError = false;
+        return this.buildDocCheck();
+      }),
+      catchError(() => of(null)),
+    );
+  }
+
+  private buildDocCheck(): NasDocCheckEntry[] {
+    const checkedAt = new Date().toISOString();
+    return this.infrastructure.nas
+      .filter(nas => this.nasDocs.has(nas.assetId))
+      .map(nas => buildNasDocCheckEntry(this.nasDocs.get(nas.assetId)!, this.probes.get(nas.assetId) ?? null, checkedAt));
   }
 
   private get savedQnap(): QnapPayload | null {
@@ -180,6 +200,7 @@ export class QnapFormComponent implements OnChanges {
         this.nasDocs = new Map(docs.map(d => [d.assetId, d]));
         this.prefillFirmwareFromDoc();
         this.docLoading = false;
+        if (this.nasDocs.size > 0) this.docLoaded.emit(this.buildDocCheck());
       },
       error: () => { this.docLoadError = true; this.docLoading = false; },
     });

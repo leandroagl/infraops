@@ -8,7 +8,7 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, finalize, map, Observable, of } from 'rxjs';
 import { Task } from '../../../../core/models/task.models';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import {
@@ -56,6 +56,9 @@ export interface SavedDocCard {
   labels: string[];
 }
 
+const haPairKey = (doc: RouterDoc): string =>
+  doc.haPairs.map(p => `${p.master?.assetId ?? '-'}/${p.backup?.assetId ?? '-'}`).sort().join('|');
+
 @Component({
     selector: 'app-router-form',
     templateUrl: './router-form.component.html',
@@ -72,6 +75,8 @@ export class RouterFormComponent implements OnChanges {
   @Output() requestComplete = new EventEmitter<RouterMaintenancePayload>();
   @Output() requestSave     = new EventEmitter<RouterMaintenancePayload>();
   @Output() requestNotDone  = new EventEmitter<void>();
+  /** Primera lectura completa de la ficha: lo que faltaba al empezar. */
+  @Output() docLoaded = new EventEmitter<RouterDocCheck>();
 
   form!: FormGroup;
   routerDoc: RouterDoc | null = null;
@@ -213,7 +218,7 @@ export class RouterFormComponent implements OnChanges {
     };
     if (haPairs.length) payload.haPairs = haPairs;
     if (this.routerDoc && !this.docLoadError) {
-      payload.docCheck = buildRouterDocCheck(this.routerDoc, this.probes, new Date().toISOString());
+      payload.docCheck = this.buildDocCheck(this.routerDoc);
     }
     return payload;
   }
@@ -235,6 +240,25 @@ export class RouterFormComponent implements OnChanges {
 
   submitNotDone(): void {
     this.requestNotDone.emit();
+  }
+
+  /**
+   * Relee la ficha al completar, sin tocar los controles. null = no se pudo: vale la primera lectura.
+   * Si cambiaron los pares HA la pantalla queda como estaba: rearmarla borraría lo cargado.
+   */
+  refreshDocCheck(): Observable<RouterDocCheck | null> {
+    return this.infradocService.getRouterDoc(this.task.clientId).pipe(
+      map((doc) => {
+        if (doc.networkLoadError) return null;
+        if (this.routerDoc && haPairKey(this.routerDoc) === haPairKey(doc)) this.routerDoc = doc;
+        return this.buildDocCheck(doc);
+      }),
+      catchError(() => of(null)),
+    );
+  }
+
+  private buildDocCheck(doc: RouterDoc): RouterDocCheck {
+    return buildRouterDocCheck(doc, this.probes, new Date().toISOString());
   }
 
   private get savedRouterPayload(): RouterMaintenancePayload | null {
@@ -259,6 +283,7 @@ export class RouterFormComponent implements OnChanges {
         this.docLoading = false;
         this.applyKindValidators();
         this.buildHaPairsFromDoc(doc);
+        if (!doc.networkLoadError) this.docLoaded.emit(this.buildDocCheck(doc));
       },
       error: () => { this.docLoadError = true; this.docLoading = false; },
     });

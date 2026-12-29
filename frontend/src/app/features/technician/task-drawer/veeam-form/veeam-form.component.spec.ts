@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
+import { Observable, of, throwError } from 'rxjs';
 import { VeeamFormComponent } from './veeam-form.component';
 import { BackupSourceGroupComponent } from '../../../../shared/components/backup-source-group/backup-source-group.component';
 import { VeeamBackupPayload } from '../../../../core/models/maintenance-log.models';
@@ -655,6 +656,56 @@ describe('VeeamFormComponent', () => {
       });
       expect(rowByName('01 DC')!.querySelector('.vc-ret')?.textContent?.trim()).toBe('4 días');
       expect(component.outsideRows.length).toBe(1);
+    });
+  });
+
+  describe('avisar y releer el control de VMs', () => {
+    const refresh = (control$: Observable<VeeamControl>): any => {
+      let result: unknown = 'sin emitir';
+      component.refreshDocCheck(control$).subscribe(r => { result = r; });
+      return result;
+    };
+    const down = () => control({ servers: control().servers.map(s => ({ ...s, reachable: false })), docMissing: [] });
+
+    it('avisa una vez lo que faltaba al leer Veeam', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      const c = control();
+      init({ control: c });
+      init({ control: c });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0].missing.length).toBe(3);
+    });
+
+    it('no avisa en modo manual, cargando ni en solo lectura', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      init({ control: null });
+      init({ control: down() });
+      init({ control: control(), loading: true });
+      init({ control: control(), readOnly: true });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('al releer solo cambia los faltantes', () => {
+      init({ control: control() });
+      component.outsideRows.at(1).patchValue({ excludedReason: 'otro motivo' });
+      const before = component.form.getRawValue();
+      const jobs = component.jobs;
+      expect(refresh(of(control({ docMissing: ['vm-not-in-vmware:FS-2019'], jobs: [] })))).toEqual({ missing: ['vm-not-in-vmware:FS-2019'] });
+      expect(component.docMissing).toEqual(['vm-not-in-vmware:FS-2019']);
+      expect(component.jobs).toBe(jobs);
+      expect(component.form.getRawValue()).toEqual(before);
+    });
+
+    it('con error, en modo manual o si un servidor dejó de responder devuelve null', () => {
+      init({ control: control() });
+      expect(refresh(throwError(() => new Error('down')))).toBeNull();
+      expect(refresh(of(down()))).toBeNull();
+      expect(refresh(of(control({ servers: [] })))).toBeNull();
+      expect(component.docMissing.length).toBe(3);
+      init({ control: null });
+      expect(refresh(of(control()))).toBeNull();
     });
   });
 });

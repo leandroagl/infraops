@@ -7,6 +7,7 @@ import {
   ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
+import { catchError, map, Observable, of } from 'rxjs';
 import { VeeamBackupPayload, VeeamRestoreTest, VeeamVmEntry } from '../../../../core/models/maintenance-log.models';
 import { VeeamTroubleshoot, veeamTroubleshoot } from '../../../../shared/utils/veeam-troubleshoot';
 import {
@@ -83,6 +84,8 @@ export class VeeamFormComponent implements OnChanges {
   @Output() saved       = new EventEmitter<VeeamBackupPayload>();
   @Output() requestSave = new EventEmitter<VeeamBackupPayload>();
   @Output() cancelled   = new EventEmitter<void>();
+  /** Primera lectura completa de la ficha: lo que faltaba al empezar. */
+  @Output() docLoaded = new EventEmitter<{ missing: string[] }>();
 
   form!: FormGroup;
   jobs: VeeamControlJob[] = [];
@@ -96,11 +99,33 @@ export class VeeamFormComponent implements OnChanges {
   restoring = false;
   manual = true;
   private expandedJobs = new Set<string>();
+  private docEmittedFor: VeeamControl | null = null;
 
   constructor(private fb: FormBuilder) {}
 
   ngOnChanges(): void {
     this.build();
+    if (!this.readOnly && !this.controlLoading && !this.manual && this.docEmittedFor !== this.control) {
+      this.docEmittedFor = this.control;
+      this.docLoaded.emit({ missing: [...this.docMissing] });
+    }
+  }
+
+  /**
+   * Relee Veeam al completar y actualiza solo los faltantes. null = no se pudo: vale la primera lectura.
+   * Con un servidor menos la cuenta no es comparable, así que tampoco se usa.
+   */
+  refreshDocCheck(control$: Observable<VeeamControl>): Observable<{ missing: string[] } | null> {
+    if (this.manual) return of(null);
+    return control$.pipe(
+      map((fresh) => {
+        const stillUp = this.servers.every((s) => !s.reachable || fresh.servers.some((f) => f.key === s.key && f.reachable));
+        if (!stillUp) return null;
+        this.docMissing = [...fresh.docMissing];
+        return { missing: [...this.docMissing] };
+      }),
+      catchError(() => of(null)),
+    );
   }
 
   // ── Vista ────────────────────────────────────────────

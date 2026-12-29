@@ -357,4 +357,66 @@ describe('RouterFormComponent', () => {
       expect(cards[0].textContent).toContain('RT-FANTASMA');
     });
   });
+
+  describe('avisar y releer la ficha', () => {
+    const withPair = (o: Partial<RouterDoc> = {}) => makeDoc({ routers: [], haPairs: [haPair()], networkMissing: [{ key: 'wan', label: 'WAN / Modem-ONT' }] as never, ...o });
+    const infra = () => makeInfra([makeRouter({ assetId: 15, name: 'RT-M' }), makeRouter({ assetId: 16, name: 'RT-B' })]);
+    const refresh = (doc: Observable<RouterDoc>): any => {
+      infradoc.getRouterDoc.and.returnValue(doc);
+      let result: unknown = 'sin emitir';
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      return result;
+    };
+
+    it('avisa una vez lo que faltaba al cargar', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      init(infra(), of(withPair()));
+      component.ngOnChanges({ readOnly: {} as never });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0].missing).toEqual(['wan']);
+    });
+
+    it('no avisa en solo lectura, con error ni si no se leyeron las redes', () => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      init(infra(), of(withPair({ networkLoadError: true })));
+      component.task = { ...makeTask(), id: 'otra' };
+      init(infra(), throwError(() => new Error('boom')));
+      component.task = { ...makeTask(), id: 'tercera' };
+      init(infra(), of(withPair()), { readOnly: true });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('al releer trae lo nuevo sin borrar los controles, tampoco los del par HA', () => {
+      init(infra(), of(withPair()));
+      component.getRouterGroup(0).patchValue(MIKROTIK_OK);
+      const ha = component.getHaPairGroup(0);
+      const first = Object.keys(ha.controls)[0];
+      ha.get(first)!.setValue('ok');
+      const before = component.form.getRawValue();
+
+      const result = refresh(of(withPair({ networkMissing: [] })));
+      expect(result.missing).toEqual([]);
+      expect(component.routerDoc?.networkMissing).toEqual([]);
+      expect(component.form.getRawValue()).toEqual(before);
+    });
+
+    it('si cambiaron los pares HA usa el control nuevo y deja la pantalla como estaba', () => {
+      init(infra(), of(withPair()));
+      const shown = component.routerDoc;
+      const result = refresh(of(makeDoc({ routers: [docEntry({ assetId: 15, missing: ['url'] })], haPairs: [] })));
+      expect(result.missing).toEqual(['r:15:url']);
+      expect(component.routerDoc).toBe(shown);
+      expect(component.haPairControls.length).toBe(1);
+    });
+
+    it('con error o sin poder leer las redes devuelve null y conserva la primera lectura', () => {
+      init(infra(), of(withPair()));
+      expect(refresh(throwError(() => new Error('boom')))).toBeNull();
+      expect(refresh(of(withPair({ networkLoadError: true, networkMissing: [] })))).toBeNull();
+      expect(component.docLoadError).toBe(false);
+      expect(component.buildPayload().docCheck?.missing).toEqual(['wan']);
+    });
+  });
 });
