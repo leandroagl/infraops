@@ -1,0 +1,29 @@
+<section class="bsg" [ngClass]="'bsg--' + state">
+  <header class="bsg-hd">
+    <div class="bsg-t">
+      <span class="bsg-title">{{ title }}</span>
+      @if (subtitle) {
+        <span class="bsg-sub">{{ subtitle }}</span>
+      }
+    </div>
+    @if (badge) {
+      <span class="bsg-probe"><span class="bsg-dot"></span>{{ badge }}</span>
+    }
+  </header>
+  <div class="bsg-body">
+    @if (troubleshoot || error) {
+      <div class="bsg-trouble">
+        @if (troubleshoot; as t) {
+          <div class="bsg-trouble__t">Revisar configuración · {{ t.title }}</div>
+          <ul>@for (c of t.checks; track c) {
+            <li>{{ c }}</li>
+          }</ul>
+        }
+        @if (error) {
+          <div class="bsg-trouble__err">{{ error }}</div>
+        }
+      </div>
+    }
+    <ng-content></ng-content>
+  </div>
+</section>

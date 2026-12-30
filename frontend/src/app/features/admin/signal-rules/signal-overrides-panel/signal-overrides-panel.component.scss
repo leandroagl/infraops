@@ -1,0 +1,41 @@
+.ov-panel {
+  background: var(--surface);
+  border: 1px solid var(--border-lo);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.ov-lbl {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--tx-lo);
+  margin-bottom: 6px;
+}
+
+.ov-row,
+.ov-add {
+  display: grid;
+  grid-template-columns: 200px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.ov-client       { color: var(--tx-hi); }
+.ov-client-field { width: 200px; }
+
+.ov-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-muted { color: var(--tx-md); }
+.ov-skip  { color: var(--warn); font-size: 12px; }
+
+.ov-threshold {
+  width: 80px;
+
+  input { font-family: var(--font-mono); text-align: right; }
+}

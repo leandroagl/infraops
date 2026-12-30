@@ -1,0 +1,20 @@
+// Ficha InfraDoc de servidor — ver docs/mockups/server-doc-check-v1.html
+// Cáscara (header, chip, colapsar) en shared/components/card-shell.
+@use '../../../../../shared/components/card-shell/card-body';
+
+.fi-sub { font-size: 11px; color: var(--tx-lo); .miss { color: var(--crit); } }
+
+.fi-row-lbl {
+  &.lbl--vmware { color: var(--vmware); }
+  &.lbl--bmc { color: var(--bmc); }
+  &.lbl--win { color: var(--win); }
+}
+
+.vm-cmp {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px;
+  .n { font-family: var(--font-mono); }
+  .sep { color: var(--tx-lo); }
+}
+
+.badge--win { background: var(--win-bg); color: var(--win); border: 1px solid var(--win-bd); }
+.badge--bmc { background: var(--bmc-bg); color: var(--bmc); border: 1px solid var(--bmc-bd); }

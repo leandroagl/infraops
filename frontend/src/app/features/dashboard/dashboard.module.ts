@@ -1,6 +1,6 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClientModule } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { RouterModule, Routes } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,9 +12,5 @@ const routes: Routes = [
   { path: '', component: DashboardComponent },
 ];
 
-@NgModule({
-  declarations: [DashboardComponent],
-  imports: [CommonModule, HttpClientModule, MatProgressSpinnerModule, MatButtonModule, MatTooltipModule, RouterModule.forChild(routes)],
-  providers: [DashboardService],
-})
+@NgModule({ declarations: [DashboardComponent], imports: [CommonModule, MatProgressSpinnerModule, MatButtonModule, MatTooltipModule, RouterModule.forChild(routes)], providers: [DashboardService, provideHttpClient(withXhr(), withInterceptorsFromDi())] })
 export class DashboardModule {}

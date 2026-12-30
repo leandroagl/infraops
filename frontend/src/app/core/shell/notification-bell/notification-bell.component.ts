@@ -1,4 +1,4 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -6,9 +6,11 @@ import { AppNotificationsService } from '../../services/app-notifications.servic
 import { AppNotification } from '../../models/app-notification.models';
 
 @Component({
-  selector: 'app-notification-bell',
-  templateUrl: './notification-bell.component.html',
-  styleUrl: './notification-bell.component.scss',
+    selector: 'app-notification-bell',
+    templateUrl: './notification-bell.component.html',
+    styleUrl: './notification-bell.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationBellComponent {
   readonly notifications$: Observable<AppNotification[]>;
@@ -32,12 +34,14 @@ export class NotificationBellComponent {
     this.appNotifications.markAllAsRead();
   }
 
-  navigate(): void {
+  navigate(n: AppNotification): void {
     this.menuTrigger.closeMenu();
-    this.router.navigate(['/notifications']);
+    const source = n.type === 'PRTG_UNREACHABLE' ? 'PRTG' : 'EXPIRATION';
+    this.router.navigate(['/monitoreo'], { queryParams: { source } });
   }
 
   urgencyClass(n: AppNotification): string {
+    if (n.type === 'PRTG_UNREACHABLE') return 'chip--crit';
     const d = n.payload.daysUntil;
     if (d === undefined || d <= 7) return 'chip--crit';
     if (d <= 20) return 'chip--warn';
@@ -50,11 +54,19 @@ export class NotificationBellComponent {
       software:       'Licencia',
       asset_warranty: 'Garantía',
       certificate:    'Certificado',
+      service_review: 'Revisión de servicio',
     };
     return expirationType ? (map[expirationType] ?? expirationType) : 'Vencimiento';
   }
 
   itemText(n: AppNotification): string {
+    if (n.type === 'PRTG_UNREACHABLE') {
+      const t = n.payload.since ? new Date(n.payload.since) : null;
+      const hhmm = t && !isNaN(t.getTime())
+        ? t.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : '—';
+      return `PRTG no responde desde ${hhmm}`;
+    }
     const { clientName, expirationType, itemName, daysUntil } = n.payload;
     const type = this.typeLabel(expirationType);
     const name = itemName ?? '—';

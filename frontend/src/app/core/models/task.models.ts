@@ -28,6 +28,9 @@ export interface Task {
   completedDate: string | null;
   odooTicketId: number | null;
   expirationType: string | null;
+  docGapCount?: number | null;
+  /** Máximo de faltantes de InfraDoc visto con la tarea abierta; null = sin dato. */
+  docGapStart?: number | null;
   notes?: string | null;
   createdAt: string;
   client?: { id: string; name: string };
@@ -38,6 +41,7 @@ export interface UpdateTaskStatusPayload {
   status: TaskStatus;
   timeSpentMinutes?: number;
   reason?: string;
+  docGapReason?: string;
 }
 
 export interface TaskGroup {

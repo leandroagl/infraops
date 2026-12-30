@@ -3,12 +3,13 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CommonModule } from '@angular/common';
 import { MarkdownModule } from 'ngx-markdown';
 import { MatButtonModule } from '@angular/material/button';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { DocsComponent } from './docs.component';
 import { AuthService } from '../../core/services/auth.service';
 import { DOCS_SECTIONS } from './data/docs-sections';
 import { UserRole } from '../../core/models/auth.models';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 function buildAuthSpy(role: UserRole) {
   const spy = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
@@ -19,15 +20,12 @@ function buildAuthSpy(role: UserRole) {
 async function setup(role: UserRole): Promise<{ component: DocsComponent; fixture: ComponentFixture<DocsComponent> }> {
   await TestBed.configureTestingModule({
     declarations: [DocsComponent],
-    imports: [
-      CommonModule,
-      NoopAnimationsModule,
-      HttpClientTestingModule,
-      MarkdownModule.forRoot(),
-      MatButtonModule,
-    ],
-    providers: [{ provide: AuthService, useValue: buildAuthSpy(role) }],
-  }).compileComponents();
+    imports: [CommonModule,
+        NoopAnimationsModule,
+        MarkdownModule.forRoot(),
+        MatButtonModule],
+    providers: [{ provide: AuthService, useValue: buildAuthSpy(role) }, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
+}).compileComponents();
 
   const fixture = TestBed.createComponent(DocsComponent);
   const component = fixture.componentInstance;
@@ -46,6 +44,10 @@ describe('DocsComponent — filtrado por rol', () => {
     expect(ids).not.toContain('usuarios');
   });
 
+  it('coordinación de visitas no se documenta (el flujo todavía no existe)', () => {
+    expect(DOCS_SECTIONS.map(s => s.id)).not.toContain('visitas');
+  });
+
   it('ADMIN ve todas las secciones', async () => {
     const { component } = await setup('ADMIN');
     expect(component.visibleSections.length).toBe(DOCS_SECTIONS.length);
@@ -55,20 +57,36 @@ describe('DocsComponent — filtrado por rol', () => {
     const { component } = await setup('TL');
     const ids = component.visibleSections.map(s => s.id);
     expect(ids).toContain('asignacion');
-    expect(ids).toContain('visitas');
     expect(ids).not.toContain('usuarios');
   });
 
-  it('COORDINATOR ve visitas y módulos pero no asignacion ni admin', async () => {
+  it('COORDINATOR ve módulos pero no asignacion ni admin', async () => {
     const { component } = await setup('COORDINATOR');
     const ids = component.visibleSections.map(s => s.id);
-    expect(ids).toContain('visitas');
-    expect(ids).toContain('vencimientos');
-    expect(ids).toContain('backups');
+    expect(ids).toContain('monitoreo');
     expect(ids).toContain('clientes');
     expect(ids).not.toContain('asignacion');
     expect(ids).not.toContain('usuarios');
-    expect(ids).not.toContain('admin');
+    expect(ids).not.toContain('admin-integraciones');
+  });
+
+  it('TECHNICIAN ve tipos de tarea y monitoreo, no administración', async () => {
+    const { component } = await setup('TECHNICIAN');
+    const ids = component.visibleSections.map(s => s.id);
+    expect(ids).toContain('tipo-veeam');
+    expect(ids).toContain('monitoreo');
+    expect(ids).toContain('faq');
+    const adminIds = DOCS_SECTIONS.filter(s => s.group === 'Administración').map(s => s.id);
+    expect(adminIds.length).toBeGreaterThan(0);
+    adminIds.forEach(id => expect(ids).not.toContain(id));
+  });
+
+  it('TECHNICIAN ve la guía de integraciones y conectividad', async () => {
+    const { component } = await setup('TECHNICIAN');
+    const ids = component.visibleSections.map(s => s.id);
+    expect(ids).toContain('int-intro');
+    expect(ids).toContain('int-veeam');
+    expect(ids).toContain('int-unifi');
   });
 });
 

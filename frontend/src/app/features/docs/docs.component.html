@@ -8,23 +8,25 @@
     </div>
 
     <nav class="docs-nav">
-      <ng-container *ngFor="let group of groupedSections()">
+      @for (group of groupedSections(); track group.group) {
         <span class="docs-nav__group-label">{{ group.group }}</span>
-        <a
-          *ngFor="let section of group.sections"
-          class="docs-nav__item"
-          [class.docs-nav__item--active]="activeSection.id === section.id"
-          (click)="selectSection(section)"
-        >
-          <span class="docs-nav__item-title">{{ section.title }}</span>
-          <span
-            *ngIf="!section.roles.includes('*')"
-            class="docs-nav__role-badge"
-          >
-            {{ section.roles.includes('ADMIN') && section.roles.length === 1 ? 'ADM' : 'TL' }}
-          </span>
-        </a>
-      </ng-container>
+        @for (section of group.sections; track section) {
+          <a
+            class="docs-nav__item"
+            [class.docs-nav__item--active]="activeSection.id === section.id"
+            (click)="selectSection(section)"
+            >
+            <span class="docs-nav__item-title">{{ section.title }}</span>
+            @if (!section.roles.includes('*')) {
+              <span
+                class="docs-nav__role-badge"
+                >
+                {{ section.roles.includes('ADMIN') && section.roles.length === 1 ? 'ADM' : 'TL' }}
+              </span>
+            }
+          </a>
+        }
+      }
     </nav>
   </aside>
 
@@ -39,13 +41,15 @@
           class="docs-footer-nav__btn"
           [disabled]="!hasPrev"
           (click)="goPrev()"
-        >
+          >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
+            stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <polyline points="15 18 9 12 15 6"/>
           </svg>
-          <span *ngIf="prevSection">{{ prevSection.title }}</span>
+          @if (prevSection) {
+            <span>{{ prevSection.title }}</span>
+          }
         </button>
 
         <button
@@ -53,11 +57,13 @@
           class="docs-footer-nav__btn"
           [disabled]="!hasNext"
           (click)="goNext()"
-        >
-          <span *ngIf="nextSection">{{ nextSection.title }}</span>
+          >
+          @if (nextSection) {
+            <span>{{ nextSection.title }}</span>
+          }
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-               stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
+            stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 18 15 12 9 6"/>
           </svg>
         </button>

@@ -1,0 +1,25 @@
+@use '../../monitoring-badges';
+@use '../../../../shared/styles/fs' as *;
+
+:host { display: block; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+
+.msg {
+  font-family: var(--font-mono); font-size: fs(10px); color: var(--tx-md); background: var(--card);
+  border: 1px solid var(--border-lo); border-radius: var(--radius-sm); padding: 8px 10px;
+}
+
+.absorbed {
+  display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden;
+}
+.absorbed__row {
+  display: flex; align-items: center; gap: 8px; font-size: fs(11px); color: var(--tx-md); padding: 7px 10px;
+  & + & { border-top: 1px solid var(--border-lo); }
+}
+.absorbed__t { color: var(--tx-hi); white-space: nowrap; }
+.absorbed__m { color: var(--tx-lo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.sec-label--gap { margin-top: 12px; }

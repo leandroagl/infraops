@@ -16,6 +16,7 @@ describe('TechniciansService', () => {
 
   const mockTechnician: Technician = {
     id: 'tech-1',
+    user: {} as Technician['user'],
     createdAt: new Date('2026-01-01'),
   };
 
@@ -30,6 +31,13 @@ describe('TechniciansService', () => {
     isActive: true,
     technicianId: null,
     technician: null,
+    failedAttempts: 0,
+    lockedUntil: null,
+    lockCount: 0,
+    odooUserId: null,
+    odooSyncedAt: null,
+    odooEmployeeId: null,
+    avatarPath: null,
     createdAt: new Date('2026-01-01'),
   };
 
@@ -64,7 +72,7 @@ describe('TechniciansService', () => {
 
       expect(userRepository.find).toHaveBeenCalledWith({
         where: { technicianId: Not(IsNull()) },
-        relations: ['technician'],
+        relations: { technician: true },
         order: { name: 'ASC' },
       });
       expect(result).toHaveLength(1);
@@ -97,6 +105,9 @@ describe('TechniciansService', () => {
         technicianId: 'tech-1',
         technician: mockTechnician,
         avatarPath: null,
+        failedAttempts: 0,
+        lockedUntil: null,
+        lockCount: 0,
       };
       userRepository.find.mockResolvedValue([mockUserNoAvatar]);
 

@@ -136,10 +136,10 @@ describe('BackupsService', () => {
   });
 
   it('getClientStatus usa credenciales globales para llamar a VeeamService', async () => {
-    mockConfigRepo.findOne.mockResolvedValue({
+    mockConfigRepo.find.mockResolvedValue([{
       id: '1', clientId: 'c1', clientName: 'Client 1',
       host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null,
-    });
+    }]);
     mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'veeamadmin', password: 'pass' });
     mockVeeamService.getJobStatuses.mockResolvedValue([]);
     await svc.getClientStatus('c1');
@@ -153,6 +153,7 @@ describe('BackupsService', () => {
     const result = await svc.getAllClientStatuses();
     expect(result).toHaveLength(1);
     expect(result[0].status).toBe('disconnected');
+    expect(result[0].monitored).toBe(false);
     expect(mockVeeamService.getJobStatuses).not.toHaveBeenCalled();
   });
 
@@ -160,19 +161,47 @@ describe('BackupsService', () => {
     mockConfigRepo.find.mockResolvedValue([
       { id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null },
     ]);
-    mockConfigRepo.findOne.mockResolvedValue({
+    mockConfigRepo.find.mockResolvedValue([{
       id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null,
-    });
+    }]);
     mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' });
     mockVeeamService.getJobStatuses.mockRejectedValue(new Error('Connection refused'));
     const result = await svc.getAllClientStatuses();
     expect(result[0].status).toBe('disconnected');
+    expect(result[0].monitored).not.toBe(false);
+  });
+
+  it('getMonitoredClientIds devuelve solo clientes con alguna fuente habilitada', async () => {
+    mockConfigRepo.find.mockResolvedValue([
+      { id: '1', clientId: 'c1', clientName: 'C1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null },
+      { id: '2', clientId: 'c2', clientName: 'C2', host: 'h', port: 9419, isEnabled: false, lastConnectedAt: null },
+    ]);
+    expect(await svc.getMonitoredClientIds()).toEqual(['c1']);
+  });
+
+  it('getMonitoredClientStatus: si la lectura falla devuelve disconnected en vez de propagar', async () => {
+    const cfg = { id: '1', clientId: 'c1', clientName: 'C1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null };
+    mockConfigRepo.find.mockResolvedValue([cfg]);
+    mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' });
+    mockVeeamService.getJobStatuses.mockRejectedValue(new Error('Connection refused'));
+    const status = await svc.getMonitoredClientStatus('c1');
+    expect(status.status).toBe('disconnected');
+    expect(status.clientName).toBe('C1');
+    expect(status.monitored).not.toBe(false);
+  });
+
+  it('getMonitoredClientStatus: cliente sin fuente habilitada queda monitored false', async () => {
+    mockConfigRepo.find.mockResolvedValue([
+      { id: '1', clientId: 'c1', clientName: 'C1', host: 'h', port: 9419, isEnabled: false, lastConnectedAt: null }]);
+    const status = await svc.getMonitoredClientStatus('c1');
+    expect(status.monitored).toBe(false);
+    expect(mockVeeamService.getJobStatuses).not.toHaveBeenCalled();
   });
 
   it('getClientStatus llama saveSnapshot tras conexión exitosa', async () => {
-    mockConfigRepo.findOne.mockResolvedValue({
+    mockConfigRepo.find.mockResolvedValue([{
       id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null,
-    });
+    }]);
     mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' });
     mockVeeamService.getJobStatuses.mockResolvedValue([
       { jobId: 'j1', jobName: 'Job1', jobType: 'Backup', isRunning: false,
@@ -211,6 +240,28 @@ describe('BackupsService', () => {
     expect(result[0].jobs[0].provider).toBe('VEEAM');
   });
 
+  it('getLastSnapshot usa como lastReadAt la lectura más reciente (read_at) del día', async () => {
+    mockConfigRepo.find.mockResolvedValue([
+      { id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null },
+    ]);
+    mockSnapshotRepo.findOne.mockResolvedValue({ clientId: 'c1', jobId: 'j1', snapshotDate: '2026-12-09' });
+    const row = (jobId: string, readAt: string) => ({
+      clientId: 'c1', provider: 'VEEAM', jobId, jobName: jobId, jobType: 'Backup', result: 'Success',
+      message: null, lastRunAt: null, hoursAgo: 2, snapshotDate: '2026-12-09', readAt: new Date(readAt),
+    });
+    mockSnapshotRepo.find.mockResolvedValue([row('j1', '2026-12-09T10:15:00Z'), row('j2', '2026-12-09T11:40:00Z')]);
+    const [status] = await svc.getLastSnapshot();
+    expect(status.lastReadAt).toBe('2026-12-09T11:40:00.000Z');
+  });
+
+  it('saveSnapshot guarda la hora de la lectura en readAt', async () => {
+    await svc.saveSnapshot('c1', 'VEEAM', [{
+      jobId: 'j', jobName: 'J', jobType: 'Backup', isRunning: false, lastResult: 'Success', lastMessage: null,
+      lastRunAt: null, hoursAgo: 1, isStale: false,
+    }]);
+    expect(mockSnapshotRepo.upsert.mock.calls[0][0][0].readAt).toBeInstanceOf(Date);
+  });
+
   it('getLastSnapshot retorna disconnectedDto para clientes deshabilitados', async () => {
     mockConfigRepo.find.mockResolvedValue([
       { id: '1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: false, lastConnectedAt: null },
@@ -220,11 +271,54 @@ describe('BackupsService', () => {
     expect(mockSnapshotRepo.findOne).not.toHaveBeenCalled();
   });
 
+  describe('varios servidores Veeam por cliente', () => {
+    const v1 = { id: 'v1', clientId: 'c1', clientName: 'C1', host: 'h.ondravirtual.com.ar', port: 9419, isEnabled: true, lastConnectedAt: null };
+    const v2 = { ...v1, id: 'v2', port: 9420 };
+    const vjob = (jobId: string, over: Record<string, unknown> = {}) => ({
+      jobId, jobName: jobId, jobType: 'Backup', isRunning: false, lastResult: 'Success', lastMessage: null,
+      lastRunAt: null, hoursAgo: 1, isStale: false, ...over,
+    });
+    beforeEach(() => mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' }));
+
+    it('lee todos los servidores habilitados y marca de cuál viene cada job', async () => {
+      mockConfigRepo.find.mockResolvedValue([v1, v2, { ...v1, id: 'v3', port: 9421, isEnabled: false }]);
+      mockVeeamService.getJobStatuses.mockImplementation((_h: string, port: number) =>
+        Promise.resolve(port === 9419 ? [vjob('a')] : [vjob('b')]));
+      const st = await svc.getClientStatus('c1');
+      expect(mockVeeamService.getJobStatuses).toHaveBeenCalledTimes(2);
+      expect(st.jobs.map(j => [j.jobId, j.sourceKey])).toEqual([['a', 'VEEAM:v1'], ['b', 'VEEAM:v2']]);
+      expect(st.sources).toEqual([
+        { key: 'VEEAM:v1', provider: 'VEEAM', host: 'h.ondravirtual.com.ar', port: 9419, reachable: true, error: null, errorKind: null },
+        { key: 'VEEAM:v2', provider: 'VEEAM', host: 'h.ondravirtual.com.ar', port: 9420, reachable: true, error: null, errorKind: null },
+      ]);
+      expect(st.status).toBe('ok');
+    });
+
+    it('si un servidor falla: cliente disconnected, pero conserva los jobs del que respondió y el error del caído', async () => {
+      mockConfigRepo.find.mockResolvedValue([v1, v2]);
+      mockVeeamService.getJobStatuses.mockImplementation((_h: string, port: number) =>
+        port === 9419 ? Promise.resolve([vjob('a')]) : Promise.reject(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })));
+      const st = await svc.getMonitoredClientStatus('c1');
+      expect(st.status).toBe('disconnected');
+      expect(st.jobs.map(j => j.jobId)).toEqual(['a']);
+      expect(st.sources?.[1]).toEqual(expect.objectContaining({ key: 'VEEAM:v2', reachable: false, error: 'connect ECONNREFUSED', errorKind: 'refused' }));
+    });
+
+    it('JetBackup y Acronis son una fuente cada uno, sin host', async () => {
+      mockConfigRepo.find.mockResolvedValue([]);
+      mockJetRepo.find.mockResolvedValue([jetCfg()]);
+      mockJetbackupService.getJobStatuses.mockResolvedValue([jetJob()]);
+      const st = await svc.getClientStatus('c1');
+      expect(st.jobs[0].sourceKey).toBe('JETBACKUP');
+      expect(st.sources).toEqual([{ key: 'JETBACKUP', provider: 'JETBACKUP', host: null, port: null, reachable: true, error: null, errorKind: null }]);
+    });
+  });
+
   describe('estado con JetBackup', () => {
     const veeamCfg = { id: 'v1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null };
 
     it('getClientStatus de un cliente solo con JetBackup consulta únicamente los jobs habilitados', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(null);
+      mockConfigRepo.find.mockResolvedValue([]);
       mockJetRepo.find.mockResolvedValue([jetCfg(), jetCfg({ id: 'jc2', jobId: 'job-2', jobName: 'Off', isEnabled: false })]);
       mockJetbackupService.getJobStatuses.mockResolvedValue([jetJob()]);
 
@@ -239,7 +333,7 @@ describe('BackupsService', () => {
     });
 
     it('getClientStatus guarda el snapshot de JetBackup con su proveedor', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(null);
+      mockConfigRepo.find.mockResolvedValue([]);
       mockJetRepo.find.mockResolvedValue([jetCfg()]);
       mockJetbackupService.getJobStatuses.mockResolvedValue([jetJob()]);
       await svc.getClientStatus('c1');
@@ -249,7 +343,7 @@ describe('BackupsService', () => {
     });
 
     it('un cliente con Veeam y JetBackup junta los jobs de ambos y toma el peor estado', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(veeamCfg);
+      mockConfigRepo.find.mockResolvedValue([veeamCfg]);
       mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' });
       mockVeeamService.getJobStatuses.mockResolvedValue([
         { jobId: 'vj', jobName: 'VJ', jobType: 'Backup', isRunning: false, lastResult: 'Success', lastMessage: null, lastRunAt: null, hoursAgo: 1, isStale: false },
@@ -266,7 +360,7 @@ describe('BackupsService', () => {
     });
 
     it('getClientStatus lanza NotFound si el cliente no tiene ninguna config', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(null);
+      mockConfigRepo.find.mockResolvedValue([]);
       mockJetRepo.find.mockResolvedValue([]);
       await expect(svc.getClientStatus('c9')).rejects.toBeInstanceOf(NotFoundException);
     });
@@ -394,7 +488,7 @@ describe('BackupsService', () => {
 
   describe('estado con Acronis', () => {
     it('getClientStatus de un cliente solo con Acronis consulta únicamente los planes habilitados', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(null);
+      mockConfigRepo.find.mockResolvedValue([]);
       mockAcrRepo.find.mockResolvedValue([acrCfg(), acrCfg({ id: 'ac2', policyId: 'pol-2', policyName: 'Off', isEnabled: false })]);
       mockAcronisService.getJobStatuses.mockResolvedValue([acrJob()]);
 
@@ -406,7 +500,7 @@ describe('BackupsService', () => {
     });
 
     it('conserva items y aggregate del job al armar el estado del cliente', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(null);
+      mockConfigRepo.find.mockResolvedValue([]);
       mockAcrRepo.find.mockResolvedValue([acrCfg()]);
       const aggregate = { total: 3, okCount: 2, warnCount: 0, critCount: 1, worst: ['Buzón 3'] };
       mockAcronisService.getJobStatuses.mockResolvedValue([acrJob({ lastResult: 'Failed', aggregate })]);
@@ -416,7 +510,7 @@ describe('BackupsService', () => {
     });
 
     it('guarda el snapshot de Acronis con su proveedor y el desglose en details', async () => {
-      mockConfigRepo.findOne.mockResolvedValue(null);
+      mockConfigRepo.find.mockResolvedValue([]);
       mockAcrRepo.find.mockResolvedValue([acrCfg()]);
       const items = [{ itemId: 'r1', name: 'VM1', type: 'machine', result: 'Success', hoursSinceOk: 2, lastCode: 'ok', lastRunAt: null }];
       mockAcronisService.getJobStatuses.mockResolvedValue([acrJob({ items })]);
@@ -436,7 +530,7 @@ describe('BackupsService', () => {
     });
 
     it('un cliente con Veeam y Acronis junta los jobs de ambos', async () => {
-      mockConfigRepo.findOne.mockResolvedValue({ id: 'v1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null });
+      mockConfigRepo.find.mockResolvedValue([{ id: 'v1', clientId: 'c1', clientName: 'Client 1', host: 'h', port: 9419, isEnabled: true, lastConnectedAt: null }]);
       mockIntegrationConfigSvc.getVeeamConfigDecrypted.mockResolvedValue({ username: 'u', password: 'p' });
       mockVeeamService.getJobStatuses.mockResolvedValue([
         { jobId: 'vj', jobName: 'VJ', jobType: 'Backup', isRunning: false, lastResult: 'Success', lastMessage: null, lastRunAt: null, hoursAgo: 1, isStale: false },

@@ -5,7 +5,10 @@ import { Pipe, PipeTransform } from '@angular/core';
  * Ejemplo: "2026-03-15" → "15 mar. 2026"
  * Con format='month': "2026-03-15" → "Marzo 2026"
  */
-@Pipe({ name: 'localDate' })
+@Pipe({
+    name: 'localDate',
+    standalone: false
+})
 export class LocalDatePipe implements PipeTransform {
   transform(value: string | null | undefined, format?: 'month'): string {
     if (!value) return '';

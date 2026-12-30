@@ -1,4 +1,4 @@
-export type ExpirationType = 'asset_warranty' | 'certificate' | 'domain' | 'software';
+export type ExpirationType = 'asset_warranty' | 'certificate' | 'domain' | 'software' | 'service_review';
 
 export class ExpirationItemDto {
   sourceId!: string;
@@ -15,25 +15,6 @@ export class ExpirationItemDto {
 }
 
 /** Detalle de un vencimiento para el drawer de una Task, resuelto por taskId. */
-export class UrgentBacklogPreviewItemDto {
-  type!: ExpirationType;
-  sourceId!: string;
-  expireDate!: string;
-  clientName!: string | null;
-  itemName!: string | null;
-  daysUntil!: number;
-}
-
-export class UrgentBacklogPreviewDto {
-  count!: number;
-  items!: UrgentBacklogPreviewItemDto[];
-}
-
-export class UrgentBacklogResultDto {
-  created!: number;
-  errors!: number;
-}
-
 export class ExpirationDetailDto {
   type!: ExpirationType;
   sourceId!: string;

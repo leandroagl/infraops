@@ -1,4 +1,5 @@
 import { TaskStatus, TaskType } from '../../core/models/task.models';
+import { DialogIntent } from '../components/dialog-shell/dialog-shell.component';
 
 /** Texto legible en español para un TaskStatus. */
 export function statusLabel(status: TaskStatus): string {
@@ -67,6 +68,7 @@ export function expirationTypeLabel(expirationType: string | null | undefined): 
     certificate:    'Certificado',
     domain:         'Dominio',
     software:       'Licencia',
+    service_review: 'Revisión de servicio',
   };
   return (expirationType && map[expirationType]) ? map[expirationType] : 'Vencimiento';
 }
@@ -87,4 +89,14 @@ export function typeBadge(type: TaskType): string {
     EXPIRATION_CONTROL:         'badge--warn',
   };
   return map[type] ?? 'badge--neutral';
+}
+
+/** Intención de color de un popup ligado a un TaskType (mismo color que su badge). */
+export function typeIntent(type: TaskType): DialogIntent {
+  return typeBadge(type).replace('badge--', '') as DialogIntent;
+}
+
+/** Color CSS de un TaskType (mismo que su badge), para puntos y acentos de cards. */
+export function typeColor(type: TaskType): string {
+  return `var(--${typeIntent(type)})`;
 }

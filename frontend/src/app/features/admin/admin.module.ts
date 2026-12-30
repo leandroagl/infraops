@@ -31,15 +31,27 @@ import { IntegrationPanelComponent } from './integraciones/integration-panel/int
 import { TaskConfigComponent } from './task-config/task-config.component';
 import { TaskEditDialogComponent } from './task-config/task-edit-dialog/task-edit-dialog.component';
 import { NotificationsConfigComponent } from './notifications-config/notifications-config.component';
+import { SlaDigestConfigComponent } from './sla-digest-config/sla-digest-config.component';
 import { NotificationsTypeEditDialogComponent } from './notifications-config/type-edit-dialog/notifications-type-edit-dialog.component';
-import { UrgentTicketsDialogComponent } from './notifications-config/urgent-tickets-dialog/urgent-tickets-dialog.component';
 import { DeviationRulesComponent } from './deviation-rules/deviation-rules.component';
-import { DeviationRuleEditDialogComponent } from './deviation-rules/deviation-rule-edit-dialog/deviation-rule-edit-dialog.component';
+import { SignalOverridesPanelComponent } from './signal-rules/signal-overrides-panel/signal-overrides-panel.component';
+import { SignalTextsDialogComponent } from './signal-rules/signal-texts-dialog/signal-texts-dialog.component';
+import { SignalRuleRowComponent } from './signal-rules/signal-rule-row/signal-rule-row.component';
 import { BackupsConfigComponent } from './backups-config/backups-config.component';
 import { BackupsConfigDialogComponent } from './backups-config/backups-config-dialog/backups-config-dialog.component';
 import { UnifiSitesComponent } from './unifi-sites/unifi-sites.component';
+import { PrtgProbesComponent } from './prtg-probes/prtg-probes.component';
+import { PrtgProbeDialogComponent } from './prtg-probes/prtg-probe-dialog/prtg-probe-dialog.component';
+import { AuditComponent } from './audit/audit.component';
+import { AuditAccessComponent } from './audit/access/audit-access.component';
+import { TicketLogComponent } from './audit/ticket-log/ticket-log.component';
 import { UnifiSiteDialogComponent } from './unifi-sites/unifi-site-dialog/unifi-site-dialog.component';
-import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
+import { MonitoringConfigComponent } from './monitoring-config/monitoring-config.component';
+import { SourceRulesComponent } from './monitoring-config/source-rules/source-rules.component';
+import { MaintenanceConfigComponent } from './maintenance-config/maintenance-config.component';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MaintenancePlanningComponent } from './maintenance-planning/maintenance-planning.component';
 
 @NgModule({
   declarations: [
@@ -52,15 +64,25 @@ import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
     TaskConfigComponent,
     TaskEditDialogComponent,
     NotificationsConfigComponent,
+    SlaDigestConfigComponent,
     NotificationsTypeEditDialogComponent,
-    UrgentTicketsDialogComponent,
     DeviationRulesComponent,
-    DeviationRuleEditDialogComponent,
+    SignalOverridesPanelComponent,
+    SignalTextsDialogComponent,
+    SignalRuleRowComponent,
     BackupsConfigComponent,
     BackupsConfigDialogComponent,
     UnifiSitesComponent,
+    AuditComponent,
+    AuditAccessComponent,
+    TicketLogComponent,
     UnifiSiteDialogComponent,
-    AlertsConfigComponent,
+    PrtgProbesComponent,
+    PrtgProbeDialogComponent,
+    MonitoringConfigComponent,
+    SourceRulesComponent,
+    MaintenanceConfigComponent,
+    MaintenancePlanningComponent,
   ],
   imports: [
     CommonModule,
@@ -85,6 +107,8 @@ import { AlertsConfigComponent } from './alerts-config/alerts-config.component';
     MatTooltipModule,
     MatSlideToggleModule,
     MatExpansionModule,
+    MatTabsModule,
+    MatButtonToggleModule,
     AdminRoutingModule,
     SharedModule,
   ],

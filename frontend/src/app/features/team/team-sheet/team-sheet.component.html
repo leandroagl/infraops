@@ -1,0 +1,120 @@
+<div class="month-nav-bar">
+  <h1 class="title">Ficha mensual</h1>
+  <span class="subtitle">Trabajo del ciclo por técnico, para la devolución</span>
+  <span class="spacer"></span>
+  <button mat-icon-button class="month-nav-btn" (click)="navigateMonth(-1)" [disabled]="!canGoBack" aria-label="Mes anterior">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <span class="month-label">{{ monthLabel }}</span>
+  <button mat-icon-button class="month-nav-btn" (click)="navigateMonth(1)" [disabled]="!canGoForward" aria-label="Mes siguiente">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+</div>
+
+@if (loading) {
+  <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+}
+
+<div class="content">
+  @if (technicians.length > 0) {
+    <nav class="picker" aria-label="Técnicos">
+      @for (t of technicians; track t.id) {
+        <button mat-button class="pick" [class.pick--on]="t.id === selectedId"
+          [attr.aria-current]="t.id === selectedId ? 'true' : null" (click)="select(t.id)">
+          <span class="pick-content">
+            <app-user-avatar [name]="t.name" [avatarUrl]="t.avatarUrl"></app-user-avatar>
+            <span>{{ t.name }}</span>
+          </span>
+        </button>
+      }
+    </nav>
+  }
+
+  <section class="detail">
+    @if (error) {
+      <div class="message">
+        <span>No se pudo cargar la ficha.</span>
+        <button mat-stroked-button class="retry" (click)="load()">Reintentar</button>
+      </div>
+    } @else if (!loading && technicians.length === 0) {
+      <div class="message">No hay tareas asignadas en {{ monthLabel.toLowerCase() }}.</div>
+    }
+
+    @if (sheet; as data) {
+      @let s = data.summary;
+      <dl class="box summary">
+        <div class="qa">
+          <dt>¿Había para documentar?</dt>
+          <dd><strong>{{ hadAnswer(s) }}</strong>&ngsp;<span>{{ hadNotes(s) }}</span></dd>
+        </div>
+        @if (s.had > 0) {
+          <div class="qa qa--main" [ngClass]="s.notDocumented > 0 ? 'qa--warn' : 'qa--ok'">
+            <dt>¿Se documentó?</dt>
+            <dd><strong>{{ documentedAnswer(s) }}</strong>&ngsp;<span>{{ pendingNote(s) }}</span></dd>
+          </div>
+        }
+        <div class="qa" [ngClass]="s.closed < s.total ? 'qa--warn' : 'qa--ok'">
+          <dt>¿Cerró sus tareas?</dt>
+          <dd><strong>{{ s.closed }} de {{ s.total }}</strong>&ngsp;<span>{{ closedNotes(s) }}</span></dd>
+        </div>
+        <div class="qa" [ngClass]="s.unchecked > 0 ? 'qa--warn' : 'qa--ok'">
+          <dt>¿Quedó algo sin controlar?</dt>
+          <dd><strong>{{ uncheckedAnswer(s) }}</strong></dd>
+        </div>
+      </dl>
+
+      @for (section of sections; track section.id) {
+        <ng-container *ngTemplateOutlet="heading; context: { id: section.id, title: section.title }"></ng-container>
+        @if (open[section.id]) {
+          <div class="cards" @expandCollapse>
+            @for (card of section.cards; track card.key) {
+              <app-card-shell state="warn" [title]="card.task.clientName" [subtitle]="card.summary">
+                <span badges class="badge" [ngClass]="typeBadge(card.task.type)">{{ taskLabel(card.task) }}</span>
+                @if (card.gaps.length > 0) {
+                  <app-doc-gap-list [groups]="card.gaps"></app-doc-gap-list>
+                }
+                @if (card.progress) {
+                  <span class="note">{{ card.progress }}</span>
+                }
+                @if (card.reason) {
+                  <span class="reason"><span>Por qué:</span> {{ card.reason }}</span>
+                } @else {
+                  <span class="reason reason--none">Sin motivo cargado</span>
+                }
+                <a class="task-link" routerLink="/tasks"
+                  [queryParams]="{ client: card.task.clientId, year: data.year, month: data.month }">Ver tarea</a>
+              </app-card-shell>
+            }
+          </div>
+        }
+      }
+
+      @if (data.documented.length > 0) {
+        <ng-container *ngTemplateOutlet="heading; context: { id: 'documented', title: 'Había y se documentó (' + data.documented.length + ')' }"></ng-container>
+        @if (open.documented) {
+          <div class="box" @expandCollapse>
+            @for (doc of data.documented; track doc.taskId) {
+              <div class="done-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>
+                <span><strong>{{ doc.clientName }}</strong> · {{ taskLabel(doc) }}</span>&ngsp;<span class="done-count">{{ completedLabel(doc) }}</span>
+              </div>
+            }
+          </div>
+        }
+      }
+
+      <h2 class="sec-label sec-label--gap">Contexto del mes</h2>
+      <p class="note">Solo informativo: detectar problemas no resta.</p>
+      <div class="box ctx"><strong>{{ s.deviationTickets }}</strong>&ngsp;<span>Tickets abiertos por hallazgos</span></div>
+    }
+  </section>
+</div>
+
+<ng-template #heading let-id="id" let-title="title">
+  <button mat-button class="sec" [attr.aria-expanded]="isOpen(id)" (click)="toggle(id)">
+    <span class="sec-content">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" [class.turned]="isOpen(id)"><path d="M9 18l6-6-6-6"/></svg>
+      <span>{{ title }}</span>
+    </span>
+  </button>
+</ng-template>

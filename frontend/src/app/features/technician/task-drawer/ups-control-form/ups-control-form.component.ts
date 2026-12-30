@@ -5,18 +5,24 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
+import { catchError, map, Observable, of } from 'rxjs';
 import { UpsAsset } from '../../../../core/models/infradoc.models';
+import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   UpsControlPayload,
+  UpsDocCheckEntry,
   UpsUnitEntry,
 } from '../../../../core/models/maintenance-log.models';
 
 @Component({
-  selector: 'app-ups-control-form',
-  templateUrl: './ups-control-form.component.html',
-  styleUrl: './ups-control-form.component.scss',
+    selector: 'app-ups-control-form',
+    templateUrl: './ups-control-form.component.html',
+    styleUrl: './ups-control-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class UpsControlFormComponent implements OnChanges {
   @Input() units: UpsAsset[] = [];
@@ -26,8 +32,11 @@ export class UpsControlFormComponent implements OnChanges {
   @Output() requestComplete = new EventEmitter<UpsControlPayload>();
   @Output() requestSave     = new EventEmitter<UpsControlPayload>();
   @Output() requestNotDone  = new EventEmitter<void>();
+  /** Primera lectura completa de la ficha: lo que faltaba al empezar. */
+  @Output() docLoaded = new EventEmitter<UpsDocCheckEntry[]>();
 
   form!: FormGroup;
+  private docEmittedFor: UpsAsset[] | null = null;
 
   constructor(private fb: FormBuilder) {}
 
@@ -43,6 +52,39 @@ export class UpsControlFormComponent implements OnChanges {
     } else if (changes['readOnly'] && this.form) {
       this.applyReadOnly();
     }
+    if (!this.readOnly && this.units.length && this.docEmittedFor !== this.units) {
+      this.docEmittedFor = this.units;
+      this.docLoaded.emit(this.buildDocCheck(this.units));
+    }
+  }
+
+  /**
+   * Relee las fichas al completar: actualiza cada UPS en su lugar, sin rearmar el form.
+   * null = no se pudo: vale la primera lectura.
+   */
+  refreshDocCheck(units$: Observable<UpsAsset[]>): Observable<UpsDocCheckEntry[] | null> {
+    return units$.pipe(
+      map((units) => {
+        const fresh = new Map(units.map(u => [u.assetId, u]));
+        const known = this.units.filter(u => fresh.has(u.assetId)).map(u => fresh.get(u.assetId)!);
+        if (known.length === 0) return null;
+        this.units = this.units.map(u => fresh.get(u.assetId) ?? u);
+        this.docEmittedFor = this.units;
+        return this.buildDocCheck(known);
+      }),
+      catchError(() => of(null)),
+    );
+  }
+
+  private buildDocCheck(units: UpsAsset[]): UpsDocCheckEntry[] {
+    const checkedAt = new Date().toISOString();
+    return units.map((asset): UpsDocCheckEntry => ({
+      assetId:  asset.assetId,
+      name:     asset.name,
+      missing:  [...asset.missing],
+      warnings: [...asset.warnings],
+      checkedAt,
+    }));
   }
 
   get unitRows(): FormArray {
@@ -74,6 +116,11 @@ export class UpsControlFormComponent implements OnChanges {
     );
   }
 
+  /** Estado de la card: info (gris) mientras la fila está vacía. */
+  cardState(i: number): CardState {
+    return this.hasData(i) ? this.cardHealth(i) : 'info';
+  }
+
   statusBadgeClass(i: number): string {
     if (!this.hasData(i)) return 'badge--neutral';
     return `badge--${this.cardHealth(i)}`;
@@ -100,6 +147,17 @@ export class UpsControlFormComponent implements OnChanges {
     return parts.length ? parts.join(' · ') : 'capacidad s/d';
   }
 
+  // ── Identificación y ficha InfraDoc ─────────────────────────────────────────
+  /** "marca · modelo · serie · IP", omitiendo lo no cargado. '' si no hay nada. */
+  identityLine(unit: UpsAsset): string {
+    return [unit.make, unit.model, unit.serial, unit.ip].filter(v => !!v).join(' · ');
+  }
+
+  /** docCheck guardado al cerrar para esa UPS (solo lectura); null si el log no lo tiene. */
+  savedDocFor(assetId: number): UpsDocCheckEntry | null {
+    return this.existingPayload?.docCheck?.find(d => d.assetId === assetId) ?? null;
+  }
+
   // ── Payload ─────────────────────────────────────────────────────────────────
   buildPayload(): UpsControlPayload {
     const raw = this.form.getRawValue() as {
@@ -122,11 +180,16 @@ export class UpsControlFormComponent implements OnChanges {
       };
     });
 
-    return {
+    const payload: UpsControlPayload = {
       type: 'UPS_CONTROL',
       units,
       notes: this.toText(raw.notes) ?? undefined,
     };
+
+    // Ficha InfraDoc al momento del control: solo claves y códigos (regla 3).
+    // Sin units (InfraDoc no respondió) no se manda: un [] pisaría doc_gap_count con 0.
+    if (this.units.length) payload.docCheck = this.buildDocCheck(this.units);
+    return payload;
   }
 
   submit(): void {

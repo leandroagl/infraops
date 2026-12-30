@@ -30,6 +30,8 @@ export interface VmwareVmsInfo {
   snapshotTotal: number;
   snapshots: VmwareSnapshot[];
   toolsNotOk: number;
+  /** Nombres de las VMs del host. Opcional: los logs anteriores a 2026-12 no lo tienen. */
+  names?: string[];
 }
 
 export interface VmwareNicOnline {

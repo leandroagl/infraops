@@ -1,60 +1,90 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { RouterTestingModule } from '@angular/router/testing';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatTableModule } from '@angular/material/table';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { of, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
 import { DeviationRulesComponent } from './deviation-rules.component';
+import { SignalRuleRowComponent } from '../signal-rules/signal-rule-row/signal-rule-row.component';
 import { DeviationRulesService } from '../../../core/services/deviation-rules.service';
-import { AvailableDeviationSignal, DeviationRuleDto } from '../../../core/models/deviation-rule.models';
-import { DeviationRuleEditDialogComponent } from './deviation-rule-edit-dialog/deviation-rule-edit-dialog.component';
-import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { IntegrationConfigService } from '../../../core/services/integration-config.service';
+import { ClientsService } from '../../../core/services/clients.service';
+import { DeviationCatalogGroup, DeviationCatalogSignal } from '../../../core/models/deviation-rule.models';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
-function makeRule(overrides: Partial<DeviationRuleDto> = {}): DeviationRuleDto {
+function signal(overrides: Partial<DeviationCatalogSignal> = {}): DeviationCatalogSignal {
   return {
-    id: 'rule-1',
-    taskType: 'QNAP_MAINTENANCE',
-    signalKey: 'maxUsedSpacePct',
-    operator: 'gt',
-    thresholdNumber: 90,
-    thresholdBoolean: null,
+    key: 'maxUsedSpacePct',
+    label: '% de espacio usado',
+    valueType: 'number',
+    operator: 'gte',
+    phrase: { before: 'Espacio usado llega a', after: '% o más' },
     enabled: true,
-    helpdeskTeamId: 7,
-    tagIds: [3],
+    thresholdNumber: 90,
     ticketTitle: null,
     ticketDescription: null,
-    createdAt: '2026-09-01T00:00:00Z',
-    updatedAt: '2026-09-01T00:00:00Z',
+    defaultTicketTitle: '[{tipo}] {cliente}: {señal} ({valor})',
+    defaultTicketDescription: 'Durante el control de {tipo} se detectó un desvío: {señal} ({valor}).',
+    overrides: [],
     ...overrides,
   };
 }
 
-const SIGNALS: AvailableDeviationSignal[] = [
-  { taskType: 'QNAP_MAINTENANCE', key: 'maxUsedSpacePct', label: '% de espacio usado', valueType: 'number' },
-  { taskType: 'QNAP_MAINTENANCE', key: 'anyDiskWithError', label: 'Algún disco con error', valueType: 'boolean' },
-  { taskType: 'VEEAM_BACKUP', key: 'anyVmWithoutBackup', label: 'Alguna VM sin backup', valueType: 'boolean' },
-];
+function catalog(): DeviationCatalogGroup[] {
+  return [
+    {
+      taskType: 'QNAP_MAINTENANCE',
+      tagIds: [16],
+      signals: [
+        signal({ key: 'anyDiskWithError', label: 'Algún disco con error', valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null }),
+        signal(),
+      ],
+    },
+    {
+      taskType: 'UPS_CONTROL',
+      tagIds: [],
+      signals: [signal({ key: 'anyAlarmPresent', label: 'Alguna UPS con alarma activa', valueType: 'boolean', operator: null, phrase: null, thresholdNumber: null, enabled: false })],
+    },
+  ];
+}
 
 describe('DeviationRulesComponent', () => {
   let component: DeviationRulesComponent;
   let fixture: ComponentFixture<DeviationRulesComponent>;
   let svc: jasmine.SpyObj<DeviationRulesService>;
+  let integration: jasmine.SpyObj<IntegrationConfigService>;
+  let toast: ToastService;
   let dialog: jasmine.SpyObj<MatDialog>;
 
-  beforeEach(async () => {
-    svc = jasmine.createSpyObj('DeviationRulesService', ['getAll', 'getAvailableSignals', 'remove']);
-    svc.getAll.and.returnValue(of([makeRule()]));
-    svc.getAvailableSignals.and.returnValue(of(SIGNALS));
+  async function setup(supportTeamId: number | null = 2): Promise<void> {
+    svc = jasmine.createSpyObj('DeviationRulesService', ['getCatalog', 'upsertRule', 'updateTypeTags']);
+    svc.getCatalog.and.returnValue(of(catalog()));
+    integration = jasmine.createSpyObj('IntegrationConfigService', ['getOdoo', 'getHelpdeskTeams', 'getHelpdeskTags']);
+    integration.getOdoo.and.returnValue(of({ supportHelpdeskTeamId: supportTeamId } as any));
+    integration.getHelpdeskTeams.and.returnValue(of([{ id: 2, name: 'Soporte' }]));
+    integration.getHelpdeskTags.and.returnValue(of([{ id: 16, name: 'QNAP' }]));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    const clients = jasmine.createSpyObj('ClientsService', ['getAll']);
+    clients.getAll.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
-      declarations: [DeviationRulesComponent],
-      imports: [NoopAnimationsModule, MatTableModule, MatIconModule, MatButtonModule, MatDialogModule, MatSnackBarModule],
+      declarations: [DeviationRulesComponent, SignalRuleRowComponent],
+      imports: [
+        NoopAnimationsModule, RouterTestingModule, MatDialogModule, MatSnackBarModule, MatSlideToggleModule,
+        MatFormFieldModule, MatInputModule, MatSelectModule, MatIconModule, MatButtonModule,
+      ],
       providers: [
         { provide: DeviationRulesService, useValue: svc },
+        { provide: IntegrationConfigService, useValue: integration },
+        { provide: ClientsService, useValue: clients },
         { provide: MatDialog, useValue: dialog },
       ],
       schemas: [NO_ERRORS_SCHEMA],
@@ -62,125 +92,77 @@ describe('DeviationRulesComponent', () => {
 
     fixture = TestBed.createComponent(DeviationRulesComponent);
     component = fixture.componentInstance;
+    toast = TestBed.inject(ToastService);
+    spyOn(toast, 'error');
     fixture.detectChanges();
+  }
+
+  const el = (): HTMLElement => fixture.nativeElement;
+
+  it('renderiza un card por grupo y una fila por señal, incluidas las apagadas', async () => {
+    await setup();
+    expect(el().querySelectorAll('.dr-group').length).toBe(2);
+    expect(el().querySelectorAll('.dr-row').length).toBe(3);
+    expect(el().textContent).toContain('Alguna UPS con alarma activa');
+    expect(el().textContent).toContain('Espacio usado llega a');
   });
 
-  it('carga las reglas y las señales disponibles al iniciar', () => {
-    expect(svc.getAll).toHaveBeenCalled();
-    expect(svc.getAvailableSignals).toHaveBeenCalled();
-    expect(component.loading).toBe(false);
-    expect(component.rules.length).toBe(1);
+  it('pasa las variables de Desvíos a las filas', async () => {
+    await setup();
+    expect(fixture.debugElement.query(By.directive(SignalRuleRowComponent)).componentInstance.textVariables)
+      .toEqual(['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}']);
   });
 
-  it('loading termina en false aunque getAll falle', () => {
-    svc.getAll.and.returnValue(throwError(() => new Error('fail')));
-    const f = TestBed.createComponent(DeviationRulesComponent);
-    f.detectChanges();
-    expect(f.componentInstance.loading).toBe(false);
+  it('muestra el nombre del equipo de Soporte', async () => {
+    await setup(2);
+    expect(el().querySelector('.dr-route')?.textContent).toContain('Soporte');
+    expect(el().querySelector('.dr-route--warn')).toBeNull();
   });
 
-  it('signalLabel devuelve el label de la señal registrada', () => {
-    expect(component.signalLabel(makeRule())).toBe('% de espacio usado');
+  it('sin equipo de Soporte muestra el aviso', async () => {
+    await setup(null);
+    expect(el().querySelector('.dr-route--warn')?.textContent).toContain('Configurá el equipo de Soporte en Integraciones');
   });
 
-  it('signalLabel devuelve el signalKey si no encuentra la señal', () => {
-    expect(component.signalLabel(makeRule({ signalKey: 'noExiste' }))).toBe('noExiste');
+  it('contador "N de M activas" refleja enabled', async () => {
+    await setup();
+    expect(component.activeCount(component.groups[0])).toBe(2);
+    expect(el().querySelectorAll('.dr-group-count')[1].textContent).toContain('0 de 1 activas');
   });
 
-  it('operatorLabel mapea cada operador a su símbolo', () => {
-    expect(component.operatorLabel('gt')).toBe('>');
-    expect(component.operatorLabel('gte')).toBe('≥');
-    expect(component.operatorLabel('lt')).toBe('<');
-    expect(component.operatorLabel('lte')).toBe('≤');
-    expect(component.operatorLabel('eq')).toBe('=');
+  it('una fila guarda vía upsertRule del tipo correcto y el padre reemplaza la señal sin recargar', async () => {
+    await setup();
+    svc.upsertRule.and.returnValue(of(signal({ key: 'anyAlarmPresent', label: 'Alguna UPS con alarma activa', valueType: 'boolean', phrase: null, thresholdNumber: null, enabled: true })));
+    const rows = fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent));
+    rows[2].componentInstance.toggleEnabled(true);
+    expect(svc.upsertRule).toHaveBeenCalledWith('UPS_CONTROL', 'anyAlarmPresent', { enabled: true });
+    expect(component.groups[1].signals[0].enabled).toBe(true);
+    expect(svc.getCatalog).toHaveBeenCalledTimes(1);
+    expect(component.saved).toBe(true);
   });
 
-  it('thresholdDisplay muestra el valor numérico', () => {
-    expect(component.thresholdDisplay(makeRule({ thresholdNumber: 90, thresholdBoolean: null }))).toBe('90');
+  it('error al guardar desde la fila no marca guardado y abre toast de error', async () => {
+    await setup();
+    svc.upsertRule.and.returnValue(throwError(() => ({ error: { message: 'boom' } })));
+    fixture.debugElement.queryAll(By.directive(SignalRuleRowComponent))[2].componentInstance.toggleEnabled(true);
+    expect(component.groups[1].signals[0].enabled).toBe(false);
+    expect(component.saved).toBe(false);
+    expect(toast.error).toHaveBeenCalled();
   });
 
-  it('thresholdDisplay muestra Sí/No para umbral booleano', () => {
-    expect(component.thresholdDisplay(makeRule({ thresholdNumber: null, thresholdBoolean: true }))).toBe('Sí');
-    expect(component.thresholdDisplay(makeRule({ thresholdNumber: null, thresholdBoolean: false }))).toBe('No');
+  it('cambio de tags llama updateTypeTags y actualiza el grupo', async () => {
+    await setup();
+    svc.updateTypeTags.and.returnValue(of({ taskType: 'QNAP_MAINTENANCE', tagIds: [16, 17] }));
+    component.saveTags(component.groups[0], [16, 17]);
+    expect(svc.updateTypeTags).toHaveBeenCalledWith('QNAP_MAINTENANCE', [16, 17]);
+    expect(component.groups[0].tagIds).toEqual([16, 17]);
   });
 
-  it('openCreate abre el dialog en modo create y agrega el resultado a la lista', () => {
-    const created = makeRule({ id: 'rule-2' });
-    dialog.open.and.returnValue({ afterClosed: () => of(created) } as any);
-
-    component.openCreate();
-
-    expect(dialog.open).toHaveBeenCalledWith(DeviationRuleEditDialogComponent, {
-      data: { mode: 'create', signals: SIGNALS },
-      width: '520px',
-    });
-    expect(component.rules).toContain(created);
-  });
-
-  it('openEdit abre el dialog en modo edit con la regla de la fila y actualiza solo esa fila', () => {
-    const a = makeRule({ id: 'rule-1', thresholdNumber: 90 });
-    const b = makeRule({ id: 'rule-2', signalKey: 'anyDiskWithError', thresholdNumber: null, thresholdBoolean: true, taskType: 'QNAP_MAINTENANCE' });
-    component.rules = [a, b];
-    const updatedA = { ...a, thresholdNumber: 95 };
-    dialog.open.and.returnValue({ afterClosed: () => of(updatedA) } as any);
-
-    component.openEdit(a);
-
-    expect(dialog.open).toHaveBeenCalledWith(DeviationRuleEditDialogComponent, {
-      data: { mode: 'edit', rule: a, signals: SIGNALS },
-      width: '520px',
-    });
-    expect(component.rules[0].thresholdNumber).toBe(95);
-    expect(component.rules[1]).toEqual(b);
-  });
-
-  it('openEdit no modifica la lista si el dialog se cierra sin guardar', () => {
-    const a = makeRule();
-    component.rules = [a];
-    dialog.open.and.returnValue({ afterClosed: () => of(null) } as any);
-
-    component.openEdit(a);
-
-    expect(component.rules[0]).toEqual(a);
-  });
-
-  it('deleteRule elimina la fila si se confirma', () => {
-    const a = makeRule({ id: 'rule-1' });
-    component.rules = [a];
-    dialog.open.and.returnValue({ afterClosed: () => of(true) } as any);
-    svc.remove.and.returnValue(of(undefined));
-
-    component.deleteRule(a);
-
-    expect(dialog.open).toHaveBeenCalledWith(ConfirmDialogComponent, jasmine.objectContaining({
-      data: jasmine.objectContaining({ title: jasmine.any(String) }),
-    }));
-    expect(svc.remove).toHaveBeenCalledWith('rule-1');
-    expect(component.rules.length).toBe(0);
-  });
-
-  it('deleteRule no llama a remove si se cancela la confirmación', () => {
-    const a = makeRule({ id: 'rule-1' });
-    component.rules = [a];
-    dialog.open.and.returnValue({ afterClosed: () => of(false) } as any);
-
-    component.deleteRule(a);
-
-    expect(svc.remove).not.toHaveBeenCalled();
-    expect(component.rules.length).toBe(1);
-  });
-
-  it('deleteRule muestra un snack de error y no borra la fila si remove falla', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    spyOn(snackBar, 'open');
-    const a = makeRule({ id: 'rule-1' });
-    component.rules = [a];
-    dialog.open.and.returnValue({ afterClosed: () => of(true) } as any);
-    svc.remove.and.returnValue(throwError(() => ({ error: { message: 'No se pudo eliminar' } })));
-
-    component.deleteRule(a);
-
-    expect(component.rules.length).toBe(1);
-    expect(snackBar.open).toHaveBeenCalled();
+  it('error en tags revierte y abre toast de error', async () => {
+    await setup();
+    svc.updateTypeTags.and.returnValue(throwError(() => ({})));
+    component.saveTags(component.groups[0], [99]);
+    expect(component.groups[0].tagIds).toEqual([16]);
+    expect(toast.error).toHaveBeenCalled();
   });
 });

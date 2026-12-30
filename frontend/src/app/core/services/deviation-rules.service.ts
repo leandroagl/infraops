@@ -4,10 +4,14 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AvailableDeviationSignal,
-  CreateDeviationRulePayload,
-  DeviationRuleDto,
-  UpdateDeviationRulePayload,
+  CreateDeviationOverridePayload,
+  DeviationCatalogGroup,
+  DeviationCatalogSignal,
+  DeviationOverrideView,
+  UpdateDeviationOverridePayload,
+  UpsertDeviationRulePayload,
 } from '../models/deviation-rule.models';
+import { TaskType } from '../models/task.models';
 
 @Injectable({ providedIn: 'root' })
 export class DeviationRulesService {
@@ -15,23 +19,31 @@ export class DeviationRulesService {
 
   constructor(private http: HttpClient) {}
 
-  getAll(): Observable<DeviationRuleDto[]> {
-    return this.http.get<DeviationRuleDto[]>(this.base);
-  }
-
   getAvailableSignals(): Observable<AvailableDeviationSignal[]> {
     return this.http.get<AvailableDeviationSignal[]>(`${this.base}/signals`);
   }
 
-  create(payload: CreateDeviationRulePayload): Observable<DeviationRuleDto> {
-    return this.http.post<DeviationRuleDto>(this.base, payload);
+  getCatalog(): Observable<DeviationCatalogGroup[]> {
+    return this.http.get<DeviationCatalogGroup[]>(`${this.base}/catalog`);
   }
 
-  update(id: string, payload: UpdateDeviationRulePayload): Observable<DeviationRuleDto> {
-    return this.http.patch<DeviationRuleDto>(`${this.base}/${id}`, payload);
+  upsertRule(taskType: TaskType, signalKey: string, payload: UpsertDeviationRulePayload): Observable<DeviationCatalogSignal> {
+    return this.http.put<DeviationCatalogSignal>(`${this.base}/${taskType}/${signalKey}`, payload);
   }
 
-  remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.base}/${id}`);
+  updateTypeTags(taskType: TaskType, tagIds: number[]): Observable<{ taskType: TaskType; tagIds: number[] }> {
+    return this.http.put<{ taskType: TaskType; tagIds: number[] }>(`${this.base}/types/${taskType}/tags`, { tagIds });
+  }
+
+  createOverride(taskType: TaskType, signalKey: string, payload: CreateDeviationOverridePayload): Observable<DeviationOverrideView> {
+    return this.http.post<DeviationOverrideView>(`${this.base}/${taskType}/${signalKey}/overrides`, payload);
+  }
+
+  updateOverride(id: string, payload: UpdateDeviationOverridePayload): Observable<DeviationOverrideView> {
+    return this.http.patch<DeviationOverrideView>(`${this.base}/overrides/${id}`, payload);
+  }
+
+  removeOverride(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/overrides/${id}`);
   }
 }

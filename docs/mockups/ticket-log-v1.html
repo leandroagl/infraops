@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Registro de tickets (v1)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a;--neutral-bg:rgba(84,110,122,.12);--neutral-bd:rgba(84,110,122,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --srv:#60a5fa;--srv-bg:rgba(96,165,250,.12);--srv-bd:rgba(96,165,250,.25);
+  --bkp:#a3e635;--bkp-bg:rgba(163,230,53,.12);--bkp-bd:rgba(163,230,53,.25);
+  --net:#f97316;--net-bg:rgba(249,115,22,.12);--net-bd:rgba(249,115,22,.25);
+  --av:#d946ef;--av-bg:rgba(217,70,239,.12);--av-bd:rgba(217,70,239,.25);
+  --font-ui:'DM Sans',-apple-system,'Segoe UI',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-sm:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.5;height:100vh;display:flex;overflow:hidden}
+svg{flex-shrink:0}
+
+/* ── Sidenav (simplificado, sin ítem nuevo) ── */
+.sb{width:212px;background:var(--surface);border-right:1px solid var(--border-lo);padding:14px 10px;display:flex;flex-direction:column;gap:12px}
+.sb__logo{font-family:var(--font-mono);font-weight:700;font-size:13px;padding:2px 6px}
+.sb__logo span{color:var(--accent)}
+.sb__card{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);padding:6px}
+.sb__lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);padding:4px 8px 2px}
+.sb__item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;color:var(--tx-md);font-size:12.5px}
+.sb__item svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+.sb__item--on{background:var(--accent-bg);color:var(--accent)}
+.sb__note{margin-top:auto;font-size:10.5px;color:var(--tx-lo);padding:8px;border:1px dashed var(--border);border-radius:6px;line-height:1.45}
+
+/* ── Main ── */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.month-nav-bar{display:flex;align-items:center;gap:8px;padding:8px 24px;background:var(--surface);border-bottom:1px solid var(--border-lo)}
+.nbtn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border-lo);border-radius:var(--radius-sm);color:var(--tx-md);background:none;cursor:pointer}
+.nbtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.5}
+.month-label{font-size:15px;font-weight:600;min-width:164px;text-align:center}
+.sep{width:1px;height:18px;background:var(--border-lo);margin:0 6px}
+.spacer{flex:1}
+
+/* Toggle Tareas | Tickets (mat-button-toggle-group) */
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;height:30px}
+.seg button{background:none;border:none;color:var(--tx-md);font:500 12px var(--font-ui);padding:0 14px;display:flex;align-items:center;gap:7px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+.seg button.on{background:var(--accent-bg);color:var(--accent)}
+.seg .cnt{font-family:var(--font-mono);font-size:10px;padding:0 5px;border-radius:8px;background:var(--elevated);color:var(--tx-md)}
+.seg button.on .cnt{background:rgba(77,208,225,.18);color:var(--accent)}
+
+.btn-flat{height:32px;padding:0 14px;border-radius:6px;border:none;background:var(--accent);color:#06222a;font:600 12.5px var(--font-ui);display:flex;align-items:center;gap:6px}
+
+/* KPI / filtros por origen */
+.kpi{display:flex;align-items:stretch;gap:8px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--border-lo);flex-wrap:wrap}
+.kc{min-width:112px;padding:8px 12px;border-radius:var(--radius);border:1px solid var(--border-lo);background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:1px;border-top:2px solid var(--c,var(--tx-lo))}
+.kc:hover{border-color:var(--border-md)}
+.kc.on{background:var(--elevated);border-color:var(--border-md);border-top-color:var(--c)}
+.kc__n{font:700 18px var(--font-mono);color:var(--c,var(--tx-hi))}
+.kc__l{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo)}
+.kc__s{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.kpi .grow{flex:1}
+.kfilters{display:flex;align-items:center;gap:8px}
+.ff{height:32px;border:1px solid var(--border);border-radius:6px;padding:0 10px;display:flex;align-items:center;gap:8px;color:var(--tx-md);font-size:12px;min-width:150px;justify-content:space-between;background:var(--surface)}
+.ff svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2}
+.ff b{font-weight:500;color:var(--tx-hi)}
+
+/* Tabla */
+.scroll{flex:1;overflow-y:auto}
+table{width:100%;border-collapse:collapse}
+thead th{position:sticky;top:0;z-index:1;background:var(--surface);text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--border-lo)}
+thead th:first-child{padding-left:24px}
+.day td{background:var(--base);font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--tx-lo);padding:10px 12px 5px 24px;font-weight:600}
+.day td .dn{font-family:var(--font-mono);color:var(--tx-md);margin-left:6px;text-transform:none;letter-spacing:0}
+tbody tr.row{cursor:pointer;border-bottom:1px solid var(--border-lo);background:var(--card)}
+tbody tr.row:hover{background:var(--hover)}
+tbody tr.row.sel{background:var(--elevated);box-shadow:inset 3px 0 0 var(--accent)}
+td{padding:9px 12px;vertical-align:middle}
+td:first-child{padding-left:24px}
+.mono{font-family:var(--font-mono);font-size:11.5px}
+.time{color:var(--tx-md)}
+.tk{color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.tk svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;opacity:.7}
+.tk:hover{text-decoration:underline}
+
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--c);white-space:nowrap}
+.chip svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2}
+.o-task{--c:var(--srv);--bg:var(--srv-bg);--bd:var(--srv-bd)}
+.o-dev {--c:var(--warn);--bg:var(--warn-bg);--bd:var(--warn-bd)}
+.o-bkp {--c:var(--bkp);--bg:var(--bkp-bg);--bd:var(--bkp-bd)}
+.o-net {--c:var(--net);--bg:var(--net-bg);--bd:var(--net-bd)}
+.o-exp {--c:var(--av);--bg:var(--av-bg);--bd:var(--av-bd)}
+
+.client{font-weight:600}
+.title{color:var(--tx-hi)}
+.title small{display:block;color:var(--tx-lo);font-size:11px}
+.who{display:flex;align-items:center;gap:7px;color:var(--tx-md);font-size:12px;white-space:nowrap}
+.av{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#06222a;background:var(--accent)}
+.bot{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--neutral-bg);border:1px solid var(--neutral-bd);color:var(--tx-md)}
+.bot svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2}
+.go{color:var(--tx-lo);text-align:right;padding-right:24px}
+.go svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+tr.row:hover .go{color:var(--accent)}
+
+.foot{padding:10px 24px;font-size:11px;color:var(--tx-lo);border-top:1px solid var(--border-lo);background:var(--surface);display:flex;justify-content:space-between}
+
+/* Anotaciones del mockup */
+.ann{position:fixed;right:16px;bottom:16px;width:300px;background:#1b1530;border:1px solid rgba(167,139,250,.35);border-radius:var(--radius);padding:12px 14px;font-size:11.5px;color:#cfc4f7;line-height:1.5;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.ann b{color:#e4dcff}
+.ann ul{padding-left:16px;margin-top:6px}
+.ann li{margin-bottom:3px}
+.hidden{display:none!important}
+.placeholder{flex:1;display:flex;align-items:center;justify-content:center;color:var(--tx-lo);font-size:12px}
+</style>
+</head>
+<body>
+
+<aside class="sb">
+  <div class="sb__logo">Infra<span>Ops</span></div>
+  <div class="sb__card">
+    <div class="sb__lbl">Operación</div>
+    <div class="sb__item"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</div>
+    <div class="sb__item sb__item--on"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Mis tareas</div>
+    <div class="sb__item"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Monitoreo</div>
+  </div>
+  <div class="sb__card">
+    <div class="sb__item"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg>Clientes</div>
+    <div class="sb__item"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>Documentación</div>
+  </div>
+  <div class="sb__note">Sin ítem nuevo en el sidenav: el registro vive dentro de <b>Mis tareas</b>.</div>
+</aside>
+
+<main class="main">
+  <!-- Barra de mes + toggle -->
+  <div class="month-nav-bar">
+    <button class="nbtn"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <span class="month-label">Diciembre 2026</span>
+    <button class="nbtn" disabled style="opacity:.35"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+    <span class="sep"></span>
+    <div class="seg">
+      <button id="bt-tasks" onclick="show('tasks')">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Tareas <span class="cnt">142</span>
+      </button>
+      <button id="bt-tickets" class="on" onclick="show('tickets')">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>
+        Tickets <span class="cnt">38</span>
+      </button>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn-flat" id="new-task" style="display:none">+ Nueva tarea</button>
+  </div>
+
+  <!-- Vista Tareas (placeholder) -->
+  <div id="v-tasks" class="placeholder hidden">… vista de ciclo actual (KPIs + tabla por cliente), sin cambios …</div>
+
+  <!-- Vista Tickets -->
+  <div id="v-tickets" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="kpi">
+      <div class="kc on" style="--c:var(--tx-hi)" onclick="filt(this,null)">
+        <span class="kc__l">Total</span><span class="kc__n">38</span><span class="kc__s">29 auto · 9 manual</span>
+      </div>
+      <div class="kc" style="--c:var(--srv)" onclick="filt(this,'o-task')"><span class="kc__l">Tareas</span><span class="kc__n">6</span><span class="kc__s">manual</span></div>
+      <div class="kc" style="--c:var(--warn)" onclick="filt(this,'o-dev')"><span class="kc__l">Desvíos</span><span class="kc__n">5</span><span class="kc__s">3 auto · 2 manual</span></div>
+      <div class="kc" style="--c:var(--bkp)" onclick="filt(this,'o-bkp')"><span class="kc__l">Backups</span><span class="kc__n">14</span><span class="kc__s">13 auto · 1 manual</span></div>
+      <div class="kc" style="--c:var(--net)" onclick="filt(this,'o-net')"><span class="kc__l">Red</span><span class="kc__n">8</span><span class="kc__s">8 auto</span></div>
+      <div class="kc" style="--c:var(--av)" onclick="filt(this,'o-exp')"><span class="kc__l">Vencimientos</span><span class="kc__n">5</span><span class="kc__s">5 auto</span></div>
+      <span class="grow"></span>
+      <div class="kfilters">
+        <div class="ff"><span>Cliente</span><b>Todos</b><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></div>
+        <div class="ff" style="min-width:130px"><span>Apertura</span><b>Todas</b><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></div>
+      </div>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th style="width:84px">Hora</th><th style="width:96px">Ticket</th><th style="width:130px">Origen</th><th style="width:180px">Cliente</th><th>Título</th><th style="width:170px">Abierto por</th><th style="width:40px"></th></tr>
+        </thead>
+        <tbody id="tb">
+          <tr class="day"><td colspan="7">Hoy <span class="dn">mié 16/12</span></td></tr>
+          <tr class="row o-bkp-r"><td class="mono time">07:30</td><td><a class="tk mono" href="#">#4521<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-bkp">Backups</span></td><td class="client">Estudio Pérez</td>
+            <td class="title">Job "VMs-Prod" con error 2 días seguidos<small>Veeam · señal Job fallido</small></td>
+            <td><div class="who"><span class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>Automático</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+          <tr class="row o-exp-r"><td class="mono time">08:00</td><td><a class="tk mono" href="#">#4523<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-exp">Vencimientos</span></td><td class="client">Logística Sur</td>
+            <td class="title">Vence certificado SSL mail.logisticasur.com.ar<small>Certificado · vence 30/12</small></td>
+            <td><div class="who"><span class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>Automático</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+          <tr class="row o-net-r"><td class="mono time">08:00</td><td><a class="tk mono" href="#">#4524<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-net">Red</span></td><td class="client">Clínica Norte</td>
+            <td class="title">AP "Recepción" offline hace más de 24 h<small>UniFi · señal Dispositivo offline</small></td>
+            <td><div class="who"><span class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>Automático</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+          <tr class="row o-task-r sel"><td class="mono time">11:42</td><td><a class="tk mono" href="#">#4530<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-task">Tarea</span></td><td class="client">Estudio Pérez</td>
+            <td class="title">Mantenimiento de servidores — Dic 2026<small>Servidores / Host</small></td>
+            <td><div class="who"><span class="av">VA</span>Valen</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+
+          <tr class="day"><td colspan="7">Ayer <span class="dn">mar 15/12</span></td></tr>
+          <tr class="row o-dev-r"><td class="mono time">16:05</td><td><a class="tk mono" href="#">#4512<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-dev">Desvío</span></td><td class="client">Agro Delta</td>
+            <td class="title">Disco del NAS con sectores reasignados<small>NAS · señal Discos con errores</small></td>
+            <td><div class="who"><span class="av" style="background:#a78bfa">EN</span>Enzo</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+          <tr class="row o-bkp-r"><td class="mono time">14:20</td><td><a class="tk mono" href="#">#4508<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-bkp">Backups</span></td><td class="client">Logística Sur</td>
+            <td class="title">JetBackup: cuenta "logsur" sin backup hace 3 días<small>JetBackup · abierto desde Monitoreo</small></td>
+            <td><div class="who"><span class="av" style="background:#43d98a">LA</span>Lau</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+          <tr class="row o-dev-r"><td class="mono time">09:00</td><td><a class="tk mono" href="#">#4501<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-dev">Desvío</span></td><td class="client">Clínica Norte</td>
+            <td class="title">UPS con batería vencida<small>UPS · señal Batería vencida</small></td>
+            <td><div class="who"><span class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>Automático</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+
+          <tr class="day"><td colspan="7">lun 14/12</td></tr>
+          <tr class="row o-net-r"><td class="mono time">08:00</td><td><a class="tk mono" href="#">#4490<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-net">Red</span></td><td class="client">Agro Delta</td>
+            <td class="title">WAN2 caída en gateway principal<small>UniFi · señal WAN caída</small></td>
+            <td><div class="who"><span class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>Automático</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+          <tr class="row o-exp-r"><td class="mono time">08:00</td><td><a class="tk mono" href="#">#4491<svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a></td>
+            <td><span class="chip o-exp">Vencimientos</span></td><td class="client">Estudio Pérez</td>
+            <td class="title">Vence licencia ESET Endpoint (25 puestos)<small>Licencia · vence 10/01</small></td>
+            <td><div class="who"><span class="bot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></span>Automático</div></td>
+            <td class="go"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot"><span>38 tickets en diciembre · registro desde InfraOps (estado y seguimiento en Odoo)</span><span class="mono">orden: más reciente primero</span></div>
+  </div>
+
+  <div class="ann">
+    <b>Notas del mockup</b>
+    <ul>
+      <li><b>Toggle</b> en la barra de mes de /tasks; el mes aplica a las dos vistas.</li>
+      <li><b>Cards de origen</b> = filtro (como el KPI strip). Sub-línea auto/manual.</li>
+      <li><b>#ticket</b> abre Odoo en otra pestaña; <b>click en la fila</b> va al origen: tarea → drawer de la tarea · Backups/Red/Vencimientos → drawer de /monitoreo.</li>
+      <li><b>Abierto por</b>: usuario o "Automático" (cron).</li>
+      <li>Sin estado de Odoo en la v1.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+function show(v){
+  document.getElementById('v-tasks').classList.toggle('hidden', v!=='tasks');
+  document.getElementById('v-tickets').style.display = v==='tickets' ? 'flex' : 'none';
+  document.getElementById('bt-tasks').classList.toggle('on', v==='tasks');
+  document.getElementById('bt-tickets').classList.toggle('on', v==='tickets');
+  document.getElementById('new-task').style.display = v==='tasks' ? 'flex' : 'none';
+}
+function filt(el, cls){
+  document.querySelectorAll('.kc').forEach(k=>k.classList.toggle('on', k===el));
+  const rows=[...document.querySelectorAll('#tb tr')];
+  rows.forEach(r=>{ if(r.classList.contains('row')) r.style.display = (!cls || r.classList.contains(cls+'-r')) ? '' : 'none'; });
+  // ocultar separadores de día vacíos
+  rows.forEach((r,i)=>{ if(!r.classList.contains('day')) return;
+    let j=i+1, any=false; while(j<rows.length && !rows[j].classList.contains('day')){ if(rows[j].style.display!=='none') any=true; j++; }
+    r.style.display = any ? '' : 'none'; });
+}
+document.querySelectorAll('tr.row').forEach(r=>r.addEventListener('click',e=>{
+  if(e.target.closest('a')) return;
+  document.querySelectorAll('tr.row').forEach(x=>x.classList.remove('sel')); r.classList.add('sel');
+}));
+</script>
+</body>
+</html>

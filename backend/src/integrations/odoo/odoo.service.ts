@@ -25,12 +25,14 @@ import { TaskConfigService } from '../../task-config/task-config.service';
 import { TICKET_DESCRIPTION_DEFAULTS, TIMESHEET_DESCRIPTION_DEFAULT } from '../../task-config/task-description-defaults';
 import { plainTextToHtml } from '../../task-config/plain-text-to-html';
 import { ExpirationItemDto, ExpirationType } from '../../notifications/dto/expiration-item.dto';
+import { ExpirationSettingsService } from '../../expiration-settings/expiration-settings.service';
 
 const DEFAULT_EXPIRATION_TYPE_LABELS: Record<ExpirationType, string> = {
   asset_warranty: 'Garantía',
   certificate:    'Certificado',
   domain:         'Dominio',
   software:       'Licencia',
+  service_review: 'Revisión de servicio',
 };
 
 const TICKET_META: Record<TaskType, { name: string }> = {
@@ -46,6 +48,17 @@ const TICKET_META: Record<TaskType, { name: string }> = {
   [TaskType.ENDPOINT_INVENTORY]:         { name: 'Inventario de endpoints' },
   [TaskType.EXPIRATION_CONTROL]:         { name: 'Vencimiento' },
 };
+
+/** Nombre del ticket de un vencimiento: nombre del tipo (o el default) – ítem. También lo usa el registro de tickets. */
+export function expirationTicketName(item: ExpirationItemDto, taskName?: string | null): string {
+  const typeLabel = taskName?.trim() || DEFAULT_EXPIRATION_TYPE_LABELS[item.type];
+  return `${typeLabel} – ${item.itemName}`;
+}
+
+/** Nombre con el que se abre en Odoo el ticket de un tipo de tarea (también lo usa el registro de tickets). */
+export function ticketNameFor(taskType: TaskType): string {
+  return TICKET_META[taskType].name;
+}
 
 @Injectable()
 export class OdooService {
@@ -63,6 +76,7 @@ export class OdooService {
     private readonly technicianRepo: Repository<Technician>,
     @InjectRepository(ClientSubscriptionHourSnapshot)
     private readonly snapshotRepo: Repository<ClientSubscriptionHourSnapshot>,
+    private readonly expirationSettings: ExpirationSettingsService,
   ) {}
 
   async syncPartners(): Promise<OdooSyncResult> {
@@ -463,6 +477,19 @@ export class OdooService {
     unitAmount: number,
     description: string,
   ): Promise<void> {
+    // Si un cierre anterior imputó las horas y se cortó después (timeout, etapa o DB), el reintento no las duplica.
+    // Sin filtrar por horas ni fecha: Odoo redondea y el reintento puede ser otro día.
+    const existing = await this.systemRpc.callKw<number>(
+      'account.analytic.line',
+      'search_count',
+      [[['helpdesk_ticket_id', '=', odooTicketId], ['employee_id', '=', employeeId], ['name', '=', description]]],
+      {},
+    );
+    if (existing > 0) {
+      this.logger.warn(`Ticket ${odooTicketId}: las horas ya estaban imputadas, no se duplican`);
+      return;
+    }
+
     await this.systemRpc.callKw<number>(
       'account.analytic.line',
       'create',
@@ -621,8 +648,7 @@ export class OdooService {
     }
 
     const saleLineId = await this.resolveSaleLineId(infraopsClientId);
-    const typeLabel = taskName?.trim() || DEFAULT_EXPIRATION_TYPE_LABELS[item.type];
-    const name = `${typeLabel} – ${item.itemName}`;
+    const name = expirationTicketName(item, taskName);
     const customIntro = ticketDescription?.trim() ? plainTextToHtml(ticketDescription) : '';
     const description = `${customIntro}<p>Fecha de vencimiento: <strong>${item.expireDate}</strong></p>`;
 
@@ -665,7 +691,7 @@ export class OdooService {
     description: string,
   ): Promise<number> {
     if (!helpdeskTeamId) {
-      throw new BadRequestException('La regla de desvío no tiene equipo de Odoo configurado');
+      throw new BadRequestException('No hay equipo de Soporte configurado en Integraciones');
     }
 
     const partnerId = await this.resolvePartnerId(clientId);
@@ -727,9 +753,8 @@ export class OdooService {
     expirationType?: string | null,
   ): Promise<string> {
     if (taskType === TaskType.EXPIRATION_CONTROL && expirationType) {
-      const config = await this.integrationConfigService.getOdoo();
-      const typeConfigs = (config.expirationsTypeConfigs ?? {}) as Record<string, { timesheetDescription?: string | null }>;
-      return typeConfigs[expirationType]?.timesheetDescription?.trim() || TIMESHEET_DESCRIPTION_DEFAULT;
+      const typeSettings = await this.expirationSettings.get(expirationType as ExpirationType);
+      return typeSettings.timesheetDescription?.trim() || TIMESHEET_DESCRIPTION_DEFAULT;
     }
     const config = await this.taskConfigService.findOne(taskType);
     return config?.timesheetDescription ?? TIMESHEET_DESCRIPTION_DEFAULT;
@@ -749,7 +774,9 @@ export class OdooService {
 
     const technician = await this.technicianRepo.findOne({
       where: { id: technicianId },
-      relations: ['user'],
+      relations: {
+        user: true,
+      },
     });
     if (!technician) {
       throw new BadRequestException(`Técnico ${technicianId} no encontrado`);
@@ -805,7 +832,9 @@ export class OdooService {
   async assignTechnicianToTicket(odooTicketId: number, technicianId: string): Promise<void> {
     const technician = await this.technicianRepo.findOne({
       where: { id: technicianId },
-      relations: ['user'],
+      relations: {
+        user: true,
+      },
     });
     if (!technician) {
       throw new BadRequestException(`Técnico ${technicianId} no encontrado`);
@@ -836,6 +865,36 @@ export class OdooService {
     };
     if (partnerId !== null) kwargs['author_id'] = partnerId;
     await this.systemRpc.callKw('helpdesk.ticket', 'message_post', [[ticketId]], kwargs);
+  }
+
+  /** Nota interna del usuario de sistema (sin author_id). */
+  async postSystemNote(ticketId: number, note: string): Promise<void> {
+    await this.systemRpc.callKw('helpdesk.ticket', 'message_post', [[ticketId]], {
+      body: note,
+      message_type: 'comment',
+      subtype_xmlid: 'mail.mt_note',
+    });
+  }
+
+  /** Cerrado = stage plegado (fold) o ticket inexistente en Odoo. */
+  async getClosedTicketIds(ticketIds: number[]): Promise<number[]> {
+    if (ticketIds.length === 0) return [];
+    const context = { active_test: false };
+    const tickets = (await this.systemRpc.callKw<Array<{ id: number; stage_id: [number, string] | false }>>(
+      'helpdesk.ticket', 'search_read', [[['id', 'in', ticketIds]]], { fields: ['id', 'stage_id'], context },
+    )) ?? [];
+    const found = new Set(tickets.map((t) => t.id));
+    const missing = ticketIds.filter((id) => !found.has(id));
+    const stageIds = [...new Set(tickets.flatMap((t) => (t.stage_id ? [t.stage_id[0]] : [])))];
+    let folded = new Set<number>();
+    if (stageIds.length > 0) {
+      const stages = (await this.systemRpc.callKw<Array<{ id: number; fold: boolean }>>(
+        'helpdesk.stage', 'search_read', [[['id', 'in', stageIds]]], { fields: ['id', 'fold'], context },
+      )) ?? [];
+      folded = new Set(stages.filter((s) => s.fold).map((s) => s.id));
+    }
+    const closed = tickets.filter((t) => t.stage_id && folded.has(t.stage_id[0])).map((t) => t.id);
+    return [...closed, ...missing];
   }
 
   private async resolveUserPartnerId(userId: string): Promise<number | null> {

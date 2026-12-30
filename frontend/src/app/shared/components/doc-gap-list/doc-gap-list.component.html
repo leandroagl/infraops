@@ -1,0 +1,5 @@
+<ul class="gaps">
+  @for (group of groups; track group.name) {
+    <li><strong>{{ group.name }}</strong>&ngsp;<span>{{ group.items.join(', ') }}</span></li>
+  }
+</ul>

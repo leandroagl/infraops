@@ -1,4 +1,4 @@
-import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge } from './task-labels';
+import { statusLabel, statusBadge, typeLabel, typeLabelLong, typeBadge, typeIntent, typeColor, expirationTypeLabel } from './task-labels';
 import { TaskStatus, TaskType } from '../../core/models/task.models';
 
 describe('task-labels utils', () => {
@@ -125,4 +125,38 @@ describe('task-labels utils', () => {
     expect(typeLabelLong('UNKNOWN_TYPE' as any)).toBe('');
   });
 
+
+  describe('typeIntent()', () => {
+    const cases: [TaskType, string][] = [
+      ['SERVER_HOST_MAINTENANCE', 'vmware'],
+      ['UPS_CONTROL',             'ups'],
+      ['TERMINAL_MAINTENANCE',    'purple'],
+      ['EXPIRATION_CONTROL',      'warn'],
+    ];
+    cases.forEach(([type, expected]) => {
+      it(`${type} → "${expected}"`, () => {
+        expect(typeIntent(type)).toBe(expected);
+      });
+    });
+  });
+
+  describe('typeColor()', () => {
+    const cases: [TaskType, string][] = [
+      ['SERVER_HOST_MAINTENANCE',    'var(--vmware)'],
+      ['WINDOWS_DOMAIN_MAINTENANCE', 'var(--win)'],
+      ['QNAP_MAINTENANCE',           'var(--nas)'],
+      ['ENDPOINT_INVENTORY',         'var(--neutral)'],
+    ];
+    cases.forEach(([type, expected]) => {
+      it(`${type} → "${expected}"`, () => {
+        expect(typeColor(type)).toBe(expected);
+      });
+    });
+  });
+
+  describe('expirationTypeLabel()', () => {
+    it('service_review → "Revisión de servicio"', () => {
+      expect(expirationTypeLabel('service_review')).toBe('Revisión de servicio');
+    });
+  });
 });

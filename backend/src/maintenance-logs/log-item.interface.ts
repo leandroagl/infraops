@@ -3,6 +3,7 @@
 // drift entre estos dos archivos no rompe nada en runtime, pero sí vuelve mentiroso este tipo.
 
 export interface DcHealthSnapshot {
+  assetId?: number;   // DC de InfraDoc al que pertenece (los logs viejos no lo tienen)
   is_dc: boolean;
   dc_name: string;
   domain: string | null;
@@ -24,8 +25,11 @@ export interface DcHealthSnapshot {
 export interface WindowsServerEntry {
   serverId: number;
   serverName: string;
-  updates: 'ok' | 'pending' | 'failed';
-  restartScript: 'ok' | 'error' | 'no_task';
+  isDc?: boolean;
+  updates: 'ok' | 'pending' | 'failed' | null;        // null = sin controlar
+  restartScript: 'ok' | 'error' | 'no_task' | null;
+  notChecked?: boolean;                               // no se pudo controlar (con motivo)
+  notCheckedReason?: string;
   notes?: string;
 }
 
@@ -47,20 +51,116 @@ export interface QNAPSection {
   firmwareVersion: string;
   firmwareUpdated: boolean;
   firmwareNewVersion?: string;
+  /** De dónde salieron diskCount y totalSpace: ficha InfraDoc o carga manual de respaldo. Ausente = log viejo. */
+  storageSource?: 'infradoc' | 'manual';
 }
+
+/**
+ * Control de documentación de un NAS al cerrar: solo claves, códigos y el resultado del probe,
+ * nunca valores de la ficha (regla 3, misma excepción acotada que DocCheckEntry de servidores).
+ */
+export interface NasDocCheckEntry {
+  assetId: number;
+  hostName: string;
+  missing: string[];
+  errors: string[];
+  warnings: string[];
+  probe?: { port: number | null; reachable: boolean };
+  checkedAt: string;
+}
+
+/**
+ * Prueba de restore del mes (opcional). done=false también se guarda: deja marcado que ese mes no se hizo.
+ * El ciclo es por cliente: termina cuando todas las VMs respaldadas tienen una prueba OK.
+ */
+export type VeeamRestoreTest =
+  | { done: false; cycle: number }
+  | {
+      done: true;
+      cycle: number;
+      vmName: string;
+      type: 'files' | 'instant_recovery';
+      what: string | null;
+      pointDate: string | null;      // YYYY-MM-DD
+      durationMin: number | null;
+      result: 'ok' | 'warning' | 'error';
+      note: string | null;
+      completesCycle: boolean;
+    };
 
 export interface VeeamVmEntry {
   vmName: string;
   coverage: 'job' | 'agent' | 'excluded' | 'no_backup';
   fullsInMonth: number | null;
+  // Opcionales: los logs anteriores al control automático (2026-12) no los tienen.
+  jobName?: string | null;
+  lastPointAt?: string | null;
+  source?: 'veeam' | 'manual';
+  excludedReason?: string | null;
+  inInfradoc?: boolean;
+  inVmware?: boolean | null;
+}
+
+export interface VeeamLogJob {
+  name: string;
+  /** agent = backup de Veeam Agent (no figura en /jobs de Veeam). */
+  kind: 'backup' | 'replica' | 'agent';
+  disabled: boolean;
+  retention: { type: 'Days' | 'RestorePoints'; quantity: number } | null;
+  vmNames: string[];
+  /** Servidor del que salió (servers[].key); falta en logs de un solo servidor. */
+  serverKey?: string;
+}
+
+/** Faltantes de doc del control Veeam: claves y nombres de VM (de Veeam/VMware), nunca IPs. */
+export interface VeeamDocCheck {
+  missing: string[];
+}
+
+export interface RouterChecks {
+  firmware: 'up_to_date' | 'updated' | 'pending';
+  backup: 'yes' | 'no';
+  vpnDisabledUsers?: 'none' | 'removed' | 'remaining';     // solo MikroTik
+  natOpenNoAddressList?: 'none' | 'found';                 // solo MikroTik
+  dualIsp: 'yes' | 'no' | 'single';
 }
 
 export interface RouterEntry {
   routerId: number;
   routerName: string;
-  firmwareUpdated: boolean;
+  /** Legado (logs anteriores al checklist): reemplazados por `checks`. */
+  firmwareUpdated?: boolean;
+  backupDone?: boolean;
   firmwareVersion?: string;
-  backupDone: boolean;
+  kind?: 'mikrotik' | 'unifi' | 'other';
+  haRole?: 'master' | 'backup';
+  checks?: RouterChecks;
+}
+
+export interface HaPairChecks {
+  vrrpRoles: 'ok' | 'problem';
+  priority: 'ok' | 'problem';
+  sameVersion: 'ok' | 'problem';
+  syncScript: 'ok' | 'errors' | 'none';
+}
+
+export interface HaPairEntry {
+  masterId: number;
+  backupId: number;
+  checks: HaPairChecks;
+  /** Resultado del probe de CNAME, sin la IP (regla 3). */
+  probes?: { assetId: number; reachable: boolean; sameIp: boolean }[];
+}
+
+/** Resultado del control de ficha de routers y redes: claves + etiquetas, nunca valores de InfraDoc. */
+export interface RouterDocCheck {
+  missing: string[];
+  errors: string[];
+  warnings: string[];
+  labels: Record<string, string>;
+  checkedAt: string;
+  /** La ficha de redes no se pudo leer al cerrar: sin claves de red, no afirmar "sin faltantes". */
+  networkUnavailable?: true;
 }
 
 export type BmcAlertCategory = 'fan' | 'psu' | 'temperatura' | 'cpu' | 'memoria' | 'storage' | 'nic' | 'sistema';
@@ -70,7 +170,9 @@ export interface BmcEntry {
   hostName: string;
   firmwareVersion?: string;
   biosVersion?: string;
-  alertStatus: 'ok' | 'alerta';
+  alertStatus: 'ok' | 'alerta' | null;   // null = sin controlar
+  notChecked?: boolean;                  // no se pudo controlar (con motivo)
+  notCheckedReason?: string;
   alertCategories?: BmcAlertCategory[];
   alertLogs?: string;
 }
@@ -100,6 +202,7 @@ export interface VmwareHealthResult {
     snapshotTotal: number;
     snapshots: Array<{ vmName: string; count: number; oldestDays: number }>;
     toolsNotOk: number;
+    names?: string[];
   };
   network: {
     vswitchErrors: string[];
@@ -115,11 +218,26 @@ export interface EsxiHostEntry {
   notes?: string;
 }
 
+/**
+ * Resultado del control de documentación de un host. Solo claves de campo, códigos de aviso,
+ * puertos y resultados: nunca valores de InfraDoc (regla 3). Los nombres de VM en `missing`
+ * ('vm:<nombre>') vienen de ESXi, no de InfraDoc.
+ */
+export interface DocCheckEntry {
+  hostId: number;
+  hostName: string;
+  missing: string[];
+  warnings: string[];
+  probes?: { kind: 'vmware' | 'bmc'; port: number; reachable: boolean }[];
+  checkedAt: string;
+}
+
 export interface ServerHostPayload {
   type: 'SERVER_HOST_MAINTENANCE';
   esxiHosts: EsxiHostEntry[];
   windowsHosts?: WindowsServerEntry[];
   bmc?: BmcEntry[];
+  docCheck?: DocCheckEntry[];
   notes?: string;
 }
 
@@ -132,6 +250,8 @@ export interface WindowsDomainPayload {
 export interface RouterMaintenancePayload {
   type: 'ROUTER_MAINTENANCE';
   router: RouterEntry[];
+  haPairs?: HaPairEntry[];
+  docCheck?: RouterDocCheck;
   notes?: string;
 }
 
@@ -159,12 +279,22 @@ export interface TerminalPayload {
 export interface QnapPayload {
   type: 'QNAP_MAINTENANCE';
   qnap: QNAPSection[];
+  docCheck?: NasDocCheckEntry[];
   notes?: string;
 }
 
 export interface VeeamBackupPayload {
   type: 'VEEAM_BACKUP';
   vms: VeeamVmEntry[];
+  jobs?: VeeamLogJob[];
+  /** Logs viejos (un solo servidor). */
+  server?: { host: string; version: string | null; reachable: boolean };
+  /** Servidores Veeam leídos en el control (host:puerto, versión y si respondió). */
+  servers?: { key: string; host: string; port: number; version: string | null; reachable: boolean }[];
+  /** Hosts ESXi con los nombres de sus VMs (de VMware, no de InfraDoc) para la cobertura por host. */
+  hosts?: { name: string; source: 'live' | 'log' | 'none'; at: string | null; vms: string[] }[];
+  docCheck?: VeeamDocCheck;
+  restoreTest?: VeeamRestoreTest;
   notes: string | null;
 }
 
@@ -208,9 +338,22 @@ export interface UpsUnitEntry {
   notes?: string;
 }
 
+/**
+ * Ficha InfraDoc de una UPS al momento del control: solo claves de campo faltantes y códigos de aviso,
+ * nunca serie, IP ni MAC (regla 3, misma excepción acotada que NasDocCheckEntry).
+ */
+export interface UpsDocCheckEntry {
+  assetId: number;
+  name: string;
+  missing: string[];
+  warnings: string[];
+  checkedAt: string;
+}
+
 export interface UpsControlPayload {
   type: 'UPS_CONTROL';
   units: UpsUnitEntry[];
+  docCheck?: UpsDocCheckEntry[];
   notes?: string;
 }
 

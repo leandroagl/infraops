@@ -2,6 +2,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { tlsAgent } from '../../common/http/tls-agent';
 
 // software_key llega en texto plano: no se declara acá a propósito, para que
 // nunca se mapee, se guarde ni se loguee (ver docs/infradoc/api.md).
@@ -36,7 +37,7 @@ export class InfradocSoftwareService {
   ) {}
 
   async getSecurityLicenses(infradocClientId: number): Promise<SecurityLicense[]> {
-    const { url: baseUrl, apiKey } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const { url: baseUrl, apiKey, rejectUnauthorized } = await this.integrationConfigService.getInfraDocConfigDecrypted();
     if (!baseUrl || !apiKey) {
       throw new Error('URL y API key de InfraDoc no configuradas');
     }
@@ -44,6 +45,7 @@ export class InfradocSoftwareService {
     const response = await firstValueFrom(
       this.httpService.get(`${baseUrl}/api/v1/software/read.php`, {
         headers: { 'X-API-Key': apiKey },
+        httpsAgent: tlsAgent(rejectUnauthorized),
         params: { client_id: infradocClientId, limit: 200 },
       }),
     );

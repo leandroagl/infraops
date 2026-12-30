@@ -37,4 +37,10 @@ export class FilterTasksDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   unassigned?: boolean;
+
+  // Tareas con faltantes de documentación InfraDoc (doc_gap_count > 0).
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  docIncomplete?: boolean;
 }

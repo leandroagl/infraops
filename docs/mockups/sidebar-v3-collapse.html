@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Sidebar v3 (colapsable a íconos)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --base:#0a0d12; --surface:#111418; --card:#181d24; --elevated:#1e242e; --hover:#252c38;
+  --border-lo:rgba(255,255,255,.06); --border:rgba(255,255,255,.10); --border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0; --tx-md:#8896a4; --tx-lo:#546272;
+  --crit:#f44336; --warn:#ffb300; --ok:#43d98a;
+  --accent:#4dd0e1; --accent-bg:rgba(77,208,225,.12); --accent-bd:rgba(77,208,225,.30);
+  --font-ui:'DM Sans',sans-serif; --font-mono:'Space Mono',monospace;
+  --t:200ms cubic-bezier(.4,0,.2,1);
+  --sb-w:212px; --sb-w-collapsed:60px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05070a;color:var(--tx-hi);font-family:var(--font-ui);font-size:13px;padding:24px}
+h1{font-size:16px;margin-bottom:4px}
+.lead{color:var(--tx-md);font-size:12px;margin-bottom:24px;max-width:980px;line-height:1.55}
+.lead b{color:var(--tx-hi)}
+.grid{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.opt{display:flex;flex-direction:column;gap:10px}
+.opt-title{font-family:var(--font-mono);font-size:11px;color:var(--accent);letter-spacing:.8px;text-transform:uppercase}
+.opt-notes{font-size:11.5px;color:var(--tx-md);line-height:1.55;max-width:420px}
+.opt-notes b{color:var(--tx-hi);font-weight:600}
+.opt-notes code{font-family:var(--font-mono);font-size:10.5px;color:var(--accent)}
+
+.frame{display:flex;width:420px;height:620px;border:1px solid var(--border);border-radius:10px;overflow:visible;background:var(--base);position:relative}
+.content{flex:1;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0;border-radius:0 10px 10px 0;overflow:hidden}
+.ph-title{font-size:15px;font-weight:600}
+.ph{background:var(--card);border:1px solid var(--border-lo);border-radius:8px}
+
+/* ── Sidebar ─────────────────────────────── */
+.sb{width:var(--sb-w);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border-lo);display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px 0 0 10px;transition:width var(--t),padding var(--t)}
+.sb-head{display:flex;align-items:center;gap:8px;height:36px;padding:0 4px}
+.logo{width:22px;height:22px;flex-shrink:0}
+.brand-name{font-family:var(--font-mono);font-weight:700;font-size:13px;letter-spacing:.3px;white-space:nowrap}
+.spacer{flex:1}
+.ibtn{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--tx-md);position:relative;cursor:pointer;flex-shrink:0;transition:background var(--t),color var(--t)}
+.ibtn:hover{background:var(--hover);color:var(--tx-hi)}
+.ibtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dot-badge{position:absolute;top:1px;right:0;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:var(--crit);color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center;font-family:var(--font-mono);border:2px solid var(--surface)}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#3a4a5c,#24303d);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--tx-hi);border:1px solid var(--border-md);flex-shrink:0}
+
+.ucard{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--elevated);border:1px solid var(--border-lo);border-radius:10px;cursor:pointer;position:relative}
+.ucard:hover{border-color:var(--accent-bd)}
+.ucard .n{font-size:12.5px;font-weight:600}
+.ucard .r{font-size:9px;font-family:var(--font-mono);color:var(--tx-lo);letter-spacing:.6px;text-transform:uppercase}
+.chev{width:12px;height:12px;stroke:var(--tx-lo);fill:none;stroke-width:2;flex-shrink:0}
+
+.cardg{background:var(--elevated);border:1px solid var(--border-lo);border-radius:10px;padding:4px}
+.grp-head{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 6px;font-size:13px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.grp-head .sub{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo);font-weight:400}
+.sep{height:1px;background:var(--border-lo);margin:2px 8px 4px}
+
+.item{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:7px;color:var(--tx-md);font-size:12.5px;cursor:pointer;border:1px solid transparent;position:relative;white-space:nowrap;transition:background var(--t),color var(--t)}
+.item svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.item:hover{background:var(--hover);color:var(--tx-hi)}
+.item.active{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+.item .lbl{flex:1;overflow:hidden}
+.item.solo{height:40px;font-weight:600;color:var(--tx-hi)}
+
+/* botón colapsar (pie, estilo UniFi) */
+.collapse-btn{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border-radius:7px;color:var(--tx-lo);font-size:11.5px;cursor:pointer;position:relative;white-space:nowrap;transition:background var(--t),color var(--t)}
+.collapse-btn:hover{background:var(--hover);color:var(--tx-hi)}
+.collapse-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;transition:transform var(--t)}
+.collapse-btn .kbd{margin-left:auto;font-family:var(--font-mono);font-size:9px;color:var(--tx-lo);border:1px solid var(--border);border-radius:4px;padding:0 4px}
+
+/* ── Estado colapsado ────────────────────── */
+.sb.collapsed{width:var(--sb-w-collapsed);padding:10px 8px}
+.sb.collapsed .brand-name,
+.sb.collapsed .ucard .info,
+.sb.collapsed .ucard .chev,
+.sb.collapsed .grp-head,
+.sb.collapsed .lbl,
+.sb.collapsed .collapse-btn .txt,
+.sb.collapsed .collapse-btn .kbd{display:none}
+.sb.collapsed .sb-head{flex-direction:column;height:auto;gap:6px;padding:0}
+.sb.collapsed .sb-head .spacer{display:none}
+.sb.collapsed .ucard{padding:4px;justify-content:center;background:transparent;border-color:transparent}
+.sb.collapsed .ucard:hover{background:var(--hover)}
+.sb.collapsed .cardg{padding:3px}
+.sb.collapsed .sep{margin:2px 4px 3px}
+.sb.collapsed .item,
+.sb.collapsed .collapse-btn{justify-content:center;padding:0}
+.sb.collapsed .item.solo{height:34px}
+.sb.collapsed .collapse-btn svg{transform:rotate(180deg)}
+.sb.collapsed .sb-head{align-items:center}
+
+/* tooltip a la derecha (= matTooltip matTooltipPosition="right", solo activo colapsado) */
+.tip{display:none;position:absolute;left:calc(100% + 12px);top:50%;transform:translateY(-50%);background:#2b3442;color:var(--tx-hi);font-size:11.5px;font-weight:500;padding:5px 9px;border-radius:6px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.6);border:1px solid var(--border);z-index:20;pointer-events:none}
+.tip::before{content:"";position:absolute;left:-5px;top:50%;width:8px;height:8px;background:#2b3442;border-left:1px solid var(--border);border-bottom:1px solid var(--border);transform:translateY(-50%) rotate(45deg)}
+.tip small{display:block;color:var(--tx-lo);font-family:var(--font-mono);font-size:9.5px;margin-top:1px}
+.sb.collapsed [data-tip]:hover > .tip,
+.sb.collapsed .tip.force{display:block}
+
+/* modo cliente */
+.cl-back{color:var(--tx-lo)}
+.cl-name{font-size:11px;font-weight:700;padding:6px 10px 4px;color:var(--tx-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb.collapsed .cl-name{display:none}
+.cl-chip{display:none;width:32px;height:22px;margin:4px auto 2px;border-radius:6px;background:var(--hover);font-family:var(--font-mono);font-size:9.5px;font-weight:700;color:var(--tx-md);place-items:center;position:relative}
+.sb.collapsed .cl-chip{display:grid}
+
+/* ── Variante arriba ─────────────────────── */
+.section-title{font-size:14px;font-weight:600;margin:34px 0 4px}
+.ibtn.tgl svg{transition:transform var(--t)}
+.sb.collapsed .ibtn.tgl svg{transform:rotate(180deg)}
+.sb.collapsed .sb-head .ibtn{width:32px;height:30px}
+/* E: el logo se convierte en botón expandir al hacer hover (colapsado) */
+.logo-wrap{position:relative;width:22px;height:22px;flex-shrink:0;display:grid;place-items:center;border-radius:7px}
+.logo-wrap .logo-hover{display:none;width:15px;height:15px;stroke:var(--tx-hi);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transform:rotate(180deg)}
+.sb.collapsed .logo-wrap{width:32px;height:30px;cursor:pointer}
+.sb.collapsed .logo-wrap:hover{background:var(--hover)}
+.sb.collapsed .logo-wrap:hover .logo{display:none}
+.sb.collapsed .logo-wrap:hover .logo-hover{display:block}
+.sb.collapsed [data-toggle-expanded]{display:none}
+
+.legend{margin-top:28px;max-width:980px;background:var(--card);border:1px solid var(--border-lo);border-radius:10px;padding:14px 16px;font-size:11.5px;color:var(--tx-md);line-height:1.6}
+.legend h2{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);margin-bottom:6px}
+.legend li{margin-left:16px}
+.legend b{color:var(--tx-hi)}
+.legend code{font-family:var(--font-mono);font-size:10.5px;color:var(--accent)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="io-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5965a"/><stop offset=".5" stop-color="#ea6a2a"/><stop offset="1" stop-color="#d4531a"/></linearGradient>
+    <mask id="io-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect x="206" y="206" width="612" height="612" rx="100" fill="#fff"/>
+      <path d="M120 512H346L440 356L584 668L678 512H904" fill="none" stroke="#000" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="#000"><circle cx="708" cy="350" r="40"/><rect x="560" y="322" width="84" height="56" rx="28"/><circle cx="316" cy="674" r="40"/><rect x="380" y="646" width="84" height="56" rx="28"/></g>
+    </mask>
+    <symbol id="logo" viewBox="0 0 1024 1024">
+      <rect width="1024" height="1024" rx="230" fill="url(#io-bg)"/>
+      <rect width="1024" height="1024" fill="#fff" mask="url(#io-m)"/>
+    </symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></symbol>
+    <symbol id="i-clients" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-mon" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="i-venc" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="i-admin" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></symbol>
+    <symbol id="i-docs" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="16 9 13 12 16 15"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  </defs>
+</svg>
+
+<template id="tpl-global">
+  <aside class="sb">
+    <div class="sb-head">
+      <svg class="logo"><use href="#logo"/></svg>
+      <span class="brand-name">InfraOps</span>
+      <span class="spacer"></span>
+      <span class="ibtn" data-tip><svg><use href="#i-bell"/></svg><span class="dot-badge">3</span><span class="tip">Notificaciones<small>3 sin leer</small></span></span>
+    </div>
+    <div class="ucard" data-tip>
+      <span class="avatar">LA</span>
+      <div class="info" style="flex:1;min-width:0"><div class="n">Leandro</div><div class="r">Admin</div></div>
+      <svg class="chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      <span class="tip">Leandro<small>ADMIN · perfil / salir</small></span>
+    </div>
+    <div class="cardg">
+      <div class="grp-head">Operación <span class="sub">dic · 2026</span></div>
+      <div class="sep"></div>
+      <div class="item" data-tip><svg><use href="#i-dash"/></svg><span class="lbl">Dashboard</span><span class="tip">Dashboard</span></div>
+      <div class="item active" data-tip><svg><use href="#i-tasks"/></svg><span class="lbl">Mis tareas</span><span class="tip">Mis tareas</span></div>
+      <div class="item" data-tip><svg><use href="#i-mon"/></svg><span class="lbl">Monitoreo</span><span class="tip">Monitoreo</span></div>
+      <div class="item" data-tip><svg><use href="#i-venc"/></svg><span class="lbl">Vencimientos</span><span class="tip">Vencimientos</span></div>
+    </div>
+    <div class="cardg"><div class="item solo" data-tip><svg><use href="#i-clients"/></svg><span class="lbl">Clientes</span><span class="tip">Clientes</span></div></div>
+    <span class="spacer"></span>
+    <div class="cardg">
+      <div class="item" data-tip><svg><use href="#i-docs"/></svg><span class="lbl">Documentación</span><span class="tip">Documentación</span></div>
+      <div class="item" data-tip><svg><use href="#i-admin"/></svg><span class="lbl">Admin</span><span class="tip">Admin</span></div>
+    </div>
+    <div class="collapse-btn" data-tip onclick="toggle(this)">
+      <svg><use href="#i-collapse"/></svg><span class="txt">Contraer</span><span class="kbd">[</span>
+      <span class="tip">Expandir menú<small>tecla [</small></span>
+    </div>
+  </aside>
+</template>
+
+<template id="tpl-client">
+  <aside class="sb">
+    <div class="sb-head">
+      <svg class="logo"><use href="#logo"/></svg>
+      <span class="brand-name">InfraOps</span>
+      <span class="spacer"></span>
+      <span class="ibtn" data-tip><svg><use href="#i-bell"/></svg><span class="dot-badge">3</span><span class="tip">Notificaciones<small>3 sin leer</small></span></span>
+    </div>
+    <div class="ucard" data-tip>
+      <span class="avatar">LA</span>
+      <div class="info" style="flex:1;min-width:0"><div class="n">Leandro</div><div class="r">Admin</div></div>
+      <svg class="chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      <span class="tip">Leandro<small>ADMIN · perfil / salir</small></span>
+    </div>
+    <div class="cardg">
+      <div class="item cl-back" data-tip><svg><use href="#i-back"/></svg><span class="lbl">Clientes</span><span class="tip">Volver a Clientes</span></div>
+      <div class="sep"></div>
+      <div class="cl-name">Estudio Sarkany</div>
+      <div class="cl-chip" data-tip>ES<span class="tip">Estudio Sarkany</span></div>
+      <div class="item active" data-tip><svg><use href="#i-dash"/></svg><span class="lbl">Overview</span><span class="tip">Overview</span></div>
+      <div class="item" data-tip><svg><use href="#i-wrench"/></svg><span class="lbl">Mantenimientos</span><span class="tip">Mantenimientos</span></div>
+    </div>
+    <span class="spacer"></span>
+    <div class="collapse-btn" data-tip onclick="toggle(this)">
+      <svg><use href="#i-collapse"/></svg><span class="txt">Contraer</span><span class="kbd">[</span>
+      <span class="tip">Expandir menú<small>tecla [</small></span>
+    </div>
+  </aside>
+</template>
+
+<!-- Nav compartida para variantes "arriba" -->
+<template id="tpl-nav">
+    <div class="ucard" data-tip>
+      <span class="avatar">LA</span>
+      <div class="info" style="flex:1;min-width:0"><div class="n">Leandro</div><div class="r">Admin</div></div>
+      <svg class="chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      <span class="tip">Leandro<small>ADMIN · perfil / salir</small></span>
+    </div>
+    <div class="cardg">
+      <div class="grp-head">Operación <span class="sub">dic · 2026</span></div>
+      <div class="sep"></div>
+      <div class="item" data-tip><svg><use href="#i-dash"/></svg><span class="lbl">Dashboard</span><span class="tip">Dashboard</span></div>
+      <div class="item active" data-tip><svg><use href="#i-tasks"/></svg><span class="lbl">Mis tareas</span><span class="tip">Mis tareas</span></div>
+      <div class="item" data-tip><svg><use href="#i-mon"/></svg><span class="lbl">Monitoreo</span><span class="tip">Monitoreo</span></div>
+      <div class="item" data-tip><svg><use href="#i-venc"/></svg><span class="lbl">Vencimientos</span><span class="tip">Vencimientos</span></div>
+    </div>
+    <div class="cardg"><div class="item solo" data-tip><svg><use href="#i-clients"/></svg><span class="lbl">Clientes</span><span class="tip">Clientes</span></div></div>
+    <span class="spacer"></span>
+    <div class="cardg">
+      <div class="item" data-tip><svg><use href="#i-docs"/></svg><span class="lbl">Documentación</span><span class="tip">Documentación</span></div>
+      <div class="item" data-tip><svg><use href="#i-admin"/></svg><span class="lbl">Admin</span><span class="tip">Admin</span></div>
+    </div>
+</template>
+
+<!-- D: botón en el header, junto a la campana -->
+<template id="tpl-top-d">
+  <aside class="sb">
+    <div class="sb-head">
+      <svg class="logo"><use href="#logo"/></svg>
+      <span class="brand-name">InfraOps</span>
+      <span class="spacer"></span>
+      <span class="ibtn" data-tip><svg><use href="#i-bell"/></svg><span class="dot-badge">3</span><span class="tip">Notificaciones<small>3 sin leer</small></span></span>
+      <span class="ibtn tgl" data-tip data-toggle><svg><use href="#i-collapse"/></svg><span class="tip">Expandir menú<small>tecla [</small></span></span>
+    </div>
+    <slot-nav></slot-nav>
+  </aside>
+</template>
+
+<!-- E: botón en el header; colapsado, el logo se transforma en "expandir" al hover -->
+<template id="tpl-top-e">
+  <aside class="sb">
+    <div class="sb-head">
+      <span class="logo-wrap" data-tip data-toggle-collapsed>
+        <svg class="logo"><use href="#logo"/></svg>
+        <svg class="logo-hover" viewBox="0 0 24 24"><use href="#i-collapse"/></svg>
+        <span class="tip">Expandir menú<small>tecla [</small></span>
+      </span>
+      <span class="brand-name">InfraOps</span>
+      <span class="spacer"></span>
+      <span class="ibtn tgl" style="order:2" data-toggle-expanded title=""><svg><use href="#i-collapse"/></svg></span>
+      <span class="ibtn" data-tip><svg><use href="#i-bell"/></svg><span class="dot-badge">3</span><span class="tip">Notificaciones<small>3 sin leer</small></span></span>
+    </div>
+    <slot-nav></slot-nav>
+  </aside>
+</template>
+
+<h1>Sidebar v3 — botón para contraer a íconos (estilo UniFi)</h1>
+<p class="lead">Mismo sidebar v2. Nuevo botón <b>Contraer</b> al pie (como UniFi). Colapsado: <b>60px</b>, solo íconos, cards de grupo se mantienen como contenedores, título "Operación" y nombre de marca se ocultan. <b>Hover sobre cualquier ícono → tooltip a la derecha con el nombre.</b> Los tres frames son interactivos: hacé click en el botón del pie (o tecla <b>[</b>) para alternar.</p>
+
+<div class="grid">
+  <div class="opt">
+    <div class="opt-title">A · expandido (212px) + botón Contraer</div>
+    <div class="frame" data-tpl="tpl-global"></div>
+    <p class="opt-notes">Igual a hoy + fila <b>Contraer</b> al pie, debajo de Documentación/Admin. Texto tenue (<code>--tx-lo</code>) para que no compita con la nav.</p>
+  </div>
+  <div class="opt">
+    <div class="opt-title">B · colapsado (60px) · tooltip en hover</div>
+    <div class="frame" data-tpl="tpl-global" data-collapsed data-force-tip="Monitoreo"></div>
+    <p class="opt-notes">Logo arriba, campana debajo (badge se mantiene), avatar solo. Activo conserva fondo accent. Tooltip fijo en <b>Monitoreo</b> como ejemplo; pasá el mouse por los demás. Botón del pie se invierte (→ expandir).</p>
+  </div>
+  <div class="opt">
+    <div class="opt-title">C · modo cliente colapsado</div>
+    <div class="frame" data-tpl="tpl-client" data-collapsed></div>
+    <p class="opt-notes">Nav de cliente también colapsa: ← volver, chip con iniciales del cliente (tooltip = nombre completo), Overview, Mantenimientos.</p>
+  </div>
+</div>
+
+<div class="section-title">Variante: botón arriba, en el header</div>
+<p class="lead">Mismos ítems, sin fila al pie. Click en el ícono del panel (o tecla <b>[</b>).</p>
+<div class="grid">
+  <div class="opt">
+    <div class="opt-title">D · junto a la campana · expandido</div>
+    <div class="frame" data-tpl="tpl-top-d"></div>
+    <p class="opt-notes">Header: logo · InfraOps · campana · <b>contraer</b>. Los dos íconos al mismo tamaño (28px). El pie queda libre: Docs/Admin bajan hasta el borde.</p>
+  </div>
+  <div class="opt">
+    <div class="opt-title">D · colapsado</div>
+    <div class="frame" data-tpl="tpl-top-d" data-collapsed data-force-tip="Expandir"></div>
+    <p class="opt-notes">Columna: logo → campana → <b>expandir</b>. Ícono rotado. Ocupa un slot vertical más que el resto de variantes.</p>
+  </div>
+  <div class="opt">
+    <div class="opt-title">E · logo = expandir (colapsado)</div>
+    <div class="frame" data-tpl="tpl-top-e" data-collapsed data-force-tip="Expandir"></div>
+    <p class="opt-notes">Expandido igual a D. Colapsado el botón desaparece: <b>hover sobre el logo</b> lo cambia por el ícono de expandir (patrón ChatGPT/Claude). Más limpio, pero menos descubrible. Click en el logo para probar.</p>
+  </div>
+</div>
+
+<div class="legend">
+  <h2>Implementación propuesta</h2>
+  <ul>
+    <li><b>Estado</b> en <code>ShellComponent.collapsed</code>, persistido en <code>localStorage('infraops.sidebar.collapsed')</code> → se recuerda por navegador.</li>
+    <li><b>Tooltip</b> = <code>matTooltip</code> con <code>matTooltipPosition="right"</code> y <code>[matTooltipDisabled]="!collapsed"</code> (expandido no muestra tooltip, ya se lee el label). Reemplaza el <code>title</code> nativo actual.</li>
+    <li><b>Ancho</b>: clase <code>.sidenav--collapsed</code> en <code>mat-sidenav</code> (60px); el margen de <code>mat-sidenav-content</code> lo fija CSS con la misma clase, y ambos animan juntos 220ms solo durante el toggle. <b>Implementada la variante D.</b></li>
+    <li><b>Atajo</b> opcional tecla <code>[</code> (fuera de inputs). Se puede descartar.</li>
+    <li>DISPLAY no cambia (no tiene sidebar). Modo cliente (<code>sidenav--wide</code>) respeta el mismo estado.</li>
+  </ul>
+</div>
+
+<script>
+function toggle(btn){
+  const sb = btn.closest('.sb');
+  sb.classList.toggle('collapsed');
+  const tip = btn.querySelector('.tip');
+  if (tip) tip.firstChild.textContent = sb.classList.contains('collapsed') ? 'Expandir menú' : 'Contraer menú';
+  sb.querySelectorAll('.tip.force').forEach(t => t.classList.remove('force'));
+}
+document.querySelectorAll('.frame').forEach(f => {
+  f.appendChild(document.getElementById(f.dataset.tpl).content.cloneNode(true));
+  const slot = f.querySelector('slot-nav');
+  if (slot) slot.replaceWith(document.getElementById('tpl-nav').content.cloneNode(true));
+  f.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => toggle(b));
+  f.querySelectorAll('[data-toggle-expanded]').forEach(b => b.onclick = () => toggle(b));
+  f.querySelectorAll('[data-toggle-collapsed]').forEach(b => b.onclick = () => { if (b.closest('.sb').classList.contains('collapsed')) toggle(b); });
+  const content = document.createElement('div');
+  content.className = 'content';
+  content.innerHTML = '<div class="ph-title">Mis tareas</div><div class="ph" style="height:60px"></div><div class="ph" style="flex:1"></div>';
+  f.appendChild(content);
+  if (f.hasAttribute('data-collapsed')) f.querySelector('.sb').classList.add('collapsed');
+  const force = f.dataset.forceTip;
+  if (force) [...f.querySelectorAll('.tip')].find(t => t.textContent.includes(force))?.classList.add('force');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '[') document.querySelectorAll('.sb').forEach(sb => {
+    sb.classList.toggle('collapsed');
+    sb.querySelectorAll('.tip.force').forEach(t => t.classList.remove('force'));
+  });
+});
+</script>
+</body>
+</html>

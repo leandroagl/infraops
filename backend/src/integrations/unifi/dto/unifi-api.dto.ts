@@ -23,7 +23,8 @@ export interface UnifiApiDevice {
   name: string;
   model: string;
   ip: string;
-  status: 'online' | 'offline' | string;
+  /** 'online' | 'offline' u otros que devuelva la API. */
+  status: string;
   version: string;
   firmwareStatus: string;
   isConsole: boolean;

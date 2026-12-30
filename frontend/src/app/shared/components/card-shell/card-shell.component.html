@@ -1,0 +1,40 @@
+<div class="cs" [ngClass]="'cs--' + state">
+  <div class="cs-hdr">
+    <div class="cs-title">
+      <span class="cs-name">{{ title }}</span>
+      @if (subtitle !== null) {
+        <span class="cs-sub">{{ subtitle }}</span>
+      } @else {
+        <ng-content select="[sub]"></ng-content>
+      }
+    </div>
+    <ng-content select="[badges]"></ng-content>
+    @if (readOnlyBadge) {
+      <span class="badge badge--neutral">Solo lectura</span>
+    }
+    @if (gapCount !== null) {
+      @if (gapCount > 0) {
+        <span class="badge badge--warn">doc incompleta · {{ gapCount }}</span>
+      }
+      @if (gapCount === 0) {
+        <span class="badge badge--ok">doc completa</span>
+      }
+    }
+    @if (collapsible) {
+      <button mat-icon-button type="button" class="cs-toggle" (click)="toggle()"
+        [attr.aria-label]="expanded ? 'Colapsar ficha' : 'Expandir ficha'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" [class.flip]="expanded">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </button>
+    }
+  </div>
+
+  @if (expanded) {
+    <div class="cs-body">
+      <ng-content></ng-content>
+    </div>
+  }
+
+  <div class="cs-foot"><ng-content select="[foot]"></ng-content></div>
+</div>

@@ -16,6 +16,7 @@ import { OdooUser } from './dto/odoo-user.dto';
 import { TaskType } from '../../tasks/task-type.enum';
 import { TaskConfigService } from '../../task-config/task-config.service';
 import { ExpirationItemDto } from '../../notifications/dto/expiration-item.dto';
+import { ExpirationSettingsService } from '../../expiration-settings/expiration-settings.service';
 
 describe('OdooService', () => {
   let service: OdooService;
@@ -36,6 +37,7 @@ describe('OdooService', () => {
   let snapshotRepo: { find: jest.Mock; upsert: jest.Mock };
   let integrationConfigServiceMock: { getOdooConfigDecrypted: jest.Mock; getOdoo: jest.Mock };
   let taskConfigServiceMock: { findOne: jest.Mock };
+  let expirationSettingsMock: { get: jest.Mock };
 
   const makeClient = (override: Partial<Client> = {}): Client =>
     ({
@@ -103,17 +105,17 @@ describe('OdooService', () => {
     integrationConfigServiceMock = {
       getOdooConfigDecrypted: jest.fn().mockResolvedValue({
         url: 'u', db: 'd', username: 'u', apiKey: 'k', helpdeskTeamId: 7,
-        expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [],
+       
         stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
       }),
       getOdoo: jest.fn().mockResolvedValue({
         url: 'u', db: 'd', username: 'u', apiKey: 'k', helpdeskTeamId: 7,
-        expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [],
-        expirationsTypeConfigs: null,
+       
         stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho',
       }),
     };
     taskConfigServiceMock = { findOne: jest.fn().mockResolvedValue(null) };
+    expirationSettingsMock = { get: jest.fn().mockResolvedValue({ timesheetDescription: null }) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -124,6 +126,7 @@ describe('OdooService', () => {
         { provide: IntegrationConfigService, useValue: integrationConfigServiceMock },
         { provide: getRepositoryToken(Technician), useValue: technicianRepo },
         { provide: TaskConfigService, useValue: taskConfigServiceMock },
+        { provide: ExpirationSettingsService, useValue: expirationSettingsMock },
         { provide: getRepositoryToken(ClientSubscriptionHourSnapshot), useValue: snapshotRepo },
       ],
     }).compile();
@@ -900,17 +903,18 @@ describe('OdooService', () => {
     it('llama logTimesheet y luego escribe stage_id en el ticket', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }]) // helpdesk.stage search_read
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)            // account.analytic.line create
         .mockResolvedValueOnce(true);         // helpdesk.ticket write
 
       await service.closeTicket(42, 22, 1.5, TaskType.QNAP_MAINTENANCE);
 
       const calls = odooRpc.callKw.mock.calls;
-      expect(calls[1][0]).toBe('account.analytic.line');
-      expect(calls[1][1]).toBe('create');
-      expect(calls[2][0]).toBe('helpdesk.ticket');
-      expect(calls[2][1]).toBe('write');
-      expect(calls[2][2]).toEqual([[42], { stage_id: 99 }]);
+      expect(calls[2][0]).toBe('account.analytic.line');
+      expect(calls[2][1]).toBe('create');
+      expect(calls[3][0]).toBe('helpdesk.ticket');
+      expect(calls[3][1]).toBe('write');
+      expect(calls[3][2]).toEqual([[42], { stage_id: 99 }]);
     });
 
     it('lanza ServiceUnavailableException cuando Odoo no devuelve ningún stage de cierre', async () => {
@@ -921,9 +925,46 @@ describe('OdooService', () => {
       ).rejects.toThrow(ServiceUnavailableException);
     });
 
+    // Reintento tras un corte: Odoo ya tenía las horas pero la tarea quedó abierta en InfraOps.
+    it('si las horas ya se imputaron en un intento anterior, no las duplica y cierra el ticket', async () => {
+      odooRpc.callKw.mockImplementation((model: string, method: string) => {
+        if (model === 'helpdesk.stage') return Promise.resolve([{ id: 99 }]);
+        if (model === 'account.analytic.line' && method === 'search_count') return Promise.resolve(1);
+        return Promise.resolve(true);
+      });
+
+      await service.closeTicket(42, 22, 1.5, TaskType.QNAP_MAINTENANCE);
+
+      const calls = odooRpc.callKw.mock.calls;
+      const count = calls.find((c: unknown[]) => c[1] === 'search_count');
+      expect(count![2]).toEqual([[
+        ['helpdesk_ticket_id', '=', 42], ['employee_id', '=', 22], ['name', '=', expect.any(String)],
+      ]]);
+      expect(calls.some((c: unknown[]) => c[0] === 'account.analytic.line' && c[1] === 'create')).toBe(false);
+      expect(calls.some((c: unknown[]) => c[0] === 'helpdesk.ticket' && c[1] === 'write')).toBe(true);
+    });
+
+    it('si falla el cambio de etapa y se reintenta, las horas quedan imputadas una sola vez', async () => {
+      let timesheets = 0;
+      let writes = 0;
+      odooRpc.callKw.mockImplementation((model: string, method: string) => {
+        if (model === 'helpdesk.stage') return Promise.resolve([{ id: 99 }]);
+        if (method === 'search_count') return Promise.resolve(timesheets);
+        if (method === 'create') return Promise.resolve(++timesheets);
+        return ++writes === 1 ? Promise.reject(new Error('Odoo caído')) : Promise.resolve(true);
+      });
+
+      await expect(service.closeTicket(42, 22, 1.5, TaskType.QNAP_MAINTENANCE)).rejects.toThrow('Odoo caído');
+      await service.closeTicket(42, 22, 1.5, TaskType.QNAP_MAINTENANCE);
+
+      expect(timesheets).toBe(1);
+      expect(writes).toBe(2);
+    });
+
     it('no escribe stage_id si logTimesheet falla', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)
         .mockRejectedValueOnce(new ServiceUnavailableException('Odoo caído'));
 
       await expect(
@@ -939,6 +980,7 @@ describe('OdooService', () => {
     it('propaga ServiceUnavailableException cuando Odoo falla al ejecutar write', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)
         .mockRejectedValueOnce(new ServiceUnavailableException('Odoo caído'));
 
@@ -947,51 +989,47 @@ describe('OdooService', () => {
       ).rejects.toThrow(ServiceUnavailableException);
     });
 
-    it('para EXPIRATION_CONTROL con expirationType, usa timesheetDescription de expirationsTypeConfigs', async () => {
-      integrationConfigServiceMock.getOdoo.mockResolvedValue({
-        expirationsTypeConfigs: {
-          domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [], timesheetDescription: 'Renovación de dominio' },
-        },
-      });
+    it('para EXPIRATION_CONTROL con expirationType, usa timesheetDescription del tipo desde ExpirationSettingsService', async () => {
+      expirationSettingsMock.get.mockResolvedValue({ timesheetDescription: 'Renovación de dominio' });
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)
         .mockResolvedValueOnce(true);
 
       await service.closeTicket(42, 22, 1.5, TaskType.EXPIRATION_CONTROL, 'domain');
 
       expect(taskConfigServiceMock.findOne).not.toHaveBeenCalled();
-      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line');
+      expect(expirationSettingsMock.get).toHaveBeenCalledWith('domain');
+      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line' && c[1] === 'create');
       expect(timesheetCall![2][0].name).toBe('Renovación de dominio');
     });
 
-    it('para EXPIRATION_CONTROL sin timesheetDescription configurado, cae al default', async () => {
-      integrationConfigServiceMock.getOdoo.mockResolvedValue({
-        expirationsTypeConfigs: {
-          domain: { enabled: true, helpdeskTeamId: 9, daysAhead: 30, tagIds: [] },
-        },
-      });
+    it('para EXPIRATION_CONTROL con timesheetDescription vacío, cae al default', async () => {
+      expirationSettingsMock.get.mockResolvedValue({ timesheetDescription: '   ' });
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)
         .mockResolvedValueOnce(true);
 
       await service.closeTicket(42, 22, 1.5, TaskType.EXPIRATION_CONTROL, 'domain');
 
-      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line');
+      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line' && c[1] === 'create');
       expect(timesheetCall![2][0].name).toBe('Mantenimiento realizado');
     });
 
     it('para EXPIRATION_CONTROL sin expirationType provisto, cae al default sin lanzar', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)
         .mockResolvedValueOnce(true);
 
       await expect(
         service.closeTicket(42, 22, 1.5, TaskType.EXPIRATION_CONTROL),
       ).resolves.toBeUndefined();
-      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line');
+      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line' && c[1] === 'create');
       expect(timesheetCall![2][0].name).toBe('Mantenimiento realizado');
     });
 
@@ -999,13 +1037,14 @@ describe('OdooService', () => {
       taskConfigServiceMock.findOne.mockResolvedValue({ timesheetDescription: 'Mantenimiento QNAP' });
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)
         .mockResolvedValueOnce(true);
 
       await service.closeTicket(42, 22, 1.5, TaskType.QNAP_MAINTENANCE);
 
       expect(integrationConfigServiceMock.getOdoo).not.toHaveBeenCalled();
-      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line');
+      const timesheetCall = odooRpc.callKw.mock.calls.find(c => c[0] === 'account.analytic.line' && c[1] === 'create');
       expect(timesheetCall![2][0].name).toBe('Mantenimiento QNAP');
     });
   });
@@ -1082,6 +1121,7 @@ describe('OdooService', () => {
     it('crea entrada en account.analytic.line con el default "Mantenimiento realizado" cuando no hay override', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }]) // helpdesk.stage
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)            // account.analytic.line create
         .mockResolvedValueOnce(true);         // helpdesk.ticket write
 
@@ -1109,6 +1149,7 @@ describe('OdooService', () => {
       });
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 99 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(88)
         .mockResolvedValueOnce(true);
 
@@ -1137,6 +1178,7 @@ describe('OdooService', () => {
     it('resuelve stage "No realizadas", imputa 0 hs con motivo y mueve ticket al stage', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 88 }]) // helpdesk.stage search_read
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(55)            // account.analytic.line create (0 hs)
         .mockResolvedValueOnce(true);         // helpdesk.ticket write
 
@@ -1166,7 +1208,7 @@ describe('OdooService', () => {
         ],
         {},
       );
-      expect(odooRpc.callKw.mock.calls[2]).toEqual([
+      expect(odooRpc.callKw.mock.calls[3]).toEqual([
         'helpdesk.ticket',
         'write',
         [[42], { stage_id: 88 }],
@@ -1185,6 +1227,7 @@ describe('OdooService', () => {
     it('propaga excepción cuando Odoo falla al ejecutar write', async () => {
       odooRpc.callKw
         .mockResolvedValueOnce([{ id: 88 }])
+        .mockResolvedValueOnce(0)             // search_count: sin horas previas
         .mockResolvedValueOnce(55) // logTimesheet ok
         .mockRejectedValueOnce(new ServiceUnavailableException('Odoo caído'));
 
@@ -1756,6 +1799,7 @@ describe('OdooService', () => {
         ['certificate', 'Certificado'],
         ['software', 'Licencia'],
         ['asset_warranty', 'Garantía'],
+        ['service_review', 'Revisión de servicio'],
       ];
       for (const [type, label] of cases) {
         odooRpc.callKw.mockResolvedValue(999);
@@ -1969,7 +2013,7 @@ describe('OdooService', () => {
 
       expect(technicianRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'tech-uuid-1' },
-        relations: ['user'],
+        relations: { user: true },
       });
       expect(odooRpc.callKw).toHaveBeenCalledWith(
         'helpdesk.ticket',
@@ -2061,6 +2105,69 @@ describe('OdooService', () => {
       const result = await service.getTicketSlaDeadline(999);
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe('postSystemNote', () => {
+    it('postea nota interna sin author_id', async () => {
+      odooRpc.callKw.mockResolvedValue(1);
+
+      await service.postSystemNote(500, 'hola');
+
+      expect(odooRpc.callKw).toHaveBeenCalledWith(
+        'helpdesk.ticket',
+        'message_post',
+        [[500]],
+        { body: 'hola', message_type: 'comment', subtype_xmlid: 'mail.mt_note' },
+      );
+    });
+  });
+
+  describe('getClosedTicketIds', () => {
+    it('devuelve solo los tickets cuyo stage tiene fold=true', async () => {
+      odooRpc.callKw
+        .mockResolvedValueOnce([
+          { id: 1, stage_id: [10, 'Resuelto'] },
+          { id: 2, stage_id: [11, 'En curso'] },
+          { id: 3, stage_id: [10, 'Resuelto'] },
+        ])
+        .mockResolvedValueOnce([
+          { id: 10, fold: true },
+          { id: 11, fold: false },
+        ]);
+
+      const result = await service.getClosedTicketIds([1, 2, 3]);
+
+      expect(result).toEqual([1, 3]);
+      expect(odooRpc.callKw).toHaveBeenNthCalledWith(
+        2, 'helpdesk.stage', 'search_read', [[['id', 'in', [10, 11]]]],
+        { fields: ['id', 'fold'], context: { active_test: false } },
+      );
+      expect(odooRpc.callKw).toHaveBeenNthCalledWith(
+        1, 'helpdesk.ticket', 'search_read', [[['id', 'in', [1, 2, 3]]]],
+        { fields: ['id', 'stage_id'], context: { active_test: false } },
+      );
+    });
+
+    it('incluye como liberados los ids que Odoo no devuelve', async () => {
+      odooRpc.callKw
+        .mockResolvedValueOnce([
+          { id: 1, stage_id: [11, 'En curso'] },
+          { id: 2, stage_id: [10, 'Resuelto'] },
+        ])
+        .mockResolvedValueOnce([
+          { id: 10, fold: true },
+          { id: 11, fold: false },
+        ]);
+
+      const result = await service.getClosedTicketIds([1, 2, 3]);
+
+      expect(result.sort()).toEqual([2, 3]);
+    });
+
+    it('lista vacia no llama a Odoo', async () => {
+      expect(await service.getClosedTicketIds([])).toEqual([]);
+      expect(odooRpc.callKw).not.toHaveBeenCalled();
     });
   });
 });

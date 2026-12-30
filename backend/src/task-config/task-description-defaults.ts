@@ -35,6 +35,7 @@ Se verifican los siguientes puntos:
 - Estado del volumen RAID: degradación, falta de sincronización o error crítico
 - Capacidad de almacenamiento: espacio utilizado sobre el total disponible
 - Versión de firmware del dispositivo y aplicación de actualizaciones disponibles
+- Ficha del NAS en InfraDoc: completar lo que falte (bahías, discos, capacidad, RAID, red, URL, etc.)
 
 ${CLOSING_NOTE}`,
 
@@ -50,8 +51,11 @@ ${CLOSING_NOTE}`,
   [TaskType.ROUTER_MAINTENANCE]: `Control mensual preventivo sobre routers y firewalls de la infraestructura del cliente.
 
 Se verifican los siguientes puntos:
-- Versión de firmware instalada y aplicación de actualizaciones disponibles
-- Generación de backup de configuración del dispositivo
+- Ficha InfraDoc de cada router y de las redes del cliente (faltantes y errores)
+- Firmware al día y backup de configuración
+- Usuarios VPN deshabilitados y NAT abiertos al mundo sin address-list (MikroTik)
+- Si hay dos proveedores, ambos enlaces activos
+- En pares HA MikroTik: roles y prioridad VRRP, misma versión y script de sync sin errores
 
 ${CLOSING_NOTE}`,
 

@@ -8,10 +8,11 @@ import { VmwareHealthResult } from '../../../core/models/maintenance-log.models'
 export class VmwareApiService {
   constructor(private readonly http: HttpClient) {}
 
-  healthCheck(hostUri: string): Observable<VmwareHealthResult> {
+  /** Solo el id del asset: el backend lee la URL del ESXi de InfraDoc. */
+  healthCheck(assetId: number): Observable<VmwareHealthResult> {
     return this.http.post<VmwareHealthResult>(
-      `${environment.apiUrl}/integrations/vmware/health-check`,
-      { hostUri },
+      `${environment.apiUrl}/integrations/vmware/assets/${assetId}/health-check`,
+      {},
     );
   }
 }

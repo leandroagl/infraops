@@ -31,14 +31,19 @@ describe('MaintenanceDeviationsController', () => {
   it('GET ?taskIds= delega en el service con la lista parseada', async () => {
     service.findByTaskIds.mockResolvedValue([{ id: 'dev-1' }, { id: 'dev-2' }]);
 
-    const result = await controller.findByTaskIds('task-1, task-2');
+    const result = await controller.findByTaskIds('11111111-1111-4111-8111-111111111111, 22222222-2222-4222-8222-222222222222');
 
     expect(result).toEqual([{ id: 'dev-1' }, { id: 'dev-2' }]);
-    expect(service.findByTaskIds).toHaveBeenCalledWith(['task-1', 'task-2']);
+    expect(service.findByTaskIds).toHaveBeenCalledWith(['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']);
   });
 
   it('GET ?taskIds= lanza BadRequestException si no se pasa el parámetro', async () => {
     await expect(controller.findByTaskIds(undefined)).rejects.toThrow(BadRequestException);
+  });
+
+  it('GET ?taskIds= lanza BadRequestException si algún id no es UUID', async () => {
+    await expect(controller.findByTaskIds('11111111-1111-4111-8111-111111111111,no-es-uuid')).rejects.toThrow(BadRequestException);
+    expect(service.findByTaskIds).not.toHaveBeenCalled();
   });
 
   it('PATCH :id/status delega en el service con el userId del token', async () => {

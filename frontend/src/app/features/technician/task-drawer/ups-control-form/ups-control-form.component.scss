@@ -4,23 +4,6 @@
   gap: 16px;
 }
 
-.ups-section-lbl {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tx-lo);
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border-lo);
-  }
-}
 
 .ups-empty {
   font-size: 14px;
@@ -35,45 +18,26 @@
 .ups-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 20px;
   margin-top: -8px;
 }
 
-.ups-unit {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--ups);
-  border-radius: var(--radius);
-  overflow: hidden;
-
-  &.is-warn {
-    border-color: var(--warn-bd);
-    border-left-color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 3%, transparent);
-  }
-
-  &.is-crit {
-    border-color: var(--crit-bd);
-    border-left-color: var(--crit);
-    background: color-mix(in srgb, var(--crit) 3%, transparent);
-  }
-}
-
-.ups-unit-hdr {
+// Por UPS: ficha InfraDoc + control mensual (mismo armado que QNAP).
+.ups-device {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-lo);
 }
 
-.ups-unit-name {
+.ups-sub-lbl {
+  font-size: 9px;
   font-weight: 600;
-  font-size: 13px;
-  color: var(--tx-hi);
+  color: var(--tx-lo);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
 }
 
+// Card: <app-card-shell> (fondo, franja y header con el color de cardState).
 .ups-unit-meta {
   display: flex;
   gap: 6px;
@@ -84,7 +48,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
 }
 
 .ups-row {
@@ -110,19 +73,19 @@
 
 // ── Coloreo semántico de los selects (sin ::ng-deep) ────
 mat-form-field.mf-sel--ok {
-  --mdc-outlined-text-field-container-color: var(--ok-bg);
-  --mdc-outlined-text-field-outline-color:   var(--ok-bd);
+  --mat-form-field-outlined-container-color: var(--ok-bg);
+  --mat-form-field-outlined-outline-color:   var(--ok-bd);
   --mat-select-trigger-text-color: var(--ok);
 }
 
 mat-form-field.mf-sel--warn {
-  --mdc-outlined-text-field-container-color: var(--warn-bg);
-  --mdc-outlined-text-field-outline-color:   var(--warn-bd);
+  --mat-form-field-outlined-container-color: var(--warn-bg);
+  --mat-form-field-outlined-outline-color:   var(--warn-bd);
   --mat-select-trigger-text-color: var(--warn);
 }
 
 mat-form-field.mf-sel--crit {
-  --mdc-outlined-text-field-container-color: var(--crit-bg);
-  --mdc-outlined-text-field-outline-color:   var(--crit-bd);
+  --mat-form-field-outlined-container-color: var(--crit-bg);
+  --mat-form-field-outlined-outline-color:   var(--crit-bd);
   --mat-select-trigger-text-color: var(--crit);
 }

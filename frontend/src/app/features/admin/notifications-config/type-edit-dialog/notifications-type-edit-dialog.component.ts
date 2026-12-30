@@ -1,4 +1,4 @@
-import { Component, Inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, Inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { forkJoin, Subscription } from 'rxjs';
@@ -11,11 +11,14 @@ import {
 } from '../../../../core/services/integration-config.service';
 import { ExpirationType, ExpirationTypeConfigEntry } from '../../../../core/models/notification.models';
 import { TIME_PATTERN, minutesToTime, timeToMinutes } from '../../../../shared/utils/time-format';
+import { expirationTypeLabel } from '../../../../shared/utils/task-labels';
 
 @Component({
-  selector: 'app-notifications-type-edit-dialog',
-  templateUrl: './notifications-type-edit-dialog.component.html',
-  styleUrls: ['./notifications-type-edit-dialog.component.scss'],
+    selector: 'app-notifications-type-edit-dialog',
+    templateUrl: './notifications-type-edit-dialog.component.html',
+    styleUrls: ['./notifications-type-edit-dialog.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
   teams: HelpdeskTeamDto[] = [];
@@ -44,6 +47,8 @@ export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
     private notificationsService: NotificationsService,
     private integrationConfigService: IntegrationConfigService,
   ) {}
+
+  get typeLabel(): string { return expirationTypeLabel(this.data.type); }
 
   ngOnInit(): void {
     const { enabled, helpdeskTeamId, daysAhead, tagIds, taskName, defaultTimeMinutes, ticketDescription, timesheetDescription } = this.data.entry;
@@ -95,6 +100,7 @@ export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
     certificate:    'Certificado',
     domain:         'Dominio',
     software:       'Licencia',
+    service_review: 'Revisión de servicio',
   };
 
   private static readonly ITEM_PLACEHOLDERS: Record<ExpirationType, string> = {
@@ -102,6 +108,7 @@ export class NotificationsTypeEditDialogComponent implements OnInit, OnDestroy {
     certificate:    'cert.empresa.com',
     domain:         'empresa.com',
     software:       'Microsoft 365',
+    service_review: 'Backup NAS',
   };
 
   get ticketTitlePreview(): string {

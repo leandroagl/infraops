@@ -1,0 +1,6 @@
+// Tamaño de fuente escalable: un contenedor puede agrandar todo su contenido con --fs-bump
+// (ej. el drawer de Monitoreo usa 2px). Sin la variable, el tamaño queda igual que siempre.
+@function fs($px) {
+  @return calc(#{$px} + var(--fs-bump, 0px));
+}
+

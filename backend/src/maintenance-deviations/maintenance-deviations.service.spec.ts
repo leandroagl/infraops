@@ -6,10 +6,12 @@ import { TaskStatus } from '../tasks/task-status.enum';
 import { TaskType } from '../tasks/task-type.enum';
 import { Task } from '../tasks/task.entity';
 import { OdooService } from '../integrations/odoo/odoo.service';
+import { IntegrationConfigService } from '../integration-config/integration-config.service';
 import { DeviationOperator } from '../deviation-rules/deviation-operator.enum';
 import { MaintenanceDeviation } from './maintenance-deviation.entity';
 import { MaintenanceDeviationStatus } from './maintenance-deviation-status.enum';
 import { MaintenanceDeviationsService } from './maintenance-deviations.service';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 
 function deviation(overrides: Partial<MaintenanceDeviation> = {}): MaintenanceDeviation {
   return {
@@ -34,22 +36,24 @@ function deviation(overrides: Partial<MaintenanceDeviation> = {}): MaintenanceDe
     resolvedByUserId: null,
     odooTicketId: null,
     ...overrides,
-  } as MaintenanceDeviation;
+  };
 }
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
     id: 'task-1',
     clientId: 'client-1',
-    client: null as any,
+    client: { id: 'client-1', name: 'ACME' } as any,
     technicianId: 'tech-1',
-    technician: null as any,
+    technician: null,
     type: TaskType.QNAP_MAINTENANCE,
     status: TaskStatus.IN_PROGRESS,
     scheduledDate: '2026-06-01',
     completedDate: null,
     expirationType: null,
     odooTicketId: null,
+    docGapCount: null,
+    docGapStart: null,
     createdAt: new Date('2026-05-01'),
     ...overrides,
   };
@@ -60,6 +64,8 @@ describe('MaintenanceDeviationsService', () => {
   let deviationRepo: any;
   let taskRepo: any;
   let odooService: { createDeviationTicket: jest.Mock };
+  let integrationConfig: { getOdooConfigDecrypted: jest.Mock };
+  let ticketLog: { record: jest.Mock };
 
   beforeEach(async () => {
     deviationRepo = {
@@ -69,6 +75,8 @@ describe('MaintenanceDeviationsService', () => {
     };
     taskRepo = { findOne: jest.fn() };
     odooService = { createDeviationTicket: jest.fn() };
+    ticketLog = { record: jest.fn() };
+    integrationConfig = { getOdooConfigDecrypted: jest.fn().mockResolvedValue({ supportHelpdeskTeamId: 2 }) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -76,6 +84,8 @@ describe('MaintenanceDeviationsService', () => {
         { provide: getRepositoryToken(MaintenanceDeviation), useValue: deviationRepo },
         { provide: getRepositoryToken(Task), useValue: taskRepo },
         { provide: OdooService, useValue: odooService },
+        { provide: IntegrationConfigService, useValue: integrationConfig },
+        { provide: TicketLogService, useValue: ticketLog },
       ],
     }).compile();
 
@@ -126,61 +136,86 @@ describe('MaintenanceDeviationsService', () => {
       );
 
       expect(odooService.createDeviationTicket).toHaveBeenCalledWith(
-        'client-1', 7, [3], expect.any(String), expect.any(String),
+        'client-1', 2, [3], expect.any(String), expect.any(String),
       );
+      expect(taskRepo.findOne).toHaveBeenCalledWith({ where: { id: 'task-1' }, relations: { client: true } });
       expect(result.status).toBe(MaintenanceDeviationStatus.CONFIRMED);
       expect(result.odooTicketId).toBe(555);
       expect(result.resolvedByUserId).toBe('user-1');
       expect(result.resolvedAt).toBeInstanceOf(Date);
     });
 
-    it('usa ticketTitle personalizado si está configurado', async () => {
-      deviationRepo.findOne.mockResolvedValue(
-        deviation({ ticketTitle: 'Espacio QNAP crítico' }),
-      );
-      taskRepo.findOne.mockResolvedValue(task());
-      odooService.createDeviationTicket.mockResolvedValue(556);
+    it('registra el ticket como DEVIATION manual, con el título enviado a Odoo y la tarea como referencia', async () => {
+      const { title } = await confirmWith({});
 
-      await service.updateStatus('dev-1', MaintenanceDeviationStatus.CONFIRMED, 'user-1');
-
-      expect(odooService.createDeviationTicket).toHaveBeenCalledWith(
-        'client-1', 7, [3], 'Espacio QNAP crítico', expect.any(String),
-      );
+      expect(ticketLog.record).toHaveBeenCalledWith({
+        odooTicketId: 600,
+        source: 'DEVIATION',
+        trigger: 'MANUAL',
+        userId: 'user-1',
+        clientId: 'client-1',
+        title,
+        sourceRef: 'task-1',
+      });
     });
 
-    it('usa título por defecto si ticketTitle es null', async () => {
-      deviationRepo.findOne.mockResolvedValue(deviation({ ticketTitle: null }));
+    const confirmWith = async (d: Partial<MaintenanceDeviation>) => {
+      deviationRepo.findOne.mockResolvedValue(deviation(d));
       taskRepo.findOne.mockResolvedValue(task());
-      odooService.createDeviationTicket.mockResolvedValue(557);
-
+      odooService.createDeviationTicket.mockResolvedValue(600);
       await service.updateStatus('dev-1', MaintenanceDeviationStatus.CONFIRMED, 'user-1');
+      const [, , , title, description] = odooService.createDeviationTicket.mock.calls[0];
+      return { title, description };
+    };
 
-      const [, , , title] = odooService.createDeviationTicket.mock.calls[0];
-      expect(title).toContain('Desvío detectado');
+    it('sin supportHelpdeskTeamId → 400 y el desvío sigue PENDING', async () => {
+      integrationConfig.getOdooConfigDecrypted.mockResolvedValue({ supportHelpdeskTeamId: null });
+      deviationRepo.findOne.mockResolvedValue(deviation());
+      taskRepo.findOne.mockResolvedValue(task());
+
+      await expect(
+        service.updateStatus('dev-1', MaintenanceDeviationStatus.CONFIRMED, 'user-1'),
+      ).rejects.toThrow('Configurá el equipo de Soporte en Integraciones');
+      expect(odooService.createDeviationTicket).not.toHaveBeenCalled();
+      expect(deviationRepo.save).not.toHaveBeenCalled();
     });
 
-    it('usa ticketDescription personalizada si está configurada', async () => {
-      deviationRepo.findOne.mockResolvedValue(
-        deviation({ ticketDescription: 'El NAS superó el umbral de uso.' }),
+    it('título default con tipo, cliente, señal y valor', async () => {
+      const { title } = await confirmWith({ ticketTitle: null, detectedValueNumber: 93 });
+      expect(title).toBe('[QNAP] ACME: % de espacio usado (máximo entre dispositivos) (93)');
+    });
+
+    it('título de señal booleana muestra Sí', async () => {
+      const { title } = await confirmWith({
+        signalKey: 'anyDiskWithError',
+        thresholdNumber: null,
+        detectedValueNumber: null,
+        detectedValueBoolean: true,
+      });
+      expect(title).toBe('[QNAP] ACME: Algún disco con error (Sí)');
+    });
+
+    it('título personalizado interpola {cliente} {valor} {umbral}', async () => {
+      const { title } = await confirmWith({ ticketTitle: 'NAS {cliente} al {valor}% (máx {umbral}%)' });
+      expect(title).toBe('NAS ACME al 95% (máx 90%)');
+    });
+
+    it('descripción = solo el texto cargado, renderizado en HTML, sin línea extra de señal', async () => {
+      const { description } = await confirmWith({ ticketDescription: 'Revisar el NAS de {cliente} ({valor} / {umbral}).' });
+      expect(description).toBe('<p>Revisar el NAS de ACME (95 / 90).</p>');
+    });
+
+    it('descripción default incluye señal y valor', async () => {
+      const { description } = await confirmWith({
+        signalKey: 'anyDiskWithError',
+        thresholdNumber: null,
+        detectedValueNumber: null,
+        detectedValueBoolean: true,
+        ticketDescription: null,
+      });
+      expect(description).toBe(
+        '<p>Durante el control de QNAP se detectó un desvío: Algún disco con error (Sí).</p>',
       );
-      taskRepo.findOne.mockResolvedValue(task());
-      odooService.createDeviationTicket.mockResolvedValue(558);
-
-      await service.updateStatus('dev-1', MaintenanceDeviationStatus.CONFIRMED, 'user-1');
-
-      const [, , , , description] = odooService.createDeviationTicket.mock.calls[0];
-      expect(description).toContain('El NAS superó el umbral de uso.');
-    });
-
-    it('usa descripción por defecto si ticketDescription es null', async () => {
-      deviationRepo.findOne.mockResolvedValue(deviation({ ticketDescription: null }));
-      taskRepo.findOne.mockResolvedValue(task());
-      odooService.createDeviationTicket.mockResolvedValue(559);
-
-      await service.updateStatus('dev-1', MaintenanceDeviationStatus.CONFIRMED, 'user-1');
-
-      const [, , , , description] = odooService.createDeviationTicket.mock.calls[0];
-      expect(description).toContain('Desvío detectado');
     });
 
     it('no cambia el estado si Odoo falla', async () => {
@@ -193,6 +228,7 @@ describe('MaintenanceDeviationsService', () => {
       ).rejects.toThrow(BadRequestException);
 
       expect(deviationRepo.save).not.toHaveBeenCalled();
+      expect(ticketLog.record).not.toHaveBeenCalled();
     });
 
     it('lanza NotFoundException si la tarea asociada no existe', async () => {

@@ -19,14 +19,24 @@
 
   <mat-action-row>
     <button mat-stroked-button [disabled]="state.testing || state.saving" (click)="test.emit()">
-      <mat-spinner *ngIf="state.testing" diameter="14"></mat-spinner>
-      <span *ngIf="!state.testing">Probar conexión</span>
+      @if (state.testing) {
+        <mat-spinner diameter="14"></mat-spinner>
+      }
+      @if (!state.testing) {
+        <span>Probar conexión</span>
+      }
     </button>
     <button mat-flat-button color="primary" [disabled]="state.saving || state.testing" (click)="save.emit()">
-      <mat-spinner *ngIf="state.saving" diameter="14"></mat-spinner>
-      <span *ngIf="!state.saving">Guardar</span>
+      @if (state.saving) {
+        <mat-spinner diameter="14"></mat-spinner>
+      }
+      @if (!state.saving) {
+        <span>Guardar</span>
+      }
     </button>
     <ng-content select="[panelActions]"></ng-content>
-    <span class="last-updated" *ngIf="state.updatedAt">{{ state.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ state.updatedBy ? ' · ' + state.updatedBy : '' }}</span>
+    @if (state.updatedAt) {
+      <span class="last-updated">{{ state.updatedAt | date:'dd/MM/yyyy HH:mm' }}{{ state.updatedBy ? ' · ' + state.updatedBy : '' }}</span>
+    }
   </mat-action-row>
 </mat-expansion-panel>

@@ -41,3 +41,6 @@ lerna-debug.log*
 .env.development.local
 .env.test.local
 .env.production.local
+
+# TS 6 deja el tsbuildinfo junto al tsconfig (antes iba dentro de dist)
+*.tsbuildinfo

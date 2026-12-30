@@ -1,15 +1,20 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { Task, TaskGroup } from '../../../core/models/task.models';
 import { Technician } from '../../../core/models/technician.models';
 import { Client } from '../../../core/models/client.models';
 import { typeLabel, typeBadge, statusLabel, statusBadge, expirationTypeLabel } from '../../../shared/utils/task-labels';
 import { formatOdooTicketId } from '../../../shared/utils/odoo';
 import { DeviationBadge } from '../../../shared/utils/deviation-badge';
+import { ListPrefs, SortDir, sortByName } from '../../../shared/utils/list-prefs';
+
+export const TASKS_PREFS_KEY = 'infraops.tasks';
 
 @Component({
-  selector: 'app-cycle-table',
-  templateUrl: './cycle-table.component.html',
-  styleUrl: './cycle-table.component.scss',
+    selector: 'app-cycle-table',
+    templateUrl: './cycle-table.component.html',
+    styleUrl: './cycle-table.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class CycleTableComponent {
   @Input() groups: TaskGroup[] = [];
@@ -29,6 +34,36 @@ export class CycleTableComponent {
   @Output() techFilterChange = new EventEmitter<string | null>();
   @Output() statusFilterChange = new EventEmitter<string | null>();
 
+  /** Orden por cliente y clientes colapsados, recordados en localStorage (mismo patrón que las listas de Admin). */
+  readonly prefs = new ListPrefs(TASKS_PREFS_KEY);
+  private sortedCache: { groups: TaskGroup[]; sort: SortDir; value: TaskGroup[] } | null = null;
+
+  get sortedGroups(): TaskGroup[] {
+    const c = this.sortedCache;
+    const sort = this.prefs.sortDir;
+    if (c && c.groups === this.groups && c.sort === sort) return c.value;
+    const value = sortByName(this.groups, g => g.clientName, sort);
+    this.sortedCache = { groups: this.groups, sort, value };
+    return value;
+  }
+
+  isOpen(group: TaskGroup): boolean {
+    return !this.prefs.isCollapsed(group.clientId);
+  }
+
+  toggleGroup(group: TaskGroup): void {
+    this.prefs.toggleCollapsed(group.clientId);
+  }
+
+  onSortChange(dir: SortDir): void {
+    this.prefs.setSort(dir);
+  }
+
+  /** El padre reconstruye `groups` en cada change detection: sin trackBy las filas se recrean
+   *  (y se destruye el tooltip de notas al hacer hover). */
+  trackGroup(_: number, group: TaskGroup): string { return group.clientId; }
+  trackTask(_: number, task: Task): string { return task.id; }
+
   get selectedTechnicianObj(): Technician | null {
     if (!this.techFilter) return null;
     return this.technicians?.find(t => t.id === this.techFilter) ?? null;
@@ -44,6 +79,11 @@ export class CycleTableComponent {
 
   onTechFilterChange(value: string | null): void {
     this.techFilterChange.emit(value);
+  }
+
+  /** Chip "doc incompleta": solo en tareas cerradas con faltantes de documentación. */
+  showDocChip(task: Task): boolean {
+    return (task.status === 'DONE' || task.status === 'ESCALATED') && (task.docGapCount ?? 0) > 0;
   }
 
   onStatusFilterChange(value: string | null): void {

@@ -11,7 +11,9 @@ import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
 import { join } from 'path';
 import { Not, QueryFailedError, Repository } from 'typeorm';
+import { detectImageType } from '../common/utils/image-type.util';
 import { generateRandomPassword } from '../common/utils/password.util';
+import { RefreshTokensService } from '../auth/sessions/refresh-tokens.service';
 import { Technician } from '../technicians/technician.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -30,6 +32,8 @@ export type UserResponse = {
   odooSyncedAt: Date | null;
   odooEmployeeId: number | null;
   avatarUrl: string | null;
+  /** ISO; solo si el bloqueo de login sigue vigente, si no null. */
+  lockedUntil: string | null;
   createdAt: Date;
 };
 
@@ -42,6 +46,7 @@ export class UsersService {
     private readonly userRepository: Repository<User>,
     @InjectRepository(Technician)
     private readonly technicianRepository: Repository<Technician>,
+    private readonly refreshTokens: RefreshTokensService,
   ) {}
 
   async findAll(): Promise<UserResponse[]> {
@@ -109,6 +114,11 @@ export class UsersService {
     await this.userRepository.update(id, dto);
     const updated: User = { ...user, ...dto };
 
+    // El rol viaja en el JWT: cambiarlo obliga a re-loguear para que tome efecto.
+    if (dto.role && dto.role !== user.role) {
+      await this.endSessions(id);
+    }
+
     // Al dejar de ser TECHNICIAN el perfil técnico se conserva vinculado: tiene
     // historial (schedules, tareas, logs) y se reutiliza si el rol vuelve.
     if (
@@ -141,7 +151,22 @@ export class UsersService {
     }
 
     await this.userRepository.update(id, { isActive });
+    if (!isActive) {
+      await this.endSessions(id);
+    }
     return this.toResponse({ ...user, isActive });
+  }
+
+  /** Desbloqueo manual: también resetea lock_count, así el próximo bloqueo vuelve a ser de 5 min. */
+  async unlock(id: string): Promise<UserResponse> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const reset = { failedAttempts: 0, lockedUntil: null, lockCount: 0 };
+    await this.userRepository.update(id, reset);
+    return this.toResponse({ ...user, ...reset });
   }
 
   async resetPassword(
@@ -164,7 +189,26 @@ export class UsersService {
       passwordHash,
       mustChangePassword: true,
     });
+    await this.endSessions(id);
     return { plainPassword };
+  }
+
+  /** "Cerrar sesiones" desde Admin: corta todos los dispositivos del usuario (ej. una tele). */
+  async revokeSessions(id: string): Promise<void> {
+    const user = await this.userRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    await this.endSessions(id);
+  }
+
+  /**
+   * Corta todas las sesiones del usuario: revoca sus refresh (no puede renovar) y setea
+   * lastLogoutAt (los access ya emitidos dejan de valer, ver JwtStrategy).
+   */
+  private async endSessions(id: string): Promise<void> {
+    await this.refreshTokens.revokeAllForUser(id);
+    await this.userRepository.update(id, { lastLogoutAt: new Date() });
   }
 
   async remove(id: string, currentUserId: string): Promise<void> {
@@ -212,12 +256,8 @@ export class UsersService {
   }
 
   async uploadAvatar(userId: string, file: Express.Multer.File): Promise<UserResponse> {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { fromBuffer } = require('file-type');
-    const detected = await fromBuffer(file.buffer);
-    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-
-    if (!detected || !allowedMimes.includes(detected.mime)) {
+    const detected = detectImageType(file.buffer);
+    if (!detected) {
       throw new BadRequestException('Tipo de archivo no permitido');
     }
 
@@ -253,6 +293,10 @@ export class UsersService {
       odooSyncedAt: user.odooSyncedAt,
       odooEmployeeId: user.odooEmployeeId,
       avatarUrl: user.avatarPath ? `/avatars/${user.avatarPath}` : null,
+      lockedUntil:
+        user.lockedUntil && user.lockedUntil.getTime() > Date.now()
+          ? user.lockedUntil.toISOString()
+          : null,
       createdAt: user.createdAt,
     };
   }

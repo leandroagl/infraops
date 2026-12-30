@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { UsersService } from './users.service';
 import { User, CreateUserPayload, CreateUserResponse } from '../models/user.models';
 import { AuthUser } from '../models/auth.models';
 import { environment } from '../../../environments/environment';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 const BASE = `${environment.apiUrl}/users`;
 
@@ -24,7 +25,7 @@ describe('UsersService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [HttpClientTestingModule] });
+    TestBed.configureTestingModule({ imports: [], providers: [provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()] });
     service = TestBed.inject(UsersService);
     http = TestBed.inject(HttpTestingController);
   });
@@ -88,6 +89,26 @@ describe('UsersService', () => {
       const req = http.expectOne(`${BASE}/uuid-1/reset-password`);
       expect(req.request.method).toBe('POST');
       req.flush({ plainPassword: 'NewPass123!' });
+    });
+  });
+
+  describe('unlock()', () => {
+    it('makes POST /users/:id/unlock y devuelve el usuario', () => {
+      service.unlock('uuid-1').subscribe(res => {
+        expect(res.lockedUntil).toBeNull();
+      });
+      const req = http.expectOne(`${BASE}/uuid-1/unlock`);
+      expect(req.request.method).toBe('POST');
+      req.flush({ id: 'uuid-1', lockedUntil: null });
+    });
+  });
+
+  describe('revokeSessions()', () => {
+    it('makes POST /users/:id/revoke-sessions', () => {
+      service.revokeSessions('uuid-1').subscribe();
+      const req = http.expectOne(`${BASE}/uuid-1/revoke-sessions`);
+      expect(req.request.method).toBe('POST');
+      req.flush(null);
     });
   });
 

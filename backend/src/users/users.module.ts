@@ -1,3 +1,5 @@
+import { AuditModule } from '../audit/audit.module';
+import { SessionsModule } from '../auth/sessions/sessions.module';
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -11,6 +13,8 @@ import { UsersService } from './users.service';
 
 @Module({
   imports: [
+    AuditModule,
+    SessionsModule,
     TypeOrmModule.forFeature([User, Technician]),
     MulterModule.register({ storage: memoryStorage() }),
   ],

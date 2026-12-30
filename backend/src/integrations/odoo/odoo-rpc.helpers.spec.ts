@@ -37,6 +37,23 @@ describe('rpcCall', () => {
     expect(methodCall).toHaveBeenCalledTimes(4); // 1 + 3 reintentos
   });
 
+  it('si Odoo no responde, falla por timeout en vez de quedar colgada', async () => {
+    const methodCall = jest.fn(); // nunca llama al callback
+    const client = { methodCall } as never;
+    await expect(rpcCall(client, 'execute_kw', [], { ...opts, timeoutMs: 20 }))
+      .rejects.toThrow("Odoo RPC 'execute_kw' sin respuesta tras 20 ms");
+  });
+
+  it('el timeout por defecto es 30 s', async () => {
+    jest.useFakeTimers();
+    const client = { methodCall: jest.fn() } as never;
+    const p = rpcCall(client, 'm', [], opts);
+    const check = expect(p).rejects.toThrow('tras 30000 ms');
+    await jest.advanceTimersByTimeAsync(30_000);
+    await check;
+    jest.useRealTimers();
+  });
+
   it('no reintenta errores que no son rate limit', async () => {
     const fault = new Error('XML-RPC fault: AccessError');
     const { client, methodCall } = clientWith(fault);

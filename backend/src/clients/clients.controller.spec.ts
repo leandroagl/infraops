@@ -2,6 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ClientsController } from './clients.controller';
 import { ClientsService, SyncResult } from './clients.service';
+import { UserRole } from '../users/user-role.enum';
 
 describe('ClientsController', () => {
   let controller: ClientsController;
@@ -51,6 +52,10 @@ describe('ClientsController', () => {
   });
 
   describe('sync', () => {
+    it('solo ADMIN puede forzar el sync (Admin → Integraciones)', () => {
+      expect(Reflect.getMetadata('roles', ClientsController.prototype.sync)).toEqual([UserRole.ADMIN]);
+    });
+
     it('llama a clientsService.syncWithInfradoc y devuelve el resultado', async () => {
       const syncResult: SyncResult = {
         created: 2,

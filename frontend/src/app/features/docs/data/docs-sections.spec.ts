@@ -44,7 +44,7 @@ describe('DOCS_SECTIONS', () => {
   });
 
   it('las secciones universales tienen roles ["*"]', () => {
-    const universal = ['que-es', 'acceso', 'perfil', 'notif-app', 'tareas', 'ejecucion', 'estados', 'vencimientos', 'backups', 'clientes'];
+    const universal = ['que-es', 'acceso', 'perfil', 'notif-app', 'tareas', 'ejecucion', 'estados', 'monitoreo', 'clientes'];
     universal.forEach(id => {
       const section = DOCS_SECTIONS.find(s => s.id === id);
       expect(section).toBeTruthy(`sección "${id}" no encontrada`);
@@ -52,11 +52,20 @@ describe('DOCS_SECTIONS', () => {
     });
   });
 
+  it('Vencimientos ya no es sección propia (se documenta dentro de Monitoreo)', () => {
+    expect(DOCS_SECTIONS.find(s => s.id === 'vencimientos')).toBeUndefined();
+  });
+
+  it('Equipo la ven ADMIN, TL y Coordinación, no los técnicos', () => {
+    const section = DOCS_SECTIONS.find(s => s.id === 'equipo');
+    expect(section?.group).toBe('Módulos');
+    expect([...(section?.roles ?? [])].sort()).toEqual(['ADMIN', 'COORDINATOR', 'TL']);
+  });
+
   it('las secciones de administración solo son visibles para ADMIN', () => {
-    ['usuarios', 'admin'].forEach(id => {
-      const section = DOCS_SECTIONS.find(s => s.id === id);
-      expect(section).toBeTruthy(`sección "${id}" no encontrada`);
-      expect(section!.roles).toEqual(['ADMIN']);
-    });
+    const admin = DOCS_SECTIONS.filter(s => s.group === 'Administración');
+    expect(admin.map(s => s.id)).toContain('usuarios');
+    expect(admin.map(s => s.id)).toContain('admin-integraciones');
+    admin.forEach(s => expect(s.roles).withContext(s.id).toEqual(['ADMIN']));
   });
 });

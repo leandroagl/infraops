@@ -1,0 +1,9 @@
+// Ficha InfraDoc de UPS — mismo formato que la de NAS.
+// Cáscara (header, chip, colapsar) en shared/components/card-shell.
+@use '../../../../../shared/components/card-shell/card-body';
+
+.fi-sub { font-size: 11px; color: var(--tx-lo); .miss { color: var(--crit); } }
+
+.fi-row-lbl.lbl--ups { color: var(--ups); }
+
+.kv-v.warn { color: var(--warn); }

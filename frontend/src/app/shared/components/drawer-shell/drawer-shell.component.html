@@ -1,0 +1,17 @@
+<div class="d-hdr">
+  <div class="d-hdr__top">
+    <div class="d-icon" [ngStyle]="iconStyle"><ng-content select="[drawer-icon]"></ng-content></div>
+    <div class="d-client">{{ title }}</div>
+    <button mat-icon-button class="d-close" data-testid="close" aria-label="Cerrar" (click)="closed.emit()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+  <div class="d-meta"><ng-content select="[drawer-meta]"></ng-content></div>
+  <ng-content select="[drawer-header]"></ng-content>
+</div>
+
+<div class="d-body"><ng-content></ng-content></div>
+
+<div class="d-footer"><ng-content select="[drawer-footer]"></ng-content></div>

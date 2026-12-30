@@ -5,9 +5,11 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { SecurityLicense } from '../../../../core/models/infradoc.models';
+import { CardState } from '../../../../shared/components/card-shell/card-shell.component';
 import {
   AvControlPayload,
   AvLicenseEntry,
@@ -21,9 +23,11 @@ const MAX_PCT = 100;
 const MIN_PCT = 70;
 
 @Component({
-  selector: 'app-av-control-form',
-  templateUrl: './av-control-form.component.html',
-  styleUrl: './av-control-form.component.scss',
+    selector: 'app-av-control-form',
+    templateUrl: './av-control-form.component.html',
+    styleUrl: './av-control-form.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class AvControlFormComponent implements OnChanges {
   @Input() licenses: SecurityLicense[] = [];
@@ -111,6 +115,11 @@ export class AvControlFormComponent implements OnChanges {
     );
   }
 
+  /** Estado de la card: info (gris) mientras la fila está vacía. */
+  cardState(i: number): CardState {
+    return this.hasData(i) ? this.cardHealth(i) : 'info';
+  }
+
   statusBadgeClass(i: number): string {
     if (!this.hasData(i)) return 'badge--neutral';
     return `badge--${this.cardHealth(i)}`;
@@ -176,7 +185,7 @@ export class AvControlFormComponent implements OnChanges {
     return this.countPill(this.totalOutdated(), 'p-warn', 'desactualizados');
   }
 
-  // ── Vencimiento (dato; alertas y tickets van por /notifications) ───────────────
+  // ── Vencimiento (dato; alertas y tickets van por Monitoreo → Vencimientos) ───────────────
 
   expiryLabel(license: SecurityLicense): string {
     if (!license.expiresAt) return 'sin vencimiento';

@@ -1,100 +1,113 @@
-import { Component, OnInit } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { forkJoin } from 'rxjs';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { catchError, forkJoin, of } from 'rxjs';
 import { DeviationRulesService } from '../../../core/services/deviation-rules.service';
-import { AvailableDeviationSignal, DeviationOperator, DeviationRuleDto } from '../../../core/models/deviation-rule.models';
+import { ClientsService } from '../../../core/services/clients.service';
+import { HelpdeskTagDto, IntegrationConfigService } from '../../../core/services/integration-config.service';
+import {
+  DeviationCatalogGroup,
+  DeviationCatalogSignal,
+} from '../../../core/models/deviation-rule.models';
+import { Client } from '../../../core/models/client.models';
 import { TaskType } from '../../../core/models/task.models';
-import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { typeLabel } from '../../../shared/utils/task-labels';
-import { DeviationRuleEditDialogComponent } from './deviation-rule-edit-dialog/deviation-rule-edit-dialog.component';
-
-const OPERATOR_LABELS: Record<DeviationOperator, string> = {
-  gt: '>', gte: '≥', lt: '<', lte: '≤', eq: '=',
-};
+import { typeColor, typeLabel } from '../../../shared/utils/task-labels';
+import { SignalRuleView, SignalRulesApi } from '../signal-rules/signal-rules.models';
+import { deviationRulesApi } from './deviation-rules-api';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 @Component({
-  selector: 'app-deviation-rules',
-  templateUrl: './deviation-rules.component.html',
-  styleUrl: './deviation-rules.component.scss',
+    selector: 'app-deviation-rules',
+    templateUrl: './deviation-rules.component.html',
+    styleUrl: './deviation-rules.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class DeviationRulesComponent implements OnInit {
-  rules: DeviationRuleDto[] = [];
-  signals: AvailableDeviationSignal[] = [];
+  readonly textVariables = ['{cliente}', '{tipo}', '{señal}', '{valor}', '{umbral}'];
+
+  groups: DeviationCatalogGroup[] = [];
+  tags: HelpdeskTagDto[] = [];
+  clients: Client[] = [];
+  apis = new Map<TaskType, SignalRulesApi>();
+  supportTeamName: string | null = null;
   loading = true;
-  displayedColumns = ['taskType', 'signal', 'operator', 'threshold', 'enabled', 'team', 'tags', 'actions'];
+  saved = false;
 
   constructor(
     private rulesSvc: DeviationRulesService,
-    private dialog: MatDialog,
-    private snackBar: MatSnackBar,
+    private integrationSvc: IntegrationConfigService,
+    private clientsSvc: ClientsService,
+    private toast: ToastService,
   ) {}
 
   ngOnInit(): void {
     forkJoin({
-      rules: this.rulesSvc.getAll(),
-      signals: this.rulesSvc.getAvailableSignals(),
+      catalog: this.rulesSvc.getCatalog(),
+      odoo: this.integrationSvc.getOdoo().pipe(catchError(() => of(null))),
+      teams: this.integrationSvc.getHelpdeskTeams().pipe(catchError(() => of([]))),
+      tags: this.integrationSvc.getHelpdeskTags().pipe(catchError(() => of([]))),
+      clients: this.clientsSvc.getAll().pipe(catchError(() => of([] as Client[]))),
     }).subscribe({
-      next: ({ rules, signals }) => { this.rules = rules; this.signals = signals; this.loading = false; },
-      error: () => { this.loading = false; },
+      next: ({ catalog, odoo, teams, tags, clients }) => {
+        this.groups = catalog;
+        this.apis = new Map(catalog.map(g => [g.taskType, deviationRulesApi(this.rulesSvc, g.taskType)]));
+        this.tags = tags;
+        this.clients = [...clients].sort((a, b) => a.name.localeCompare(b.name));
+        const teamId = odoo?.supportHelpdeskTeamId ?? null;
+        this.supportTeamName = teamId ? (teams.find(t => t.id === teamId)?.name ?? `#${teamId}`) : null;
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.showError('No se pudo cargar el catálogo de reglas.');
+      },
     });
   }
 
-  taskTypeLabel(type: TaskType): string {
+  trackGroup = (_: number, g: DeviationCatalogGroup): string => g.taskType;
+  trackSignal = (_: number, s: DeviationCatalogSignal): string => s.key;
+
+  typeLabel(type: TaskType): string {
     return typeLabel(type);
   }
 
-  signalLabel(rule: DeviationRuleDto): string {
-    const signal = this.signals.find(s => s.taskType === rule.taskType && s.key === rule.signalKey);
-    return signal?.label ?? rule.signalKey;
+  typeColor(type: TaskType): string {
+    return typeColor(type);
   }
 
-  operatorLabel(operator: DeviationOperator): string {
-    return OPERATOR_LABELS[operator] ?? operator;
+  activeCount(group: DeviationCatalogGroup): number {
+    return group.signals.filter(s => s.enabled).length;
   }
 
-  thresholdDisplay(rule: DeviationRuleDto): string {
-    if (rule.thresholdBoolean !== null) return rule.thresholdBoolean ? 'Sí' : 'No';
-    return rule.thresholdNumber !== null ? String(rule.thresholdNumber) : '—';
-  }
-
-  openCreate(): void {
-    this.dialog
-      .open(DeviationRuleEditDialogComponent, { data: { mode: 'create', signals: this.signals }, width: '520px' })
-      .afterClosed()
-      .subscribe((created: DeviationRuleDto | null) => {
-        if (created) this.rules = [...this.rules, created];
-      });
-  }
-
-  openEdit(rule: DeviationRuleDto): void {
-    this.dialog
-      .open(DeviationRuleEditDialogComponent, { data: { mode: 'edit', rule, signals: this.signals }, width: '520px' })
-      .afterClosed()
-      .subscribe((updated: DeviationRuleDto | null) => {
-        if (!updated) return;
-        this.rules = this.rules.map(r => (r.id === updated.id ? updated : r));
-      });
-  }
-
-  deleteRule(rule: DeviationRuleDto): void {
-    const ref = this.dialog.open(ConfirmDialogComponent, {
-      data: {
-        title: 'Eliminar regla de desvío',
-        message: `¿Estás seguro de que querés eliminar esta regla? Esta acción no se puede deshacer.`,
+  saveTags(group: DeviationCatalogGroup, tagIds: number[]): void {
+    const previous = group.tagIds;
+    this.replaceGroup(group.taskType, { tagIds });
+    this.rulesSvc.updateTypeTags(group.taskType, tagIds).subscribe({
+      next: res => { this.replaceGroup(group.taskType, { tagIds: res.tagIds }); this.saved = true; },
+      error: err => {
+        this.replaceGroup(group.taskType, { tagIds: previous });
+        this.showError(err?.error?.message ?? 'No se pudieron guardar los tags.');
       },
-      width: '420px',
     });
-    ref.afterClosed().subscribe(confirmed => {
-      if (!confirmed) return;
-      this.rulesSvc.remove(rule.id).subscribe({
-        next: () => { this.rules = this.rules.filter(r => r.id !== rule.id); },
-        error: err =>
-          this.snackBar.open(err.error?.message ?? 'No se pudo eliminar la regla.', '', {
-            duration: 3000,
-            panelClass: 'snack-error',
-          }),
-      });
-    });
+  }
+
+  onSignalChange(group: DeviationCatalogGroup, updated: SignalRuleView): void {
+    const current = group.signals.find(s => s.key === updated.key);
+    this.replaceSignal(group.taskType, { ...current, ...updated } as DeviationCatalogSignal);
+    this.saved = true;
+  }
+
+  /** Reemplazo inmutable de una señal dentro de su grupo. */
+  replaceSignal(taskType: TaskType, updated: DeviationCatalogSignal): void {
+    this.groups = this.groups.map(g =>
+      g.taskType !== taskType ? g : { ...g, signals: g.signals.map(s => (s.key === updated.key ? updated : s)) },
+    );
+  }
+
+  private replaceGroup(taskType: TaskType, patch: Partial<DeviationCatalogGroup>): void {
+    this.groups = this.groups.map(g => (g.taskType === taskType ? { ...g, ...patch } : g));
+  }
+
+  private showError(message: string): void {
+    this.toast.error(message);
   }
 }

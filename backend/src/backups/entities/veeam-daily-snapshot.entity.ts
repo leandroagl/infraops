@@ -43,6 +43,11 @@ export class VeeamDailySnapshot {
   @Column({ type: 'date', name: 'snapshot_date' })
   snapshotDate: string;
 
+  // Hora de la última lectura en vivo que actualizó la fila (el upsert no toca created_at).
+  // Null en filas anteriores a la columna.
+  @Column({ type: 'timestamptz', name: 'read_at', nullable: true })
+  readAt: Date | null;
+
   @Column({ type: 'timestamptz', name: 'created_at', default: () => 'now()' })
   createdAt: Date;
 }

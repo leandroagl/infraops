@@ -162,8 +162,7 @@ describe('DashboardComponent', () => {
     });
 
     it('un cliente excedido cae en warn/naranja, igual que el módulo de clientes', () => {
-      const pct = component.getClientPct({ clientId: 'x', name: 'Button', contracted: 18, consumed: 22 });
-      expect(component.getHoursState(pct)).toBe('warn');
+      expect(component.getHoursState(22, 18)).toBe('warn');
     });
 
     const makeClients = (n: number) =>
@@ -208,12 +207,34 @@ describe('DashboardComponent', () => {
       expect(component.sortedTopClients().map(c => c.name)).toEqual(['B', 'C', 'A']);
     });
 
-    it('getHoursState usa la semántica de clientes (poco consumo = crit)', () => {
-      expect(component.getHoursState(0)).toBe('crit');
-      expect(component.getHoursState(10)).toBe('crit');
-      expect(component.getHoursState(40)).toBe('warn');
-      expect(component.getHoursState(70)).toBe('ok');
-      expect(component.getHoursState(120)).toBe('warn');
+    describe('color según el día del mes (misma regla que Clientes)', () => {
+      const on = (day: number) => jasmine.clock().mockDate(new Date(2026, 11, day, 12));
+      beforeEach(() => jasmine.clock().install());
+      afterEach(() => jasmine.clock().uninstall());
+
+      it('compara lo usado con lo esperado a la fecha', () => {
+        on(5);
+        expect(component.getHoursState(0, 31)).toBe('ok');
+        expect(component.getHoursState(5, 31)).toBe('ok');
+        on(25);
+        expect(component.getHoursState(0, 31)).toBe('crit');
+        expect(component.getHoursState(5, 31)).toBe('low');
+        expect(component.getHoursState(20, 31)).toBe('ok');
+        expect(component.getHoursState(32, 31)).toBe('warn');
+      });
+
+      it('uso bajo se ve en celeste, en el total y en cada cliente', () => {
+        on(25);
+        component.stats = { ...mockStats, hours: { consumed: 5, contracted: 31, topClients: [
+          { clientId: 'c1', name: 'ACME', contracted: 31, consumed: 5 },
+        ] } };
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        for (const sel of ['.hours-consumed', '.hours-pct', '.client-hrs']) expect(el.querySelector(sel)?.classList).toContain('low');
+        for (const sel of ['.hours-bar-fill', '.client-bar-fill']) {
+          expect((el.querySelector(sel) as HTMLElement).style.background).toBe('var(--accent)');
+        }
+      });
     });
   });
 

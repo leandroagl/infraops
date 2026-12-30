@@ -3,14 +3,25 @@ import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import * as https from 'https';
-import type { VeeamJob, VeeamSession, VeeamApiResponse, BackupJobStatus } from './dto/veeam-api.dto';
+import type { VeeamJob, VeeamJobDetail, VeeamSession, VeeamApiResponse, BackupJobStatus } from './dto/veeam-api.dto';
+import { buildCoverage, RawObjectPoints, VeeamCoverage, VeeamBackupRef } from './veeam-coverage';
+import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 
 @Injectable()
 export class VeeamService {
   private readonly logger = new Logger(VeeamService.name);
-  private readonly VERSION_CANDIDATES = ['1.1-rev2', '1.1-rev1', '1.1-rev0', '1.0-rev1', '1.0-rev0'];
-  private readonly STALE_HOURS = 30;
+  // De la más nueva a la más vieja: el servidor rechaza con 400 las que no soporta.
+  // 1.2-rev0 primero: es la única que trae `type` (Full/Increment) en los restore points.
+  private readonly VERSION_CANDIDATES = ['1.2-rev0', '1.1-rev2', '1.1-rev1', '1.1-rev0', '1.0-rev1', '1.0-rev0'];
+  // VBR 12.1+ genera sesiones MalwareDetection/ConfigurationBackup que llenan la primera página:
+  // se pagina hasta encontrar la última sesión de cada job, con tope para no recorrer todo el historial.
+  private readonly SESSIONS_PAGE = 500;
+  private readonly MAX_SESSION_PAGES = 10;
   private readonly httpsAgent = new https.Agent({ rejectUnauthorized: false });
+  // Puntos de restauración: se pagina de más nuevo a más viejo hasta salir del mes evaluado.
+  private RESTORE_POINTS_PAGE = 100;
+  private readonly LIST_LIMIT = 500;
+  private readonly RESTORE_POINTS_CONCURRENCY = 5;
   // cache host:port → versión que funcionó, para no renegociar en cada llamada
   private readonly versionCache = new Map<string, string>();
 
@@ -87,11 +98,13 @@ export class VeeamService {
 
   // Sin filtrar por sessionType: la API 1.0 (VBR 11) lo devuelve como "Job" y la 1.1 como "BackupJob".
   // Se cruza contra la lista de jobs por jobId, o por nombre si la sesión no lo trae (ver getJobStatuses).
-  private async getSessions(baseUrl: string, token: string, version: string): Promise<VeeamSession[]> {
+  private async getSessionsPage(
+    baseUrl: string, token: string, version: string, skip: number,
+  ): Promise<VeeamSession[]> {
     const res = await firstValueFrom(
       this.httpService.get<VeeamApiResponse<VeeamSession>>(`${baseUrl}/api/v1/sessions`, {
         headers: this.apiHeaders(token, version),
-        params: { limit: 500, orderColumn: 'CreationTime', orderAsc: false },
+        params: { skip, limit: this.SESSIONS_PAGE, orderColumn: 'CreationTime', orderAsc: false },
         httpsAgent: this.httpsAgent,
         timeout: 30000,
       }),
@@ -109,7 +122,7 @@ export class VeeamService {
       return {
         jobId: job.id, jobName: job.name, jobType: job.type,
         isRunning: false, lastResult: null, lastMessage: null,
-        lastRunAt: null, hoursAgo: null, isStale: false,
+        lastRunAt: null, hoursAgo: null, isStale: true, // job huérfano: revisar o depurar
       };
     }
     const isRunning = lastSession.state === 'Working' || lastSession.state === 'Starting';
@@ -124,7 +137,7 @@ export class VeeamService {
       lastMessage: lastSession.result?.message ?? null,
       lastRunAt: refTime,
       hoursAgo: hours !== null ? Math.round(hours * 10) / 10 : null,
-      isStale: hours !== null && !isRunning && hours > this.STALE_HOURS,
+      isStale: hours !== null && !isRunning && hours > BACKUP_STALE_HOURS,
     };
   }
 
@@ -133,17 +146,25 @@ export class VeeamService {
   ): Promise<BackupJobStatus[]> {
     const base = this.baseUrl(host, port);
     const { token, version } = await this.authenticate(host, port, username, password);
-    const [jobs, sessions] = await Promise.all([
+    const [jobs, firstPage] = await Promise.all([
       this.getJobs(base, token, version),
-      this.getSessions(base, token, version),
+      this.getSessionsPage(base, token, version, 0),
     ]);
     const jobIds = new Set(jobs.map(j => j.id));
     const jobIdByName = new Map(jobs.map(j => [j.name, j.id]));
     const lastByJob = new Map<string, VeeamSession>();
-    for (const s of sessions) {
-      // Las sesiones vienen de la más nueva a la más vieja: la primera de cada job es la última.
-      const jobId = s.jobId ?? jobIdByName.get(s.name);
-      if (jobId && jobIds.has(jobId) && !lastByJob.has(jobId)) lastByJob.set(jobId, s);
+    const sessions: VeeamSession[] = [];
+    let page = firstPage;
+    for (let n = 1; ; n++) {
+      sessions.push(...page);
+      for (const s of page) {
+        // Las sesiones vienen de la más nueva a la más vieja: la primera de cada job es la última.
+        const jobId = s.jobId ?? jobIdByName.get(s.name);
+        if (jobId && jobIds.has(jobId) && !lastByJob.has(jobId)) lastByJob.set(jobId, s);
+      }
+      const done = lastByJob.size === jobIds.size || page.length < this.SESSIONS_PAGE;
+      if (done || n >= this.MAX_SESSION_PAGES) break;
+      page = await this.getSessionsPage(base, token, version, n * this.SESSIONS_PAGE);
     }
     const withoutSession = jobs.filter(j => !lastByJob.has(j.id));
     if (withoutSession.length) {
@@ -154,6 +175,70 @@ export class VeeamService {
       );
     }
     return jobs.map(j => this.buildJobStatus(j, lastByJob.get(j.id) ?? null));
+  }
+
+  private async getList<T>(baseUrl: string, token: string, version: string, path: string, params: Record<string, unknown> = {}): Promise<T[]> {
+    const res = await firstValueFrom(
+      this.httpService.get<VeeamApiResponse<T>>(`${baseUrl}${path}`, {
+        headers: this.apiHeaders(token, version),
+        params: { limit: this.LIST_LIMIT, ...params },
+        httpsAgent: this.httpsAgent,
+        timeout: 30000,
+      }),
+    );
+    return res.data.data ?? [];
+  }
+
+  private async getServerVersion(baseUrl: string, token: string, version: string): Promise<string | null> {
+    try {
+      const res = await firstValueFrom(
+        this.httpService.get<{ buildVersion?: string }>(`${baseUrl}/api/v1/serverInfo`, {
+          headers: this.apiHeaders(token, version), httpsAgent: this.httpsAgent, timeout: 15000,
+        }),
+      );
+      return res.data?.buildVersion ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async getObjectPoints(
+    baseUrl: string, token: string, version: string, objectId: string, monthStart: Date,
+  ): Promise<RawObjectPoints['points']> {
+    const points: RawObjectPoints['points'] = [];
+    for (let skip = 0; ; skip += this.RESTORE_POINTS_PAGE) {
+      const page = await this.getList<RawObjectPoints['points'][number]>(
+        baseUrl, token, version, `/api/v1/backupObjects/${objectId}/restorePoints`,
+        { skip, limit: this.RESTORE_POINTS_PAGE, orderColumn: 'CreationTime', orderAsc: false },
+      );
+      points.push(...page);
+      const oldest = page[page.length - 1];
+      if (page.length < this.RESTORE_POINTS_PAGE || !oldest || new Date(oldest.creationTime) < monthStart) break;
+    }
+    return points;
+  }
+
+  /** Fulls del mes y último punto por VM, agrupados por job (control mensual VEEAM_BACKUP). */
+  async getCoverage(
+    host: string, port: number, username: string, password: string, monthStart: Date,
+  ): Promise<VeeamCoverage> {
+    const base = this.baseUrl(host, port);
+    const { token, version } = await this.authenticate(host, port, username, password);
+    const [serverVersion, jobs, backups, objects] = await Promise.all([
+      this.getServerVersion(base, token, version),
+      this.getList<VeeamJobDetail>(base, token, version, '/api/v1/jobs'),
+      this.getList<VeeamBackupRef>(base, token, version, '/api/v1/backups'),
+      this.getList<{ id: string; name: string }>(base, token, version, '/api/v1/backupObjects'),
+    ]);
+    const withPoints: RawObjectPoints[] = [];
+    for (let i = 0; i < objects.length; i += this.RESTORE_POINTS_CONCURRENCY) {
+      const chunk = objects.slice(i, i + this.RESTORE_POINTS_CONCURRENCY);
+      withPoints.push(...await Promise.all(chunk.map(async (o) => ({
+        objectName: o.name,
+        points: await this.getObjectPoints(base, token, version, o.id, monthStart),
+      }))));
+    }
+    return { version: serverVersion, jobs: buildCoverage(jobs, backups, withPoints, monthStart) };
   }
 
   async testConnection(

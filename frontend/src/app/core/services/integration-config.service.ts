@@ -7,20 +7,11 @@ export interface OdooConfigDto {
   url: string; db: string; username: string; apiKey: string;
   helpdeskTeamId: number;
   supportHelpdeskTeamId: number | null;
-  expirationsHelpdeskTeamId: number;
-  expirationsTicketDaysAhead: number;
-  expirationsTagIds: number[];
-  expirationsTypeConfigs: Record<string, {
-    enabled: boolean;
-    helpdeskTeamId: number | null;
-    daysAhead: number;
-    tagIds: number[];
-  }> | null;
   stageInProgressName: string; stageNotDoneName: string; stageDoneName: string;
   updatedAt: Date | null; updatedBy: string | null;
 }
 export interface InfraDocConfigDto {
-  url: string; apiKey: string; updatedAt: Date | null; updatedBy: string | null;
+  url: string; apiKey: string; rejectUnauthorized: boolean; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface VmwareConfigDto {
   username: string; password: string; updatedAt: Date | null; updatedBy: string | null;
@@ -29,7 +20,7 @@ export interface VeeamIntegrationConfigDto {
   username: string; password: string; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface JetbackupIntegrationConfigDto {
-  url: string; username: string; apiKey: string; updatedAt: Date | null; updatedBy: string | null;
+  url: string; username: string; apiKey: string; rejectUnauthorized: boolean; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface AcronisIntegrationConfigDto {
   baseUrl: string; clientId: string; clientSecret: string; updatedAt: Date | null; updatedBy: string | null;
@@ -39,6 +30,9 @@ export interface UnifiIntegrationConfigDto {
 }
 export interface UnifiLocalIntegrationConfigDto {
   url: string; apiKey: string; updatedAt: Date | null; updatedBy: string | null;
+}
+export interface PrtgIntegrationConfigDto {
+  url: string; apiToken: string; rejectUnauthorized: boolean; updatedAt: Date | null; updatedBy: string | null;
 }
 export interface TestConnectionResult { ok: boolean; message: string; }
 export interface HelpdeskTeamDto { id: number; name: string; }
@@ -85,4 +79,8 @@ export class IntegrationConfigService {
   getUnifiLocal(): Observable<UnifiLocalIntegrationConfigDto>                                              { return this.http.get<UnifiLocalIntegrationConfigDto>(`${this.base}/unifi-local`); }
   patchUnifiLocal(dto: Partial<UnifiLocalIntegrationConfigDto>): Observable<UnifiLocalIntegrationConfigDto> { return this.http.patch<UnifiLocalIntegrationConfigDto>(`${this.base}/unifi-local`, dto); }
   testUnifiLocal(): Observable<TestConnectionResult>                                                        { return this.http.post<TestConnectionResult>(`${this.base}/unifi-local/test`, {}); }
+
+  getPrtg(): Observable<PrtgIntegrationConfigDto>                                        { return this.http.get<PrtgIntegrationConfigDto>(`${this.base}/prtg`); }
+  patchPrtg(dto: Partial<PrtgIntegrationConfigDto>): Observable<PrtgIntegrationConfigDto> { return this.http.patch<PrtgIntegrationConfigDto>(`${this.base}/prtg`, dto); }
+  testPrtg(): Observable<TestConnectionResult>                                            { return this.http.post<TestConnectionResult>(`${this.base}/prtg/test`, {}); }
 }

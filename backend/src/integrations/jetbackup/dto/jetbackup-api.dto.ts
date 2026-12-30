@@ -4,6 +4,8 @@ export interface JetbackupConnection {
   url: string;
   username: string;
   apiKey: string;
+  /** false = acepta el certificado autofirmado del WHM (check en Admin → Integraciones). */
+  rejectUnauthorized: boolean;
 }
 
 export interface JetbackupApiResponse<T> {

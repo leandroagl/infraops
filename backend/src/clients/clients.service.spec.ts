@@ -282,7 +282,7 @@ describe('ClientsService', () => {
       expect(result).toBe(42);
       expect(clientRepository.findOne).toHaveBeenCalledWith({
         where: { id: 'uuid-1' },
-        select: ['infradocId'],
+        select: { infradocId: true },
       });
     });
 

@@ -3,25 +3,26 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
   ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap, take, tap, throwError, timeout } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSelect } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { Task, TaskStatus, TaskType } from '../../../core/models/task.models';
+import { Task, TaskStatus, TaskType, UpdateTaskStatusPayload } from '../../../core/models/task.models';
 import { UserRole } from '../../../core/models/auth.models';
 import { ClientInfrastructure, SecurityLicense, UpsAsset } from '../../../core/models/infradoc.models';
 import { Technician } from '../../../core/models/technician.models';
 import { ExpirationDetail } from '../../../core/models/notification.models';
+import { CardState } from '../../../shared/components/card-shell/card-shell.component';
 import { NotificationsService } from '../../../core/services/notifications.service';
 import {
   AvControlPayload,
   MaintenancePayload,
-  RouterMaintenancePayload,
   UpsControlPayload,
   VeeamBackupPayload,
   WindowsDomainPayload,
@@ -39,6 +40,8 @@ import { MaintenanceDeviationDto, MaintenanceDeviationStatus } from '../../../co
 import { MaintenanceFormComponent } from './maintenance-form/maintenance-form.component';
 import { QnapFormComponent } from './qnap-form/qnap-form.component';
 import { VeeamFormComponent } from './veeam-form/veeam-form.component';
+import { VeeamControlService } from '../../../core/services/veeam-control.service';
+import { VeeamControl } from '../../../core/models/veeam-control.models';
 import { AvControlFormComponent } from './av-control-form/av-control-form.component';
 import { UpsControlFormComponent } from './ups-control-form/ups-control-form.component';
 import { ServerHostFormComponent } from './server-host-form/server-host-form.component';
@@ -46,20 +49,28 @@ import { RouterFormComponent } from './router-form/router-form.component';
 import {
   ConfirmCloseDialogComponent,
   ConfirmCloseDialogData,
+  ConfirmCloseDialogResult,
 } from './confirm-close-dialog/confirm-close-dialog.component';
 import { TaskConfigService } from '../../../core/services/task-config.service';
 import { TaskTypeConfigDto } from '../../../core/models/task.models';
 import { statusLabel, statusBadge, typeLabel, typeBadge, expirationTypeLabel } from '../../../shared/utils/task-labels';
 import { daysUntilCycleClose, urgencyLabel, urgencyClass, daysUntilLabel, daysUntilLevel } from '../../../shared/utils/urgency';
+import { DocCheckSource, docGapGroups, docGapTotal } from '../../../shared/utils/doc-gaps';
 import { formatOdooTicketId } from '../../../shared/utils/odoo';
 import { OdooUrlService } from '../../../core/services/odoo-url.service';
+import { ToastService } from '../../../shared/components/toast/toast.service';
+
+/** Tope de espera de la relectura (Veeam es el más lento): después se cierra con la primera lectura. */
+const DOC_REFRESH_TIMEOUT_MS = 20_000;
 
 @Component({
-  selector: 'app-task-drawer',
-  templateUrl: './task-drawer.component.html',
-  styleUrl: './task-drawer.component.scss',
+    selector: 'app-task-drawer',
+    templateUrl: './task-drawer.component.html',
+    styleUrl: './task-drawer.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
-export class TaskDrawerComponent implements OnChanges {
+export class TaskDrawerComponent implements OnChanges, OnDestroy {
   @Input() task!: Task;
   @Input() userRole: UserRole = 'TECHNICIAN';
   @Input() cycleClosed = false;
@@ -84,6 +95,9 @@ export class TaskDrawerComponent implements OnChanges {
   infrastructure: ClientInfrastructure | null = null;
   savedPayload: MaintenancePayload | null = null;
   veeamVms: { name: string; os: string }[] = [];
+  veeamControl: VeeamControl | null = null;
+  loadingVeeamControl = false;
+  private veeamControlSub: Subscription | null = null;
   securityLicenses: SecurityLicense[] = [];
   loadingLicenses = false;
   upsAssets: UpsAsset[] = [];
@@ -94,6 +108,10 @@ export class TaskDrawerComponent implements OnChanges {
   saveProgressMsg = '';
   saveProgressError = '';
   completing = false;
+  /** Releyendo la ficha de InfraDoc antes de confirmar el cierre. */
+  refreshingDoc = false;
+  private refreshSub: Subscription | null = null;
+  private docGapStart: number | null = null;
   taskConfig: TaskTypeConfigDto | null = null;
   expirationDetail: ExpirationDetail | null = null;
   loadingExpirationDetail = false;
@@ -117,19 +135,22 @@ export class TaskDrawerComponent implements OnChanges {
     private notificationsService?: NotificationsService,
     private maintenanceDeviationsService?: MaintenanceDeviationsService,
     private deviationRulesService?: DeviationRulesService,
-    private snackBar?: MatSnackBar,
+    private toast?: ToastService,
+    private veeamControlService?: VeeamControlService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['task'] && this.task) {
       this._currentStatus = this.task.status;
       this._technicianOverride = null;
+      this.cancelDocRefresh();
+      this.docGapStart = this.task.docGapStart ?? null;
       this.loadInfrastructure();
       this.loadDeviations();
 
       if (this.task.type === 'EXPIRATION_CONTROL') {
         // El tiempo predefinido de esta tarea viene por tipo de vencimiento
-        // (expirationsTypeConfigs), no de task_config — se resuelve en loadExpirationDetail.
+        // (config de Vencimientos por tipo), no de task_config — se resuelve en loadExpirationDetail.
         this.loadExpirationDetail();
       } else {
         this.expirationDetail = null;
@@ -138,6 +159,10 @@ export class TaskDrawerComponent implements OnChanges {
         });
       }
     }
+  }
+
+  ngOnDestroy(): void {
+    this.cancelDocRefresh();
   }
 
   private get effectiveStatus(): string {
@@ -168,11 +193,7 @@ export class TaskDrawerComponent implements OnChanges {
       error: (err: HttpErrorResponse) => {
         // El select ya muestra la opción elegida: lo devolvemos al técnico real.
         if (this.techSelect) this.techSelect.value = this.effectiveTechnicianId;
-        this.snackBar?.open(
-          err.error?.message ?? 'No se pudo reasignar la tarea.',
-          '',
-          { duration: 4000, panelClass: 'snack-error' },
-        );
+        this.toast?.error(err.error?.message ?? 'No se pudo reasignar la tarea.');
       },
     });
   }
@@ -206,10 +227,30 @@ export class TaskDrawerComponent implements OnChanges {
     });
   }
 
+  private loadVeeamControl(): void {
+    if (!this.veeamControlService) return;
+    this.loadingVeeamControl = true;
+    this.veeamControlSub = this.veeamControlService.get(this.task.id).subscribe({
+      next: (control) => {
+        this.veeamControl = control;
+        this.loadingVeeamControl = false;
+      },
+      error: () => {
+        // Sin control el form queda en modo manual con las VMs de InfraDoc.
+        this.loadingVeeamControl = false;
+      },
+    });
+  }
+
   loadInfrastructure(): void {
     this.infrastructure = null;
     this.savedPayload = null;
     this.veeamVms = [];
+    // Una lectura de Veeam de la tarea anterior no debe tocar esta.
+    this.veeamControlSub?.unsubscribe();
+    this.veeamControlSub = null;
+    this.veeamControl = null;
+    this.loadingVeeamControl = false;
     this.securityLicenses = [];
     this.upsAssets = [];
     this.infraError = '';
@@ -221,6 +262,11 @@ export class TaskDrawerComponent implements OnChanges {
 
     if (this.task.type === 'UPS_CONTROL') {
       this.loadUpsAssets();
+    }
+
+    // Tarea cerrada: se muestra lo guardado en el log, sin leer Veeam.
+    if (this.task.type === 'VEEAM_BACKUP' && this.isActiveTask) {
+      this.loadVeeamControl();
     }
 
     this.infradocService.getClientInfrastructure(this.task.clientId).pipe(
@@ -299,6 +345,12 @@ export class TaskDrawerComponent implements OnChanges {
       : 'Descartado';
   }
 
+  /** Link al ticket de Odoo del desvío confirmado; null si no hay ticket o falta la URL base. */
+  deviationTicketUrl(deviation: MaintenanceDeviationDto): string | null {
+    if (deviation.status !== 'CONFIRMED' || deviation.odooTicketId == null) return null;
+    return this.odooUrl.ticketUrl(deviation.odooTicketId) || null;
+  }
+
   deviationSignalLabel(deviation: MaintenanceDeviationDto): string {
     const signal = this.deviationSignals.find(
       s => s.taskType === deviation.taskType && s.key === deviation.signalKey,
@@ -320,10 +372,10 @@ export class TaskDrawerComponent implements OnChanges {
       deviation,
       'CONFIRMED',
       updated => {
-        this.snackBar?.open(
-          `Ticket #${updated.odooTicketId} creado — ${this.deviationSignalLabel(deviation)}`,
-          '',
-          { duration: 4000 },
+        const ticketId = updated.odooTicketId;
+        this.toast?.ok(
+          `Ticket creado — ${this.deviationSignalLabel(deviation)}`,
+          ticketId == null ? undefined : { label: formatOdooTicketId(ticketId), url: this.odooUrl.ticketUrl(ticketId) },
         );
       },
       'No se pudo crear el ticket. Intentá de nuevo.',
@@ -351,7 +403,7 @@ export class TaskDrawerComponent implements OnChanges {
       },
       error: (err: HttpErrorResponse) => {
         this.processingDeviationIds.delete(deviation.id);
-        this.snackBar?.open(err.error?.message ?? errorMessage, '', { duration: 4000, panelClass: 'snack-error' });
+        this.toast?.error(err.error?.message ?? errorMessage);
       },
     });
   }
@@ -364,6 +416,13 @@ export class TaskDrawerComponent implements OnChanges {
 
   slaLabel(days: number): string { return `SLA ${daysUntilLabel(days)}`; }
   slaClass(days: number): string { return `urg-${daysUntilLevel(days)}`; }
+
+  /** Color de la card del vencimiento: vencido/hoy → crit, por vencer → warn, ítem no vigente → err. */
+  get expirationCardState(): CardState {
+    const d = this.expirationDetail;
+    if (!d?.itemName || d.daysUntil == null) return 'err';
+    return d.daysUntil <= 0 ? 'crit' : 'warn';
+  }
 
   // ── Icon style ──────────────────────────────────────────────────────────────
 
@@ -419,7 +478,7 @@ export class TaskDrawerComponent implements OnChanges {
 
   get isConfigMissing(): boolean {
     if (this.task.type === 'EXPIRATION_CONTROL') {
-      // El tagging de Odoo ya se resolvió al crear el ticket (expirationsTypeConfigs) —
+      // El tagging de Odoo ya se resolvió al crear el ticket (config de Vencimientos por tipo) —
       // acá solo hace falta el tiempo estimado para el timesheet al cerrar.
       return this.taskConfig?.defaultTimeMinutes == null;
     }
@@ -442,11 +501,14 @@ export class TaskDrawerComponent implements OnChanges {
     return 'El administrador debe configurar el tiempo estimado y los tags de Odoo para este tipo de tarea antes de poder trabajarla.';
   }
 
+  get busy(): boolean { return this.completing || this.refreshingDoc; }
+
   get canComplete(): boolean {
     return this.isActiveTask
       && this.canExecute
       && !this.isConfigMissing
-      && !this.isUnassigned;
+      && !this.isUnassigned
+      && !(this.task.type === 'VEEAM_BACKUP' && this.loadingVeeamControl);
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────────
@@ -513,9 +575,63 @@ export class TaskDrawerComponent implements OnChanges {
     });
   }
 
+  // ── Documentación de InfraDoc ────────────────────────────────────────────────
+
+  /** La ficha terminó de cargar: se informa lo que faltaba. Si falla, solo se pierde ese dato. */
+  onDocLoaded(docCheck: unknown): void {
+    if (!this.canExecute || !this.isActiveTask || this.isUnassigned) return;
+    const { id, type } = this.task;
+    this.logsService.recordDocStart(id, { type, docCheck }).subscribe({
+      next: ({ docGapStart }) => { if (this.task.id === id) this.docGapStart = docGapStart; },
+      error: () => { /* sin aviso: no le cambia nada al técnico */ },
+    });
+  }
+
+  // Una relectura de la tarea anterior no debe abrir su popup sobre esta.
+  private cancelDocRefresh(): void {
+    this.refreshSub?.unsubscribe();
+    this.refreshingDoc = false;
+  }
+
+  /** Relectura de la ficha según el tipo; null = el tipo no tiene ficha. */
+  private refreshDocCheck(): Observable<unknown> | null {
+    switch (this.task.type) {
+      case 'SERVER_HOST_MAINTENANCE': return this.serverHostForm?.refreshDocCheck() ?? null;
+      case 'ROUTER_MAINTENANCE':      return this.routerForm?.refreshDocCheck() ?? null;
+      case 'QNAP_MAINTENANCE':        return this.qnapForm?.refreshDocCheck() ?? null;
+      case 'UPS_CONTROL':
+        return this.upsControlForm?.refreshDocCheck(this.infradocService.getUpsAssets(this.task.clientId)) ?? null;
+      case 'VEEAM_BACKUP':
+        return this.veeamControlService
+          ? this.veeamForm?.refreshDocCheck(this.veeamControlService.get(this.task.id)) ?? null
+          : null;
+      default: return null;
+    }
+  }
+
+  /** Antes de confirmar relee InfraDoc: lo que se completó con la tarea abierta tiene que contar. */
   onRequestComplete(payload: MaintenancePayload): void {
+    if (!this.taskConfig || this.refreshingDoc) return;
+    const refresh = this.refreshDocCheck();
+    if (!refresh) {
+      this.confirmComplete(payload);
+      return;
+    }
+    this.refreshingDoc = true;
+    this.refreshSub = refresh.pipe(
+      take(1),
+      timeout(DOC_REFRESH_TIMEOUT_MS),
+      catchError(() => of(null)),
+    ).subscribe(docCheck => {
+      this.refreshingDoc = false;
+      this.confirmComplete(docCheck ? { ...payload, docCheck } as MaintenancePayload : payload);
+    });
+  }
+
+  private confirmComplete(payload: MaintenancePayload): void {
     if (!this.taskConfig) return;
     this.pendingPayload = payload;
+    const groups = docGapGroups(payload as DocCheckSource);
 
     const data: ConfirmCloseDialogData = {
       mode: 'DONE',
@@ -523,16 +639,17 @@ export class TaskDrawerComponent implements OnChanges {
       config: this.taskConfig,
       odooTicketId: this.task.odooTicketId,
       issuesSummary: this.detectIssues(payload),
+      ...(groups.length > 0 ? { docGaps: { groups, total: docGapTotal(groups), start: this.docGapStart } } : {}),
     };
 
-    this.dialog.open(ConfirmCloseDialogComponent, { data, width: '420px' })
+    this.dialog.open(ConfirmCloseDialogComponent, { data, panelClass: 'dlg-sm', maxWidth: '92vw' })
       .afterClosed()
-      .subscribe((result: { confirmed: boolean; reason?: string } | null) => {
-        if (result?.confirmed) this.saveAndComplete(this.taskConfig!.defaultTimeMinutes!);
+      .subscribe((result: ConfirmCloseDialogResult | null) => {
+        if (result?.confirmed) this.saveAndComplete(this.taskConfig!.defaultTimeMinutes!, result.docGapReason);
       });
   }
 
-  private saveAndComplete(timeSpentMinutes: number): void {
+  private saveAndComplete(timeSpentMinutes: number, docGapReason?: string): void {
     if (!this.pendingPayload) return;
     this.confirmError = '';
     this.completing = true;
@@ -540,7 +657,7 @@ export class TaskDrawerComponent implements OnChanges {
     let logSaved = false;
     this.upsertLog(this.pendingPayload).pipe(
       tap(() => { logSaved = true; }),
-      switchMap(() => this.transitionToDone(timeSpentMinutes))
+      switchMap(() => this.transitionToDone(timeSpentMinutes, docGapReason))
     ).subscribe({
       next: () => { this.completing = false; this.taskCompleted.emit(); this.loadDeviations(); },
       error: () => {
@@ -563,7 +680,7 @@ export class TaskDrawerComponent implements OnChanges {
       issuesSummary: { dcdiagErrors: [], veeamMissing: false, emptyFields: [] },
     };
 
-    this.dialog.open(ConfirmCloseDialogComponent, { data, width: '420px' })
+    this.dialog.open(ConfirmCloseDialogComponent, { data, panelClass: 'dlg-sm', maxWidth: '92vw' })
       .afterClosed()
       .subscribe((result: { confirmed: boolean; reason?: string } | null) => {
         if (!result?.confirmed) return;
@@ -592,16 +709,17 @@ export class TaskDrawerComponent implements OnChanges {
     );
   }
 
-  private transitionToDone(timeSpentMinutes: number): Observable<Task> {
+  private transitionToDone(timeSpentMinutes: number, docGapReason?: string): Observable<Task> {
+    const done: UpdateTaskStatusPayload = { status: 'DONE', timeSpentMinutes, ...(docGapReason ? { docGapReason } : {}) };
     if (this.effectiveStatus === 'PENDING') {
       return this.tasksService.updateStatus(this.task.id, { status: 'IN_PROGRESS' }).pipe(
         tap(() => { this._currentStatus = 'IN_PROGRESS'; }),
         switchMap(() =>
-          this.tasksService.updateStatus(this.task.id, { status: 'DONE', timeSpentMinutes }),
+          this.tasksService.updateStatus(this.task.id, done),
         ),
       );
     }
-    return this.tasksService.updateStatus(this.task.id, { status: 'DONE', timeSpentMinutes });
+    return this.tasksService.updateStatus(this.task.id, done);
   }
 
   get odooLabel(): string | null {

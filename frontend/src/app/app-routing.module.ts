@@ -2,7 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AuthGuard } from './core/guards/auth.guard';
 import { AdminGuard } from './core/guards/admin.guard';
-import { AdminOrTlGuard } from './core/guards/admin-or-tl.guard';
+import { TeamGuard } from './core/guards/team.guard';
 import { ShellComponent } from './core/shell/shell.component';
 
 const routes: Routes = [
@@ -28,38 +28,33 @@ const routes: Routes = [
           import('./features/clients/clients.module').then(m => m.ClientsModule),
       },
       {
+        path: 'equipo',
+        canActivate: [TeamGuard],
+        loadChildren: () =>
+          import('./features/team/team.module').then(m => m.TeamModule),
+      },
+      {
         path: 'tasks',
         loadChildren: () =>
           import('./features/tasks/tasks.module').then(m => m.TasksModule),
       },
       {
-        path: 'notifications',
+        path: 'monitoreo',
         loadChildren: () =>
-          import('./features/notifications/notifications.module').then(m => m.NotificationsModule),
+          import('./features/monitoring/monitoring.module').then(m => m.MonitoringModule),
       },
-      {
-        path: 'backups',
-        loadChildren: () =>
-          import('./features/backups/backups.module').then(m => m.BackupsModule),
-      },
-      {
-        path: 'alertas',
-        loadChildren: () =>
-          import('./features/alerts/alerts.module').then(m => m.AlertsModule),
-      },
-      { path: 'network', redirectTo: 'alertas', pathMatch: 'full' },
+      // Vencimientos se ve en Monitoreo (fuente EXPIRATION); /notifications queda solo como redirect.
+      { path: 'notifications', redirectTo: '/monitoreo?source=EXPIRATION', pathMatch: 'full' },
       {
         path: 'admin',
+        // TL y Coordinación solo entran a Auditoría (Tickets Odoo): se chequea también al navegar entre secciones.
         canActivate: [AdminGuard],
+        canActivateChild: [AdminGuard],
         loadChildren: () =>
           import('./features/admin/admin.module').then(m => m.AdminModule),
       },
-      {
-        path: 'schedules',
-        canActivate: [AdminOrTlGuard],
-        loadChildren: () =>
-          import('./features/schedules/schedules.module').then(m => m.SchedulesModule),
-      },
+      // Schedules pasó a Admin → Mantenimientos → Planificación (la generación del mes también está en /tasks).
+      { path: 'schedules', redirectTo: '/admin/mantenimientos?tab=planificacion', pathMatch: 'full' },
       {
         path: 'profile',
         loadChildren: () =>

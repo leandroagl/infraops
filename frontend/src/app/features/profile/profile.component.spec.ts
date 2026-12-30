@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,6 +13,7 @@ import { SharedModule } from '../../shared/shared.module';
 import { AuthService } from '../../core/services/auth.service';
 import { UsersService } from '../../core/services/users.service';
 import { AuthUser } from '../../core/models/auth.models';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 const mockUser: AuthUser = {
   id: '1', name: 'Valentina', email: 'v@ondra.com.ar', role: 'TECHNICIAN', technicianId: null, avatarUrl: null,
@@ -29,22 +30,21 @@ describe('ProfileComponent', () => {
     authService.getCurrentUser.and.returnValue(mockUser);
 
     await TestBed.configureTestingModule({
-      declarations: [ProfileComponent],
-      imports: [
-        CommonModule,
+    declarations: [ProfileComponent],
+    imports: [CommonModule,
         NoopAnimationsModule,
-        HttpClientTestingModule,
         RouterTestingModule,
         MatButtonModule,
         MatProgressSpinnerModule,
         MatSnackBarModule,
-        SharedModule,
-      ],
-      providers: [
+        SharedModule],
+    providers: [
         { provide: AuthService, useValue: authService },
         { provide: UsersService, useValue: jasmine.createSpyObj('UsersService', ['uploadAvatar', 'getUsers']) },
-      ],
-    }).compileComponents();
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+    ]
+}).compileComponents();
 
     fixture   = TestBed.createComponent(ProfileComponent);
     component = fixture.componentInstance;
@@ -75,16 +75,16 @@ describe('ProfileComponent — avatar upload', () => {
     usersService = jasmine.createSpyObj('UsersService', ['uploadAvatar', 'getUsers']);
 
     await TestBed.configureTestingModule({
-      imports: [
-        NoopAnimationsModule, HttpClientTestingModule, RouterTestingModule,
-        MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, SharedModule,
-      ],
-      declarations: [ProfileComponent],
-      providers: [
+    declarations: [ProfileComponent],
+    imports: [NoopAnimationsModule, RouterTestingModule,
+        MatButtonModule, MatProgressSpinnerModule, MatSnackBarModule, SharedModule],
+    providers: [
         { provide: AuthService, useValue: authService },
         { provide: UsersService, useValue: usersService },
-      ],
-    }).compileComponents();
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+    ]
+}).compileComponents();
 
     fixture = TestBed.createComponent(ProfileComponent);
     component = fixture.componentInstance;

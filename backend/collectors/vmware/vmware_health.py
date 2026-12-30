@@ -5,6 +5,7 @@ Outputs a single JSON object to stdout matching VmwareHealthResult.
 """
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -27,6 +28,16 @@ def connect(host: str, port: int, user: str, password: str):
     return SmartConnect(host=host, port=port, user=user, pwd=password, sslContext=ctx)
 
 
+def connect_error_message(host: str, port: int, err: Exception) -> str:
+    """Una sola línea para la API: el str() de un fault de pyVmomi ocupa varias líneas."""
+    if isinstance(err, vim.fault.InvalidLogin):
+        detail = "usuario o contraseña de VMware incorrectos (Admin → Integraciones)"
+    else:
+        detail = getattr(err, "msg", None) or str(err)
+    detail = " ".join(str(detail).split())
+    return f"Error conectando a {host}:{port} — {detail}"
+
+
 def overall_to_str(status) -> str:
     mapping = {
         vim.ManagedEntity.Status.green:  "green",
@@ -34,6 +45,55 @@ def overall_to_str(status) -> str:
         vim.ManagedEntity.Status.red:    "red",
     }
     return mapping.get(status, "yellow")
+
+
+def collect_vms(vms_all) -> dict:
+    powered_on = powered_off = suspended = tools_not_ok = 0
+    snapshots = []
+    names = []
+
+    for vm in vms_all:
+        if not vm.config:
+            continue
+        names.append(vm.config.name)
+        state = vm.runtime.powerState
+        if state == vim.VirtualMachine.PowerState.poweredOn:
+            powered_on += 1
+        elif state == vim.VirtualMachine.PowerState.poweredOff:
+            powered_off += 1
+        elif state == vim.VirtualMachine.PowerState.suspended:
+            suspended += 1
+
+        tools = vm.guest.toolsStatus if vm.guest else None
+        if tools in (
+            vim.vm.GuestInfo.ToolsStatus.toolsNotInstalled,
+            vim.vm.GuestInfo.ToolsStatus.toolsNotRunning,
+        ):
+            tools_not_ok += 1
+
+        # snapshots
+        snap_info = vm.snapshot
+        if snap_info and snap_info.rootSnapshotList:
+            count, oldest = _count_snapshots(snap_info.rootSnapshotList)
+            if count:
+                now = datetime.now(timezone.utc)
+                oldest_dt = oldest.replace(tzinfo=timezone.utc) if oldest.tzinfo is None else oldest
+                days = (now - oldest_dt).days
+                snapshots.append({
+                    "vmName": vm.config.name,
+                    "count": count,
+                    "oldestDays": days,
+                })
+
+    return {
+        "poweredOn": powered_on,
+        "poweredOff": powered_off,
+        "suspended": suspended,
+        "snapshotTotal": sum(s["count"] for s in snapshots),
+        "snapshots": snapshots,
+        "toolsNotOk": tools_not_ok,
+        "names": names,
+    }
 
 
 def collect(si) -> dict:
@@ -97,50 +157,7 @@ def collect(si) -> dict:
             "accessible": s.accessible,
         })
 
-    # ---- VMs ----
-    powered_on = powered_off = suspended = tools_not_ok = 0
-    snapshots = []
-
-    for vm in vms_all:
-        if not vm.config:
-            continue
-        state = vm.runtime.powerState
-        if state == vim.VirtualMachine.PowerState.poweredOn:
-            powered_on += 1
-        elif state == vim.VirtualMachine.PowerState.poweredOff:
-            powered_off += 1
-        elif state == vim.VirtualMachine.PowerState.suspended:
-            suspended += 1
-
-        tools = vm.guest.toolsStatus if vm.guest else None
-        if tools in (
-            vim.vm.GuestInfo.ToolsStatus.toolsNotInstalled,
-            vim.vm.GuestInfo.ToolsStatus.toolsNotRunning,
-        ):
-            tools_not_ok += 1
-
-        # snapshots
-        snap_info = vm.snapshot
-        if snap_info and snap_info.rootSnapshotList:
-            count, oldest = _count_snapshots(snap_info.rootSnapshotList)
-            if count:
-                now = datetime.now(timezone.utc)
-                oldest_dt = oldest.replace(tzinfo=timezone.utc) if oldest.tzinfo is None else oldest
-                days = (now - oldest_dt).days
-                snapshots.append({
-                    "vmName": vm.config.name,
-                    "count": count,
-                    "oldestDays": days,
-                })
-
-    vms_info = {
-        "poweredOn": powered_on,
-        "poweredOff": powered_off,
-        "suspended": suspended,
-        "snapshotTotal": sum(s["count"] for s in snapshots),
-        "snapshots": snapshots,
-        "toolsNotOk": tools_not_ok,
-    }
+    vms_info = collect_vms(vms_all)
 
     # ---- network ----
     vswitch_errors = []
@@ -191,9 +208,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host",  required=True)
     parser.add_argument("--port",  type=int, default=443)
-    parser.add_argument("--user",  required=True)
-    parser.add_argument("--pass",  dest="password", required=True)
+    # Credenciales por entorno (VMWARE_USER / VMWARE_PASSWORD): en los argumentos quedarían
+    # visibles para cualquiera que liste procesos. --user/--pass solo para pruebas manuales.
+    parser.add_argument("--user",  default=os.environ.get("VMWARE_USER"))
+    parser.add_argument("--pass",  dest="password", default=os.environ.get("VMWARE_PASSWORD"))
     args = parser.parse_args()
+    if not args.user or not args.password:
+        print("Faltan credenciales: definí VMWARE_USER y VMWARE_PASSWORD", file=sys.stderr)
+        sys.exit(1)
 
     # Strip protocol prefix if present (e.g. "https://host" → "host")
     host = args.host
@@ -205,7 +227,7 @@ def main():
     try:
         si = connect(host, args.port, args.user, args.password)
     except Exception as e:
-        print(f"Error conectando a {host}:{args.port} — {e}", file=sys.stderr)
+        print(connect_error_message(host, args.port, e), file=sys.stderr)
         sys.exit(1)
 
     try:

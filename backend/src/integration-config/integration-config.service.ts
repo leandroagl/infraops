@@ -1,4 +1,3 @@
-import * as https from 'https';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,6 +12,8 @@ import { JetbackupConfig } from './entities/jetbackup-config.entity';
 import { AcronisConfig } from './entities/acronis-config.entity';
 import { UnifiConfig } from './entities/unifi-config.entity';
 import { UnifiLocalConfig } from './entities/unifi-local-config.entity';
+import { PrtgConfig } from './entities/prtg-config.entity';
+import { PatchPrtgIntegrationConfigDto, PrtgIntegrationConfigResponseDto } from './dto/prtg-integration-config.dto';
 import { PatchAcronisIntegrationConfigDto, AcronisIntegrationConfigResponseDto } from './dto/acronis-integration-config.dto';
 import { PatchUnifiIntegrationConfigDto, UnifiIntegrationConfigResponseDto } from './dto/unifi-integration-config.dto';
 import { PatchUnifiLocalIntegrationConfigDto, UnifiLocalIntegrationConfigResponseDto } from './dto/unifi-local-integration-config.dto';
@@ -23,6 +24,8 @@ import { PatchVeeamIntegrationConfigDto, VeeamIntegrationConfigResponseDto } fro
 import { PatchJetbackupIntegrationConfigDto, JetbackupIntegrationConfigResponseDto } from './dto/jetbackup-integration-config.dto';
 import { encrypt, decrypt, isMasked, MASK } from './crypto.util';
 import { buildOdooClient, rpcCall } from '../integrations/odoo/odoo-rpc.helpers';
+import type { JetbackupConnection } from '../integrations/jetbackup/dto/jetbackup-api.dto';
+import { tlsAgent } from '../common/http/tls-agent';
 
 @Injectable()
 export class IntegrationConfigService {
@@ -37,6 +40,7 @@ export class IntegrationConfigService {
     @InjectRepository(AcronisConfig)  private readonly acronisRepo:       Repository<AcronisConfig>,
     @InjectRepository(UnifiConfig)    private readonly unifiRepo:         Repository<UnifiConfig>,
     @InjectRepository(UnifiLocalConfig) private readonly unifiLocalRepo:   Repository<UnifiLocalConfig>,
+    @InjectRepository(PrtgConfig)     private readonly prtgRepo:          Repository<PrtgConfig>,
     private readonly configService: ConfigService,
     private readonly httpService: HttpService,
   ) {}
@@ -69,10 +73,6 @@ export class IntegrationConfigService {
         apiKey: MASK,
         helpdeskTeamId: parseInt(this.configService.get('ODOO_HELPDESK_TEAM_ID', '0'), 10),
         supportHelpdeskTeamId: null,
-        expirationsHelpdeskTeamId: parseInt(this.configService.get('ODOO_EXPIRATIONS_HELPDESK_TEAM_ID', '0'), 10),
-        expirationsTicketDaysAhead: 30,
-        expirationsTagIds: [],
-        expirationsTypeConfigs: null,
         stageInProgressName: '',
         stageNotDoneName: '',
         stageDoneName: '',
@@ -85,10 +85,6 @@ export class IntegrationConfigService {
       url: row.url ?? '', db: row.db ?? '', username: row.username ?? '',
       apiKey: MASK, helpdeskTeamId: row.helpdeskTeamId ?? 0,
       supportHelpdeskTeamId: row.supportHelpdeskTeamId ?? null,
-      expirationsHelpdeskTeamId: row.expirationsHelpdeskTeamId ?? 0,
-      expirationsTicketDaysAhead: row.expirationsTicketDaysAhead ?? 30,
-      expirationsTagIds: row.expirationsTagIds ?? [],
-      expirationsTypeConfigs: row.expirationsTypeConfigs ?? null,
       stageInProgressName: row.stageInProgressName ?? '',
       stageNotDoneName: row.stageNotDoneName ?? '',
       stageDoneName: row.stageDoneName ?? '',
@@ -110,17 +106,6 @@ export class IntegrationConfigService {
     if (dto.username !== undefined)       existing.username       = dto.username.trim();
     if (dto.helpdeskTeamId !== undefined)         existing.helpdeskTeamId         = dto.helpdeskTeamId;
     if (dto.supportHelpdeskTeamId !== undefined)  existing.supportHelpdeskTeamId  = dto.supportHelpdeskTeamId;
-    if (dto.expirationsHelpdeskTeamId !== undefined) existing.expirationsHelpdeskTeamId = dto.expirationsHelpdeskTeamId;
-    if (dto.expirationsTicketDaysAhead !== undefined) existing.expirationsTicketDaysAhead = dto.expirationsTicketDaysAhead;
-    if (dto.expirationsTagIds !== undefined) existing.expirationsTagIds = dto.expirationsTagIds;
-    if (dto.expirationsTypeConfigs !== undefined) {
-      this.validateExpirationTypeConfigs(dto.expirationsTypeConfigs);
-      existing.expirationsTypeConfigs = dto.expirationsTypeConfigs as Record<string, {
-        enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
-        taskName?: string | null; defaultTimeMinutes?: number | null;
-        ticketDescription?: string | null; timesheetDescription?: string | null;
-      }>;
-    }
     if (dto.stageInProgressName !== undefined) existing.stageInProgressName = dto.stageInProgressName;
     if (dto.stageNotDoneName !== undefined)    existing.stageNotDoneName    = dto.stageNotDoneName;
     if (dto.stageDoneName !== undefined)       existing.stageDoneName       = dto.stageDoneName;
@@ -138,43 +123,9 @@ export class IntegrationConfigService {
     return this.getOdoo();
   }
 
-  // class-validator no valida cada valor de un Record<string, T> de forma nativa
-  // (ver comentario en el DTO) — se valida la forma acá antes de persistir.
-  private validateExpirationTypeConfigs(
-    configs: Record<string, {
-      enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
-      taskName?: string | null; defaultTimeMinutes?: number | null;
-      ticketDescription?: string | null; timesheetDescription?: string | null;
-    }>,
-  ): void {
-    for (const [key, entry] of Object.entries(configs)) {
-      if (typeof entry.enabled !== 'boolean') {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.enabled debe ser un valor booleano`);
-      }
-      if (!Number.isInteger(entry.daysAhead) || entry.daysAhead < 1) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.daysAhead debe ser un entero mayor o igual a 1`);
-      }
-      if (entry.helpdeskTeamId !== null && (!Number.isInteger(entry.helpdeskTeamId) || entry.helpdeskTeamId < 1)) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.helpdeskTeamId debe ser null o un entero mayor o igual a 1`);
-      }
-      if (!Array.isArray(entry.tagIds) || !entry.tagIds.every((t) => Number.isInteger(t))) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.tagIds debe ser un array de enteros`);
-      }
-      if (entry.defaultTimeMinutes != null && (!Number.isInteger(entry.defaultTimeMinutes) || entry.defaultTimeMinutes < 1)) {
-        throw new BadRequestException(`expirationsTypeConfigs.${key}.defaultTimeMinutes debe ser null o un entero mayor o igual a 1`);
-      }
-    }
-  }
-
   async getOdooConfigDecrypted(): Promise<{
     url: string; db: string; username: string; apiKey: string; helpdeskTeamId: number;
     supportHelpdeskTeamId: number | null;
-    expirationsHelpdeskTeamId: number; expirationsTicketDaysAhead: number; expirationsTagIds: number[];
-    expirationsTypeConfigs: Record<string, {
-      enabled: boolean; helpdeskTeamId: number | null; daysAhead: number; tagIds: number[];
-      taskName?: string | null; defaultTimeMinutes?: number | null;
-      ticketDescription?: string | null; timesheetDescription?: string | null;
-    }> | null;
     stageInProgressName: string; stageNotDoneName: string; stageDoneName: string;
     supportStageDoneName: string;
   }> {
@@ -187,10 +138,6 @@ export class IntegrationConfigService {
         apiKey:         this.configService.get('ODOO_API_KEY', ''),
         helpdeskTeamId: parseInt(this.configService.get('ODOO_HELPDESK_TEAM_ID', '0'), 10),
         supportHelpdeskTeamId: null,
-        expirationsHelpdeskTeamId: parseInt(this.configService.get('ODOO_EXPIRATIONS_HELPDESK_TEAM_ID', '0'), 10),
-        expirationsTicketDaysAhead: 30,
-        expirationsTagIds: [],
-        expirationsTypeConfigs: null,
         stageInProgressName: 'En curso',
         stageNotDoneName:    'No realizadas',
         stageDoneName:       'Hecho',
@@ -204,10 +151,6 @@ export class IntegrationConfigService {
       apiKey:         row.apiKey   ? decrypt(row.apiKey, this.encryptKey) : '',
       helpdeskTeamId: row.helpdeskTeamId ?? 0,
       supportHelpdeskTeamId: row.supportHelpdeskTeamId ?? null,
-      expirationsHelpdeskTeamId: row.expirationsHelpdeskTeamId ?? 0,
-      expirationsTicketDaysAhead: row.expirationsTicketDaysAhead ?? 30,
-      expirationsTagIds: row.expirationsTagIds ?? [],
-      expirationsTypeConfigs: row.expirationsTypeConfigs ?? null,
       stageInProgressName: row.stageInProgressName || 'En curso',
       stageNotDoneName:    row.stageNotDoneName    || 'No realizadas',
       stageDoneName:       row.stageDoneName        || 'Hecho',
@@ -231,14 +174,15 @@ export class IntegrationConfigService {
 
   async getInfraDoc(): Promise<InfraDocConfigResponseDto> {
     const row = await this.infradocRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: this.configService.get('INFRADOC_URL', ''), apiKey: MASK, updatedAt: null, updatedBy: null };
-    return { url: row.url ?? '', apiKey: MASK, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+    if (!row) return { url: this.configService.get('INFRADOC_URL', ''), apiKey: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    return { url: row.url ?? '', apiKey: MASK, rejectUnauthorized: row.rejectUnauthorized, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
   }
 
   async patchInfraDoc(dto: PatchInfraDocConfigDto, updatedBy: string): Promise<InfraDocConfigResponseDto> {
     const existing = (await this.infradocRepo.findOne({ where: { id: 1 } })) ?? new InfraDocConfig();
     existing.id = 1;
     if (dto.url !== undefined) existing.url = dto.url.trim();
+    if (dto.rejectUnauthorized !== undefined) existing.rejectUnauthorized = dto.rejectUnauthorized;
     if (dto.apiKey !== undefined && !isMasked(dto.apiKey) && dto.apiKey.trim() !== '') {
       existing.apiKey = this.safeEncrypt(dto.apiKey.trim());
     }
@@ -251,10 +195,20 @@ export class IntegrationConfigService {
     return this.getInfraDoc();
   }
 
-  async getInfraDocConfigDecrypted(): Promise<{ url: string; apiKey: string }> {
+  async getInfraDocConfigDecrypted(): Promise<{ url: string; apiKey: string; rejectUnauthorized: boolean }> {
     const row = await this.infradocRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: this.configService.get('INFRADOC_URL', ''), apiKey: this.configService.get('INFRADOC_API_KEY', '') };
-    return { url: row.url ?? '', apiKey: row.apiKey ? decrypt(row.apiKey, this.encryptKey) : '' };
+    if (!row) {
+      return {
+        url: this.configService.get('INFRADOC_URL', ''),
+        apiKey: this.configService.get('INFRADOC_API_KEY', ''),
+        rejectUnauthorized: false,
+      };
+    }
+    return {
+      url: row.url ?? '',
+      apiKey: row.apiKey ? decrypt(row.apiKey, this.encryptKey) : '',
+      rejectUnauthorized: row.rejectUnauthorized,
+    };
   }
 
   async testInfraDoc(): Promise<{ ok: boolean; message: string }> {
@@ -266,6 +220,7 @@ export class IntegrationConfigService {
         this.httpService.get(`${cfg.url}/api/v1/assets/read.php`, {
           headers: { 'X-API-Key': cfg.apiKey },
           params: { limit: 1 },
+          httpsAgent: tlsAgent(cfg.rejectUnauthorized),
         }),
       );
       if (res.data?.success !== 'True') {
@@ -307,8 +262,8 @@ export class IntegrationConfigService {
     return { username: row.username ?? '', password: row.password ? decrypt(row.password, this.encryptKey) : '' };
   }
 
-  async testVmware(): Promise<{ ok: boolean; message: string }> {
-    return { ok: true, message: 'Credenciales guardadas. Se verificarán en el próximo health check de ESXi.' };
+  testVmware(): Promise<{ ok: boolean; message: string }> {
+    return Promise.resolve({ ok: true, message: 'Credenciales guardadas. Se verificarán en el próximo health check de ESXi.' });
   }
 
   // ── VEEAM ──
@@ -341,16 +296,23 @@ export class IntegrationConfigService {
     return { username: row.username ?? '', password: row.password ? decrypt(row.password, this.encryptKey) : '' };
   }
 
-  async testVeeam(): Promise<{ ok: boolean; message: string }> {
-    return { ok: true, message: 'Credenciales guardadas. Se verificarán al conectar con los servidores Veeam de clientes.' };
+  testVeeam(): Promise<{ ok: boolean; message: string }> {
+    return Promise.resolve({ ok: true, message: 'Credenciales guardadas. Se verificarán al conectar con los servidores Veeam de clientes.' });
   }
 
   // ── JETBACKUP ──
 
   async getJetbackup(): Promise<JetbackupIntegrationConfigResponseDto> {
     const row = await this.jetbackupRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: '', username: 'root', apiKey: MASK, updatedAt: null, updatedBy: null };
-    return { url: row.url ?? '', username: row.username || 'root', apiKey: MASK, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+    if (!row) return { url: '', username: 'root', apiKey: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    return {
+      url: row.url ?? '',
+      username: row.username || 'root',
+      apiKey: MASK,
+      rejectUnauthorized: row.rejectUnauthorized,
+      updatedAt: row.updatedAt,
+      updatedBy: row.updatedBy,
+    };
   }
 
   async patchJetbackup(dto: PatchJetbackupIntegrationConfigDto, updatedBy: string): Promise<JetbackupIntegrationConfigResponseDto> {
@@ -358,6 +320,7 @@ export class IntegrationConfigService {
     existing.id = 1;
     if (dto.url !== undefined) existing.url = dto.url.trim();
     if (dto.username !== undefined && dto.username.trim() !== '') existing.username = dto.username.trim();
+    if (dto.rejectUnauthorized !== undefined) existing.rejectUnauthorized = dto.rejectUnauthorized;
     if (dto.apiKey !== undefined && !isMasked(dto.apiKey) && dto.apiKey.trim() !== '') {
       existing.apiKey = this.safeEncrypt(dto.apiKey.trim());
     }
@@ -366,13 +329,14 @@ export class IntegrationConfigService {
     return this.getJetbackup();
   }
 
-  async getJetbackupConfigDecrypted(): Promise<{ url: string; username: string; apiKey: string }> {
+  async getJetbackupConfigDecrypted(): Promise<JetbackupConnection> {
     const row = await this.jetbackupRepo.findOne({ where: { id: 1 } });
-    if (!row) return { url: '', username: 'root', apiKey: '' };
+    if (!row) return { url: '', username: 'root', apiKey: '', rejectUnauthorized: false };
     return {
       url: row.url ?? '',
       username: row.username || 'root',
       apiKey: row.apiKey ? decrypt(row.apiKey, this.encryptKey) : '',
+      rejectUnauthorized: row.rejectUnauthorized,
     };
   }
 
@@ -384,7 +348,7 @@ export class IntegrationConfigService {
         this.httpService.post(
           `${cfg.url.replace(/\/+$/, '')}/cgi/addons/jetbackup5/api.cgi`,
           { function: 'listBackupJobs' },
-          { headers: { Authorization: `whm ${cfg.username}:${cfg.apiKey}` } },
+          { headers: { Authorization: `whm ${cfg.username}:${cfg.apiKey}` }, httpsAgent: tlsAgent(cfg.rejectUnauthorized) },
         ),
       );
       if (data?.success === 1) return { ok: true, message: 'Conexión exitosa' };
@@ -392,6 +356,33 @@ export class IntegrationConfigService {
     } catch (err) {
       return { ok: false, message: (err as Error).message };
     }
+  }
+
+  // ── PRTG ──
+
+  async getPrtg(): Promise<PrtgIntegrationConfigResponseDto> {
+    const row = await this.prtgRepo.findOne({ where: { id: 1 } });
+    if (!row) return { url: '', apiToken: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
+    return { url: row.url ?? '', apiToken: MASK, rejectUnauthorized: row.rejectUnauthorized, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+  }
+
+  async patchPrtg(dto: PatchPrtgIntegrationConfigDto, updatedBy: string): Promise<PrtgIntegrationConfigResponseDto> {
+    const existing = (await this.prtgRepo.findOne({ where: { id: 1 } })) ?? new PrtgConfig();
+    existing.id = 1;
+    if (dto.url !== undefined) existing.url = dto.url.trim();
+    if (dto.rejectUnauthorized !== undefined) existing.rejectUnauthorized = dto.rejectUnauthorized;
+    if (dto.apiToken !== undefined && !isMasked(dto.apiToken) && dto.apiToken.trim() !== '') {
+      existing.apiToken = this.safeEncrypt(dto.apiToken.trim());
+    }
+    existing.updatedBy = updatedBy;
+    await this.prtgRepo.save(existing);
+    return this.getPrtg();
+  }
+
+  async getPrtgDecrypted(): Promise<{ url: string; apiToken: string; rejectUnauthorized: boolean }> {
+    const row = await this.prtgRepo.findOne({ where: { id: 1 } });
+    if (!row?.url || !row.apiToken) throw new BadRequestException('PRTG no está configurado');
+    return { url: row.url, apiToken: decrypt(row.apiToken, this.encryptKey), rejectUnauthorized: row.rejectUnauthorized };
   }
 
   // ── ACRONIS ──
@@ -504,7 +495,8 @@ export class IntegrationConfigService {
           headers: { 'X-API-KEY': apiKey, Accept: 'application/json' },
           params: { limit: '5' },
           timeout: 10000,
-          httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+          // Consola UniFi local: certificado autofirmado de fábrica.
+          httpsAgent: tlsAgent(false),
         }),
       );
       const count = res.data?.totalCount ?? (res.data?.data ?? []).length;

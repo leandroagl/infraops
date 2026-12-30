@@ -1,0 +1,35 @@
+// Formato único de Admin (ver admin/_rules-layout.scss).
+@use '../rules-layout';
+
+:host { display: block; padding: 24px 28px; }
+
+.cfg-error {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 8px 14px; font-size: 12px;
+  background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); border-radius: var(--radius);
+}
+
+.sd-toggle { margin-left: auto; }
+
+.sd-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
+
+.sd-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.sd-label { color: var(--tx-md); font-size: 12px; }
+
+.sd-time { width: 120px; }
+.sd-teams { width: 360px; max-width: 100%; }
+
+.sd-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+
+  mat-spinner { display: inline-block; margin-right: 6px; vertical-align: middle; }
+}

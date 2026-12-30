@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { HarnessLoader } from '@angular/cdk/testing';
@@ -12,7 +12,7 @@ import { IntegrationPanelComponent } from './integration-panel.component';
 import { CardState, initCard } from '../integration-card-state';
 
 @Component({
-  template: `
+    template: `
     <app-integration-panel
       code="OD" iconClass="odoo" heading="Odoo" description="Gestión de tickets"
       [state]="state" [okLabel]="okLabel"
@@ -21,6 +21,8 @@ import { CardState, initCard } from '../integration-card-state';
       <span panelActions class="projected-action">accion</span>
     </app-integration-panel>
   `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 class HostComponent {
   state: CardState = initCard();

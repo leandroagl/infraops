@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
 import { forkJoin, Subscription } from 'rxjs';
@@ -14,9 +14,11 @@ import { InfradocService } from '../../../core/services/infradoc.service';
 import { TaskConfigService } from '../../../core/services/task-config.service';
 
 @Component({
-  selector: 'app-task-create-dialog',
-  templateUrl: './task-create-dialog.component.html',
-  styleUrls: ['./task-create-dialog.component.scss'],
+    selector: 'app-task-create-dialog',
+    templateUrl: './task-create-dialog.component.html',
+    styleUrls: ['./task-create-dialog.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class TaskCreateDialogComponent implements OnInit, OnDestroy {
   form!: FormGroup;
@@ -38,7 +40,6 @@ export class TaskCreateDialogComponent implements OnInit, OnDestroy {
     WINDOWS_DOMAIN_MAINTENANCE: (i) => i.windowsVMs.length > 0 || i.domainControllers.length > 0,
     ROUTER_MAINTENANCE:         (i) => i.routers.length > 0,
     QNAP_MAINTENANCE:           (i) => i.nas.length > 0,
-    VEEAM_BACKUP:               (i) => i.nas.length > 0,
   };
 
   readonly taskTypes: { value: TaskType; label: string }[] = [
@@ -89,7 +90,6 @@ export class TaskCreateDialogComponent implements OnInit, OnDestroy {
       clientId:      ['', Validators.required],
       technicianId:  ['', Validators.required],
       type:          ['WINDOWS_DOMAIN_MAINTENANCE', Validators.required],
-      scheduledDate: ['', Validators.required],
     });
 
     this.clientSub = this.form.get('clientId')!.valueChanges.subscribe(clientId => {
@@ -147,12 +147,9 @@ export class TaskCreateDialogComponent implements OnInit, OnDestroy {
     this.saving = true;
     this.error = '';
 
-    const { clientId, technicianId, type, scheduledDate } = this.form.getRawValue();
-    const dateStr = scheduledDate instanceof Date
-      ? scheduledDate.toISOString().split('T')[0]
-      : scheduledDate;
+    const { clientId, technicianId, type } = this.form.getRawValue();
 
-    this.tasksService.create({ clientId, technicianId, type, scheduledDate: dateStr }).subscribe({
+    this.tasksService.create({ clientId, technicianId, type, scheduledDate: this.today() }).subscribe({
       next: task => this.dialogRef.close(task),
       error: (err: HttpErrorResponse) => {
         this.error = err?.error?.message ?? 'No se pudo crear la tarea.';
@@ -162,4 +159,10 @@ export class TaskCreateDialogComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void { this.dialogRef.close(null); }
+
+  /** Fecha local de hoy (YYYY-MM-DD): la tarea manual queda en el ciclo del mes en curso. */
+  private today(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
 }

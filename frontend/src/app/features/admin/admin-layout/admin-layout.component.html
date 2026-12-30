@@ -1,12 +1,14 @@
 <div class="admin-layout">
   <nav class="admin-nav">
-    <ng-container *ngFor="let group of groups">
+    @for (group of groups; track group) {
       <div class="admin-nav__group-label">{{ group.label }}</div>
-      <a *ngFor="let item of group.items"
-         class="admin-nav__item"
-         [routerLink]="item.path"
-         routerLinkActive="admin-nav__item--active">{{ item.label }}</a>
-    </ng-container>
+      @for (item of group.items; track item) {
+        <a
+          class="admin-nav__item"
+          [routerLink]="item.path"
+        routerLinkActive="admin-nav__item--active">{{ item.label }}</a>
+      }
+    }
   </nav>
   <main class="admin-content">
     <router-outlet></router-outlet>

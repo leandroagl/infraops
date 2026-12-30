@@ -1,0 +1,7 @@
+@if (available) {
+  <div class="cdt">
+    <span class="cdt-label">Solo desarrollo</span>
+    <button mat-stroked-button [disabled]="disabled || busy" (click)="reset()">Limpiar ciclo</button>
+    <button mat-stroked-button [disabled]="disabled || busy" (click)="moveToPreviousMonth()">Simular cambio de mes</button>
+  </div>
+}

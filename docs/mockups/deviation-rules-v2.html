@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Reglas de desvío v2 (catálogo)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a;--neutral-bg:rgba(84,110,122,.12);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --win:#818cf8;--nas:#2dd4bf;--bkp:#a3e635;--ups:#f5a623;--av:#d946ef;
+  --font-ui:'DM Sans',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-lg:12px;--radius-sm:4px;--field-h:32px;--field-radius:6px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+  --shadow-modal:0 8px 40px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--base);color:var(--tx-hi);font:13px var(--font-ui);display:flex;min-height:100vh}
+.mono{font-family:var(--font-mono)}
+.lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo)}
+
+/* sub-nav admin */
+.subnav{width:210px;background:var(--surface);border-right:1px solid var(--border-lo);padding:20px 12px;flex-shrink:0}
+.subnav .lbl{padding:14px 10px 6px}
+.subnav a{display:block;padding:7px 10px;border-radius:var(--radius-sm);color:var(--tx-md);text-decoration:none}
+.subnav a.on{background:var(--accent-bg);color:var(--accent)}
+
+main{flex:1;padding:28px 36px;max-width:1080px}
+.page-hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
+h1{font-size:18px;font-weight:600}
+.sub{color:var(--tx-md);margin-top:4px}
+.saved{color:var(--ok);font-size:11px;display:flex;align-items:center;gap:6px}
+
+/* routing strip */
+.route{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);padding:10px 14px;margin-bottom:18px;color:var(--tx-md)}
+.route b{color:var(--tx-hi);font-weight:500}
+.route a{color:var(--accent);text-decoration:none;margin-left:auto;font-size:12px}
+
+/* group card */
+.grp{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);margin-bottom:14px;box-shadow:var(--shadow-card);overflow:hidden}
+.grp-hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border-lo)}
+.dot{width:8px;height:8px;border-radius:50%}
+.grp-title{font-weight:600;font-size:14px}
+.grp-count{color:var(--tx-lo);font-size:11px}
+.grp-tags{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* fake mat fields */
+.ff{height:var(--field-h);border:1px solid var(--border-md);border-radius:var(--field-radius);display:inline-flex;align-items:center;padding:0 10px;gap:6px;background:transparent;color:var(--tx-hi)}
+.ff.sel::after{content:'▾';color:var(--tx-lo);margin-left:4px}
+.ff.num{width:64px;justify-content:flex-end;font-family:var(--font-mono)}
+.ff.num.off{color:var(--tx-lo);border-color:var(--border)}
+.chip{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--elevated);border:1px solid var(--border)}
+
+/* signal row */
+.row{display:grid;grid-template-columns:44px 1fr auto 40px;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--border-lo)}
+.row:last-child{border-bottom:none}
+.row:hover{background:var(--hover)}
+.row.off .phrase{color:var(--tx-lo)}
+.phrase{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.unit{color:var(--tx-md)}
+.meta{display:flex;gap:6px;align-items:center}
+.badge{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:var(--radius-sm)}
+.b-custom{background:var(--accent-bg);color:var(--accent)}
+.b-exc{background:var(--warn-bg);color:var(--warn);cursor:pointer;border:none;font-family:var(--font-mono)}
+
+/* toggle (mat-slide-toggle) */
+.tg{width:34px;height:14px;border-radius:7px;background:var(--neutral);position:relative;cursor:pointer}
+.tg::after{content:'';position:absolute;top:-3px;left:-2px;width:20px;height:20px;border-radius:50%;background:#bcc6cf;transition:.2s}
+.tg.on{background:var(--accent-bd)}
+.tg.on::after{left:16px;background:var(--accent)}
+
+.ib{width:32px;height:32px;border-radius:50%;border:none;background:transparent;color:var(--tx-md);cursor:pointer;display:grid;place-items:center}
+.ib:hover{background:var(--elevated);color:var(--tx-hi)}
+svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* exceptions */
+.exc{grid-column:2 / -1;background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);padding:10px 12px;margin-top:6px;display:none}
+.exc.open{display:block}
+.exc-row{display:grid;grid-template-columns:1fr 150px 140px 32px;gap:10px;align-items:center;padding:4px 0}
+.exc-row .muted{color:var(--tx-md)}
+.add{color:var(--accent);background:none;border:none;font:12px var(--font-ui);cursor:pointer;margin-top:6px}
+
+/* dialog */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
+.scrim.open{display:flex}
+.dlg{background:var(--elevated);border-radius:var(--radius-lg);box-shadow:var(--shadow-modal);width:620px;padding:22px 24px}
+.dlg h2{font-size:15px;font-weight:600;margin-bottom:2px}
+.dlg .sub{margin-bottom:16px}
+.fld{border:1px solid var(--border-md);border-radius:var(--field-radius);padding:8px 10px;margin-bottom:6px;position:relative}
+.fld .fl{position:absolute;top:-8px;left:8px;background:var(--elevated);padding:0 4px;font-size:11px;color:var(--tx-md)}
+.fld .ph{color:var(--tx-lo);white-space:pre-wrap;line-height:1.5}
+.fld.tall{min-height:110px}
+.hint{font-size:11px;color:var(--tx-lo);margin:0 0 14px 2px}
+.hint code{font-family:var(--font-mono);color:var(--accent)}
+.dlg-ft{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.btn{height:34px;padding:0 16px;border-radius:var(--radius-sm);font:500 13px var(--font-ui);cursor:pointer}
+.btn.st{background:transparent;border:1px solid var(--border-md);color:var(--tx-hi)}
+.btn.fl{background:var(--accent);border:none;color:#062a30}
+
+.note{margin-top:22px;color:var(--tx-lo);font-size:11px;line-height:1.6;border-top:1px dashed var(--border);padding-top:12px}
+</style>
+</head>
+<body>
+
+<nav class="subnav">
+  <div class="lbl">Plataforma</div>
+  <a href="#">Integraciones</a>
+  <div class="lbl">Automatización</div>
+  <a href="#">Mantenimientos</a>
+  <a href="#" class="on">Reglas de desvío</a>
+  <a href="#">Vencimientos</a>
+  <a href="#">Alertas</a>
+  <div class="lbl">Por cliente</div>
+  <a href="#">Backups</a>
+  <a href="#">Sites UniFi</a>
+  <div class="lbl">Acceso</div>
+  <a href="#">Usuarios</a>
+</nav>
+
+<main>
+  <div class="page-hd">
+    <div>
+      <h1>Reglas de desvío</h1>
+      <div class="sub">Cuando un control cumple la condición, el drawer sugiere crear un ticket en Odoo</div>
+    </div>
+    <div class="saved"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Cambios guardados</div>
+  </div>
+
+  <div class="route">
+    <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+    Los tickets de desvío se abren en el equipo <b>Soporte</b>
+    <a href="#">Cambiar en Integraciones →</a>
+  </div>
+
+  <!-- QNAP -->
+  <section class="grp">
+    <div class="grp-hd">
+      <span class="dot" style="background:var(--nas)"></span>
+      <span class="grp-title">QNAP</span>
+      <span class="grp-count">2 de 2 activas</span>
+      <div class="grp-tags"><span class="lbl">Tags</span><span class="ff sel"><span class="chip">QNAP</span><span class="chip">Desvío</span></span></div>
+    </div>
+    <div class="row">
+      <div class="tg on"></div>
+      <div class="phrase">Algún disco con error</div>
+      <div class="meta"></div>
+      <button class="ib" onclick="openDlg('Algún disco con error','QNAP')"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    </div>
+    <div class="row">
+      <div class="tg on"></div>
+      <div class="phrase">Espacio usado llega a <span class="ff num">90</span> <span class="unit">% o más</span></div>
+      <div class="meta">
+        <span class="badge b-custom">texto propio</span>
+        <button class="badge b-exc" onclick="toggleExc('exc-qnap')">1 excepción</button>
+      </div>
+      <button class="ib" onclick="openDlg('Espacio usado llega a 90 % o más','QNAP')"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      <div class="exc open" id="exc-qnap">
+        <div class="exc-row">
+          <span>47 Street</span>
+          <span class="muted">supera <span class="ff num" style="height:28px">92</span> %</span>
+          <span class="muted">regla activa</span>
+          <button class="ib"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="exc-row">
+          <span class="ff sel" style="height:28px;color:var(--tx-lo)">Cliente</span>
+          <span class="muted">supera <span class="ff num off" style="height:28px">85</span> %</span>
+          <span class="muted" style="display:flex;gap:6px;align-items:center"><div class="tg" style="transform:scale(.8)"></div>no aplicar</span>
+          <span></span>
+        </div>
+        <button class="add">+ agregar excepción</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Windows -->
+  <section class="grp">
+    <div class="grp-hd">
+      <span class="dot" style="background:var(--win)"></span>
+      <span class="grp-title">Windows / Dominio</span>
+      <span class="grp-count">3 de 5 activas</span>
+      <div class="grp-tags"><span class="lbl">Tags</span><span class="ff sel"><span class="chip">Windows Server</span></span></div>
+    </div>
+    <div class="row"><div class="tg on"></div><div class="phrase">Algún servidor con updates pendientes o fallidas</div><div class="meta"></div><button class="ib" onclick="openDlg('Algún servidor con updates pendientes o fallidas','Windows / Dominio')"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <div class="row off"><div class="tg"></div><div class="phrase">Algún servidor con error en script de reinicio</div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <div class="row"><div class="tg on"></div><div class="phrase">Algún DC con replicación con problemas</div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <div class="row"><div class="tg on"></div><div class="phrase">Algún DC con DNS con problemas</div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <div class="row off"><div class="tg"></div><div class="phrase">Algún DC con SYSVOL con problemas</div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+  </section>
+
+  <!-- AV -->
+  <section class="grp">
+    <div class="grp-hd">
+      <span class="dot" style="background:var(--av)"></span>
+      <span class="grp-title">Antivirus</span>
+      <span class="grp-count">3 de 4 activas</span>
+      <div class="grp-tags"><span class="lbl">Tags</span><span class="ff sel"><span class="chip">Antivirus</span></span></div>
+    </div>
+    <div class="row"><div class="tg on"></div><div class="phrase">Uso de licencias supera <span class="ff num">95</span> <span class="unit">%</span></div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <div class="row off"><div class="tg"></div><div class="phrase">Uso de licencias menor a <span class="ff num off">50</span> <span class="unit">%</span></div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <div class="row"><div class="tg on"></div><div class="phrase">Más de <span class="ff num">3</span> <span class="unit">equipos sin reportar a la consola</span></div><div class="meta"><button class="badge b-exc" onclick="toggleExc('exc-av')">2 excepciones</button></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      <div class="exc" id="exc-av">
+        <div class="exc-row"><span>Sarkany</span><span class="muted">más de <span class="ff num" style="height:28px">10</span></span><span class="muted">regla activa</span><button class="ib"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <div class="exc-row"><span>Atalaya</span><span class="muted">—</span><span style="color:var(--warn)">no aplica</span><button class="ib"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <button class="add">+ agregar excepción</button>
+      </div>
+    </div>
+    <div class="row"><div class="tg on"></div><div class="phrase">Más de <span class="ff num">0</span> <span class="unit">equipos con bases desactualizadas</span></div><div class="meta"></div><button class="ib"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+  </section>
+
+  <!-- UPS / Veeam colapsados en el mockup -->
+  <section class="grp"><div class="grp-hd"><span class="dot" style="background:var(--ups)"></span><span class="grp-title">UPS</span><span class="grp-count">4 de 4 activas</span><div class="grp-tags"><span class="lbl">Tags</span><span class="ff sel"><span class="chip">UPS</span></span></div></div></section>
+  <section class="grp"><div class="grp-hd"><span class="dot" style="background:var(--bkp)"></span><span class="grp-title">Veeam</span><span class="grp-count">1 de 1 activas</span><div class="grp-tags"><span class="lbl">Tags</span><span class="ff sel"><span class="chip">Backup</span></span></div></div></section>
+
+  <div class="note">
+    Mockup v2. Todas las señales del registry se ven siempre; una nueva señal en código aparece apagada.<br>
+    Toggle y umbral se guardan solos. ✎ abre los textos del ticket. "texto propio" = tiene título, descripción o timesheet personalizados.<br>
+    Una excepción por cliente cambia el umbral o desactiva la señal ("no aplicar") solo para ese cliente.
+  </div>
+</main>
+
+<div class="scrim" id="scrim" onclick="if(event.target===this)closeDlg()">
+  <div class="dlg">
+    <h2 id="dlg-title">Espacio usado llega a 90 % o más</h2>
+    <div class="sub" id="dlg-sub">QNAP · textos del ticket en Odoo</div>
+
+    <div class="fld"><span class="fl">Título del ticket</span><span class="ph">[QNAP] {cliente}: {señal} ({valor})</span></div>
+    <p class="hint">Vacío = predeterminado. Variables: <code>{cliente}</code> <code>{señal}</code> <code>{valor}</code> <code>{umbral}</code></p>
+
+    <div class="fld tall"><span class="fl">Descripción del ticket</span><span class="ph">Durante el control mensual de QNAP se detectó un desvío.
+
+Señal: {señal}
+Valor detectado: {valor} (umbral {umbral})</span></div>
+    <p class="hint">Vacío = predeterminada.</p>
+
+    <div class="fld"><span class="fl">Descripción del timesheet</span><span class="ph">Detección de desvío en control de mantenimiento</span></div>
+    <p class="hint">Vacío = predeterminada.</p>
+
+    <div class="dlg-ft">
+      <button class="btn st" onclick="closeDlg()">Restaurar predeterminados</button>
+      <button class="btn st" onclick="closeDlg()">Cancelar</button>
+      <button class="btn fl" onclick="closeDlg()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleExc(id){document.getElementById(id).classList.toggle('open')}
+function openDlg(t,g){document.getElementById('dlg-title').textContent=t;document.getElementById('dlg-sub').textContent=g+' · textos del ticket en Odoo';document.getElementById('scrim').classList.add('open')}
+function closeDlg(){document.getElementById('scrim').classList.remove('open')}
+document.querySelectorAll('.tg').forEach(t=>t.addEventListener('click',()=>{t.classList.toggle('on');t.closest('.row')?.classList.toggle('off')}));
+</script>
+</body>
+</html>

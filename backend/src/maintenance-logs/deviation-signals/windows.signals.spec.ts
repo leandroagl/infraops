@@ -1,8 +1,9 @@
-import { WindowsDomainPayload } from '../log-item.interface';
+import { WindowsDomainPayload, WindowsServerEntry } from '../log-item.interface';
 import {
   anyDcWithDnsIssue,
   anyDcWithReplIssue,
   anyDcWithSysvolIssue,
+  anyServerNotChecked,
   anyServerWithPendingUpdates,
   anyServerWithRestartScriptError,
 } from './windows.signals';
@@ -19,6 +20,11 @@ const okServer = { serverId: 1, serverName: 'SRV-01', updates: 'ok' as const, re
 const pendingServer = { serverId: 2, serverName: 'SRV-02', updates: 'pending' as const, restartScript: 'ok' as const };
 const failedServer = { serverId: 3, serverName: 'SRV-03', updates: 'failed' as const, restartScript: 'ok' as const };
 const scriptErrorServer = { serverId: 4, serverName: 'SRV-04', updates: 'ok' as const, restartScript: 'error' as const };
+
+const uncheckedServer = { serverId: 5, serverName: 'SRV-05', updates: null, restartScript: null };
+const notCheckedServer = { ...uncheckedServer, notChecked: true, notCheckedReason: 'apagado' };
+const withServers = (...servers: WindowsServerEntry[]): WindowsDomainPayload =>
+  ({ ...basePayload, windows: { ...basePayload.windows, servers } });
 
 const okDc = {
   is_dc: true, dc_name: 'DC-01', domain: 'corp.local', collected_at: '2024-01-01',
@@ -46,6 +52,21 @@ describe('windows.signals', () => {
     it('retorna true cuando algún servidor tiene updates failed', () => {
       const payload: WindowsDomainPayload = { ...basePayload, windows: { ...basePayload.windows, servers: [okServer, failedServer] } };
       expect(anyServerWithPendingUpdates(payload)).toBe(true);
+    });
+  });
+
+  describe('equipos sin controlar', () => {
+    it('updates sin controlar (null) no cuenta como pendiente', () => {
+      expect(anyServerWithPendingUpdates(withServers(uncheckedServer))).toBe(false);
+    });
+
+    it('updates pendientes en un DC cuentan', () => {
+      expect(anyServerWithPendingUpdates(withServers({ ...pendingServer, isDc: true }))).toBe(true);
+    });
+
+    it('anyServerNotChecked: true solo con notChecked', () => {
+      expect(anyServerNotChecked(withServers(okServer, notCheckedServer))).toBe(true);
+      expect(anyServerNotChecked(withServers(okServer, uncheckedServer))).toBe(false);
     });
   });
 

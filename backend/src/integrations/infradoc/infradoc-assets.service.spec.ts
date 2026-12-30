@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HttpService } from '@nestjs/axios';
+import { tlsAgent } from '../../common/http/tls-agent';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { AxiosHeaders, AxiosResponse } from 'axios';
 import { of } from 'rxjs';
@@ -45,6 +46,19 @@ describe('InfradocAssetsService', () => {
     }).compile();
 
     service = module.get<InfradocAssetsService>(InfradocAssetsService);
+  });
+
+  it('todas las lecturas usan el agente TLS según la config de InfraDoc', async () => {
+    integrationConfigService.getInfraDocConfigDecrypted.mockResolvedValue({ url: 'https://doc', apiKey: 'k', rejectUnauthorized: true });
+    httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 0, data: [] })));
+
+    await service.getAssets(1);
+    await service.getAsset(1);
+    await service.getInterfaces(1);
+    await service.getNetworks(1);
+
+    const agents = httpService.get.mock.calls.map(([, opts]) => opts.httpsAgent);
+    expect(agents).toEqual([tlsAgent(true), tlsAgent(true), tlsAgent(true), tlsAgent(true)]);
   });
 
   it('devuelve los assets crudos de ITFlow para el cliente', async () => {
@@ -155,60 +169,147 @@ describe('InfradocAssetsService', () => {
     expect(result[0].asset_uri_2).toBeNull();
   });
 
-  describe('getAssetInterfaces', () => {
-    it('llama al endpoint con asset_id y devuelve array de interfaces', async () => {
-      const iface = {
-        ...makeRawAsset(),
-        interface_name: 'iLO',
-        interface_ip: '10.0.1.200',
-      };
-      httpService.get.mockReturnValue(
-        of(axiosRes({ success: 'True', count: 1, data: [iface] })),
-      );
+  describe('getAsset', () => {
+    it('busca por asset_id y devuelve el asset', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 1, data: [makeRawAsset()] })));
 
-      const result = await service.getAssetInterfaces(101);
+      const result = await service.getAsset(101);
 
-      expect(result).toHaveLength(1);
-      expect(result[0].interface_ip).toBe('10.0.1.200');
+      expect(result?.asset_id).toBe('101');
       expect(httpService.get).toHaveBeenCalledWith(
         expect.stringContaining('/api/v1/assets/read.php'),
+        expect.objectContaining({ params: expect.objectContaining({ asset_id: 101 }) }),
+      );
+    });
+
+    it('devuelve null si InfraDoc responde No resource', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'No resource (for this client)' })));
+
+      await expect(service.getAsset(101)).resolves.toBeNull();
+    });
+
+    it('devuelve null si el asset está archivado', async () => {
+      httpService.get.mockReturnValue(
+        of(axiosRes({ success: 'True', count: 1, data: [makeRawAsset({ asset_archived_at: '2026-07-30 09:01:19' })] })),
+      );
+
+      await expect(service.getAsset(101)).resolves.toBeNull();
+    });
+
+    it('lanza ServiceUnavailableException ante otro error', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
+
+      await expect(service.getAsset(101)).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('getInterfaces', () => {
+    it('llama a asset_interfaces/read.php con asset_id y header X-API-Key', async () => {
+      const ifaces = [
+        { interface_id: '2', interface_name: 'vmk0', interface_ip: '192.168.0.104', interface_primary: '1' },
+        { interface_id: '3', interface_name: 'ILO', interface_ip: '192.168.0.105', interface_primary: '0' },
+      ];
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 2, data: ifaces })));
+
+      const result = await service.getInterfaces(2);
+
+      expect(result).toEqual(ifaces);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'http://infradoc.test/api/v1/asset_interfaces/read.php',
         expect.objectContaining({
-          params: expect.objectContaining({ asset_id: 101 }),
+          headers: { 'X-API-Key': 'test-api-key' },
+          params: expect.objectContaining({ asset_id: 2 }),
         }),
       );
     });
 
-    it('devuelve array vacío cuando data no es array', async () => {
+    it('devuelve array vacío cuando InfraDoc responde No resource', async () => {
       httpService.get.mockReturnValue(
-        of(axiosRes({ success: 'True', count: 0, data: null })),
+        of(axiosRes({ success: 'False', message: 'No resource (for this client and company) with the specified parameter(s).' })),
       );
 
-      const result = await service.getAssetInterfaces(101);
-
-      expect(result).toEqual([]);
+      await expect(service.getInterfaces(2)).resolves.toEqual([]);
     });
 
-    it('lanza ServiceUnavailableException cuando InfraDoc devuelve success False', async () => {
-      httpService.get.mockReturnValue(
-        of(axiosRes({ success: 'False', message: 'Not found' })),
-      );
+    it('lanza ServiceUnavailableException ante otro error de InfraDoc', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
 
-      await expect(service.getAssetInterfaces(101)).rejects.toThrow(
-        ServiceUnavailableException,
+      await expect(service.getInterfaces(2)).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('getNetworks', () => {
+    const rawNet = (override: Record<string, unknown> = {}) => ({
+      network_id: '1',
+      network_name: 'LAN',
+      network: '192.168.1.0/24',
+      network_archived_at: null,
+      ...override,
+    });
+
+    it('llama a networks/read.php con client_id y header X-API-Key', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 1, data: [rawNet()] })));
+
+      const result = await service.getNetworks(42);
+
+      expect(result).toHaveLength(1);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'http://infradoc.test/api/v1/networks/read.php',
+        expect.objectContaining({
+          headers: { 'X-API-Key': 'test-api-key' },
+          params: expect.objectContaining({ client_id: 42 }),
+        }),
       );
     });
 
-    it('excluye interfaces de un asset con asset_archived_at no nulo', async () => {
+    it('excluye redes archivadas', async () => {
       httpService.get.mockReturnValue(
-        of(axiosRes({
-          success: 'True', count: 1,
-          data: [makeRawAsset({ interface_name: 'iLO', asset_archived_at: '2026-07-30 09:01:19' })],
-        })),
+        of(axiosRes({ success: 'True', data: [rawNet(), rawNet({ network_id: '2', network_archived_at: '2026-01-01' })] })),
       );
 
-      const result = await service.getAssetInterfaces(101);
+      const result = await service.getNetworks(42);
 
-      expect(result).toEqual([]);
+      expect(result.map((n) => n.network_id)).toEqual(['1']);
+    });
+
+    it('devuelve array vacío cuando InfraDoc responde No resource', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'No resource (for this client)' })));
+
+      await expect(service.getNetworks(42)).resolves.toEqual([]);
+    });
+
+    it('lanza ServiceUnavailableException ante otro error', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
+
+      await expect(service.getNetworks(42)).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('getLocations', () => {
+    it('llama a locations/read.php con client_id', async () => {
+      const locs = [{ location_id: '5', location_name: 'Central' }];
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'True', data: locs })));
+
+      await expect(service.getLocations(42)).resolves.toEqual(locs);
+      expect(httpService.get).toHaveBeenCalledWith(
+        'http://infradoc.test/api/v1/locations/read.php',
+        expect.objectContaining({
+          headers: { 'X-API-Key': 'test-api-key' },
+          params: expect.objectContaining({ client_id: 42 }),
+        }),
+      );
+    });
+
+    it('devuelve array vacío cuando InfraDoc responde No resource', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'No resource' })));
+
+      await expect(service.getLocations(42)).resolves.toEqual([]);
+    });
+
+    it('lanza ServiceUnavailableException ante otro error', async () => {
+      httpService.get.mockReturnValue(of(axiosRes({ success: 'False', message: 'Boom' })));
+
+      await expect(service.getLocations(42)).rejects.toThrow(ServiceUnavailableException);
     });
   });
 });

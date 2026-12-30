@@ -4,12 +4,13 @@ import { AuthGuard } from '@nestjs/passport';
 import { UserRole } from '../../users/user-role.enum';
 import { JwtPayload } from '../auth.types';
 import { DISPLAY_ALLOWED_KEY } from '../decorators/display-allowed.decorator';
+import { PASSWORD_CHANGE_ALLOWED_KEY } from '../decorators/password-change-allowed.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
 
-const makeContext = (role: UserRole): ExecutionContext =>
+const makeContext = (role: UserRole, mustChangePassword = false): ExecutionContext =>
   ({
     switchToHttp: () => ({
-      getRequest: () => ({ user: { role } as JwtPayload }),
+      getRequest: () => ({ user: { role, mustChangePassword } as JwtPayload }),
     }),
     getHandler: () => ({}),
     getClass: () => ({}),
@@ -63,5 +64,40 @@ describe('JwtAuthGuard', () => {
     await expect(
       guard.canActivate(makeContext(UserRole.DISPLAY)),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  describe('contraseña pendiente de cambio', () => {
+    const marks = (keys: Record<string, boolean>) =>
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockImplementation((key: unknown) => keys[key as string]);
+
+    it('rechaza con 403 PASSWORD_CHANGE_REQUIRED en un endpoint no marcado', async () => {
+      marks({});
+
+      const result = guard.canActivate(makeContext(UserRole.TECHNICIAN, true));
+
+      await expect(result).rejects.toThrow(ForbiddenException);
+      await expect(
+        guard.canActivate(makeContext(UserRole.TECHNICIAN, true)),
+      ).rejects.toMatchObject({ response: { code: 'PASSWORD_CHANGE_REQUIRED' } });
+    });
+
+    it('permite un endpoint marcado con @PasswordChangeAllowed()', async () => {
+      const spy = marks({ [PASSWORD_CHANGE_ALLOWED_KEY]: true });
+
+      await expect(
+        guard.canActivate(makeContext(UserRole.ADMIN, true)),
+      ).resolves.toBe(true);
+      expect(spy).toHaveBeenCalledWith(PASSWORD_CHANGE_ALLOWED_KEY, [{}, {}]);
+    });
+
+    it('a DISPLAY le exige también la marca de DISPLAY', async () => {
+      marks({ [PASSWORD_CHANGE_ALLOWED_KEY]: true });
+
+      await expect(
+        guard.canActivate(makeContext(UserRole.DISPLAY, true)),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 });

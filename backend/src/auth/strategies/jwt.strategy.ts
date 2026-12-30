@@ -34,7 +34,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (
       user.lastLogoutAt !== null &&
-      new Date(payload.iat! * 1000) <= user.lastLogoutAt
+      // iat viene truncado al segundo: se compara por segundo para no rechazar un re-login
+      // hecho en el mismo segundo del logout.
+      payload.iat! < Math.floor(user.lastLogoutAt.getTime() / 1000)
     ) {
       throw new UnauthorizedException();
     }

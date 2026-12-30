@@ -1,3 +1,4 @@
+import type { JwtPayload } from '../auth/auth.types';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Client } from '../clients/client.entity';
@@ -38,12 +39,17 @@ describe('TasksController', () => {
     primaryAddress: null,
     notes: null,
     isActive: true,
+    isInternal: false,
     lastSyncedAt: null,
+    odooPartnerId: null,
+    odooSyncedAt: null,
+    odooSaleLineId: null,
     createdAt: new Date('2026-01-01'),
   };
 
   const mockTechnician: Technician = {
     id: 'tech-1',
+    user: {} as Technician['user'],
     createdAt: new Date('2026-01-01'),
   };
 
@@ -59,6 +65,8 @@ describe('TasksController', () => {
     completedDate: null,
     expirationType: null,
     odooTicketId: null,
+    docGapCount: null,
+    docGapStart: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -109,16 +117,16 @@ describe('TasksController', () => {
     it('llama a tasksService.create con el DTO y devuelve la tarea creada', async () => {
       tasksService.create.mockResolvedValue(mockTask);
 
-      const result = await controller.create(dto);
+      const result = await controller.create(dto, { sub: 'user-1' } as JwtPayload);
 
-      expect(tasksService.create).toHaveBeenCalledWith(dto);
+      expect(tasksService.create).toHaveBeenCalledWith(dto, { userId: 'user-1', source: 'TASK' });
       expect(result).toEqual(mockTask);
     });
 
     it('propaga NotFoundException si el servicio lanza una', async () => {
       tasksService.create.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.create(dto)).rejects.toThrow(NotFoundException);
+      await expect(controller.create(dto, { sub: 'user-1' } as JwtPayload)).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -129,16 +137,16 @@ describe('TasksController', () => {
       const updated = { ...mockTask, technicianId: 'tech-2' };
       tasksService.update.mockResolvedValue(updated);
 
-      const result = await controller.update('task-1', dto);
+      const result = await controller.update('task-1', dto, { sub: 'user-1' } as JwtPayload);
 
-      expect(tasksService.update).toHaveBeenCalledWith('task-1', dto);
+      expect(tasksService.update).toHaveBeenCalledWith('task-1', dto, 'user-1');
       expect(result).toEqual(updated);
     });
 
     it('propaga NotFoundException si la tarea no existe', async () => {
       tasksService.update.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.update('nonexistent', dto)).rejects.toThrow(
+      await expect(controller.update('nonexistent', dto, { sub: 'user-1' } as JwtPayload)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -146,7 +154,7 @@ describe('TasksController', () => {
     it('propaga BadRequestException si el body está vacío', async () => {
       tasksService.update.mockRejectedValue(new BadRequestException());
 
-      await expect(controller.update('task-1', {})).rejects.toThrow(
+      await expect(controller.update('task-1', {}, { sub: 'user-1' } as JwtPayload)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -157,13 +165,9 @@ describe('TasksController', () => {
       const updated = { ...mockTask, technicianId: 'tech-2' };
       tasksService.update.mockResolvedValue(updated);
 
-      const result = await controller.assignTechnician('task-1', {
-        technicianId: 'tech-2',
-      });
+      const result = await controller.assignTechnician('task-1', { technicianId: 'tech-2' }, { sub: 'user-1' } as JwtPayload);
 
-      expect(tasksService.update).toHaveBeenCalledWith('task-1', {
-        technicianId: 'tech-2',
-      });
+      expect(tasksService.update).toHaveBeenCalledWith('task-1', { technicianId: 'tech-2' }, 'user-1');
       expect(result).toEqual(updated);
     });
 
@@ -190,12 +194,12 @@ describe('TasksController', () => {
       const updated = { ...mockTask, status: TaskStatus.IN_PROGRESS };
       tasksService.updateStatus.mockResolvedValue(updated);
 
-      const result = await controller.updateStatus('task-1', dto);
+      const result = await controller.updateStatus('task-1', dto, { sub: 'user-1' } as JwtPayload);
 
       expect(tasksService.updateStatus).toHaveBeenCalledWith(
         'task-1',
         TaskStatus.IN_PROGRESS,
-        { timeSpentMinutes: undefined, reason: undefined },
+        { timeSpentMinutes: undefined, reason: undefined, userId: 'user-1' },
       );
       expect(result).toEqual(updated);
     });
@@ -209,12 +213,25 @@ describe('TasksController', () => {
       const updated = { ...mockTask, status: TaskStatus.DONE };
       tasksService.updateStatus.mockResolvedValue(updated);
 
-      await controller.updateStatus('task-1', dtoWithTime);
+      await controller.updateStatus('task-1', dtoWithTime, { sub: 'user-1' } as JwtPayload);
 
       expect(tasksService.updateStatus).toHaveBeenCalledWith(
         'task-1',
         TaskStatus.DONE,
-        { timeSpentMinutes: 90, reason: 'Completado sin incidentes' },
+        { timeSpentMinutes: 90, reason: 'Completado sin incidentes', userId: 'user-1' },
+      );
+    });
+
+    it('pasa docGapReason al service', async () => {
+      await controller.updateStatus(
+        'task-1',
+        { status: TaskStatus.DONE, timeSpentMinutes: 90, docGapReason: 'Sin factura' },
+        { sub: 'user-1' } as JwtPayload,
+      );
+      expect(tasksService.updateStatus).toHaveBeenCalledWith(
+        'task-1',
+        TaskStatus.DONE,
+        expect.objectContaining({ docGapReason: 'Sin factura' }),
       );
     });
 
@@ -225,11 +242,12 @@ describe('TasksController', () => {
       const result = await controller.updateStatus('task-1', {
         status: TaskStatus.NOT_DONE,
         reason: 'Cliente canceló',
-      } as UpdateTaskStatusDto);
+      }, { sub: 'user-1' } as JwtPayload);
 
       expect(tasksService.updateStatus).toHaveBeenCalledWith('task-1', TaskStatus.NOT_DONE, {
         timeSpentMinutes: undefined,
         reason: 'Cliente canceló',
+        userId: 'user-1',
       });
       expect(result).toBe(updatedTask);
     });
@@ -237,7 +255,7 @@ describe('TasksController', () => {
     it('propaga NotFoundException si la tarea no existe', async () => {
       tasksService.updateStatus.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.updateStatus('nonexistent', dto)).rejects.toThrow(
+      await expect(controller.updateStatus('nonexistent', dto, { sub: 'user-1' } as JwtPayload)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -245,7 +263,7 @@ describe('TasksController', () => {
     it('propaga BadRequestException en transición inválida', async () => {
       tasksService.updateStatus.mockRejectedValue(new BadRequestException());
 
-      await expect(controller.updateStatus('task-1', dto)).rejects.toThrow(
+      await expect(controller.updateStatus('task-1', dto, { sub: 'user-1' } as JwtPayload)).rejects.toThrow(
         BadRequestException,
       );
     });

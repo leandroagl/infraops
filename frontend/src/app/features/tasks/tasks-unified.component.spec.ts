@@ -1,13 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { TasksUnifiedComponent } from './tasks-unified.component';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
+import { TasksUnifiedComponent, TASKS_FILTERS_KEY } from './tasks-unified.component';
 import { TasksService } from '../../core/services/tasks.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ClientsService } from '../../core/services/clients.service';
@@ -16,6 +17,8 @@ import { Task } from '../../core/models/task.models';
 import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';
+import { ToastService } from '../../shared/components/toast/toast.service';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 function makeTask(id: string, clientId: string, clientName: string, status: Task['status'] = 'PENDING'): Task {
   return {
@@ -40,6 +43,7 @@ function makeDeviation(taskId: string, overrides: Partial<MaintenanceDeviationDt
 }
 
 describe('TasksUnifiedComponent', () => {
+  let queryParams: Record<string, string>;
   let component: TasksUnifiedComponent;
   let fixture: ComponentFixture<TasksUnifiedComponent>;
   let tasksServiceSpy: jasmine.SpyObj<TasksService>;
@@ -50,6 +54,8 @@ describe('TasksUnifiedComponent', () => {
   const now = new Date();
 
   beforeEach(async () => {
+    localStorage.removeItem(TASKS_FILTERS_KEY);
+    queryParams = {};
     tasksServiceSpy      = jasmine.createSpyObj('TasksService', ['getAll']);
     authServiceSpy       = jasmine.createSpyObj('AuthService', ['getCurrentUser']);
     clientsServiceSpy    = jasmine.createSpyObj('ClientsService', ['getAll']);
@@ -78,7 +84,8 @@ describe('TasksUnifiedComponent', () => {
         { provide: TechniciansService, useValue: techniciansServiceSpy },
         { provide: MaintenanceDeviationsService, useValue: maintenanceDeviationsServiceSpy },
         { provide: MatDialog,      useValue: jasmine.createSpyObj('MatDialog', ['open']) },
-        { provide: MatSnackBar,    useValue: jasmine.createSpyObj('MatSnackBar', ['open']) },
+        { provide: ToastService,   useValue: jasmine.createSpyObj('ToastService', ['ok', 'error']) },
+        { provide: ActivatedRoute, useValue: { snapshot: { get queryParamMap() { return convertToParamMap(queryParams); } } } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -198,6 +205,26 @@ describe('TasksUnifiedComponent', () => {
     );
   });
 
+  it('onStatusFilterChange("DOC_INCOMPLETE") filtra por docIncomplete sin status', () => {
+    component.onStatusFilterChange('DOC_INCOMPLETE');
+    expect(component.statusFilter).toBeNull();
+    expect(component.docIncompleteFilter).toBe(true);
+    const last = tasksServiceSpy.getAll.calls.mostRecent().args[0]!;
+    expect(last.docIncomplete).toBe(true);
+    expect(last.status).toBeUndefined();
+  });
+
+  it('elegir otro estado apaga el filtro de doc incompleta', () => {
+    component.onStatusFilterChange('DOC_INCOMPLETE');
+    component.onStatusFilterChange('DONE');
+    expect(component.docIncompleteFilter).toBe(false);
+    expect(tasksServiceSpy.getAll.calls.mostRecent().args[0]!.docIncomplete).toBeUndefined();
+  });
+
+  it('cycleStatusOptions suma la opción Doc incompleta', () => {
+    expect(component.cycleStatusOptions.at(-1)).toEqual({ value: 'DOC_INCOMPLETE', label: 'Doc incompleta' });
+  });
+
   it('onStatusFilterChange con null limpia statusFilter', () => {
     component.statusFilter = 'DONE';
     component.onStatusFilterChange(null);
@@ -215,6 +242,76 @@ describe('TasksUnifiedComponent', () => {
     expect(component.statusFilter).toBeNull();
     expect(component.techFilter).toBeNull();
     expect(tasksServiceSpy.getAll).toHaveBeenCalled();
+  });
+
+  describe('filtros persistentes', () => {
+    afterEach(() => localStorage.removeItem(TASKS_FILTERS_KEY));
+
+    function recreate(): void {
+      fixture = TestBed.createComponent(TasksUnifiedComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('al cambiar filtros los guarda y al volver a la vista los restaura y los aplica en la carga', () => {
+      component.onClientFilterChange('c1');
+      component.onTypeFilterChange('VEEAM_BACKUP');
+      component.onTechFilterChange('tech-1');
+      component.onStatusFilterChange('DOC_INCOMPLETE');
+
+      tasksServiceSpy.getAll.calls.reset();
+      recreate();
+
+      expect(component.clientFilter).toBe('c1');
+      expect(component.typeFilter).toBe('VEEAM_BACKUP');
+      expect(component.techFilter).toBe('tech-1');
+      expect(component.docIncompleteFilter).toBe(true);
+      expect(tasksServiceSpy.getAll).toHaveBeenCalledWith(jasmine.objectContaining({
+        clientId: 'c1', type: 'VEEAM_BACKUP', technicianId: 'tech-1', docIncomplete: true,
+      }));
+    });
+
+    it('restaura el filtro Sin asignar', () => {
+      component.onUnassignedFilterChange(true);
+      recreate();
+      expect(component.unassignedFilter).toBe(true);
+    });
+
+    it('clearFilters también limpia lo guardado', () => {
+      component.onClientFilterChange('c1');
+      component.clearFilters();
+      recreate();
+      expect(component.clientFilter).toBeNull();
+    });
+
+    it('ignora un valor guardado inválido', () => {
+      localStorage.setItem(TASKS_FILTERS_KEY, '{no json');
+      recreate();
+      expect(component.hasActiveFilters).toBe(false);
+    });
+
+    it('?client=&year=&month= abre filtrado por ese cliente y mes, sin aplicar ni pisar los filtros guardados', () => {
+      const stored = JSON.stringify({ statusFilter: 'DONE', clientFilter: 'c9' });
+      localStorage.setItem(TASKS_FILTERS_KEY, stored);
+      queryParams = { client: 'c1', year: '2026', month: '11' };
+      tasksServiceSpy.getAll.calls.reset();
+      recreate();
+      expect(tasksServiceSpy.getAll.calls.mostRecent().args[0]).toEqual({ clientId: 'c1', year: 2026, month: 11 });
+      expect(localStorage.getItem(TASKS_FILTERS_KEY)).toBe(stored);
+      component.onStatusFilterChange('PENDING');
+      component.prevMonth();
+      expect(localStorage.getItem(TASKS_FILTERS_KEY)).withContext('tampoco al cambiar algo en esa visita').toBe(stored);
+    });
+
+    it('un período inválido en la URL usa el mes actual', () => {
+      const now = new Date();
+      for (const month of ['13', 'x']) {
+        queryParams = { client: 'c1', year: '2026', month };
+        recreate();
+        expect(component.currentMonth).toBe(now.getMonth() + 1);
+        expect(component.currentYear).toBe(now.getFullYear());
+      }
+    });
   });
 
   it('hasActiveFilters es true cuando hay algún filtro activo', () => {
@@ -284,6 +381,15 @@ describe('TasksUnifiedComponent', () => {
     expect(fixture.nativeElement.querySelector('button[color="primary"]')).toBeNull();
   });
 
+  it('abre el popup Nueva tarea en tamaño chico (dlg-sm)', () => {
+    const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as any);
+    component.openCreateDialog();
+    expect(dialog.open).toHaveBeenCalledWith(TaskCreateDialogComponent, jasmine.objectContaining({
+      panelClass: 'dlg-sm', maxWidth: '92vw',
+    }));
+  });
+
   describe('deviationBadges', () => {
     it('pide los desvíos de todas las tareas cargadas', () => {
       expect(maintenanceDeviationsServiceSpy.getByTaskIds).toHaveBeenCalledWith(['t1', 't2', 't3']);
@@ -333,5 +439,54 @@ describe('TasksUnifiedComponent', () => {
       expect(maintenanceDeviationsServiceSpy.getByTaskIds).not.toHaveBeenCalled();
       expect(component.deviationBadges).toEqual({});
     });
+  });
+
+  describe('generación del ciclo (banner)', () => {
+    const asRole = (role: 'ADMIN' | 'TL' | 'TECHNICIAN' | 'COORDINATOR'): void => {
+      authServiceSpy.getCurrentUser.and.returnValue({
+        id: 'u9', name: 'X', email: 'x@ondra', role, technicianId: null, avatarUrl: null,
+      });
+      fixture.detectChanges();
+    };
+    const banner = (): HTMLElement | null => fixture.nativeElement.querySelector('app-cycle-generation');
+
+    it('ADMIN ve el banner en el mes en curso, con links a Admin', () => {
+      asRole('ADMIN');
+      expect(component.canGenerateCycle).toBe(true);
+      expect(banner()).not.toBeNull();
+      expect(banner()!.getAttribute('variant')).toBe('banner');
+    });
+
+    it('TL ve el banner (genera sin entrar a Admin)', () => {
+      asRole('TL');
+      expect(component.canGenerateCycle).toBe(true);
+      expect(banner()).not.toBeNull();
+    });
+
+    it('TECHNICIAN y COORDINATOR no lo ven', () => {
+      asRole('TECHNICIAN');
+      expect(banner()).toBeNull();
+      asRole('COORDINATOR');
+      expect(banner()).toBeNull();
+    });
+
+    it('en un mes anterior no se muestra', () => {
+      component.prevMonth();
+      fixture.detectChanges();
+      expect(banner()).toBeNull();
+    });
+
+    it('al generar recarga el ciclo (las tareas nuevas las crea el backend)', () => {
+      tasksServiceSpy.getAll.calls.reset();
+      component.onCycleGenerated();
+      expect(tasksServiceSpy.getAll).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('el engranaje lleva a Admin → Mantenimientos → Tipos de tarea', () => {
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate');
+    component.openTasksConfig();
+    expect(router.navigate).toHaveBeenCalledWith(['/admin/mantenimientos'], { queryParams: { tab: 'tipos' } });
   });
 });

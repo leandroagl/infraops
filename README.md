@@ -5,7 +5,7 @@ Sistema de orquestación de trabajo interno de ONDRA. Reemplaza planillas Excel 
 ## Stack
 
 - **Backend:** NestJS · TypeORM · PostgreSQL
-- **Frontend:** Angular 17
+- **Frontend:** Angular 22 · Angular Material 22 (tema M2) · Node 24 LTS
 - **Infraestructura:** Docker Compose · nginx
 
 ## Entornos y ramas
@@ -55,11 +55,11 @@ cd infraops
 
 # Variables de entorno para docker-compose
 cp .env.example .env
-nano .env   # setear DB_PASSWORD (y SERVER_IP solo en producción)
+nano .env   # setear DB_PASSWORD, APP_DB_PASSWORD (y DOMAIN solo en producción)
 
 # Variables del backend
 cp backend/.env.example backend/.env
-nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
+nano backend/.env   # DB_PASSWORD = APP_DB_PASSWORD del .env raíz, JWT_SECRET y resto
 ```
 
 ### Variables requeridas
@@ -68,7 +68,8 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 
 | Variable | Descripción | Ejemplo |
 |---|---|---|
-| `DB_PASSWORD` | Password de PostgreSQL | cadena aleatoria larga |
+| `DB_PASSWORD` | Password del superusuario `infraops` (solo administración, el backend no lo usa) | cadena aleatoria larga |
+| `APP_DB_PASSWORD` | Password del rol `infraops_app` con el que conecta el backend (sin superusuario) | otra cadena aleatoria larga |
 | `SERVER_IP` | Solo producción: IP interna del servidor | `192.168.1.50` |
 
 **`backend/.env`:**
@@ -78,10 +79,18 @@ nano backend/.env   # setear DB_PASSWORD, JWT_SECRET y resto
 | `DB_HOST` | Nombre del servicio DB en compose (`db`) |
 | `DB_PORT` | Puerto PostgreSQL (`5432`) |
 | `DB_NAME` | Nombre de la base (`infraops`) |
-| `DB_USER` | Usuario PostgreSQL (`infraops`) |
-| `DB_PASSWORD` | Debe coincidir con el `.env` raíz |
-| `JWT_SECRET` | Secreto para tokens JWT |
+| `DB_USER` | Rol PostgreSQL de la app (`infraops_app`, sin superusuario) |
+| `DB_PASSWORD` | Igual a `APP_DB_PASSWORD` del `.env` raíz |
+| `JWT_SECRET` | Secreto del access token. Mínimo 32 caracteres; el backend **no arranca** si es corto o el valor de ejemplo |
+| `JWT_REFRESH_SECRET` | Secreto del refresh token. Mismas reglas y **distinto** de `JWT_SECRET`. Generar: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `JWT_ACCESS_EXPIRES_IN` | *Opcional.* Duración del access token (default `15m`). Vive en memoria del front y se renueva solo |
+| `JWT_REFRESH_EXPIRES_IN` | *Opcional.* Duración del refresh token (default `7d`; rota cuando le quedan < 24 h). La tele (DISPLAY) no vence |
+| `COOKIE_SECURE` | `true` en prod (HTTPS): la cookie del refresh solo viaja por HTTPS. Con `NODE_ENV=production` el backend **no arranca** si no es `true` |
+| `COOKIE_PATH` | Path de la cookie del refresh. Prod: `/api/auth` (nginx sirve la API bajo `/api`). Dev: `/auth` (default) |
+| `CORS_ORIGIN` | *Opcional.* Origen permitido del front (default `http://localhost:4200`). En prod: la URL pública |
+| `THROTTLE_GLOBAL_LIMIT` | *Opcional.* Requests por IP cada 15 min (default `1000`). Login: 10 cada 10 min, fijo |
 | `PORT` | Puerto del backend (`3000`) |
+| `INTEGRATIONS_ENCRYPT_KEY` | Clave AES-256 de las credenciales de integraciones: 64 caracteres hex. El backend **no arranca** sin una válida. Generar: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Va en el backup de la VM junto con la base: perderla obliga a recargar todas las credenciales |
 | `INFRADOC_URL` | *Opcional.* Solo valor inicial: se usa hasta que se guarde la config en **Admin → Integraciones → InfraDoc** |
 | `INFRADOC_API_KEY` | *Opcional.* Ídem. La URL y la API key se administran desde la UI (la key se guarda cifrada); cambiarlas **no** requiere tocar el `.env` ni redeployar |
 
@@ -121,6 +130,13 @@ El usuario tiene `mustChangePassword: true`, así que pedirá cambiarla al prime
 
 ### Scripts de base de datos
 
+#### Botones de prueba del ciclo (solo desarrollo local)
+
+En Admin → Mantenimientos → Planificación, **Limpiar ciclo** borra las tareas de mantenimiento del mes en curso y del
+anterior; **Simular cambio de mes** pasa las del mes en curso al anterior: la próxima generación las cierra. No tocan Odoo ni los
+vencimientos. Aparecen solo con el build de desarrollo del front y `NODE_ENV=development` + `ALLOW_TASK_RESET=true` en
+el backend; si falta algo, `/schedules/dev/*` responde 404.
+
 #### Limpiar tareas de un mes (reset-month)
 
 Útil para deshacer una generación mensual en el servidor de pruebas.
@@ -148,6 +164,51 @@ docker compose up --build -d
 ```
 
 Las migraciones de base de datos corren automáticamente al reiniciar el backend.
+
+### Pasar el backend al rol sin superusuario (una sola vez por servidor)
+
+Las bases creadas antes de `db/init/10-app-role.sh` tienen todo a nombre del superusuario `infraops`, y el
+backend conectaba con él (una SQL injection podría ejecutar comandos en el contenedor con `COPY … PROGRAM`).
+En una instalación nueva el rol se crea solo; en un servidor existente (test y producción):
+
+```bash
+# 1. .env raíz: agregar APP_DB_PASSWORD=<cadena aleatoria larga>
+# 2. Recrear la db para que tome la variable y el script montado
+docker compose up -d db            # prod: con -f docker-compose.yml -f docker-compose.prod.yml
+# 3. Crear el rol y pasarle la base (idempotente; repetirlo también rota la contraseña)
+docker compose exec db sh /docker-entrypoint-initdb.d/10-app-role.sh
+# 4. backend/.env: DB_USER=infraops_app y DB_PASSWORD=<el mismo APP_DB_PASSWORD>
+docker compose up -d backend
+docker compose ps                  # backend tiene que quedar (healthy)
+```
+
+Vuelta atrás: `DB_USER=infraops` + la password del superusuario en `backend/.env` y `docker compose up -d backend`
+(el superusuario sigue pudiendo todo).
+
+### Backup de la base (nocturno)
+
+El servicio `db-backup` hace un `pg_dump` (formato custom) **todos los días a las 03:00** y uno al arrancar si no hay
+ninguno de las últimas 24 h. Los deja en **`./backups/db/`** del host (`infraops_AAAA-MM-DD_HHMM.dump`, permisos 600) y
+borra los de **más de 14 días** (`BACKUP_HOUR` / `BACKUP_KEEP_DAYS` en `docker-compose.yml`). Esa carpeta entra en el
+backup de la VM: así hay copia fuera del servidor.
+
+- `docker compose ps` muestra `db-backup` como **healthy** si hay un dump de las últimas 26 h.
+- `docker compose logs db-backup` → una línea `OK …` por backup (o `ERROR pg_dump falló`).
+- No crear `./backups/db` a mano con otro dueño: el contenedor corre como root **sin capabilities** y solo puede escribir
+  si la carpeta es de root (Docker la crea así).
+- Los dumps tienen las credenciales de integraciones **cifradas**: para usarlos en otro servidor hace falta la misma
+  `INTEGRATIONS_ENCRYPT_KEY`.
+
+**Restaurar** (pisa la base actual; frenar el backend antes):
+
+```bash
+docker compose stop backend
+docker compose exec db-backup sh -c 'ls /backups'          # elegir el dump
+docker compose exec db-backup sh -c 'pg_restore -h db -U infraops -d infraops --clean --if-exists /backups/infraops_AAAA-MM-DD_HHMM.dump'
+docker compose start backend
+```
+
+Para revisar un dump sin tocar la base real, restaurarlo en una base aparte (`createdb … restoretest` y `-d restoretest --no-owner`).
 
 ---
 
@@ -310,8 +371,15 @@ docker compose exec backend npm run migration:show
 
 1. Verificar logs: `docker compose logs backend`
 2. Verificar que `backend/.env` existe y tiene todas las variables
-3. Verificar que la DB está up: `docker compose ps db`
+3. Verificar que la DB está up y sana: `docker compose ps db` (el backend espera a que esté `healthy`)
 4. Verificar conexión: `docker compose exec backend sh -c "nc -zv db 5432"`
+5. `password authentication failed for user "infraops_app"`: falta correr el paso del rol sin superusuario
+   (arriba) o `DB_PASSWORD` del backend no coincide con `APP_DB_PASSWORD`
+
+Los contenedores corren sin capabilities (`cap_drop: ALL` + solo las que cada imagen necesita para arrancar) y con
+`no-new-privileges`. El backend tiene healthcheck en `GET /health` (la base responde); el frontend arranca recién
+cuando el backend está `healthy`. En producción la red `backend_net` (backend ↔ db) es interna: la db no tiene
+salida a internet y el frontend no la ve.
 
 ### nginx devuelve 502 Bad Gateway en `/api/`
 

@@ -9,6 +9,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -33,8 +35,8 @@ export class TasksController {
 
   @Post()
   @Roles(UserRole.ADMIN, UserRole.TL)
-  create(@Body() dto: CreateTaskDto): Promise<Task> {
-    return this.tasksService.create(dto);
+  create(@Body() dto: CreateTaskDto, @CurrentUser() user: JwtPayload): Promise<Task> {
+    return this.tasksService.create(dto, { userId: user.sub, source: 'TASK' });
   }
 
   @Patch(':id')
@@ -42,8 +44,9 @@ export class TasksController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTaskDto,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Task> {
-    return this.tasksService.update(id, dto);
+    return this.tasksService.update(id, dto, user.sub);
   }
 
   // Todos los roles pueden asignarse/reasignar tareas (mismo comportamiento que Odoo).
@@ -53,8 +56,9 @@ export class TasksController {
   assignTechnician(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AssignTechnicianDto,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Task> {
-    return this.tasksService.update(id, { technicianId: dto.technicianId });
+    return this.tasksService.update(id, { technicianId: dto.technicianId }, user.sub);
   }
 
   @Patch(':id/status')
@@ -62,10 +66,13 @@ export class TasksController {
   updateStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTaskStatusDto,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Task> {
     return this.tasksService.updateStatus(id, dto.status, {
       timeSpentMinutes: dto.timeSpentMinutes,
       reason: dto.reason,
+      docGapReason: dto.docGapReason,
+      userId: user.sub,
     });
   }
 }

@@ -1,8 +1,10 @@
+import { pickBmcInterface } from './server-doc/server-doc.rules';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClientsService } from '../../clients/clients.service';
 import {
   InfradocAssetsService,
   RawInfradocAsset,
+  RawInfradocInterface,
 } from './infradoc-assets.service';
 import {
   ClientInfrastructureDto,
@@ -11,14 +13,28 @@ import {
 import { TaskConfigService } from '../../task-config/task-config.service';
 import { InfradocSoftwareService, SecurityLicense } from './infradoc-software.service';
 import { TaskType } from '../../tasks/task-type.enum';
+import { IntegrationConfigService } from '../../integration-config/integration-config.service';
+import { parsePositiveNumber } from './nas-doc/nas-doc.rules';
+import { computeUpsMissing, upsWarnings } from './ups-doc/ups-doc.rules';
+import { UpsDocBase, UpsDocField, UpsDocWarning } from './ups-doc/ups-doc.types';
 
-export interface UpsAsset {
+/** UPS del cliente con su ficha InfraDoc (mínimo documentable, faltantes y aviso). */
+export interface UpsAsset extends UpsDocBase {
   assetId: number;
   name: string;
-  batteryInstalled: string | null;
-  watts: number | null;
-  va: number | null;
+  missing: UpsDocField[];
+  warnings: UpsDocWarning[];
+  infradocUrl: string;
 }
+
+const text = (v: unknown): string | null =>
+  (typeof v === 'string' && v.trim() !== '') || typeof v === 'number' ? String(v).trim() : null;
+
+/** Fecha local YYYY-MM-DD (el aviso de batería se compara por día). */
+const localToday = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 @Injectable()
 export class InfrastructureService {
@@ -27,6 +43,7 @@ export class InfrastructureService {
     private readonly infradocAssetsService: InfradocAssetsService,
     private readonly taskConfigService: TaskConfigService,
     private readonly infradocSoftwareService: InfradocSoftwareService,
+    private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
   async getSecurityLicenses(clientId: string): Promise<SecurityLicense[]> {
@@ -36,8 +53,8 @@ export class InfrastructureService {
     return this.infradocSoftwareService.getSecurityLicenses(meta.infradocId);
   }
 
-  // Assets de tipo UPS del cliente, leídos en vivo de InfraDoc (sin cachear).
-  // batteryInstalled/watts/va vienen de asset_specs y degradan a null si faltan.
+  // Assets de tipo UPS del cliente con su ficha, leídos en vivo de InfraDoc (sin cachear).
+  // Los valores vacíos o no numéricos degradan a null y cuentan como faltantes.
   async getUpsAssets(clientId: string): Promise<UpsAsset[]> {
     const meta = await this.clientsService.findClientMeta(clientId);
     if (!meta) throw new NotFoundException('Cliente no encontrado');
@@ -45,37 +62,43 @@ export class InfrastructureService {
 
     const raw = await this.infradocAssetsService.getAssets(meta.infradocId);
     const seen = new Set<string>();
-    const result: UpsAsset[] = [];
-
+    const ups: RawInfradocAsset[] = [];
     for (const asset of raw) {
       if ((asset.asset_type ?? '').trim().toLowerCase() !== 'ups') continue;
       if (seen.has(asset.asset_id)) continue;
       seen.add(asset.asset_id);
-
-      const specs = asset.asset_specs ?? {};
-      result.push({
-        assetId: Number(asset.asset_id),
-        name: asset.asset_name,
-        batteryInstalled: this.specString(specs['battery_installed']),
-        watts: this.specNumber(specs['watts']),
-        va: this.specNumber(specs['va']),
-      });
+      ups.push(asset);
     }
+    if (ups.length === 0) return [];
 
-    return result;
-  }
+    const { url } = await this.integrationConfigService.getInfraDocConfigDecrypted();
+    const baseUrl = url.replace(/\/$/, '');
+    const today = localToday();
 
-  private specString(value: unknown): string | null {
-    return typeof value === 'string' && value.trim() !== '' ? value : null;
-  }
-
-  private specNumber(value: unknown): number | null {
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value === 'string' && value.trim() !== '') {
-      const n = Number(value);
-      return Number.isFinite(n) ? n : null;
-    }
-    return null;
+    return ups.map((a) => {
+      const specs = a.asset_specs ?? {};
+      const base: UpsDocBase = {
+        make: text(a.asset_make),
+        model: text(a.asset_model),
+        serial: text(a.asset_serial),
+        purchaseDate: text(a.asset_purchase_date),
+        va: parsePositiveNumber(specs['va']),
+        watts: parsePositiveNumber(specs['watts']),
+        outlets: parsePositiveNumber(specs['outlets']),
+        batteryInstalled: text(specs['battery_installed']),
+        batteryReplace: text(specs['battery_replace']),
+        ip: text(a.interface_ip),
+        mac: text(a.interface_mac),
+      };
+      return {
+        assetId: Number(a.asset_id),
+        name: a.asset_name,
+        ...base,
+        missing: computeUpsMissing(base),
+        warnings: upsWarnings(base.batteryReplace, today),
+        infradocUrl: `${baseUrl}/agent/asset.php?client_id=${a.asset_client_id}&asset_id=${a.asset_id}`,
+      };
+    });
   }
 
   async getClientInfrastructure(
@@ -105,15 +128,6 @@ export class InfrastructureService {
 
     const raw = await this.infradocAssetsService.getAssets(meta.infradocId);
 
-    // getAssets returns one row per interface (a server with iDRAC has 2 rows).
-    // Group them so we can use the raw rows as a fallback for BMC resolution.
-    const rawByAsset = new Map<string, RawInfradocAsset[]>();
-    for (const asset of raw) {
-      const group = rawByAsset.get(asset.asset_id) ?? [];
-      group.push(asset);
-      rawByAsset.set(asset.asset_id, group);
-    }
-
     const serverIds = [
       ...new Set(
         raw
@@ -122,32 +136,23 @@ export class InfrastructureService {
       ),
     ];
 
+    // assets/read trae solo la interfaz primaria: la del BMC llega por asset_interfaces.
     const settledResults = await Promise.allSettled(
-      serverIds.map((id) =>
-        this.infradocAssetsService.getAssetInterfaces(Number(id)),
-      ),
+      serverIds.map((id) => this.infradocAssetsService.getInterfaces(Number(id))),
     );
 
-    const interfaceArrays = settledResults.map((r) =>
-      r.status === 'fulfilled' ? r.value : [],
-    );
-
-    const bmcMap = new Map<
-      string,
-      { bmcIp: string | null; bmcType: string | null }
-    >();
-    const uriMap = new Map<
-      string,
-      { uri1: string | null; uri2: string | null }
-    >();
+    const bmcMap = new Map<string, { bmcIp: string | null; bmcType: string | null }>();
     serverIds.forEach((id, i) => {
-      // Merge getAssetInterfaces result with raw rows already in memory.
-      // This covers the case where getAssetInterfaces returns only the primary
-      // interface row while the BMC interface exists in the getAssets response.
-      const merged = [...interfaceArrays[i], ...(rawByAsset.get(id) ?? [])];
-      bmcMap.set(id, this.resolveBmc(merged));
-      uriMap.set(id, this.resolveVmwareUris(merged));
+      const r = settledResults[i];
+      bmcMap.set(id, this.resolveBmc(r.status === 'fulfilled' ? r.value : []));
     });
+
+    const uriMap = new Map<string, { uri1: string | null; uri2: string | null }>();
+    for (const asset of raw) {
+      if (!uriMap.has(asset.asset_id)) {
+        uriMap.set(asset.asset_id, { uri1: asset.asset_uri ?? null, uri2: asset.asset_uri_2 ?? null });
+      }
+    }
 
     const result = this.groupAssets(raw, bmcMap, uriMap);
     result.esxiHosts = result.esxiHosts.filter(
@@ -171,27 +176,17 @@ export class InfrastructureService {
     };
   }
 
-  private resolveVmwareUris(
-    interfaces: RawInfradocAsset[],
-  ): { uri1: string | null; uri2: string | null } {
-    const best = interfaces.find((i) => i.asset_uri || i.asset_uri_2);
-    return { uri1: best?.asset_uri ?? null, uri2: best?.asset_uri_2 ?? null };
-  }
-
-  private resolveBmc(interfaces: RawInfradocAsset[]): {
+  // La interfaz primaria es la de VMware/host; la del BMC la elige pickBmcInterface.
+  private resolveBmc(interfaces: RawInfradocInterface[]): {
     bmcIp: string | null;
     bmcType: string | null;
   } {
-    const BMC_PATTERNS = ['ilo', 'idrac', 'xclarity'];
-    const bmc = interfaces.find((iface) =>
-      BMC_PATTERNS.some((p) =>
-        (iface.interface_name ?? '').toLowerCase().includes(p),
-      ),
-    );
+    const bmc = pickBmcInterface(interfaces);
     if (!bmc) return { bmcIp: null, bmcType: null };
+    const name = bmc.interface_name ?? '';
     return {
       bmcIp: bmc.interface_ip || null,
-      bmcType: bmc.interface_name ?? null,
+      bmcType: /ilo|idrac|xclarity/i.test(name) ? name : null,
     };
   }
 

@@ -33,7 +33,7 @@ describe('VeeamService', () => {
       mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok123' })));
       const result = await (svc as any).authenticate('host', 9419, 'user', 'pass');
       expect(result.token).toBe('tok123');
-      expect(result.version).toBe('1.1-rev2');
+      expect(result.version).toBe('1.2-rev0');
       expect(mockHttpService.post).toHaveBeenCalledTimes(1);
     });
 
@@ -43,7 +43,7 @@ describe('VeeamService', () => {
         .mockReturnValueOnce(of(mockAxios({ access_token: 'tok456' })));
       const result = await (svc as any).authenticate('host', 9419, 'user', 'pass');
       expect(result.token).toBe('tok456');
-      expect(result.version).toBe('1.1-rev1');
+      expect(result.version).toBe('1.1-rev2');
       expect(mockHttpService.post).toHaveBeenCalledTimes(2);
     });
 
@@ -154,6 +154,58 @@ describe('VeeamService', () => {
       warn.mockRestore();
     });
 
+    describe('paginado de sesiones', () => {
+      const PAGE = 500;
+      const malware = (n: number) => Array.from({ length: n }, () => session('mw', 'MalwareDetection', 0.5));
+
+      // pages[i] = respuesta para skip = i * PAGE
+      const mockPaged = (jobs: unknown[], pages: unknown[][]) => {
+        mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok' })));
+        mockHttpService.get.mockImplementation((url: string, cfg: { params?: { skip?: number } }) => {
+          if (url.endsWith('/jobs')) return of(mockAxios({ data: jobs }));
+          const idx = (cfg?.params?.skip ?? 0) / PAGE;
+          return of(mockAxios({ data: pages[idx] ?? [] }));
+        });
+      };
+      const sessionCalls = () => mockHttpService.get.mock.calls.filter(([url]) => String(url).endsWith('/sessions'));
+
+      it('si la primera página viene llena y falta un job, pide la siguiente con skip', async () => {
+        mockPaged([job('j1', 'DC'), job('j2', 'Semanal')], [
+          [session('j1', 'BackupJob'), ...malware(PAGE - 1)],
+          [session('j2', 'BackupJob', 150)],
+        ]);
+        const result = await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(result.map(r => r.lastResult)).toEqual(['Success', 'Success']);
+        expect(sessionCalls().map(([, cfg]) => cfg.params.skip)).toEqual([0, PAGE]);
+      });
+
+      it('no pide más páginas si todos los jobs ya tienen sesión', async () => {
+        mockPaged([job('j1', 'DC')], [[session('j1', 'BackupJob'), ...malware(PAGE - 1)]]);
+        await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(sessionCalls()).toHaveLength(1);
+      });
+
+      it('deja de paginar cuando una página viene incompleta', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        mockPaged([job('j1', 'DC'), job('j2', 'Nunca')], [
+          [session('j1', 'BackupJob'), ...malware(PAGE - 1)],
+          malware(10),
+        ]);
+        const result = await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(result[1].lastResult).toBeNull();
+        expect(sessionCalls()).toHaveLength(2);
+        warn.mockRestore();
+      });
+
+      it('corta en 10 páginas aunque sigan viniendo llenas', async () => {
+        const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        mockPaged([job('j1', 'Nunca')], Array.from({ length: 20 }, () => malware(PAGE)));
+        await svc.getJobStatuses('host', 9419, 'u', 'p');
+        expect(sessionCalls()).toHaveLength(10);
+        warn.mockRestore();
+      });
+    });
+
     it('no loguea warn si todos los jobs tienen sesión', async () => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       mockVeeam([job('j1', 'DC')], [session('j1', 'BackupJob')]);
@@ -163,24 +215,30 @@ describe('VeeamService', () => {
     });
   });
 
-  it('debería marcar isStale cuando hoursAgo > 30', () => {
-    const thirtyTwoHoursAgo = new Date(Date.now() - 32 * 3600000).toISOString();
+  it('un job sin ninguna sesión registrada queda isStale (hay que revisarlo o depurarlo)', () => {
+    const status = (svc as any).buildJobStatus({ id: 'j1', name: 'IIS2', type: 'Backup', isDisabled: false }, null);
+    expect(status.lastResult).toBeNull();
+    expect(status.hoursAgo).toBeNull();
+    expect(status.isStale).toBe(true);
+  });
+
+  it('no marca isStale con 40 h (umbral 48 h)', () => {
+    const t = new Date(Date.now() - 40 * 3600000).toISOString();
+    const status = (svc as any).buildJobStatus(
+      { id: 'j1', name: 'DC', type: 'Backup', isDisabled: false },
+      { sessionType: 'BackupJob', jobId: 'j1', state: 'Stopped', endTime: t, creationTime: t, result: { result: 'Success', message: '' } },
+    );
+    expect(status.isStale).toBe(false);
+  });
+
+  it('debería marcar isStale cuando hoursAgo > 48', () => {
+    const thirtyTwoHoursAgo = new Date(Date.now() - 50 * 3600000).toISOString();
     const status = (svc as any).buildJobStatus(
       { id: 'j1', name: 'DC', type: 'Backup', isDisabled: false },
       { sessionType: 'BackupJob', jobId: 'j1', state: 'Stopped', endTime: thirtyTwoHoursAgo, creationTime: thirtyTwoHoursAgo, result: { result: 'Success', message: '' } },
     );
     expect(status.isStale).toBe(true);
     expect(status.hoursAgo).toBeGreaterThan(30);
-  });
-
-  it('job sin sesiones → lastResult null, isStale false', () => {
-    const status = (svc as any).buildJobStatus(
-      { id: 'j1', name: 'DC', type: 'Backup', isDisabled: false },
-      null,
-    );
-    expect(status.lastResult).toBeNull();
-    expect(status.isStale).toBe(false);
-    expect(status.hoursAgo).toBeNull();
   });
 
   it('job con endTime null (corriendo) → isRunning true, hoursAgo desde creationTime', () => {
@@ -191,5 +249,77 @@ describe('VeeamService', () => {
     );
     expect(status.isRunning).toBe(true);
     expect(status.hoursAgo).toBeGreaterThan(1.5);
+  });
+
+  describe('getCoverage', () => {
+    const monthStart = new Date('2026-12-01T00:00:00-03:00');
+    const page = <T>(data: T[]) => of(mockAxios({ data }));
+
+    function routeGets(routes: Record<string, (params: any) => any>) {
+      mockHttpService.get.mockImplementation((url: string, cfg: { params?: any }) => {
+        const key = Object.keys(routes).find((k) => url.endsWith(k));
+        if (!key) throw new Error(`GET inesperado ${url}`);
+        return routes[key](cfg?.params);
+      });
+    }
+
+    beforeEach(() => {
+      mockHttpService.post.mockReturnValue(of(mockAxios({ access_token: 'tok' })));
+    });
+
+    it('lee jobs, backups, objetos y puntos y arma la cobertura con la versión del VBR', async () => {
+      routeGets({
+        '/api/v1/serverInfo': () => of(mockAxios({ buildVersion: '12.3.0.310' })),
+        '/api/v1/jobs': () => page([{ id: 'j1', name: '01 DC', type: 'Backup', isDisabled: false,
+          storage: { retentionPolicy: { type: 'Days', quantity: 4 } } }]),
+        '/api/v1/backups': () => page([{ id: 'b1', jobId: 'j1' }]),
+        '/api/v1/backupObjects': () => page([{ id: 'o1', name: 'DC' }]),
+        '/api/v1/backupObjects/o1/restorePoints': () => page([
+          { type: 'Increment', creationTime: '2026-12-09T00:01:00-03:00', backupId: 'b1' },
+          { type: 'Full', creationTime: '2026-12-05T00:01:00-03:00', backupId: 'b1' },
+          { type: 'Full', creationTime: '2026-11-28T00:01:00-03:00', backupId: 'b1' },
+        ]),
+      });
+      const cov = await svc.getCoverage('h', 9419, 'u', 'p', monthStart);
+      expect(cov.version).toBe('12.3.0.310');
+      expect(cov.jobs).toEqual([{
+        id: 'j1', name: '01 DC', kind: 'backup', disabled: false,
+        retention: { type: 'Days', quantity: 4 },
+        vms: [{ name: 'DC', fullsInMonth: 1, lastPointAt: '2026-12-09T00:01:00-03:00' }],
+      }]);
+    });
+
+    it('pide los puntos ordenados por fecha desc y pagina hasta salir del mes', async () => {
+      const inMonth = Array.from({ length: 2 }, (_, i) => ({ type: 'Full', creationTime: `2026-12-0${i + 2}T00:00:00-03:00`, backupId: 'b1' }));
+      const rpParams: any[] = [];
+      routeGets({
+        '/api/v1/serverInfo': () => of(mockAxios({ buildVersion: '12' })),
+        '/api/v1/jobs': () => page([{ id: 'j1', name: 'J', type: 'Backup', isDisabled: false }]),
+        '/api/v1/backups': () => page([{ id: 'b1', jobId: 'j1' }]),
+        '/api/v1/backupObjects': () => page([{ id: 'o1', name: 'DC' }]),
+        '/api/v1/backupObjects/o1/restorePoints': (params) => {
+          rpParams.push(params);
+          return params.skip === 0
+            ? page(inMonth)
+            : page([{ type: 'Full', creationTime: '2026-11-30T00:00:00-03:00', backupId: 'b1' }]);
+        },
+      });
+      (svc as any).RESTORE_POINTS_PAGE = 2;
+      const cov = await svc.getCoverage('h', 9419, 'u', 'p', monthStart);
+      expect(rpParams[0]).toMatchObject({ orderColumn: 'CreationTime', orderAsc: false, skip: 0, limit: 2 });
+      expect(rpParams).toHaveLength(2);
+      expect(cov.jobs[0].vms[0].fullsInMonth).toBe(2);
+    });
+
+    it('version null si serverInfo falla', async () => {
+      routeGets({
+        '/api/v1/serverInfo': () => mockAxiosError(500),
+        '/api/v1/jobs': () => page([]),
+        '/api/v1/backups': () => page([]),
+        '/api/v1/backupObjects': () => page([]),
+      });
+      const cov = await svc.getCoverage('h', 9419, 'u', 'p', monthStart);
+      expect(cov).toEqual({ version: null, jobs: [] });
+    });
   });
 });

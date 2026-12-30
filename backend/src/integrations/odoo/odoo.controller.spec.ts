@@ -23,7 +23,7 @@ describe('OdooController', () => {
   };
   const mockStatus: OdooSyncStatusDto = {
     clientsWithoutOdooId: 3,
-    techniciansWithoutOdooId: 1,
+    usersWithoutOdooId: 1,
   };
 
   beforeEach(async () => {

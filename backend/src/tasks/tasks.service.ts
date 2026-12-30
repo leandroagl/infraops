@@ -5,11 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, IsNull, Repository } from 'typeorm';
+import { Between, In, IsNull, MoreThan, Repository } from 'typeorm';
+import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 import { Client } from '../clients/client.entity';
 import { MaintenanceLog } from '../maintenance-logs/maintenance-log.entity';
 import { Technician } from '../technicians/technician.entity';
-import { OdooService } from '../integrations/odoo/odoo.service';
+import { OdooService, ticketNameFor } from '../integrations/odoo/odoo.service';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
 import { InfrastructureService } from '../integrations/infradoc/infrastructure.service';
 import { InfradocSoftwareService } from '../integrations/infradoc/infradoc-software.service';
 import { ClientInfrastructureDto } from '../integrations/infradoc/dto/client-infrastructure.dto';
@@ -17,19 +19,23 @@ import { TaskConfigService } from '../task-config/task-config.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { FilterTasksDto } from './dto/filter-tasks.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
+import { TaskNotApplicableException } from './task-not-applicable.exception';
 import { TaskStatus } from './task-status.enum';
 import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
+import { TaskHistoryService } from './task-history.service';
 
 const INFRA_ERROR_MESSAGES: Partial<Record<TaskType, string>> = {
   [TaskType.SERVER_HOST_MAINTENANCE]:    'El cliente no tiene servidores ESXi/BMC registrados en InfraDoc',
   [TaskType.WINDOWS_DOMAIN_MAINTENANCE]: 'El cliente no tiene VMs Windows ni controladores de dominio en InfraDoc',
   [TaskType.ROUTER_MAINTENANCE]:         'El cliente no tiene routers/firewalls registrados en InfraDoc',
   [TaskType.QNAP_MAINTENANCE]:           'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc',
-  [TaskType.VEEAM_BACKUP]:               'El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)',
+  [TaskType.VEEAM_BACKUP]:               'El cliente no tiene servidores Veeam cargados en Admin → Backups',
   [TaskType.AV_CONTROL]:                 'El cliente no tiene licencias de antivirus (Security Software) en InfraDoc',
   [TaskType.UPS_CONTROL]:                'El cliente no tiene equipos UPS registrados en InfraDoc',
 };
+
+const AUTO_CLOSE_REASON = 'Cierre automático de fin de mes';
 
 const OPEN_STATUSES: TaskStatus[] = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
 
@@ -45,6 +51,12 @@ const VALID_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   [TaskStatus.NOT_DONE]: [],
 };
 
+/** Quién crea la tarea (y su ticket): una tarea suelta (TASK) o la generación del ciclo (CYCLE). */
+export interface TaskCreationActor {
+  userId: string;
+  source: 'TASK' | 'CYCLE';
+}
+
 @Injectable()
 export class TasksService {
   private readonly logger = new Logger(TasksService.name);
@@ -54,7 +66,6 @@ export class TasksService {
     [TaskType.WINDOWS_DOMAIN_MAINTENANCE]: (i) => i.windowsVMs.length > 0 || i.domainControllers.length > 0,
     [TaskType.ROUTER_MAINTENANCE]:         (i) => i.routers.length > 0,
     [TaskType.QNAP_MAINTENANCE]:           (i) => i.nas.length > 0,
-    [TaskType.VEEAM_BACKUP]:               (i) => i.nas.length > 0,
   };
 
   constructor(
@@ -66,10 +77,14 @@ export class TasksService {
     private readonly technicianRepository: Repository<Technician>,
     @InjectRepository(MaintenanceLog)
     private readonly logRepository: Repository<MaintenanceLog>,
+    @InjectRepository(VeeamClientConfig)
+    private readonly veeamConfigRepository: Repository<VeeamClientConfig>,
     private readonly odooService: OdooService,
     private readonly infrastructureService: InfrastructureService,
     private readonly infradocSoftwareService: InfradocSoftwareService,
     private readonly taskConfigService: TaskConfigService,
+    private readonly ticketLog: TicketLogService,
+    private readonly history: TaskHistoryService,
   ) {}
 
   async findAll(filters: FilterTasksDto): Promise<Task[]> {
@@ -82,6 +97,11 @@ export class TasksService {
       baseWhere['technicianId'] = filters.technicianId;
     }
     if (filters.type) baseWhere['type'] = filters.type;
+    // El chip "doc incompleta" solo existe en tareas cerradas: el filtro respeta lo mismo.
+    if (filters.docIncomplete) {
+      baseWhere['docGapCount'] = MoreThan(0);
+      baseWhere['status'] = In([TaskStatus.DONE, TaskStatus.ESCALATED]);
+    }
 
     let where: Record<string, unknown> | Record<string, unknown>[] = baseWhere;
 
@@ -117,13 +137,21 @@ export class TasksService {
 
     const tasks = await this.taskRepository.find({
       where,
-      relations: ['client', 'technician', 'technician.user'],
+      relations: {
+        client: true,
+        technician: {
+          user: true,
+        },
+      },
       order: { scheduledDate: 'ASC' },
     });
 
     const taskIds = tasks.map(t => t.id);
     const logs = taskIds.length
-      ? await this.logRepository.find({ where: { taskId: In(taskIds) }, select: ['taskId', 'notes'] })
+      ? await this.logRepository.find({ where: { taskId: In(taskIds) }, select: {
+      taskId: true,
+      notes: true,
+    } })
       : [];
     const notesMap = new Map(logs.map(l => [l.taskId, l.notes]));
 
@@ -134,7 +162,11 @@ export class TasksService {
     });
   }
 
-  async create(dto: CreateTaskDto): Promise<Task> {
+  /**
+   * Crea la tarea con su ticket de Odoo y lo registra en el log de tickets.
+   * actor.source: TASK = tarea suelta, CYCLE = generación del ciclo mensual.
+   */
+  async create(dto: CreateTaskDto, actor: TaskCreationActor): Promise<Task> {
     const client = await this.clientRepository.findOne({
       where: { id: dto.clientId },
     });
@@ -162,6 +194,17 @@ export class TasksService {
       odooTicketId,
     });
     const saved = await this.taskRepository.save(task);
+    if (odooTicketId != null) {
+      this.ticketLog.record({
+        odooTicketId,
+        source: actor.source,
+        trigger: 'MANUAL',
+        userId: actor.userId,
+        clientId: dto.clientId,
+        title: ticketNameFor(dto.type),
+        sourceRef: saved.id,
+      });
+    }
     return this.loadTask(saved.id);
   }
 
@@ -189,7 +232,8 @@ export class TasksService {
     return this.loadTask(saved.id);
   }
 
-  async update(id: string, dto: UpdateTaskDto): Promise<Task> {
+  /** userId = quien hace el cambio, para el historial. */
+  async update(id: string, dto: UpdateTaskDto, userId: string | null = null): Promise<Task> {
     if (Object.keys(dto).length === 0) {
       throw new BadRequestException(
         'Se debe proveer al menos un campo para actualizar',
@@ -198,6 +242,11 @@ export class TasksService {
 
     const task = await this.taskRepository.findOne({ where: { id } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
+
+    // El técnico de una tarea cerrada es quien la cerró: la ficha de Equipo se apoya en eso.
+    if (dto.technicianId !== undefined && dto.technicianId !== task.technicianId && !OPEN_STATUSES.includes(task.status)) {
+      throw new BadRequestException('No se puede reasignar una tarea cerrada');
+    }
 
     if (dto.technicianId !== undefined) {
       const technician = await this.technicianRepository.findOne({
@@ -214,6 +263,10 @@ export class TasksService {
 
     await this.taskRepository.update(id, updates);
 
+    if (dto.technicianId !== undefined && dto.technicianId !== task.technicianId) {
+      this.history.technicianChanged(id, task.technicianId, dto.technicianId, userId);
+    }
+
     if (dto.technicianId !== undefined && task.odooTicketId !== null) {
       await this.odooService.assignTechnicianToTicket(task.odooTicketId, dto.technicianId);
     }
@@ -224,15 +277,21 @@ export class TasksService {
   async updateStatus(
     id: string,
     newStatus: TaskStatus,
-    options: { timeSpentMinutes?: number; reason?: string } = {},
+    options: { timeSpentMinutes?: number; reason?: string; docGapReason?: string; userId?: string } = {},
   ): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
-      relations: ['technician', 'technician.user'],
+      relations: {
+        technician: {
+          user: true,
+        },
+      },
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
 
-    if (task.technicianId === null && newStatus !== TaskStatus.PENDING) {
+    // NOT_DONE no requiere técnico: el cierre automático de fin de mes cierra también
+    // tareas que nunca se asignaron.
+    if (task.technicianId === null && newStatus !== TaskStatus.PENDING && newStatus !== TaskStatus.NOT_DONE) {
       throw new BadRequestException('Asigná un técnico antes de continuar');
     }
 
@@ -245,6 +304,7 @@ export class TasksService {
 
     const isTerminal = VALID_TRANSITIONS[newStatus].length === 0;
     const completedDate = isTerminal ? new Date() : null;
+    const notDoneReason = options.reason ?? AUTO_CLOSE_REASON;
 
     if (newStatus === TaskStatus.NOT_DONE && task.odooTicketId !== null) {
       const userId = task.technician?.user?.id;
@@ -255,8 +315,7 @@ export class TasksService {
       if (employeeId === null)
         throw new BadRequestException('El técnico no tiene odooEmployeeId sincronizado');
 
-      const reason = options.reason ?? 'Cierre automático de fin de mes';
-      await this.odooService.markTicketNotDone(task.odooTicketId, employeeId, reason);
+      await this.odooService.markTicketNotDone(task.odooTicketId, employeeId, notDoneReason);
     }
 
     if (newStatus === TaskStatus.DONE && task.odooTicketId !== null) {
@@ -276,6 +335,10 @@ export class TasksService {
     }
 
     const updates: Partial<Task> = { status: newStatus, completedDate };
+    if (newStatus === TaskStatus.NOT_DONE) updates.notDoneReason = notDoneReason;
+    if (newStatus === TaskStatus.DONE && (task.docGapCount ?? 0) > 0) {
+      updates.docGapReason = options.docGapReason?.trim() || null;
+    }
     if (isTerminal && completedDate && task.type === TaskType.EXPIRATION_CONTROL) {
       // Refechar al mes en que se resolvió, no al mes en que se creó el ticket —
       // así el histórico por mes muestra el vencimiento donde efectivamente se cerró.
@@ -285,6 +348,7 @@ export class TasksService {
     }
 
     await this.taskRepository.update(id, updates);
+    this.history.statusChanged(id, task.status, newStatus, options.userId ?? null);
 
     if (newStatus === TaskStatus.DONE && task.odooTicketId !== null) {
       const log = await this.logRepository.findOne({ where: { taskId: id } });
@@ -316,11 +380,19 @@ export class TasksService {
       return;
     }
 
+    // Cuenta también un servidor deshabilitado: es como se cargan los Veeam viejos sin API (control manual).
+    if (type === TaskType.VEEAM_BACKUP) {
+      if (!(await this.veeamConfigRepository.existsBy({ clientId: client.id }))) {
+        throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[TaskType.VEEAM_BACKUP]);
+      }
+      return;
+    }
+
     // Los UPS tienen tipo de asset propio en InfraDoc y su propio lector.
     if (type === TaskType.UPS_CONTROL) {
       const ups = await this.infrastructureService.getUpsAssets(client.id);
       if (ups.length === 0) {
-        throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.UPS_CONTROL]);
+        throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[TaskType.UPS_CONTROL]);
       }
       return;
     }
@@ -330,7 +402,7 @@ export class TasksService {
 
     const infra = await this.infrastructureService.getClientInfrastructure(client.id);
     if (!predicate(infra)) {
-      throw new BadRequestException(INFRA_ERROR_MESSAGES[type]);
+      throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[type]);
     }
   }
 
@@ -341,17 +413,25 @@ export class TasksService {
       ? []
       : await this.infradocSoftwareService.getSecurityLicenses(client.infradocId);
     if (licenses.length === 0) {
-      throw new BadRequestException(INFRA_ERROR_MESSAGES[TaskType.AV_CONTROL]);
+      throw new TaskNotApplicableException(INFRA_ERROR_MESSAGES[TaskType.AV_CONTROL]);
     }
   }
 
   private async loadTask(id: string): Promise<Task> {
     const task = await this.taskRepository.findOne({
       where: { id },
-      relations: ['client', 'technician', 'technician.user'],
+      relations: {
+        client: true,
+        technician: {
+          user: true,
+        },
+      },
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
-    const log = await this.logRepository.findOne({ where: { taskId: id }, select: ['taskId', 'notes'] });
+    const log = await this.logRepository.findOne({ where: { taskId: id }, select: {
+      taskId: true,
+      notes: true,
+    } });
     const result = this.withAvatarUrl(task);
     (result as any).notes = log?.notes ?? null;
     return result;

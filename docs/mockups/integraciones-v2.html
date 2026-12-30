@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Admin · Integraciones v2 (formato dr-*)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --srv:#60a5fa;--purple:#a78bfa;--bkp:#a3e635;--net:#f97316;--vmware:#4ade80;
+  --font-ui:'DM Sans',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-lg:12px;--radius-sm:4px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--base);color:var(--tx-hi);font:13px var(--font-ui);display:flex;min-height:100vh}
+svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+.subnav{width:200px;background:var(--surface);border-right:1px solid var(--border-lo);padding:20px 12px;flex-shrink:0;position:sticky;top:0;height:100vh}
+.subnav .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);padding:14px 10px 6px}
+.subnav a{display:block;padding:7px 10px;border-radius:var(--radius-sm);color:var(--tx-md);text-decoration:none}
+.subnav a.on{background:var(--accent-bg);color:var(--accent)}
+
+main{flex:1;min-width:0}
+.screen{padding:24px 28px}
+.screen + .screen{border-top:1px dashed var(--border)}
+.variant{font-family:var(--font-mono);font-size:10px;color:var(--accent);letter-spacing:.8px;text-transform:uppercase;margin:0 0 14px}
+
+/* ── dr-* ── */
+.dr-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;gap:16px}
+.dr-title{font-size:15px;font-weight:600;margin:0 0 4px}
+.dr-subtitle{font-size:12px;color:var(--tx-md)}
+.dr-route{display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:16px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);color:var(--tx-md)}
+.dr-route b{color:var(--tx-hi);font-weight:500;font-family:var(--font-mono)}
+.dr-route .sep{color:var(--tx-lo)}
+.dr-route .ok,.dr-route .ok b{color:var(--ok)}
+.dr-route .crit,.dr-route .crit b{color:var(--crit)}
+.dr-route .mute,.dr-route .mute b{color:var(--tx-lo)}
+.dr-route .push{margin-left:auto}
+.dr-group{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);margin-bottom:14px;overflow:hidden}
+.dr-group-hd{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.dr-dot{width:8px;height:8px;border-radius:50%;background:var(--type,var(--accent));flex-shrink:0}
+.dr-group-title{font-size:14px;font-weight:600}
+.dr-group-count{font-size:11px;color:var(--tx-lo)}
+
+/* Material simulado */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border:1px solid var(--border-md);border-radius:var(--radius);color:var(--tx-hi);white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn-primary{display:inline-flex;align-items:center;height:32px;padding:0 16px;border-radius:var(--radius);background:var(--accent);color:#06222a;font-weight:600;cursor:pointer}
+.ff{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 10px;border:1px solid var(--border-md);border-radius:var(--radius-sm);color:var(--tx-hi);font-size:13px;width:100%}
+.ff.pw{color:var(--tx-md);letter-spacing:2px}
+.ff svg{color:var(--tx-md)}
+
+/* status chip */
+.st{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.st::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.st--ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd)}
+.st--err{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd)}
+.st--unk{background:var(--hover);color:var(--tx-md);border:1px solid var(--border)}
+
+/* ── fila colapsable (Variante B) ── */
+.int-row{border-bottom:1px solid var(--border-lo)}
+.int-row:last-child{border-bottom:none}
+.int-hd{display:grid;grid-template-columns:34px minmax(180px,1fr) 2fr auto 170px 24px;align-items:center;gap:12px;padding:10px 14px 10px 16px;cursor:pointer}
+.int-hd:hover{background:var(--hover)}
+.code{width:30px;height:30px;border-radius:var(--radius-sm);display:grid;place-items:center;font-family:var(--font-mono);font-size:11px;font-weight:700;
+  color:var(--type);background:color-mix(in srgb,var(--type) 12%,transparent);border:1px solid color-mix(in srgb,var(--type) 28%,transparent)}
+.name{font-weight:600}
+.desc{font-size:12px;color:var(--tx-lo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo);text-align:right;white-space:nowrap}
+.chev{color:var(--tx-lo);transition:transform .15s}
+.int-row.open .chev{transform:rotate(180deg)}
+.int-row.open .int-hd{background:var(--elevated)}
+.int-row.err .int-hd{box-shadow:inset 3px 0 0 var(--crit)}
+
+.int-body{display:none;padding:16px 16px 4px 62px;border-top:1px solid var(--border-lo)}
+.int-row.open .int-body{display:block}
+.sec-label{display:flex;align-items:center;gap:8px;font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);margin:0 0 10px}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px 16px;max-width:980px}
+.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.lbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);margin-bottom:4px}
+.lbl .req{color:var(--crit)}
+.hint{font-size:11px;color:var(--tx-lo);margin-top:4px;line-height:1.4}
+.callout{grid-column:span 12;font-size:12px;padding:8px 12px;border-radius:var(--radius);background:var(--crit-bg);border:1px solid var(--crit-bd);color:var(--crit)}
+.int-foot{display:flex;align-items:center;gap:10px;margin:16px -16px 0 -62px;padding:12px 16px 12px 62px;background:rgba(0,0,0,.14);border-top:1px solid var(--border-lo)}
+.int-foot .meta{margin-left:auto;font-size:11px;color:var(--tx-lo)}
+
+/* ── Variante A: grilla de cards colapsadas ── */
+.sec{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+.sec::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+.sec:first-of-type{margin-top:0}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;align-items:start}
+.ccard{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);overflow:hidden}
+.ccard:hover{border-color:var(--border)}
+.ccard .int-hd{grid-template-columns:34px 1fr auto 24px;padding:12px 14px}
+.ccard .tt{min-width:0}
+.ccard .desc{margin-top:2px}
+.ccard .upd{text-align:left;margin-top:3px}
+.ccard.err{border-color:var(--crit-bd)}
+
+.t-odoo{--type:#9b70eb} .t-infradoc{--type:var(--accent)} .t-vmware{--type:var(--vmware)}
+.t-veeam{--type:var(--srv)} .t-jet{--type:var(--purple)} .t-acronis{--type:var(--accent)} .t-unifi{--type:var(--net)}
+.note{font-size:11px;color:var(--tx-lo);margin-top:-4px}
+</style>
+</head>
+<body>
+
+<nav class="subnav">
+  <div class="lbl">Plataforma</div><a class="on">Integraciones</a>
+  <div class="lbl">Automatización</div><a>Mantenimientos</a><a>Monitoreo</a>
+  <div class="lbl">Por cliente</div><a>Backups</a><a>Sites UniFi</a>
+  <div class="lbl">Acceso</div><a>Usuarios</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════ VARIANTE B: grupos por categoría, filas colapsables ═══════════════ -->
+<section class="screen">
+  <p class="variant">Variante B · una card por categoría, una fila colapsable por integración (como Backups/Red)</p>
+
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Integraciones</h2>
+      <p class="dr-subtitle">Credenciales y endpoints de los sistemas externos. Se guardan cifradas y toman efecto de inmediato.</p>
+    </div>
+  </div>
+
+  <div class="dr-route">
+    <svg viewBox="0 0 24 24"><path d="M9 7H6a5 5 0 0 0 0 10h3M15 7h3a5 5 0 0 1 0 10h-3M8 12h8"/></svg>
+    <span><b>8</b> integraciones</span><span class="sep">·</span>
+    <span class="ok"><b>6</b> conectadas</span><span class="sep">·</span>
+    <span class="crit"><b>1</b> con error</span><span class="sep">·</span>
+    <span class="mute"><b>1</b> sin probar</span>
+  </div>
+
+  <!-- Plataforma -->
+  <section class="dr-group">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Plataforma</span><span class="dr-group-count">tickets, timesheets e inventario</span></div>
+
+    <div class="int-row t-odoo">
+      <div class="int-hd"><span class="code">OD</span><span class="name">Odoo</span><span class="desc">Gestión de tickets, hojas de tiempo y métricas de clientes</span>
+        <span class="st st--ok">Conectado</span><span class="upd">09/12 18:40 · Leandro</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </div>
+
+    <div class="int-row t-infradoc open">
+      <div class="int-hd"><span class="code">ID</span><span class="name">InfraDoc</span><span class="desc">Inventario de infraestructura por cliente, consultado en tiempo real</span>
+        <span class="st st--ok">Conectado</span><span class="upd">02/12 10:15 · Leandro</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="int-body">
+        <div class="sec-label">Conexión</div>
+        <div class="grid">
+          <div class="c8"><div class="lbl">URL <span class="req">*</span></div><div class="ff">https://infradoc.ondra.com.ar:6443</div><div class="hint">Endpoint de la API de InfraDoc. Incluir puerto si corresponde.</div></div>
+          <div class="c12"><div class="lbl">API Key <span class="req">*</span></div><div class="ff pw">••••••••••••<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="hint">Token de la API (header X-API-Key). Dejar vacío para no modificar.</div></div>
+        </div>
+        <div class="int-foot">
+          <span class="btn">Probar conexión</span><span class="btn-primary">Guardar</span><span class="btn">Sincronizar ahora</span>
+          <span class="meta">clientes + partners Odoo se sincronizan solos cada 4 h</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Backups -->
+  <section class="dr-group" style="--type:var(--bkp)">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Backups</span><span class="dr-group-count">credenciales globales · los servidores/jobs/planes por cliente van en Admin → Backups</span></div>
+
+    <div class="int-row t-veeam">
+      <div class="int-hd"><span class="code">VB</span><span class="name">Veeam B&amp;R</span><span class="desc">Credenciales globales para los servidores Veeam de clientes</span>
+        <span class="st st--ok">Guardado</span><span class="upd">20/11 09:02 · Pepe</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </div>
+
+    <div class="int-row t-jet err open">
+      <div class="int-hd"><span class="code">JB</span><span class="name">JetBackup</span><span class="desc">WHM de ONDRA para monitorear los jobs de backup de hosting</span>
+        <span class="st st--err">Error</span><span class="upd">08/12 11:30 · Leandro</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+      <div class="int-body">
+        <div class="sec-label">Conexión</div>
+        <div class="grid">
+          <div class="callout">Último test: 401 — token inválido o vencido.</div>
+          <div class="c8"><div class="lbl">URL del WHM <span class="req">*</span></div><div class="ff">https://servidor.ondra.com.ar:2087</div><div class="hint">Con el puerto (2087), sin ruta.</div></div>
+          <div class="c4"><div class="lbl">Usuario <span class="req">*</span></div><div class="ff">root</div></div>
+          <div class="c12"><div class="lbl">API token <span class="req">*</span></div><div class="ff pw">••••••••••••<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="hint">WHM → Manage API Tokens. Dejar sin cambios para no modificar.</div></div>
+        </div>
+        <div class="int-foot"><span class="btn">Probar conexión</span><span class="btn-primary">Guardar</span></div>
+      </div>
+    </div>
+
+    <div class="int-row t-acronis">
+      <div class="int-hd"><span class="code">AC</span><span class="name">Acronis Cyber Protect</span><span class="desc">Nube de Acronis para los backups de servidores de clientes</span>
+        <span class="st st--ok">Conectado</span><span class="upd">05/12 16:20 · Leandro</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </div>
+  </section>
+
+  <!-- Red -->
+  <section class="dr-group" style="--type:var(--net)">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Red</span><span class="dr-group-count">los sites por cliente van en Admin → Sites UniFi</span></div>
+    <div class="int-row t-unifi">
+      <div class="int-hd"><span class="code">UF</span><span class="name">UniFi Site Manager</span><span class="desc">API key global para los sites de clientes en api.ui.com</span>
+        <span class="st st--ok">Conectado</span><span class="upd">01/12 12:00 · Leandro</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </div>
+    <div class="int-row t-unifi">
+      <div class="int-hd"><span class="code">UL</span><span class="name">UniFi Network local</span><span class="desc">Servidor UniFi de ONDRA para sites gestionados localmente</span>
+        <span class="st st--unk">Sin probar</span><span class="upd">—</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </div>
+  </section>
+
+  <!-- Infraestructura -->
+  <section class="dr-group" style="--type:var(--vmware)">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Infraestructura</span><span class="dr-group-count">health checks</span></div>
+    <div class="int-row t-vmware">
+      <div class="int-hd"><span class="code">VM</span><span class="name">VMware ESXi</span><span class="desc">Usuario de lectura para health checks de hosts ESXi de clientes</span>
+        <span class="st st--ok">Guardado</span><span class="upd">15/11 08:45 · Marce</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+    </div>
+  </section>
+  <p class="note">Todas arrancan colapsadas; click en la fila abre/cierra (varias abiertas a la vez). Fila con error: franja roja a la izquierda + callout con el último resultado.</p>
+</section>
+
+<!-- ═══════════════ VARIANTE A: grilla de cards colapsadas ═══════════════ -->
+<section class="screen">
+  <p class="variant">Variante A · grilla de cards colapsadas, agrupadas por sección (como hoy, con look dr-*)</p>
+
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Integraciones</h2>
+      <p class="dr-subtitle">Credenciales y endpoints de los sistemas externos. Se guardan cifradas y toman efecto de inmediato.</p>
+    </div>
+  </div>
+  <div class="dr-route">
+    <svg viewBox="0 0 24 24"><path d="M9 7H6a5 5 0 0 0 0 10h3M15 7h3a5 5 0 0 1 0 10h-3M8 12h8"/></svg>
+    <span><b>8</b> integraciones</span><span class="sep">·</span>
+    <span class="ok"><b>6</b> conectadas</span><span class="sep">·</span>
+    <span class="crit"><b>1</b> con error</span><span class="sep">·</span>
+    <span class="mute"><b>1</b> sin probar</span>
+  </div>
+
+  <div class="sec">Plataforma</div>
+  <div class="cgrid">
+    <div class="ccard int-row t-odoo"><div class="int-hd"><span class="code">OD</span><span class="tt"><div class="name">Odoo</div><div class="desc">Tickets, hojas de tiempo y métricas de clientes</div><div class="upd">09/12 18:40 · Leandro</div></span><span class="st st--ok">Conectado</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+    <div class="ccard int-row t-infradoc"><div class="int-hd"><span class="code">ID</span><span class="tt"><div class="name">InfraDoc</div><div class="desc">Inventario de infraestructura por cliente</div><div class="upd">02/12 10:15 · Leandro</div></span><span class="st st--ok">Conectado</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+  </div>
+
+  <div class="sec">Backups</div>
+  <div class="cgrid">
+    <div class="ccard int-row t-veeam"><div class="int-hd"><span class="code">VB</span><span class="tt"><div class="name">Veeam B&amp;R</div><div class="desc">Credenciales globales de servidores Veeam</div><div class="upd">20/11 09:02 · Pepe</div></span><span class="st st--ok">Guardado</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+    <div class="ccard int-row t-jet err"><div class="int-hd"><span class="code">JB</span><span class="tt"><div class="name">JetBackup</div><div class="desc">WHM de ONDRA · jobs de hosting</div><div class="upd">08/12 11:30 · Leandro</div></span><span class="st st--err">Error</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+    <div class="ccard int-row t-acronis"><div class="int-hd"><span class="code">AC</span><span class="tt"><div class="name">Acronis Cyber Protect</div><div class="desc">Backups de servidores de clientes</div><div class="upd">05/12 16:20 · Leandro</div></span><span class="st st--ok">Conectado</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+  </div>
+
+  <div class="sec">Red</div>
+  <div class="cgrid">
+    <div class="ccard int-row t-unifi"><div class="int-hd"><span class="code">UF</span><span class="tt"><div class="name">UniFi Site Manager</div><div class="desc">Sites de clientes en api.ui.com</div><div class="upd">01/12 12:00 · Leandro</div></span><span class="st st--ok">Conectado</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+    <div class="ccard int-row t-unifi"><div class="int-hd"><span class="code">UL</span><span class="tt"><div class="name">UniFi Network local</div><div class="desc">Servidor UniFi de ONDRA</div><div class="upd">—</div></span><span class="st st--unk">Sin probar</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+  </div>
+
+  <div class="sec">Infraestructura</div>
+  <div class="cgrid">
+    <div class="ccard int-row t-vmware"><div class="int-hd"><span class="code">VM</span><span class="tt"><div class="name">VMware ESXi</div><div class="desc">Health checks de hosts ESXi</div><div class="upd">15/11 08:45 · Marce</div></span><span class="st st--ok">Guardado</span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div></div>
+  </div>
+  <p class="note">Al expandir, la card crece en su lugar (como hoy): en una grilla de 2–3 columnas deja huecos al lado.</p>
+</section>
+
+</main>
+<script>
+document.querySelectorAll('.int-hd').forEach(h => h.addEventListener('click', () => h.parentElement.classList.toggle('open')));
+</script>
+</body>
+</html>

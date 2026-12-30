@@ -1,4 +1,3 @@
-import * as https from 'https';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
@@ -13,9 +12,7 @@ import { IntegrationConfigModule } from '../integration-config/integration-confi
   imports: [
     TypeOrmModule.forFeature([Client, ClientSubscriptionHourSnapshot]),
     IntegrationConfigModule,
-    HttpModule.register({
-      httpsAgent: new https.Agent({ rejectUnauthorized: false }),
-    }),
+    HttpModule,
   ],
   controllers: [ClientsController],
   providers: [ClientsService, InfradocService],

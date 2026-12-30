@@ -1,0 +1,148 @@
+<div class="dr-page">
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Planificación de mantenimientos</h2>
+      <p class="dr-subtitle">Cada cliente cae en un grupo bimestral (A = meses pares, B = impares) con un técnico fijo. El ciclo se genera una vez por mes y al generar se cierra el anterior.</p>
+    </div>
+    <div class="adm-hd-right">
+      @if (saved) {
+        <span class="dr-saved">
+          <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+          Cambios guardados
+        </span>
+      }
+    </div>
+  </div>
+
+  <!-- Historial del año -->
+  <div class="mp-year">
+    <button mat-icon-button (click)="prevYear()" aria-label="Año anterior"><mat-icon>chevron_left</mat-icon></button>
+    <span class="mp-year-label">{{ year }}</span>
+    <button mat-icon-button (click)="nextYear()" [disabled]="isCurrentYear" aria-label="Año siguiente"><mat-icon>chevron_right</mat-icon></button>
+  </div>
+  <div class="mp-strip">
+    @for (m of months; track m) {
+      <div class="mp-month"
+        [class.mp-month--a]="m.group === 'BIMONTHLY_EVEN'" [class.mp-month--b]="m.group === 'BIMONTHLY_ODD'"
+        [class.mp-month--now]="m.isCurrent" [class.mp-month--future]="m.isFuture">
+        <div class="mp-month-hd">{{ m.name }}<i>{{ m.group === 'BIMONTHLY_EVEN' ? 'A' : 'B' }}</i></div>
+        @if (!m.isFuture) {
+          <div class="mp-month-stats">
+            @if (m.preview?.wasGenerated) {
+              {{ m.preview?.taskStats?.total ?? 0 }} tareas<br>
+              @if (!m.isCurrent) {
+                <span [class.mp-bad]="(m.preview?.taskStats?.notDone ?? 0) > 0">{{ m.preview?.taskStats?.notDone ?? 0 }} faltaron</span>
+              }
+              @if (m.isCurrent) {
+                <span>{{ m.preview?.taskStats?.done ?? 0 }} hechas</span>
+              }
+            } @else {
+              sin generar
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Ciclo del mes -->
+  <app-cycle-generation variant="card" [canConfigure]="true" (generated)="onGenerated()" (cycleReset)="loadMonths()"></app-cycle-generation>
+
+  @if (loadError) {
+    <div class="cfg-error">
+      <span>No se pudo cargar la planificación.</span>
+      <button mat-button (click)="load()">Reintentar</button>
+    </div>
+  }
+
+  @if (!loadError && !loading) {
+    <div class="dr-route adm-summary">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+      <span><b>{{ summary.total }}</b> clientes</span>
+      <span class="adm-sep">·</span><span class="mp-a"><b>{{ summary.groupA }}</b> grupo A</span>
+      <span class="adm-sep">·</span><span class="mp-b"><b>{{ summary.groupB }}</b> grupo B</span>
+      @if (summary.noGroup > 0) {
+        <span class="adm-sep">·</span><span class="mp-warn"><b>{{ summary.noGroup }}</b> sin grupo</span>
+      }
+      @if (summary.noTechnician > 0) {
+        <span class="adm-sep">·</span><span class="mp-warn"><b>{{ summary.noTechnician }}</b> sin técnico</span>
+      }
+      <app-sort-toggle class="adm-sort" [sort]="prefs.sortDir" (sortChange)="onSortChange($event)"></app-sort-toggle>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mp-tech-filter">
+        <mat-select [(ngModel)]="technicianFilter" placeholder="Técnico: todos" aria-label="Filtrar por técnico">
+          <mat-option [value]="null">Todos</mat-option>
+          @for (t of technicians; track t) {
+            <mat-option [value]="t.id">{{ t.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="adm-search mp-search">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar cliente" [(ngModel)]="search" aria-label="Buscar cliente" />
+      </mat-form-field>
+    </div>
+    @for (g of groups; track trackGroup($index, g)) {
+      <section class="dr-group" [ngClass]="'mp-g--' + g.key" @listHost>
+        <div class="dr-group-hd dr-group-hd--toggle" [class.dr-group-hd--open]="isOpen(g)"
+          role="button" tabindex="0" [attr.aria-expanded]="isOpen(g)"
+          (click)="toggleGroup(g)" (keydown.enter)="toggleGroup(g)" (keydown.space)="$event.preventDefault(); toggleGroup(g)">
+          <svg class="dr-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+          <span class="dr-dot mp-dot"></span>
+          <span class="dr-group-title">{{ g.title }}</span>
+          <span class="dr-group-count">{{ g.rows.length }} {{ g.rows.length === 1 ? 'cliente' : 'clientes' }}</span>
+          <span class="adm-note mp-mono">{{ g.months }}</span>
+        </div>
+        @if (isOpen(g)) {
+          <div @expandCollapse>
+            @for (r of g.rows; track trackRow($index, r)) {
+              <div @listItem class="adm-row mp-row">
+                <span class="adm-name">{{ r.client.name }}</span>
+                <mat-button-toggle-group class="mp-grp" [value]="r.scheduleGroup" (change)="onGroupChange(r, $event.value)"
+                  [attr.aria-label]="'Grupo de ' + r.client.name">
+                  <mat-button-toggle value="BIMONTHLY_EVEN">A · Par</mat-button-toggle>
+                  <mat-button-toggle value="BIMONTHLY_ODD">B · Impar</mat-button-toggle>
+                  <mat-button-toggle [value]="null">—</mat-button-toggle>
+                </mat-button-toggle-group>
+                <span class="mp-months">
+                  @if (r.scheduleGroup) {
+                    @for (m of monthMarks(r.scheduleGroup); track m) {
+                      <b [class.on]="m.active">{{ m.letter }}</b>
+                    }
+                  } @else {
+                    <i>sin meses activos</i>
+                  }
+                </span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="mp-tech"
+                  [class.mp-tech--empty]="r.scheduleGroup && !r.technicianId">
+                  <mat-select placeholder="Sin asignar" [value]="r.technicianId" (selectionChange)="onTechnicianChange(r, $event.value)"
+                    [attr.aria-label]="'Técnico de ' + r.client.name">
+                    <mat-select-trigger>
+                      @if (techFor(r.technicianId); as t) {
+                        <span class="mp-trigger">
+                          <app-user-avatar [name]="t.name" [avatarUrl]="t.avatarUrl" size="sm"></app-user-avatar>{{ t.name }}
+                        </span>
+                      }
+                    </mat-select-trigger>
+                    <mat-option [value]="null">Sin asignar</mat-option>
+                    @for (t of technicians; track t) {
+                      <mat-option [value]="t.id">
+                        <span class="mp-trigger"><app-user-avatar [name]="t.name" [avatarUrl]="t.avatarUrl" size="sm"></app-user-avatar>{{ t.name }}</span>
+                      </mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+            }
+            @if (g.rows.length === 0) {
+              <div class="adm-empty">Ningún cliente coincide con el filtro.</div>
+            }
+          </div>
+        }
+      </section>
+    }
+  }
+
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+</div>

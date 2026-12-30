@@ -11,7 +11,7 @@ export class UnifiLocalConfig {
   @Column({ name: 'api_key', type: 'varchar', nullable: true })
   apiKey: string | null = null;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
   @Column({ name: 'updated_by', type: 'varchar', nullable: true })

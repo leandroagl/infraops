@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Control Veeam v3 — mantenimiento híbrido</title>
+<style>
+:root {
+  --base:#0a0d12; --surface:#111418; --card:#181d24; --elevated:#1e242e; --hover:#252c38;
+  --border-lo:rgba(255,255,255,0.06); --border:rgba(255,255,255,0.10); --border-md:rgba(255,255,255,0.18);
+  --tx-hi:#e8eaf0; --tx-md:#8896a4; --tx-lo:#546272;
+  --crit:#f44336; --crit-bg:rgba(244,67,54,.12); --crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300; --warn-bg:rgba(255,179,0,.12);  --warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;   --ok-bg:rgba(67,217,138,.12);   --ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a; --neutral-bg:rgba(84,110,122,.14); --neutral-bd:rgba(84,110,122,.28);
+  --accent:#4dd0e1; --accent-bg:rgba(77,208,225,.12); --accent-bd:rgba(77,208,225,.30);
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono','Courier New',monospace;
+  --radius:8px; --radius-sm:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--base);font-family:var(--font-ui);color:var(--tx-hi);font-size:13px;padding:32px;}
+.mono{font-family:var(--font-mono);}
+
+.page-title{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--tx-lo);
+  margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid var(--border-lo);}
+.page-subtitle{font-size:11px;color:var(--tx-md);margin-bottom:32px;max-width:1300px;line-height:1.6;}
+.demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,460px));gap:32px;align-items:start;}
+.col-lbl{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);margin-bottom:14px;}
+
+.drawer{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;display:flex;flex-direction:column;gap:8px;}
+.sec-label{display:flex;align-items:center;gap:8px;font-size:9px;font-weight:600;text-transform:uppercase;
+  letter-spacing:0.8px;color:var(--tx-lo);margin-top:10px;}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border-lo);}
+.sec-label:first-child{margin-top:0;}
+.sec-src{font-weight:400;text-transform:none;letter-spacing:0;font-size:10px;color:var(--tx-lo);font-style:italic;}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:3px;
+  font-size:10px;font-weight:600;letter-spacing:0.4px;white-space:nowrap;}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd);}
+.badge--neutral{background:var(--neutral-bg);color:var(--tx-md);border:1px solid var(--neutral-bd);}
+
+/* ── card-shell ── */
+.cs{border:1px solid var(--border);border-left:3px solid var(--ok);border-radius:var(--radius-sm);
+  background:var(--card);overflow:hidden;}
+.cs--warn{border-left-color:var(--warn);} .cs--crit{border-left-color:var(--crit);}
+.cs--info{border-left-color:var(--accent);} .cs--neutral{border-left-color:var(--neutral);}
+.cs-hdr{display:flex;align-items:center;gap:8px;padding:10px 12px;}
+.cs-title{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px;}
+.cs-name{font-size:13px;font-weight:500;color:var(--ok);}
+.cs--warn .cs-name{color:var(--warn);} .cs--crit .cs-name{color:var(--crit);}
+.cs--info .cs-name{color:var(--accent);} .cs--neutral .cs-name{color:var(--tx-md);}
+.cs-sub{font-size:11px;color:var(--tx-lo);line-height:1.5;}
+.cs-sub b{color:var(--tx-hi);font-weight:500;}
+.cs-caret{color:var(--tx-lo);font-size:11px;}
+.cs-body{border-top:1px solid var(--border-lo);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px;}
+.cs-foot{padding:7px 12px;font-size:11px;display:flex;align-items:center;gap:6px;}
+.cs-foot--ok{background:var(--ok-bg);color:var(--ok);}
+.cs-foot--crit{background:var(--crit-bg);color:var(--crit);}
+.cs-foot a{color:inherit;margin-left:auto;font-weight:600;text-decoration:none;}
+
+/* ── Jobs ── */
+.job{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;
+  padding:7px 0;border-bottom:1px solid var(--border-lo);}
+.job:last-child{border-bottom:none;padding-bottom:0;}
+.job:first-child{padding-top:0;}
+.job-name{font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px;min-width:0;}
+.job-type{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);}
+.job-count{font-family:var(--font-mono);font-size:11px;text-align:right;white-space:nowrap;color:var(--tx-lo);}
+.c-ok{color:var(--ok);} .c-warn{color:var(--warn);} .c-crit{color:var(--crit);}
+.job-meta{grid-column:1 / -1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;color:var(--tx-md);}
+.job-meta b{font-family:var(--font-mono);font-weight:500;color:var(--tx-hi);}
+.job-meta .sep{color:var(--tx-lo);}
+.job-meta .was{color:var(--warn);}
+.job-meta .na{color:var(--tx-lo);font-style:italic;}
+.vmtag{font-family:var(--font-mono);font-size:10px;padding:0 5px;border-radius:3px;background:var(--elevated);color:var(--tx-md);}
+.strip{grid-column:1 / -1;display:grid;grid-template-columns:repeat(31,1fr);gap:2px;}
+.d{height:9px;border-radius:1.5px;background:var(--elevated);}
+.d.o{background:var(--ok);opacity:.75;} .d.w{background:var(--warn);} .d.f{background:var(--crit);}
+.d.n{background:var(--elevated);} .d.x{background:transparent;border:1px dashed var(--border-lo);}
+.d.off{background:repeating-linear-gradient(45deg,var(--neutral) 0 2px,transparent 2px 4px);}
+.strip-legend{display:flex;gap:12px;font-size:10px;color:var(--tx-lo);flex-wrap:wrap;}
+.strip-legend i{display:inline-block;width:9px;height:9px;border-radius:1.5px;margin-right:4px;vertical-align:-1px;}
+
+/* ── Cobertura ── */
+.cov-list{display:flex;flex-direction:column;gap:5px;}
+.cov-line{display:grid;grid-template-columns:118px 1fr;gap:8px;font-size:11px;align-items:baseline;}
+.cov-k{font-size:9px;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;}
+.cov-v{color:var(--tx-md);}
+.cov-v b{font-family:var(--font-mono);font-weight:500;color:var(--tx-hi);font-size:11px;}
+
+/* ── VMs ── */
+.sr-summary{display:flex;gap:6px;flex-wrap:wrap;}
+.pill{font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--elevated);color:var(--tx-lo);}
+.pill.p-ok{background:var(--ok-bg);color:var(--ok);} .pill.p-warn{background:var(--warn-bg);color:var(--warn);}
+.pill.p-crit{background:var(--crit-bg);color:var(--crit);} .pill.p-neu{background:var(--neutral-bg);color:var(--tx-md);}
+.col-hdr{display:grid;grid-template-columns:1fr 150px 118px;gap:8px;padding:0 8px 0 14px;
+  font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);}
+.vm{display:grid;grid-template-columns:1fr 150px 118px;gap:6px 8px;align-items:center;
+  border:1px solid var(--border-lo);border-left:3px solid var(--ok);border-radius:var(--radius-sm);
+  padding:6px 8px 6px 11px;background:var(--card);}
+.vm.st-warn{border-left-color:var(--warn);} .vm.st-crit{border-left-color:var(--crit);}
+.vm.st-excl{border-left-color:var(--neutral);}
+.vm-name-cell{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.vm-name{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.vm-hint{font-size:10px;}
+.vm-full{grid-column:1 / -1;margin-top:4px;}
+.grp{display:flex;align-items:baseline;gap:8px;margin-top:6px;padding:6px 10px;border-radius:var(--radius-sm);}
+.grp--rev{background:var(--warn-bg);border:1px solid var(--warn-bd);}
+.grp--same{background:var(--elevated);border:1px solid var(--border-lo);}
+.grp-t{font-size:11px;font-weight:600;}
+.grp--rev .grp-t{color:var(--warn);} .grp--same .grp-t{color:var(--tx-md);}
+.grp-n{font-family:var(--font-mono);font-size:11px;color:var(--tx-hi);}
+.grp-sub{font-size:10px;color:var(--tx-lo);margin-left:auto;}
+.why{font-size:9px;font-weight:600;padding:0 5px;border-radius:3px;margin-left:6px;white-space:nowrap;}
+.why--crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);}
+.why--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd);}
+.why--info{background:var(--accent-bg);color:var(--accent);border:1px solid var(--accent-bd);}
+.ro{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;font-size:11px;color:var(--tx-md);
+  border:1px dashed var(--border);border-radius:4px;min-width:0;}
+.ro.ro--crit{color:var(--crit);border-color:var(--crit-bd);}
+.ro .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pen{margin-left:auto;color:var(--tx-lo);display:flex;flex-shrink:0;}
+.pen svg{width:12px;height:12px;}
+.excl-ro{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx-md);padding:4px 8px;
+  border:1px dashed var(--border);border-radius:4px;}
+.excl-ro b{color:var(--tx-hi);font-weight:500;}
+.host-hdr{display:flex;align-items:center;gap:8px;margin-top:6px;padding:0 2px;}
+.host-name{font-family:var(--font-mono);font-size:11px;color:var(--tx-hi);font-weight:500;}
+.host-src{font-size:10px;margin-left:auto;display:inline-flex;align-items:center;gap:5px;}
+.host-src::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;}
+.host-src--live{color:var(--ok);} .host-src--log{color:var(--warn);} .host-src--doc{color:var(--tx-lo);}
+.pw{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;}
+.pw--on{background:var(--ok);} .pw--off{background:var(--tx-lo);} .pw--na{background:transparent;border:1px solid var(--tx-lo);}
+.badge--doc{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd);font-size:9px;padding:0 5px;margin-left:6px;vertical-align:1px;}
+.vm-name{display:flex;align-items:center;}
+.h-ok{color:var(--ok);} .h-warn{color:var(--warn);} .h-crit{color:var(--crit);} .h-lo{color:var(--tx-lo);}
+
+/* mat-form-field outline simulado */
+.mf{position:relative;height:32px;border:1px solid var(--border-md);border-radius:4px;
+  display:flex;align-items:center;padding:0 8px;font-size:12px;color:var(--tx-hi);gap:6px;min-width:0;}
+.mf-lbl{position:absolute;top:-7px;left:8px;background:var(--card);padding:0 4px;font-size:10px;color:var(--tx-md);}
+.drawer > .mf .mf-lbl{background:var(--surface);}
+.mf .ph{color:var(--tx-lo);font-size:11px;}
+.mf .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;}
+.mf .caret{margin-left:auto;color:var(--tx-lo);font-size:10px;}
+.mf .ico{margin-left:auto;color:var(--tx-lo);display:flex;}
+.mf .ico svg{width:13px;height:13px;}
+.mf .sfx{margin-left:auto;font-size:11px;color:var(--tx-md);font-family:var(--font-mono);}
+.mf .val{font-family:var(--font-mono);font-size:11px;}
+.mf--ok{background:var(--ok-bg);color:var(--ok);} .mf--warn{background:var(--warn-bg);color:var(--warn);}
+.mf--crit{background:var(--crit-bg);color:var(--crit);border-color:var(--crit-bd);}
+.mf--neu{background:var(--neutral-bg);color:var(--tx-md);}
+.mf--dis{opacity:.45;}
+.mf--area{height:auto;min-height:58px;align-items:flex-start;padding-top:10px;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* ── Ciclo de pruebas ── */
+.cycle{display:flex;flex-direction:column;gap:6px;}
+.cycle-hdr{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--tx-md);}
+.cycle-hdr b{font-family:var(--font-mono);color:var(--tx-hi);font-weight:500;}
+.cycle-bar{display:flex;gap:3px;}
+.cycle-bar i{flex:1;height:6px;border-radius:2px;background:var(--elevated);}
+.cycle-bar i.done{background:var(--ok);opacity:.8;}
+.cycle-bar i.now{background:var(--accent);}
+.cycle-vms{display:flex;flex-wrap:wrap;gap:4px;}
+.cv{font-family:var(--font-mono);font-size:10px;padding:1px 6px;border-radius:3px;border:1px solid var(--border);color:var(--tx-lo);}
+.cv.done{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd);}
+.cv.next{background:var(--accent-bg);color:var(--accent);border-color:var(--accent-bd);}
+.cv small{font-family:var(--font-ui);opacity:.8;}
+
+.seg{display:flex;border:1px solid var(--border-md);border-radius:4px;overflow:hidden;height:32px;}
+.seg span{flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--tx-md);
+  border-right:1px solid var(--border-md);}
+.seg span:last-child{border-right:none;}
+.seg .on-ok{background:var(--ok-bg);color:var(--ok);font-weight:600;}
+
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;}
+.btn{border-radius:4px;padding:7px 14px;font-size:12px;font-family:var(--font-ui);border:1px solid var(--border-md);
+  background:transparent;color:var(--tx-hi);white-space:nowrap;}
+.btn--primary{background:var(--accent);color:#06222a;border-color:var(--accent);font-weight:600;}
+.btn--sm{padding:4px 10px;font-size:11px;}
+.small{font-size:11px;color:var(--tx-md);line-height:1.5;}
+
+.notes{margin-top:40px;border-top:1px solid var(--border-lo);padding-top:20px;display:grid;
+  grid-template-columns:1fr 1fr 1fr;gap:32px;max-width:1450px;}
+.notes h4{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);margin-bottom:8px;font-weight:600;}
+.notes li{font-size:12px;color:var(--tx-md);line-height:1.7;}
+.notes ul{padding-left:16px;}
+.notes strong{color:var(--tx-hi);font-weight:500;}
+.notes code{font-family:var(--font-mono);font-size:11px;color:var(--accent);}
+</style>
+</head>
+<body>
+
+<div class="page-title">Control Veeam v3 — mockup · drawer de mantenimiento VEEAM_BACKUP</div>
+<div class="page-subtitle">
+  Mantenimiento híbrido. <strong>Jobs en el ciclo:</strong> resultado diario de cada job (snapshots de Monitoreo) + retention policy (API) + qué VMs cubre cada job.
+  <strong>Cobertura:</strong> todas las VMs de InfraDoc tienen que quedar en el esquema; las excluidas y las que no se respaldan de verdad se reportan.
+  <strong>VMs:</strong> agrupadas por host, cruzando InfraDoc con el ESXi en vivo (VMs sin documentar, apagadas o que ya no están en el host). Job y exclusiones se arrastran del ciclo anterior; solo piden acción las VMs donde algo cambió. La fecha del último restore point se carga siempre, por VM.
+  <strong>Prueba de restore:</strong> rotación por cliente, InfraOps lleva la cuenta hasta completar el ciclo.
+</div>
+
+<div class="demo-grid">
+
+  <!-- ══ Col 1: ciclo sano, job con varias VMs ══ -->
+  <div>
+    <div class="col-lbl">Sin cambios · todo arrastrado del ciclo anterior · solo se cargan fechas</div>
+    <div class="drawer">
+
+      <div class="sec-label">Jobs en el ciclo <span class="sec-src">· snapshots de Monitoreo + API</span></div>
+      <div class="cs">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">3 jobs · todos OK</span>
+            <span class="cs-sub">veeam01 · VBR 12 · diciembre (11 días leídos)</span>
+          </div>
+          <span class="cs-caret">▴</span>
+        </div>
+        <div class="cs-body">
+          <div class="job">
+            <div class="job-name">BK-Servidores-Diario <span class="job-type">Backup</span></div>
+            <div class="job-count"><span class="c-ok">11</span> / <span class="c-warn">0</span> / <span class="c-crit">0</span></div>
+            <div class="job-meta">Retención <b>14 puntos</b> · GFS <b>4 sem · 12 meses</b></div>
+            <div class="job-meta">VMs <span class="vmtag">SRV-DC01</span><span class="vmtag">SRV-FS01</span><span class="vmtag">SRV-RDS01</span></div>
+            <div class="strip" data-s="ooooooooooo"></div>
+          </div>
+          <div class="job">
+            <div class="job-name">BK-SQL <span class="job-type">Backup</span></div>
+            <div class="job-count"><span class="c-ok">10</span> / <span class="c-warn">1</span> / <span class="c-crit">0</span></div>
+            <div class="job-meta">Retención <b>30 días</b></div>
+            <div class="job-meta">VMs <span class="vmtag">SRV-SQL01</span></div>
+            <div class="strip" data-s="ooowooooooo"></div>
+          </div>
+          <div class="job">
+            <div class="job-name">Copia-Offsite <span class="job-type">BackupCopy</span></div>
+            <div class="job-count"><span class="c-ok">11</span> / <span class="c-warn">0</span> / <span class="c-crit">0</span></div>
+            <div class="job-meta">Retención <b>7 puntos</b> · GFS <b>12 meses</b> <span class="sep">·</span> copia secundaria, no se asigna a VMs</div>
+            <div class="strip" data-s="ooooooooooo"></div>
+          </div>
+          <div class="strip-legend">
+            <span><i style="background:var(--ok);opacity:.75"></i>OK</span>
+            <span><i style="background:var(--warn)"></i>Warning</span>
+            <span><i style="background:var(--crit)"></i>Falló</span>
+            <span><i style="background:var(--elevated)"></i>Sin lectura</span>
+            <span class="mono">OK / Warn / Falló</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-label">Cobertura <span class="sec-src">· VMs de InfraDoc vs esquema de backup</span></div>
+      <div class="cs">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">6 VMs · 5 respaldadas · 1 excluida</span>
+            <span class="cs-sub">InfraDoc y ESXi coinciden · todas las VMs contempladas en el esquema</span>
+          </div>
+        </div>
+        <div class="cs-body">
+          <div class="cov-list">
+            <div class="cov-line"><span class="cov-k c-ok">Respaldadas</span><span class="cov-v"><b>5</b> · 4 por job, 1 por agente</span></div>
+            <div class="cov-line"><span class="cov-k" style="color:var(--tx-md)">Excluidas</span><span class="cov-v"><b>VM-TEST-OLD</b> · VM de pruebas apagada, sin datos productivos</span></div>
+            <div class="cov-line"><span class="cov-k c-ok">Documentación</span><span class="cov-v">6 VMs en InfraDoc · 5 en ESXi + 1 física · sin diferencias</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-label">VMs <span class="sec-src">· job y exclusiones arrastrados del ciclo anterior</span></div>
+      <div class="sr-summary">
+        <span class="pill p-ok">5 al día</span><span class="pill">0 atrasadas</span><span class="pill">0 sin backup</span><span class="pill p-neu">1 excluida</span>
+      </div>
+      <div class="grp grp--same"><span class="grp-t">Requieren revisión</span><span class="grp-n">0</span><span class="grp-sub">nada cambió desde el ciclo anterior</span></div>
+      <div class="grp grp--same"><span class="grp-t">Sin cambios desde el 10/10</span><span class="grp-n">6</span><span class="grp-sub">solo cargar la fecha del último restore point</span></div>
+      <div class="col-hdr"><span>VM</span><span>Job / cobertura</span><span>Último restore point</span></div>
+      <div class="host-hdr"><span class="host-name">esxi01</span><span class="host-src host-src--live">ESXi en vivo · 09:14</span></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-DC01</span><span class="vm-hint h-ok">hace 1 día</span></div>
+        <div class="ro "><span class="txt">BK-Servidores-Diario</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">10/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-FS01</span><span class="vm-hint h-ok">hace 1 día</span></div>
+        <div class="ro "><span class="txt">BK-Servidores-Diario</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">10/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-RDS01</span><span class="vm-hint h-ok">hace 1 día</span></div>
+        <div class="ro "><span class="txt">BK-Servidores-Diario</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">10/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="vm st-excl"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--off"></i>VM-TEST-OLD</span><span class="vm-hint h-lo">apagada</span></div>
+        <div class="ro "><span class="txt">Excluida</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--dis"><span class="ph">—</span></div>
+        <div class="vm-full excl-ro">Excluida desde 06/2026 · <b>VM de pruebas apagada, sin datos productivos</b><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div></div>
+      <div class="host-hdr"><span class="host-name">esxi02</span><span class="host-src host-src--live">ESXi en vivo · 09:14</span></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-SQL01</span><span class="vm-hint h-ok">hace 1 día</span></div>
+        <div class="ro "><span class="txt">BK-SQL</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">10/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="host-hdr"><span class="host-name">Sin host VMware</span><span class="host-src host-src--doc">solo InfraDoc</span></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--na"></i>SRV-APP01</span><span class="vm-hint h-ok">físico · hoy</span></div>
+        <div class="ro "><span class="txt">Agente</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">11/12/2026</span><span class="ico cal"></span></div></div>
+
+      <div class="sec-label">Prueba de restore <span class="sec-src">· opcional · cada 3 meses</span></div>
+      <div class="cs cs--neutral">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">No sugerida este mes</span>
+            <span class="cs-sub">Última: 14/10/2026 · <b>SRV-FS01</b> · archivos · OK en 6 min · próxima en enero</span>
+          </div>
+          <span class="btn btn--sm">Registrar prueba</span>
+        </div>
+        <div class="cs-body">
+          <div class="cycle">
+            <div class="cycle-hdr">Ciclo 1 · <b>2 de 5</b> VMs probadas · iniciado 07/2026</div>
+            <div class="cycle-bar"><i class="done"></i><i class="done"></i><i></i><i></i><i></i></div>
+            <div class="cycle-vms">
+              <span class="cv done">SRV-DC01 <small>07/26</small></span>
+              <span class="cv done">SRV-FS01 <small>10/26</small></span>
+              <span class="cv next">SRV-SQL01 <small>próxima</small></span>
+              <span class="cv">SRV-RDS01</span>
+              <span class="cv">SRV-APP01</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-label">Observaciones</div>
+      <div class="mf mf--area"><span class="mf-lbl">Notas</span><span class="ph">Notas del control, problemas detectados, acciones pendientes...</span></div>
+      <div class="btns"><span class="btn">Guardar progreso</span><span class="btn btn--primary">Completar</span></div>
+    </div>
+  </div>
+
+  <!-- ══ Col 2: desvíos de cobertura ══ -->
+  <div>
+    <div class="col-lbl">Con cambios desde el ciclo anterior · solo las 4 VMs que cambiaron piden acción</div>
+    <div class="drawer">
+
+      <div class="sec-label">Jobs en el ciclo <span class="sec-src">· snapshots de Monitoreo + API</span></div>
+      <div class="cs cs--crit">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">3 jobs · 1 con fallos · 1 deshabilitado</span>
+            <span class="cs-sub">veeam-srv · VBR 11 · diciembre (11 días leídos)</span>
+          </div>
+          <span class="cs-caret">▴</span>
+        </div>
+        <div class="cs-body">
+          <div class="job">
+            <div class="job-name">Backup-Diario <span class="job-type">Backup</span></div>
+            <div class="job-count"><span class="c-ok">6</span> / <span class="c-warn">1</span> / <span class="c-crit">4</span></div>
+            <div class="job-meta">Retención <b>3 puntos</b> <span class="badge badge--warn">cambió</span> <span class="was">ciclo anterior: 14 puntos</span></div>
+            <div class="job-meta">VMs <span class="vmtag">SRV-DC01</span><span class="vmtag">SRV-FS01</span><span class="vmtag">SRV-RDS01</span></div>
+            <div class="strip" data-s="ooffffwoooo"></div>
+          </div>
+          <div class="job">
+            <div class="job-name">Backup-ERP <span class="job-type">Backup</span> <span class="badge badge--neutral">deshabilitado</span></div>
+            <div class="job-count">último OK 22/11</div>
+            <div class="job-meta">Retención <b>14 puntos</b></div>
+            <div class="job-meta">VMs <span class="vmtag">SRV-ERP01</span></div>
+            <div class="strip" data-s="DDDDDDDDDDD"></div>
+          </div>
+          <div class="job">
+            <div class="job-name">Copia-USB <span class="job-type">BackupCopy</span></div>
+            <div class="job-count"><span class="c-ok">9</span> / <span class="c-warn">0</span> / <span class="c-crit">0</span></div>
+            <div class="job-meta"><span class="na">Retención no disponible en esta versión de la API</span></div>
+            <div class="strip" data-s="oonnooooooo"></div>
+          </div>
+        </div>
+        <div class="cs-foot cs-foot--crit">Ticket de Monitoreo #48213 abierto por "Un job de backup falló" <a href="#">Ver en Monitoreo →</a></div>
+      </div>
+
+      <div class="sec-label">Cobertura <span class="sec-src">· VMs de InfraDoc vs esquema de backup</span></div>
+      <div class="cs cs--crit">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">7 VMs · 3 respaldadas · 4 a reportar</span>
+            <span class="cs-sub">Se incluyen en el cierre del ticket de Odoo</span>
+          </div>
+          <span class="badge badge--warn">doc incompleta · 2</span>
+        </div>
+        <div class="cs-body">
+          <div class="cov-list">
+            <div class="cov-line"><span class="cov-k c-ok">Respaldadas</span><span class="cov-v"><b>3</b> · SRV-DC01, SRV-FS01, SRV-RDS01</span></div>
+            <div class="cov-line"><span class="cov-k c-crit">Sin backup</span><span class="cov-v"><b>SRV-NUEVO</b> · no está en ningún job</span></div>
+            <div class="cov-line"><span class="cov-k c-crit">No se respalda</span><span class="cov-v"><b>SRV-ERP01</b> · su job está deshabilitado desde el 22/11</span></div>
+            <div class="cov-line"><span class="cov-k" style="color:var(--tx-md)">Excluidas</span><span class="cov-v"><b>VM-LAB</b> · <span class="c-warn">excluida pero ahora encendida, reconfirmar</span> · <b>SRV-OLD-APP</b> · <span class="c-warn">falta el motivo</span></span></div>
+            <div class="cov-line"><span class="cov-k c-warn">Sin documentar</span><span class="cov-v"><b>SRV-NUEVO</b> · corre en esxi-a y no está en InfraDoc</span></div>
+            <div class="cov-line"><span class="cov-k c-warn">No está en host</span><span class="cov-v"><b>SRV-OLD-APP</b> · está en InfraDoc y no en ningún ESXi</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-label">VMs <span class="sec-src">· job y exclusiones arrastrados del ciclo anterior</span></div>
+      <div class="sr-summary">
+        <span class="pill p-ok">2 al día</span><span class="pill p-warn">1 atrasada</span><span class="pill p-crit">2 sin backup</span><span class="pill p-neu">2 excluidas</span>
+      </div>
+      <div class="grp grp--rev"><span class="grp-t">Requieren revisión</span><span class="grp-n">4</span><span class="grp-sub">cambió algo desde el 10/10</span></div>
+      <div class="col-hdr"><span>VM</span><span>Job / cobertura</span><span>Último restore point</span></div>
+      <div class="vm st-crit"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-NUEVO <span class="why why--info">nueva</span> <span class="badge badge--doc">sin documentar</span></span><span class="vm-hint h-crit">esxi-a · nueva, no tiene job</span></div>
+        <div class="mf mf--crit"><span class="txt">Sin backup</span><span class="caret">▾</span></div>
+        <div class="mf mf--dis"><span class="ph">—</span></div></div>
+      <div class="vm st-crit"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-ERP01 <span class="why why--crit">job deshabilitado</span></span><span class="vm-hint h-crit">esxi-b · hace 19 días</span></div>
+        <div class="mf mf--crit"><span class="txt">Backup-ERP</span><span class="caret">▾</span></div>
+        <div class="mf mf--crit"><span class="val">22/11/2026</span><span class="ico cal"></span></div></div>
+      <div class="vm st-warn"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>VM-LAB <span class="why why--warn">excluida encendida</span></span><span class="vm-hint h-warn">esxi-a · estaba apagada, ahora corre</span></div>
+        <div class="mf mf--neu"><span class="txt">Excluida</span><span class="caret">▾</span></div>
+        <div class="mf mf--dis"><span class="ph">—</span></div>
+        <div class="vm-full"><div class="mf mf--crit"><span class="mf-lbl" style="color:var(--crit)">Motivo de la exclusión *</span><span class="ph">Reconfirmar la exclusión o asignarle un job · antes: "VM apagada"</span></div></div></div>
+      <div class="vm st-excl"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--na"></i>SRV-OLD-APP <span class="why why--warn">desapareció</span> <span class="badge badge--doc">no está en el host</span></span><span class="vm-hint h-lo">no aparece en ningún ESXi</span></div>
+        <div class="mf mf--neu"><span class="txt">Excluida</span><span class="caret">▾</span></div>
+        <div class="mf mf--dis"><span class="ph">—</span></div>
+        <div class="vm-full"><div class="mf mf--crit"><span class="mf-lbl" style="color:var(--crit)">Motivo de la exclusión *</span><span class="ph">Ej.: dada de baja · actualizar InfraDoc</span></div></div></div>
+      <div class="grp grp--same"><span class="grp-t">Sin cambios desde el 10/10</span><span class="grp-n">3</span><span class="grp-sub">solo cargar la fecha</span></div>
+      <div class="host-hdr"><span class="host-name">esxi-a</span><span class="host-src host-src--live">ESXi en vivo · 09:14</span></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-DC01</span><span class="vm-hint h-ok">hace 1 día</span></div>
+        <div class="ro "><span class="txt">Backup-Diario</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">10/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="vm"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-FS01</span><span class="vm-hint h-ok">hace 1 día</span></div>
+        <div class="ro "><span class="txt">Backup-Diario</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--ok"><span class="val">10/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="vm st-warn"><div class="vm-name-cell"><span class="vm-name"><i class="pw pw--on"></i>SRV-RDS01</span><span class="vm-hint h-warn">hace 4 días · revisar</span></div>
+        <div class="ro "><span class="txt">Backup-Diario</span><span class="pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span></div>
+        <div class="mf mf--warn"><span class="val">07/12/2026</span><span class="ico cal"></span></div></div>
+      <div class="small" style="padding:0 2px">esxi-b no respondió: sus VMs salen del mantenimiento de servidores del 03/12.</div>
+
+      <div class="sec-label">Prueba de restore <span class="sec-src">· opcional · cada 3 meses</span></div>
+      <div class="cs cs--info">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">Sugerida este mes</span>
+            <span class="cs-sub">Sin pruebas registradas · VM sugerida: <b>SRV-DC01</b></span>
+          </div>
+          <span class="btn btn--sm">Registrar prueba</span>
+        </div>
+        <div class="cs-body">
+          <div class="cycle">
+            <div class="cycle-hdr">Ciclo 1 · <b>0 de 3</b> VMs probadas</div>
+            <div class="cycle-bar"><i></i><i></i><i></i></div>
+            <div class="cycle-vms">
+              <span class="cv next">SRV-DC01 <small>sugerida</small></span>
+              <span class="cv">SRV-FS01</span>
+              <span class="cv">SRV-RDS01</span>
+            </div>
+            <div class="small">Entran al ciclo solo las VMs respaldadas. SRV-ERP01 y SRV-NUEVO se suman cuando vuelvan a tener backup.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-label">Observaciones</div>
+      <div class="mf mf--area"><span class="mf-lbl">Notas</span><span class="ph">Notas del control, problemas detectados, acciones pendientes...</span></div>
+      <div class="btns"><span class="btn">Guardar progreso</span><span class="btn btn--primary">Completar</span></div>
+    </div>
+  </div>
+
+  <!-- ══ Col 3: prueba de restore registrada, cierra ciclo ══ -->
+  <div>
+    <div class="col-lbl">Prueba registrada · completa el ciclo de pruebas · secciones de arriba colapsadas</div>
+    <div class="drawer">
+
+      <div class="sec-label">Jobs en el ciclo <span class="sec-src">· snapshots de Monitoreo + API</span></div>
+      <div class="cs">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">3 jobs · todos OK</span>
+            <span class="cs-sub">veeam01 · VBR 12 · diciembre (11 días leídos)</span>
+          </div>
+          <span class="cs-caret">▾</span>
+        </div>
+      </div>
+
+      <div class="sec-label">Cobertura <span class="sec-src">· VMs de InfraDoc vs esquema de backup</span></div>
+      <div class="cs">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">6 VMs · 5 respaldadas · 1 excluida</span>
+            <span class="cs-sub">5 al día · 0 atrasadas · InfraDoc y ESXi coinciden</span>
+          </div>
+          <span class="cs-caret">▾</span>
+        </div>
+      </div>
+
+      <div class="sec-label">Prueba de restore <span class="sec-src">· opcional · cada 3 meses</span></div>
+      <div class="cs">
+        <div class="cs-hdr">
+          <div class="cs-title">
+            <span class="cs-name">Prueba registrada · OK</span>
+            <span class="cs-sub">Completa el ciclo 1: las 5 VMs respaldadas quedaron probadas</span>
+          </div>
+          <span class="cs-caret">▴</span>
+        </div>
+        <div class="cs-body">
+          <div class="cycle">
+            <div class="cycle-hdr">Ciclo 1 · <b>5 de 5</b> VMs probadas · 01/2026 → 12/2026</div>
+            <div class="cycle-bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i></div>
+            <div class="cycle-vms">
+              <span class="cv done">SRV-SQL01 <small>01/26</small></span>
+              <span class="cv done">SRV-APP01 <small>04/26</small></span>
+              <span class="cv done">SRV-DC01 <small>07/26</small></span>
+              <span class="cv done">SRV-FS01 <small>10/26</small></span>
+              <span class="cv next">SRV-RDS01 <small>esta prueba</small></span>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="mf"><span class="mf-lbl">Tipo</span>Archivos<span class="caret">▾</span></div>
+            <div class="mf"><span class="mf-lbl">VM</span>SRV-RDS01<span class="caret">▾</span></div>
+          </div>
+          <div class="mf"><span class="mf-lbl">Qué se restauró</span><span class="txt">C:\Users\Perfiles\usuario.demo\Documents</span></div>
+          <div class="row2">
+            <div class="mf"><span class="mf-lbl">Restore point usado</span><span class="val">09/12/2026</span><span class="ico cal"></span></div>
+            <div class="mf"><span class="mf-lbl">Duración</span><span class="val">8</span><span class="sfx">min</span></div>
+          </div>
+          <div class="seg"><span class="on-ok">OK</span><span>Con problemas</span><span>Falló</span></div>
+          <div class="small">La VM viene sugerida (la primera sin probar del ciclo) y se puede cambiar. Tipos: <strong>Archivos</strong> (lo habitual) · <strong>Instant Recovery aislada</strong> (una vez al año sobre la VM más crítica). Si el resultado es "Con problemas" o "Falló", la nota es obligatoria, se genera un desvío y la VM no cuenta como probada.</div>
+        </div>
+        <div class="cs-foot cs-foot--ok">Al completar la tarea arranca el ciclo 2 de pruebas</div>
+      </div>
+
+      <div class="sec-label">Observaciones</div>
+      <div class="mf mf--area"><span class="mf-lbl">Notas</span><span class="ph">Notas del control, problemas detectados, acciones pendientes...</span></div>
+      <div class="btns"><span class="btn">Guardar progreso</span><span class="btn btn--primary">Completar</span></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <div>
+    <h4>Qué se arrastra entre ciclos</h4>
+    <ul>
+      <li><strong>Job asignado y exclusiones (con motivo)</strong>: se toman del último log <code>VEEAM_BACKUP</code> del cliente. Se muestran en modo lectura con lápiz para editar.</li>
+      <li><strong>Último restore point</strong>: se carga siempre, <strong>por VM</strong> (no por job, para no tapar una VM que falla dentro de un job sano).</li>
+      <li>Una fila pasa a <strong>"Requieren revisión"</strong> si: la VM es nueva · desapareció del ESXi o de InfraDoc · su job se deshabilitó o ya no existe · estaba excluida por apagada y ahora está encendida.</li>
+      <li>Primer ciclo (sin log anterior): todas las VMs van a "Requieren revisión".</li>
+      <li>Las exclusiones no vencen: se revisan solo cuando algo cambia.</li>
+    </ul>
+    <h4 style="margin-top:16px">Cobertura: cómo se arma</h4>
+    <ul>
+      <li>La lista de VMs es la <strong>unión de InfraDoc + ESXi</strong> (health check en vivo, ~5 s por host, reutiliza <code>VmwareVmsInfo.names</code>). Agrupada por host.</li>
+      <li>Si un host no responde, se usan las VMs del <strong>último mantenimiento de servidores</strong> y se indica la fecha. Clientes sin VMware (Hyper-V, físicos): solo InfraDoc.</li>
+      <li><strong>Sin documentar</strong>: corre en el ESXi y no está en InfraDoc. <strong>No está en el host</strong>: está en InfraDoc y no en ningún ESXi. Las dos se clasifican igual y suman a <strong>doc incompleta · N</strong> (<code>doc_gap_count</code>, mismo chip que los otros mantenimientos).</li>
+      <li>Apagada (power state del ESXi): sugiere el motivo "VM apagada" al excluir.</li>
+      <li>El select lista los jobs del servidor Veeam + Agente / Excluida / Sin backup. Varias VMs pueden ir al mismo job. Los jobs de copia no se asignan.</li>
+      <li><strong>"No se respalda"</strong> (job deshabilitado o inexistente) cuenta como sin backup. Excluida exige motivo.</li>
+      <li>Match de nombres con la comparación que ya usa la ficha de servidores (<code>compareVms</code>, a mover a <code>shared/</code>).</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Ciclo de pruebas de restore</h4>
+    <ul>
+      <li>Por cliente, InfraOps lleva qué VMs se probaron en el ciclo actual y cuándo.</li>
+      <li>Entran al ciclo las VMs respaldadas (por job o por agente). Las excluidas y las sin backup no.</li>
+      <li>VM sugerida: la primera sin probar del ciclo. El técnico la puede cambiar.</li>
+      <li>El ciclo se completa cuando todas las VMs elegibles tienen una prueba OK. Ahí arranca el siguiente.</li>
+      <li>VM nueva a mitad de ciclo: se suma como pendiente. VM que se da de baja: sale del ciclo.</li>
+      <li>Se calcula desde los logs (<code>restoreTest</code> en el payload), sin tabla nueva.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Payload y desvíos</h4>
+    <ul>
+      <li><code>vms[]</code>: <code>vmName</code>, <code>coverage</code> (job | agent | excluded | no_backup), <code>jobId</code>/<code>jobName</code>, <code>lastRestorePoint</code>, <code>exclusionReason</code>.</li>
+      <li><code>jobs[]</code>: nombre, conteos OK/Warn/Falló, retención, deshabilitado (historial y base para "retención cambió").</li>
+      <li><code>restoreTest?</code>: <code>type</code>, <code>vmName</code>, <code>what</code>, <code>pointDate</code>, <code>durationMin</code>, <code>result</code>.</li>
+      <li>Desvíos: VM sin backup o que no se respalda · restore point &gt; 7 días (warn de 3 a 7) · retención menor que la del ciclo anterior · prueba fallida.</li>
+      <li>Fecha del último restore point: <strong>datepicker</strong>.</li>
+      <li>Los fallos diarios no generan desvío acá: ya los cubre Monitoreo.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+// Genera los cuadros diarios: o=OK, w=Warning, f=Falló, n=sin lectura, D=deshabilitado; resto del mes = futuro
+document.querySelectorAll('.strip[data-s]').forEach(el => {
+  const s = el.dataset.s, map = { o:'o', w:'w', f:'f', n:'n', D:'off' };
+  let html = '';
+  for (let i = 0; i < 31; i++) html += `<i class="d ${i < s.length ? map[s[i]] : 'x'}"></i>`;
+  el.innerHTML = html;
+});
+// Ícono de calendario (datepicker)
+document.querySelectorAll('.ico.cal').forEach(el => {
+  el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+});
+</script>
+</body>
+</html>

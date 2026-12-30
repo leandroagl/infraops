@@ -31,11 +31,11 @@ describe('BackupsController', () => {
     jest.clearAllMocks();
   });
 
-  it('GET /backups → llama getAllClientStatuses', async () => {
-    mockSvc.getAllClientStatuses.mockResolvedValue([]);
-    const result = await ctrl.getAll();
-    expect(mockSvc.getAllClientStatuses).toHaveBeenCalled();
-    expect(result).toEqual([]);
+  it('ya no expone los endpoints de estado (los consume Monitoreo por service)', () => {
+    const proto = BackupsController.prototype as unknown as Record<string, unknown>;
+    expect(proto.getAll).toBeUndefined();
+    expect(proto.getSnapshot).toBeUndefined();
+    expect(proto.getOne).toBeUndefined();
   });
 
   it('POST /backups/configs/:id/test → devuelve resultado sin lanzar error si falla', async () => {

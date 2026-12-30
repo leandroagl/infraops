@@ -29,7 +29,7 @@
 
   // Alinea el mat-icon-button suffix con la altura global de 32px del campo
   mat-form-field button[matSuffix] {
-    --mdc-icon-button-state-layer-size: 28px;
+    --mat-icon-button-state-layer-size: 28px;
     width: 28px; height: 28px; padding: 0;
   }
 }

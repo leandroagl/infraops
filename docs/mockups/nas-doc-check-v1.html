@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Ficha InfraDoc v1 — QNAP Maintenance</title>
+<style>
+:root {
+  --base:#0a0d12; --surface:#111418; --card:#181d24; --elevated:#1e242e; --hover:#252c38;
+  --border-lo:rgba(255,255,255,0.06); --border:rgba(255,255,255,0.10); --border-md:rgba(255,255,255,0.18);
+  --tx-hi:#e8eaf0; --tx-md:#8896a4; --tx-lo:#546272;
+  --crit:#f44336; --crit-bg:rgba(244,67,54,.12); --crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300; --warn-bg:rgba(255,179,0,.12);  --warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;   --ok-bg:rgba(67,217,138,.12);   --ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a; --neutral-bg:rgba(84,110,122,.14); --neutral-bd:rgba(84,110,122,.28);
+  --accent:#4dd0e1; --accent-bg:rgba(77,208,225,.12); --accent-bd:rgba(77,208,225,.30);
+  --nas:#2dd4bf; --nas-bg:rgba(45,212,191,.12); --nas-bd:rgba(45,212,191,.25);
+  --font-ui:'DM Sans',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono','Courier New',monospace;
+  --radius:8px; --radius-sm:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--base);font-family:var(--font-ui);color:var(--tx-hi);font-size:13px;padding:32px;}
+.mono{font-family:var(--font-mono);}
+
+.page-title{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--tx-lo);
+  margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid var(--border-lo);}
+.page-subtitle{font-size:11px;color:var(--tx-md);margin-bottom:32px;}
+.demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,440px));gap:32px;align-items:start;}
+.col-lbl{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);margin-bottom:14px;}
+
+.drawer{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;display:flex;flex-direction:column;gap:8px;}
+.section-lbl{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);}
+.sep{margin-top:8px;}
+
+/* badges */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:3px;
+  font-size:10px;font-weight:600;letter-spacing:0.4px;white-space:nowrap;}
+.badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.badge--ok  {background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-bd);}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-bd);}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);}
+.badge--neutral{background:var(--neutral-bg);color:var(--tx-md);border:1px solid var(--neutral-bd);}
+.badge--nas{background:var(--nas-bg);color:var(--nas);border:1px solid var(--nas-bd);}
+
+/* ── Ficha InfraDoc (doc-card-shell) ── */
+.fi{border:1px solid var(--warn-bd);border-radius:6px;background:var(--card);overflow:hidden;}
+.fi--ok{border-color:var(--ok-bd);}
+.fi--crit{border-color:var(--crit-bd);}
+.fi-hdr{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;}
+.fi-dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex-shrink:0;}
+.fi--ok .fi-dot{background:var(--ok);}
+.fi--crit .fi-dot{background:var(--crit);}
+.fi-title{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px;}
+.fi-name{font-size:13px;font-weight:500;}
+.fi-sub{font-size:11px;color:var(--tx-lo);}
+.fi-caret{color:var(--tx-lo);font-size:11px;}
+.fi-body{border-top:1px solid var(--border-lo);padding:10px 14px 12px;display:flex;flex-direction:column;gap:9px;}
+
+.fi-row{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:start;}
+.fi-row-lbl{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);padding-top:3px;}
+.fi-row-lbl--nas{color:var(--nas);}
+.fi-vals{display:flex;flex-wrap:wrap;gap:4px 14px;}
+.kv{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.kv-k{font-size:9px;text-transform:uppercase;letter-spacing:0.6px;color:var(--tx-lo);}
+.kv-v{font-size:12px;color:var(--tx-hi);}
+.kv-v.mono{font-size:11px;}
+.kv-v.miss{color:var(--crit);font-weight:600;}
+.kv-v.na{color:var(--tx-lo);font-style:italic;}
+
+.acc{display:flex;flex-direction:column;gap:4px;width:100%;}
+.acc-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.acc-url{font-family:var(--font-mono);font-size:11px;color:var(--accent);text-decoration:none;}
+.probe{display:inline-flex;align-items:center;gap:5px;font-size:11px;}
+.probe-dot{width:6px;height:6px;border-radius:50%;}
+.probe--ok   {color:var(--ok);}   .probe--ok .probe-dot{background:var(--ok);}
+.probe--fail {color:var(--crit);} .probe--fail .probe-dot{background:var(--crit);}
+.probe--idle {color:var(--tx-lo);}.probe--idle .probe-dot{background:var(--tx-lo);}
+.probe-ms{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo);}
+
+.chips{display:flex;flex-wrap:wrap;gap:4px;}
+.chip-miss{font-family:var(--font-mono);font-size:10px;padding:1px 6px;border-radius:3px;
+  background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);}
+
+.fi-errors{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--radius-sm);
+  background:var(--crit-bg);border:1px solid var(--crit-bd);}
+.fi-error{font-size:11px;color:var(--crit);display:flex;gap:6px;}
+.fi-notes{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--radius-sm);
+  background:var(--warn-bg);border:1px solid var(--warn-bd);}
+.fi-note{font-size:11px;color:var(--warn);display:flex;gap:6px;}
+.fi-error b,.fi-note b{font-weight:600;}
+
+.fi-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;}
+.btn-stroked{background:transparent;color:var(--tx-hi);border:1px solid var(--border-md);border-radius:4px;
+  padding:5px 12px;font-size:12px;font-family:var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+.btn-stroked svg{width:13px;height:13px;}
+.btn-link{color:var(--tx-md);font-size:11px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}
+.btn-link svg{width:12px;height:12px;}
+.fi-checked{font-size:10px;color:var(--tx-lo);margin-right:auto;}
+
+/* ── Card mensual QNAP (qnap-device-card, rediseñada) ── */
+.qdc{border:1px solid var(--border);border-left:3px solid var(--nas);border-radius:var(--radius-sm);
+  padding:10px 14px 12px 11px;display:flex;flex-direction:column;gap:14px;}
+.qdc--crit{border-color:var(--crit-bd);border-left-color:var(--crit);background:color-mix(in srgb,var(--crit) 3%,transparent);}
+.qdc-hdr{display:flex;align-items:center;gap:8px;}
+.qdc-name-block{display:flex;flex-direction:column;flex:1;min-width:0;}
+.qdc-name{font-size:13px;font-weight:500;}
+.qdc-ip{font-size:11px;color:var(--tx-lo);font-family:var(--font-mono);}
+.qdc-lbl{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);}
+.qdc-src{font-size:10px;color:var(--tx-lo);font-style:italic;}
+.qdc-fixed{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 10px;border-radius:var(--radius-sm);
+  background:var(--elevated);border:1px solid var(--border-lo);}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;}
+.rowfw{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;}
+
+/* mat-form-field outline (simulado, 32px) */
+.mf{position:relative;height:32px;border:1px solid var(--border-md);border-radius:4px;
+  display:flex;align-items:center;padding:0 10px;font-size:12px;color:var(--tx-hi);gap:6px;}
+.mf-lbl{position:absolute;top:-7px;left:8px;background:var(--surface);padding:0 4px;font-size:10px;color:var(--tx-md);}
+.mf .ph{color:var(--tx-lo);}
+.mf .sfx{margin-left:auto;font-size:11px;color:var(--tx-md);font-family:var(--font-mono);}
+.mf .caret{margin-left:auto;color:var(--tx-lo);font-size:10px;}
+.mf--ok{background:var(--ok-bg);color:var(--ok);}
+.mf--warn{background:var(--warn-bg);color:var(--warn);}
+.mf--crit{background:var(--crit-bg);color:var(--crit);border-color:var(--crit-bd);}
+.mf--fallback{border-style:dashed;}
+.disk-chips{display:flex;gap:4px;flex-wrap:wrap;}
+.disk-chip{font-family:var(--font-mono);font-size:10px;padding:1px 6px;border-radius:3px;
+  background:var(--crit-bg);color:var(--crit);border:1px solid var(--crit-bd);}
+.prog{display:flex;align-items:center;gap:8px;}
+.prog-bar{flex:1;height:5px;border-radius:3px;background:var(--elevated);overflow:hidden;}
+.prog-fill{height:100%;border-radius:3px;}
+.prog-pct{font-family:var(--font-mono);font-size:11px;}
+.prog-of{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx-md);}
+.chk i{width:14px;height:14px;border:1.5px solid var(--tx-md);border-radius:2px;display:inline-block;}
+.hint{font-size:10px;color:var(--warn);display:flex;gap:5px;}
+
+.notes{margin-top:40px;border-top:1px solid var(--border-lo);padding-top:20px;display:grid;
+  grid-template-columns:1fr 1fr;gap:32px;max-width:1300px;}
+.notes h4{font-size:9px;text-transform:uppercase;letter-spacing:0.8px;color:var(--tx-lo);margin-bottom:8px;font-weight:600;}
+.notes li{font-size:12px;color:var(--tx-md);line-height:1.7;}
+.notes ul{padding-left:16px;}
+.notes strong{color:var(--tx-hi);font-weight:500;}
+</style>
+</head>
+<body>
+
+<div class="page-title">Ficha InfraDoc v1 — mockup · drawer de mantenimiento QNAP</div>
+<div class="page-subtitle">Por cada NAS: ficha InfraDoc en vivo arriba + card mensual abajo, que toma bahías / discos / capacidad útil / RAID de InfraDoc · "Probar acceso" sobre la URL 808–809</div>
+
+<div class="demo-grid">
+
+  <!-- ══ Col 1: doc incompleta + form alimentado por InfraDoc ══ -->
+  <div>
+    <div class="col-lbl">Doc incompleta · storage completo en InfraDoc · acceso probado</div>
+    <div class="drawer">
+
+      <div class="section-lbl">Ficha InfraDoc</div>
+      <div class="fi">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">NAS-ACME</span>
+            <span class="fi-sub">QNAP TS-464 · QTS 5.2</span>
+          </div>
+          <span class="badge badge--warn">doc incompleta · 3</span>
+          <span class="fi-caret">▴</span>
+        </div>
+        <div class="fi-body">
+
+          <div class="fi-row">
+            <span class="fi-row-lbl">Equipo</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">Serie</span><span class="kv-v mono">Q238I12345</span></div>
+              <div class="kv"><span class="kv-k">Compra</span><span class="kv-v miss">falta</span></div>
+            </div>
+          </div>
+
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--nas">Storage</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">Bahías</span><span class="kv-v mono">4</span></div>
+              <div class="kv"><span class="kv-k">Discos</span><span class="kv-v mono">4</span></div>
+              <div class="kv"><span class="kv-k">Útil</span><span class="kv-v mono">10.9 TB</span></div>
+              <div class="kv"><span class="kv-k">RAID</span><span class="kv-v mono">RAID 5</span></div>
+            </div>
+          </div>
+
+          <div class="fi-row">
+            <span class="fi-row-lbl">Red</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">IP</span><span class="kv-v mono">192.168.1.20</span></div>
+              <div class="kv"><span class="kv-k">MAC</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">Red</span><span class="kv-v">LAN</span></div>
+              <div class="kv"><span class="kv-k">Puertos</span><span class="kv-v miss">falta</span></div>
+            </div>
+          </div>
+
+          <div class="fi-row">
+            <span class="fi-row-lbl">Acceso</span>
+            <div class="acc">
+              <div class="acc-line">
+                <a class="acc-url" href="#">https://…:808</a>
+                <span class="probe probe--ok"><span class="probe-dot"></span>responde <span class="probe-ms">310 ms</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="fi-actions">
+            <span class="fi-checked">Probado hace 1 min</span>
+            <a class="btn-link" href="#">Abrir en InfraDoc
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a>
+            <button class="btn-stroked">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
+              Probar acceso</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-lbl sep">Control mensual</div>
+      <div class="qdc qdc--crit">
+        <div class="qdc-hdr">
+          <div class="qdc-name-block">
+            <span class="qdc-name">QNAP TS-464</span>
+            <span class="qdc-ip">192.168.1.20</span>
+          </div>
+          <span class="badge badge--crit"><span class="dot"></span>RAID 5: Degradado</span>
+        </div>
+
+        <div class="qdc-fixed">
+          <div class="kv"><span class="kv-k">Bahías</span><span class="kv-v mono">4</span></div>
+          <div class="kv"><span class="kv-k">Discos</span><span class="kv-v mono">4</span></div>
+          <div class="kv"><span class="kv-k">Útil</span><span class="kv-v mono">10.9 TB</span></div>
+          <div class="kv"><span class="kv-k">RAID</span><span class="kv-v mono">RAID 5</span></div>
+        </div>
+
+        <div class="qdc-lbl">Almacenamiento</div>
+        <div class="row2">
+          <div class="mf mf--crit"><span class="mf-lbl">Discos con error</span>Disk 3<span class="caret">▾</span></div>
+          <div class="mf mf--warn"><span class="mf-lbl">Estado RAID</span>Degradado<span class="caret">▾</span></div>
+        </div>
+        <div class="disk-chips"><span class="disk-chip">Disk 3</span></div>
+
+        <div class="row2">
+          <div class="mf mf--warn"><span class="mf-lbl">Espacio utilizado</span>8.4<span class="sfx">TB</span></div>
+          <div></div>
+        </div>
+        <div class="prog">
+          <div class="prog-bar"><div class="prog-fill" style="width:77%;background:var(--warn);"></div></div>
+          <span class="prog-pct" style="color:var(--warn)">77%</span>
+          <span class="prog-of">de 10.9 TB útil</span>
+        </div>
+
+        <div class="qdc-lbl">Firmware</div>
+        <div class="rowfw">
+          <div class="mf"><span class="mf-lbl">Versión instalada</span>5.2.1.2930</div>
+          <span class="chk"><i></i>Se actualizó el firmware</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ Col 2: doc completa colapsada + error de coherencia ══ -->
+  <div>
+    <div class="col-lbl">Doc completa · colapsada por defecto</div>
+    <div class="drawer">
+      <div class="section-lbl">Ficha InfraDoc</div>
+      <div class="fi fi--ok">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">NAS-KEMINI</span>
+            <span class="fi-sub">QNAP TS-873A · QuTS hero h5.2</span>
+          </div>
+          <span class="badge badge--ok">doc completa</span>
+          <span class="fi-caret">▾</span>
+        </div>
+      </div>
+
+      <div class="section-lbl sep">Control mensual</div>
+      <div class="qdc">
+        <div class="qdc-hdr">
+          <div class="qdc-name-block">
+            <span class="qdc-name">QNAP TS-873A</span>
+            <span class="qdc-ip">10.0.0.30</span>
+          </div>
+          <span class="badge badge--ok"><span class="dot"></span>RAID 6: OK</span>
+        </div>
+        <div class="qdc-fixed">
+          <div class="kv"><span class="kv-k">Bahías</span><span class="kv-v mono">8</span></div>
+          <div class="kv"><span class="kv-k">Discos</span><span class="kv-v mono">6</span></div>
+          <div class="kv"><span class="kv-k">Útil</span><span class="kv-v mono">29.1 TB</span></div>
+          <div class="kv"><span class="kv-k">RAID</span><span class="kv-v mono">RAID 6</span></div>
+        </div>
+        <div class="qdc-lbl">Almacenamiento</div>
+        <div class="row2">
+          <div class="mf"><span class="mf-lbl">Discos con error</span><span class="ph">Ninguno</span><span class="caret">▾</span></div>
+          <div class="mf mf--ok"><span class="mf-lbl">Estado RAID</span>OK — saludable<span class="caret">▾</span></div>
+        </div>
+        <div class="row2">
+          <div class="mf mf--ok"><span class="mf-lbl">Espacio utilizado</span>12.6<span class="sfx">TB</span></div>
+          <div></div>
+        </div>
+        <div class="prog">
+          <div class="prog-bar"><div class="prog-fill" style="width:43%;background:var(--ok);"></div></div>
+          <span class="prog-pct" style="color:var(--ok)">43%</span>
+          <span class="prog-of">de 29.1 TB útil</span>
+        </div>
+        <div class="qdc-lbl">Firmware</div>
+        <div class="rowfw">
+          <div class="mf"><span class="mf-lbl">Versión instalada</span>h5.2.1.2929</div>
+          <span class="chk"><i></i>Se actualizó el firmware</span>
+        </div>
+      </div>
+
+      <div class="col-lbl" style="margin-top:24px;">Error de coherencia + puerto fuera de convención</div>
+      <div class="fi fi--crit">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">NAS-COVEMA</span>
+            <span class="fi-sub">QNAP TS-251D · QTS 5.1</span>
+          </div>
+          <span class="badge badge--warn">doc incompleta · 1</span>
+          <span class="fi-caret">▴</span>
+        </div>
+        <div class="fi-body">
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--nas">Storage</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">Bahías</span><span class="kv-v mono">2</span></div>
+              <div class="kv"><span class="kv-k">Discos</span><span class="kv-v mono" style="color:var(--crit)">4</span></div>
+              <div class="kv"><span class="kv-k">Útil</span><span class="kv-v mono">3.6 TB</span></div>
+              <div class="kv"><span class="kv-k">RAID</span><span class="kv-v mono">RAID 1</span></div>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl">Acceso</span>
+            <div class="acc">
+              <div class="acc-line">
+                <a class="acc-url" href="#">https://…:8080</a>
+                <span class="probe probe--idle"><span class="probe-dot"></span>sin probar</span>
+              </div>
+            </div>
+          </div>
+          <div class="fi-errors">
+            <div class="fi-error">✕ <span><b>4 discos en 2 bahías</b>: revisar bahías o discos en InfraDoc</span></div>
+          </div>
+          <div class="fi-notes">
+            <div class="fi-note">⚠ <span>Puerto <b>8080 fuera de convención</b> (NAS: 808–809)</span></div>
+          </div>
+          <div class="fi-actions">
+            <a class="btn-link" href="#">Abrir en InfraDoc
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a>
+            <button class="btn-stroked">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
+              Probar acceso</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Col 3: sin storage en InfraDoc → campos de respaldo + solo lectura ══ -->
+  <div>
+    <div class="col-lbl">Storage sin cargar en InfraDoc · campos de respaldo</div>
+    <div class="drawer">
+      <div class="section-lbl">Ficha InfraDoc</div>
+      <div class="fi">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">NAS-47STREET</span>
+            <span class="fi-sub">QNAP TS-431P · SO falta</span>
+          </div>
+          <span class="badge badge--warn">doc incompleta · 9</span>
+          <span class="fi-caret">▴</span>
+        </div>
+        <div class="fi-body">
+          <div class="fi-row">
+            <span class="fi-row-lbl">Equipo</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">Serie</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">SO</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">Compra</span><span class="kv-v mono">2019-06-11</span></div>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl fi-row-lbl--nas">Storage</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">Bahías</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">Discos</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">Útil</span><span class="kv-v miss">falta</span></div>
+              <div class="kv"><span class="kv-k">RAID</span><span class="kv-v miss">falta</span></div>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl">Red</span>
+            <div class="fi-vals">
+              <div class="kv"><span class="kv-k">IP</span><span class="kv-v mono">192.168.0.10</span></div>
+              <div class="kv"><span class="kv-k">MAC</span><span class="kv-v mono">24:5E:BE:0A:11:22</span></div>
+              <div class="kv"><span class="kv-k">Red</span><span class="kv-v miss">sin vincular</span></div>
+              <div class="kv"><span class="kv-k">Puertos</span><span class="kv-v mono">2</span></div>
+            </div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl">Acceso</span>
+            <div class="acc"><div class="acc-line"><span class="kv-v miss">URL falta</span></div></div>
+          </div>
+          <div class="fi-actions">
+            <a class="btn-link" href="#">Abrir en InfraDoc
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a>
+            <button class="btn-stroked" disabled style="opacity:.4;cursor:not-allowed;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
+              Probar acceso</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-lbl sep">Control mensual</div>
+      <div class="qdc">
+        <div class="qdc-hdr">
+          <div class="qdc-name-block">
+            <span class="qdc-name">QNAP TS-431P</span>
+            <span class="qdc-ip">192.168.0.10</span>
+          </div>
+          <span class="badge badge--ok"><span class="dot"></span>RAID: OK</span>
+        </div>
+        <div class="hint">⚠ <span>Sin discos ni capacidad en InfraDoc: cargalos a mano este mes y completá la ficha.</span></div>
+        <div class="qdc-lbl">Almacenamiento</div>
+        <div class="row2">
+          <div class="mf mf--fallback"><span class="mf-lbl">Cantidad de discos</span>4</div>
+          <div class="mf"><span class="mf-lbl">Discos con error</span><span class="ph">Ninguno</span><span class="caret">▾</span></div>
+        </div>
+        <div class="row2">
+          <div class="mf mf--fallback"><span class="mf-lbl">Espacio útil</span>7.2<span class="sfx">TB</span></div>
+          <div class="mf mf--ok"><span class="mf-lbl">Espacio utilizado</span>3.1<span class="sfx">TB</span></div>
+        </div>
+        <div class="prog">
+          <div class="prog-bar"><div class="prog-fill" style="width:43%;background:var(--ok);"></div></div>
+          <span class="prog-pct" style="color:var(--ok)">43%</span>
+          <span class="prog-of">de 7.2 TB</span>
+        </div>
+        <div class="row2">
+          <div class="mf mf--ok"><span class="mf-lbl">Estado RAID</span>OK — saludable<span class="caret">▾</span></div>
+          <div></div>
+        </div>
+        <div class="qdc-lbl">Firmware</div>
+        <div class="rowfw">
+          <div class="mf"><span class="mf-lbl">Versión instalada</span>5.1.9.2954</div>
+          <span class="chk"><i></i>Se actualizó el firmware</span>
+        </div>
+      </div>
+
+      <div class="col-lbl" style="margin-top:24px;">Tarea cerrada · solo lo guardado en el log</div>
+      <div class="fi" style="opacity:.9;">
+        <div class="fi-hdr">
+          <div class="fi-dot"></div>
+          <div class="fi-title">
+            <span class="fi-name">NAS-ACME</span>
+            <span class="fi-sub">Registrado al cerrar · 2026-12-04 16:20</span>
+          </div>
+          <span class="badge badge--neutral">Solo lectura</span>
+          <span class="badge badge--warn">doc incompleta · 3</span>
+        </div>
+        <div class="fi-body">
+          <div class="fi-row">
+            <span class="fi-row-lbl">Faltaban</span>
+            <div class="chips"><span class="chip-miss">Compra</span><span class="chip-miss">MAC</span><span class="chip-miss">Puertos</span></div>
+          </div>
+          <div class="fi-row">
+            <span class="fi-row-lbl">Acceso</span>
+            <span class="probe probe--ok"><span class="probe-dot"></span>:808 responde</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <div>
+    <h4>Reglas que muestra el mockup</h4>
+    <ul>
+      <li><strong>Mínimo (14):</strong> marca, modelo, serie, SO, compra · bahías, discos, útil, RAID (<span class="mono">asset_specs</span>) · IP, MAC, red vinculada (<span class="mono">interface_network_id</span>), puertos · URL.</li>
+      <li>Marca/modelo/SO van en el subtítulo del header; si falta, el subtítulo lo dice en rojo y cuenta.</li>
+      <li><strong>Error</strong> (cuenta): discos &gt; bahías. <strong>Aviso</strong> (no cuenta): URL con puerto fuera de 808–809.</li>
+      <li>"Probar acceso": mismo GET que servidores (5 s, autofirmados, sin redirects), solo por <span class="mono">assetId</span>. "No responde" no cuenta.</li>
+      <li>Ficha completa arranca colapsada; incompleta, abierta.</li>
+    </ul>
+  </div>
+  <div>
+    <h4>Card mensual</h4>
+    <ul>
+      <li>Bahías/discos/útil/RAID se <strong>muestran fijos</strong> (vienen de InfraDoc). Se van del form "Cantidad de discos" y "Espacio total".</li>
+      <li>"Discos con error" ofrece Disk 1…N con N = discos de InfraDoc. El % de uso se calcula contra la capacidad útil.</li>
+      <li>El badge del header junta tipo de RAID (InfraDoc) + estado (lo que elige el técnico).</li>
+      <li>Si falta <span class="mono">drives</span> o <span class="mono">usable_tb</span>: aparece el campo manual de respaldo (borde punteado) + aviso de completar la ficha.</li>
+      <li>Logs viejos (con <span class="mono">diskCount</span>/<span class="mono">totalSpaceGB</span>) se muestran como hoy en solo lectura.</li>
+    </ul>
+  </div>
+</div>
+
+</body>
+</html>

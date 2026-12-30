@@ -1,20 +1,17 @@
 // ── Shell outer wrapper ────────────────────────────────────────
+// Sin toolbar: el sidenav ocupa todo el alto (mockup docs/mockups/sidebar-v2.html)
 .shell-outer {
-  display: flex;
-  flex-direction: column;
   height: 100vh;
 }
 
-// ── Shell container ────────────────────────────────────────────
 mat-sidenav-container.shell {
-  flex: 1;
-  min-height: 0;
+  height: 100%;
   background: var(--base);
 }
 
 // ── Sidenav ────────────────────────────────────────────────────
 mat-sidenav {
-  width: 180px;
+  width: 212px;
   background: var(--surface);
   border-right: 1px solid var(--border-lo);
 }
@@ -22,34 +19,202 @@ mat-sidenav {
 .sidebar__wrapper {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: hidden; // mientras el panel se angosta, sin scrollbar horizontal transitoria
+}
+
+// ── Header: logo + nombre + campana ────────────────────────────
+.sb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 2px 0 4px;
+  flex-shrink: 0;
+}
+
+.sb-logo {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.sb-brand {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  color: var(--tx-hi);
+  white-space: nowrap;
+}
+
+.sb-spacer {
+  flex: 1;
+}
+
+// Botón contraer/expandir: mismo tamaño que la campana (30px)
+.sb-collapse {
+  color: var(--tx-md);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  --mat-icon-button-state-layer-size: 30px;
+
+  &:hover {
+    color: var(--tx-hi);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--transition);
+  }
+}
+
+// ── Card de usuario ────────────────────────────────────────────
+.sb-user {
+  flex-shrink: 0;
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  justify-content: flex-start;
+  background: var(--elevated);
+  border: 1px solid var(--border-lo);
+  border-radius: 10px;
+  color: var(--tx-hi);
+  text-align: left;
+  overflow: hidden;
+  transition: border-color var(--transition);
+
+  &:hover {
+    border-color: var(--accent-bd);
+  }
+}
+
+.sb-user__content {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sb-user__info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.sb-user__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-user__role {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--tx-lo);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.sb-user__chev {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  stroke: var(--tx-lo);
+  fill: none;
+  stroke-width: 2;
+}
+
+// ── Área de nav (scrollea si la ventana es baja) ───────────────
+.sb-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar__nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 0;
+  gap: 8px;
   flex: 1;
 }
 
+// ── Cards de grupo ─────────────────────────────────────────────
+.sb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  background: var(--elevated);
+  border: 1px solid var(--border-lo);
+  border-radius: 10px;
+  flex-shrink: 0;
 
+  // Docs + Admin: empujada al fondo del panel
+  &--tools {
+    margin-top: auto;
+  }
+}
+
+.sb-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--tx-hi);
+  white-space: nowrap; // no wrappear mientras el panel se expande
+  overflow: hidden;
+}
+
+.sb-card__sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--tx-lo);
+}
+
+.sb-card__sep {
+  height: 1px;
+  background: var(--border-lo);
+  margin: 2px 8px 4px;
+}
+
+// ── Ítems ──────────────────────────────────────────────────────
 .nav-item {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
-  width: auto;
+  gap: 9px;
+  width: auto; // pisa el .nav-item global de 34px (sidebar viejo)
   height: 34px;
   padding: 0 10px;
-  margin: 0 8px;
-  border-radius: 8px;
+  border-radius: 7px;
   border: 1px solid transparent;
-  background: transparent;
   cursor: pointer;
   text-decoration: none;
   color: var(--tx-md);
-  font-size: 12px;
+  font-size: 12.5px;
   font-family: var(--font-ui);
   transition: color var(--transition), background var(--transition);
 
@@ -70,70 +235,12 @@ mat-sidenav {
     color: var(--accent);
   }
 
-}
-
-// ── Toolbar ────────────────────────────────────────────────────
-mat-toolbar.shell-toolbar {
-  --mat-toolbar-standard-height: 50px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-lo);
-  padding: 0 20px;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.toolbar__spacer {
-  flex: 1;
-}
-
-.toolbar__title {
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-mono);
-  color: var(--tx-hi);
-  letter-spacing: 0.5px;
-}
-
-.toolbar__user-btn {
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--elevated);
-  color: var(--tx-md);
-  transition: border-color var(--transition), background var(--transition);
-
-  &:hover {
-    border-color: var(--accent-bd);
-    background: var(--accent-bg);
+  // Ítem único de su card (Clientes): más alto y en negrita
+  &--solo {
+    height: 40px;
+    font-weight: 600;
+    color: var(--tx-hi);
   }
-}
-
-.toolbar__user-content {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toolbar__user-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.2;
-}
-
-.toolbar__user-role {
-  font-size: 9px;
-  color: var(--tx-lo);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  font-family: var(--font-mono);
-}
-
-.toolbar__user-name {
-  font-size: 11px;
-  color: var(--tx-md);
-  font-weight: 500;
 }
 
 // ── User menu panel ────────────────────────────────────────────
@@ -169,71 +276,148 @@ mat-toolbar.shell-toolbar {
   color: var(--crit) !important;
 }
 
+// ── Sidebar contraído a íconos (mockup sidebar-v3-collapse.html, variante D) ──
+// Solo íconos; el nombre de cada ítem aparece como matTooltip a la derecha.
+mat-sidenav.sidenav--collapsed {
+  width: 60px;
+
+  .sidebar__wrapper {
+    padding: 10px 8px;
+  }
+
+  // Header en columna: logo → campana → expandir
+  .sb-head {
+    flex-direction: column;
+    height: auto;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .sb-brand,
+  .sb-spacer {
+    display: none;
+  }
+
+  .sb-collapse svg {
+    transform: rotate(180deg);
+  }
+
+  // Usuario: solo avatar, sin card.
+  // min-width: 0 pisa los 64px de mat-button: si no, desborda los 60px del panel
+  // (avatar corrido + scrollbar horizontal abajo de todo).
+  .sb-user {
+    min-width: 0;
+    padding: 4px;
+    background: var(--surface);
+    border-color: transparent;
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+
+  .sb-user__content {
+    justify-content: center;
+  }
+
+  .sb-user__info,
+  .sb-user__chev {
+    display: none;
+  }
+
+  .sb-card {
+    padding: 3px;
+  }
+
+  .sb-card__head {
+    display: none;
+  }
+
+  .sb-card__sep {
+    margin: 2px 4px 3px;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-item__label {
+    display: none;
+  }
+
+  .nav-item--solo {
+    height: 34px;
+  }
+}
+
+// ── Animación contraer/expandir ────────────────────────────────
+// El margen del contenido lo fija CSS (pisa el inline de Material) con la misma clase que el
+// ancho: así ambos animan sincronizados. Material, a mitad de transición, leería un ancho intermedio.
+.shell--nav > mat-sidenav-content {
+  margin-left: 212px !important;
+}
+
+.shell--nav.shell--collapsed > mat-sidenav-content {
+  margin-left: 60px !important;
+}
+
+$sb-ease: cubic-bezier(0.2, 0, 0, 1); // desacelera al final: arranca rápido, frena suave
+
+// Transiciones solo durante el toggle: la carga inicial no anima.
+.shell--animating {
+  > mat-sidenav {
+    transition: width 220ms $sb-ease;
+  }
+
+  > mat-sidenav-content {
+    transition: margin-left 220ms $sb-ease;
+  }
+
+  // Al expandir, textos aparecen con un fade corto mientras el panel termina de abrirse
+  mat-sidenav:not(.sidenav--collapsed) {
+    .sb-brand,
+    .sb-user__info,
+    .sb-card__head,
+    .nav-item__label {
+      animation: sb-fade-in 180ms 60ms ease-out both;
+    }
+  }
+
+  // El header cambia de fila a columna: suavizar el salto
+  .sb-head,
+  .sb-user {
+    animation: sb-fade-soft 220ms ease-out;
+  }
+}
+
+@keyframes sb-fade-in {
+  from { opacity: 0; transform: translateX(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes sb-fade-soft {
+  from { opacity: 0.35; }
+  to   { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell--animating {
+    > mat-sidenav,
+    > mat-sidenav-content {
+      transition: none;
+    }
+
+    * {
+      animation: none !important;
+    }
+  }
+}
+
 // ── Content area ───────────────────────────────────────────────
 .shell__content {
   overflow-y: auto;
   padding: 24px;
   height: 100%;
   box-sizing: border-box;
-}
-
-// ── Client sidebar mode ────────────────────────────────────────
-.sidebar__divider {
-  height: 1px;
-  background: var(--border-lo);
-  margin: 4px 8px;
-  flex-shrink: 0;
-}
-
-.sidebar__nav--client {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 0;
-  flex: 1;
-}
-
-.client-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  height: 34px;
-  margin: 0 8px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  text-decoration: none;
-  color: var(--tx-md);
-  font-size: 12px;
-  font-family: var(--font-ui);
-  transition: color var(--transition), background var(--transition);
-  flex-shrink: 0;
-
-  &__label {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  svg {
-    flex-shrink: 0;
-  }
-
-  &:hover {
-    background: var(--hover);
-    color: var(--tx-hi);
-  }
-
-  &.active {
-    background: var(--accent-bg);
-    border-color: var(--accent-bd);
-    color: var(--accent);
-  }
-
-  &--back {
-    margin-top: 8px;
-    color: var(--tx-lo);
-    font-size: 11px;
-    font-family: var(--font-mono);
-  }
 }

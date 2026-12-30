@@ -55,6 +55,15 @@ export interface OdooTicketStats {
   }>;
 }
 
+export interface OdooTicketScope {
+  teamIds: number[];
+  doneStageIds: number[];
+  excludedFromOpen: number[]; // hecho ∪ plegadas, sin duplicados
+  stageSequences: Map<number, number>;
+  firstResponseSlaIds: number[];
+  resolutionSlaIds: number[];
+}
+
 @Injectable()
 export class OdooDashboardService {
   private readonly logger = new Logger(OdooDashboardService.name);
@@ -64,7 +73,11 @@ export class OdooDashboardService {
     private readonly integrationConfigService: IntegrationConfigService,
   ) {}
 
-  async getTicketStats(): Promise<OdooTicketStats> {
+  /**
+   * Equipos, etapas y políticas SLA que definen "tickets abiertos" para el dashboard y el
+   * resumen diario de SLA (abiertos = fuera de las etapas hecho y plegadas).
+   */
+  async resolveTicketScope(): Promise<OdooTicketScope> {
     const cfg = await this.integrationConfigService.getOdooConfigDecrypted();
     const teamIds = this.resolveTeamIds(cfg);
     // El nombre del stage "resuelto" depende del equipo que estemos consultando: el de
@@ -72,15 +85,28 @@ export class OdooDashboardService {
     // en el fallback. Debe seguir la misma precedencia que resolveTeamIds.
     const doneStageName = cfg.supportHelpdeskTeamId ? cfg.supportStageDoneName : cfg.stageDoneName;
 
-    // Round 1: stages (una sola query en vez de 3) + SLA policies en paralelo
+    return this.resolveTicketScopeFor(teamIds, [doneStageName]);
+  }
+
+  /** Mismo alcance para equipos elegidos (resumen SLA): cada nombre de doneStageNames cuenta como etapa hecho. */
+  async resolveTicketScopeFor(teamIds: number[], doneStageNames: string[]): Promise<OdooTicketScope> {
+    // stages (una sola query en vez de 3) + SLA policies en paralelo
     const [{ doneStageIds, foldedStageIds, stageSequences }, slaPolicies] = await Promise.all([
-      this.resolveAllStageData(teamIds, doneStageName),
+      this.resolveAllStageData(teamIds, doneStageNames),
       this.resolveSlaPoliciesSafe(teamIds),
     ]);
 
     const { firstResponseSlaIds, resolutionSlaIds } = this.classifySlaIds(slaPolicies, stageSequences);
-    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const excludedFromOpen = [...new Set([...doneStageIds, ...foldedStageIds])];
+    return { teamIds, doneStageIds, excludedFromOpen, stageSequences, firstResponseSlaIds, resolutionSlaIds };
+  }
+
+  async getTicketStats(): Promise<OdooTicketStats> {
+    // Round 1: alcance (stages + SLA policies)
+    const {
+      teamIds, doneStageIds, excludedFromOpen, stageSequences, firstResponseSlaIds, resolutionSlaIds,
+    } = await this.resolveTicketScope();
+    const allSlaIds = [...firstResponseSlaIds, ...resolutionSlaIds];
     const openStageIds = [...stageSequences.keys()].filter(id => !excludedFromOpen.includes(id));
 
     const { start, end } = this.todayRange();
@@ -147,9 +173,11 @@ export class OdooDashboardService {
         [[['team_id', 'in', teamIds], ['stage_id', 'in', doneStageIds], ['close_date', '>=', monthStart], ['close_date', '<', nextMonthStart]]], {}),
       openStageIds.length > 0
         ? this.systemRpc.callKw<Array<{ stage_id: [number, string] | false; __count: number }>>(
-            'helpdesk.ticket', 'read_group',
-            [[['team_id', 'in', teamIds], ['stage_id', 'in', openStageIds]], [], ['stage_id']],
-            { lazy: false })
+            // Odoo 20: read_group ya no acepta `lazy` (y exige agregado explícito); formatted_read_group
+            // devuelve la misma forma ({ stage_id: [id, nombre], __count }).
+            'helpdesk.ticket', 'formatted_read_group',
+            [[['team_id', 'in', teamIds], ['stage_id', 'in', openStageIds]], ['stage_id'], ['__count']],
+            {})
         : Promise.resolve([]),
     ]);
 
@@ -249,7 +277,7 @@ export class OdooDashboardService {
 
   private async resolveAllStageData(
     teamIds: number[],
-    stageDoneName: string,
+    doneStageNames: string[],
   ): Promise<{ doneStageIds: number[]; foldedStageIds: number[]; stageSequences: Map<number, number> }> {
     const stages = await this.systemRpc.callKw<Array<{ id: number; name: string; sequence: number; fold: boolean }>>(
       'helpdesk.stage', 'search_read',
@@ -257,7 +285,7 @@ export class OdooDashboardService {
       { fields: ['id', 'name', 'sequence', 'fold'] },
     );
     return {
-      doneStageIds: stages.filter(s => s.name === stageDoneName).map(s => s.id),
+      doneStageIds: stages.filter(s => doneStageNames.includes(s.name)).map(s => s.id),
       foldedStageIds: stages.filter(s => s.fold).map(s => s.id),
       stageSequences: new Map(stages.map(s => [s.id, s.sequence])),
     };

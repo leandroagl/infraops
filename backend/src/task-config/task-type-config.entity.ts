@@ -3,7 +3,7 @@ import { TaskType } from '../tasks/task-type.enum';
 
 @Entity('task_type_config')
 export class TaskTypeConfig {
-  @PrimaryColumn({ type: 'enum', enum: TaskType, name: 'task_type' })
+  @PrimaryColumn({ type: 'enum', enum: TaskType, enumName: 'tasks_type_enum', name: 'task_type' })
   taskType: TaskType;
 
   @Column({ name: 'default_time_minutes', type: 'int', nullable: true, default: null })

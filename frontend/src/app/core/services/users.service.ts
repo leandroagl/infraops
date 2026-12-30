@@ -32,6 +32,15 @@ export class UsersService {
     return this.http.patch<User>(`${this.url}/${id}/status`, { isActive });
   }
 
+  unlock(id: string): Observable<User> {
+    return this.http.post<User>(`${this.url}/${id}/unlock`, {});
+  }
+
+  /** Cierra todas las sesiones del usuario (todos sus dispositivos). */
+  revokeSessions(id: string): Observable<void> {
+    return this.http.post<void>(`${this.url}/${id}/revoke-sessions`, {});
+  }
+
   resetPassword(id: string): Observable<{ plainPassword: string }> {
     return this.http.post<{ plainPassword: string }>(
       `${this.url}/${id}/reset-password`,

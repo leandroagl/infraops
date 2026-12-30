@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
@@ -11,18 +11,34 @@ import { Client } from '../../core/models/client.models';
 import { Technician } from '../../core/models/technician.models';
 import { UserRole } from '../../core/models/auth.models';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TaskCreateDialogComponent } from './task-create-dialog/task-create-dialog.component';
 import { environment } from '../../../environments/environment';
 import { MaintenanceDeviationsService } from '../../core/services/maintenance-deviations.service';
 import { MaintenanceDeviationDto } from '../../core/models/maintenance-deviation.models';
 import { DeviationBadge, computeDeviationBadge } from '../../shared/utils/deviation-badge';
+import { ToastService } from '../../shared/components/toast/toast.service';
+
+/** Filtros de /tasks recordados en localStorage (mismo criterio que el orden y los clientes colapsados). */
+export const TASKS_FILTERS_KEY = 'infraops.tasks.filters';
+
+interface StoredTaskFilters {
+  techFilter: string | null;
+  clientFilter: string | null;
+  typeFilter: TaskType | null;
+  statusFilter: TaskStatus | null;
+  docIncompleteFilter: boolean;
+  unassignedFilter: boolean;
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
 @Component({
-  selector: 'app-tasks-unified',
-  templateUrl: './tasks-unified.component.html',
-  styleUrl: './tasks-unified.component.scss',
+    selector: 'app-tasks-unified',
+    templateUrl: './tasks-unified.component.html',
+    styleUrl: './tasks-unified.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class TasksUnifiedComponent implements OnInit {
   tasks: Task[] = [];
@@ -37,6 +53,7 @@ export class TasksUnifiedComponent implements OnInit {
   clientFilter: string | null = null;
   typeFilter: TaskType | null = null;
   statusFilter: TaskStatus | null = null;
+  docIncompleteFilter = false;
   unassignedFilter = false;
   deviationBadges: Record<string, DeviationBadge | null> = {};
 
@@ -61,8 +78,21 @@ export class TasksUnifiedComponent implements OnInit {
     { value: 'NOT_DONE',    label: 'No realizado' },
   ];
 
+  /** Opciones del filtro de Estado de la tabla: los estados + "Doc incompleta" (doc_gap_count > 0). */
+  readonly cycleStatusOptions: { value: string; label: string }[] = [
+    ...this.taskStatuses,
+    { value: 'DOC_INCOMPLETE', label: 'Doc incompleta' },
+  ];
+
+  get cycleStatusFilter(): string | null {
+    return this.docIncompleteFilter ? 'DOC_INCOMPLETE' : this.statusFilter;
+  }
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly load$ = new Subject<void>();
+
+  /** Se llegó desde el drawer de Clientes: esta visita no toca los filtros guardados. */
+  private fromClientLink = false;
 
   constructor(
     private tasksService: TasksService,
@@ -70,8 +100,9 @@ export class TasksUnifiedComponent implements OnInit {
     private techniciansService: TechniciansService,
     private authService: AuthService,
     private dialog: MatDialog,
-    private snackBar: MatSnackBar,
+    private toast: ToastService,
     private router: Router,
+    private route: ActivatedRoute,
     private maintenanceDeviationsService: MaintenanceDeviationsService,
   ) {
     const now = new Date();
@@ -88,12 +119,23 @@ export class TasksUnifiedComponent implements OnInit {
     return environment.allowManualTaskCreation && this.userRole === 'ADMIN';
   }
 
+  /** ADMIN/TL generan el ciclo del mes desde acá (Admin es solo ADMIN). */
+  get canGenerateCycle(): boolean {
+    return this.userRole === 'ADMIN' || this.userRole === 'TL';
+  }
+
+  /** El backend creó las tareas del mes: hay que traerlas (no son un cambio conocido localmente). */
+  onCycleGenerated(): void {
+    this.load();
+  }
+
   openTasksConfig(): void {
-    this.router.navigate(['/admin/mantenimientos']);
+    this.router.navigate(['/admin/mantenimientos'], { queryParams: { tab: 'tipos' } });
   }
 
   get hasActiveFilters(): boolean {
-    return !!(this.clientFilter || this.typeFilter || this.statusFilter || this.techFilter || this.unassignedFilter);
+    return !!(this.clientFilter || this.typeFilter || this.statusFilter || this.techFilter || this.unassignedFilter
+      || this.docIncompleteFilter);
   }
 
   /** Ciclo cerrado si el mes/año seleccionado es anterior al actual */
@@ -145,6 +187,8 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (!this.applyQueryParams()) this.restoreFilters();
+
     this.clientsService.getAll().pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(clients => { this.clients = clients; });
@@ -166,6 +210,7 @@ export class TasksUnifiedComponent implements OnInit {
         if (this.clientFilter) filters.clientId = this.clientFilter;
         if (this.typeFilter)   filters.type     = this.typeFilter;
         if (this.statusFilter) filters.status   = this.statusFilter;
+        if (this.docIncompleteFilter) filters.docIncomplete = true;
         return this.tasksService.getAll(filters);
       }),
       takeUntilDestroyed(this.destroyRef),
@@ -179,7 +224,59 @@ export class TasksUnifiedComponent implements OnInit {
 
   /** Dispara una recarga del ciclo seleccionado con los filtros activos */
   load(): void {
+    this.persistFilters();
     this.load$.next();
+  }
+
+  /**
+   * Link del drawer de Clientes (`?client=&year=&month=`): abre solo con ese cliente y mes, sin los filtros
+   * guardados. En esa visita no se guarda nada: los filtros habituales quedan como estaban.
+   */
+  private applyQueryParams(): boolean {
+    const params = this.route.snapshot.queryParamMap;
+    const client = params.get('client');
+    if (!client) return false;
+    this.fromClientLink = true;
+    this.clientFilter = client;
+    const year = Number(params.get('year'));
+    const month = Number(params.get('month'));
+    if (Number.isInteger(year) && year >= 2020 && Number.isInteger(month) && month >= 1 && month <= 12) {
+      this.currentYear = year;
+      this.currentMonth = month;
+    }
+    return true;
+  }
+
+  private persistFilters(): void {
+    if (this.fromClientLink) return;
+    const value: StoredTaskFilters = {
+      techFilter: this.techFilter,
+      clientFilter: this.clientFilter,
+      typeFilter: this.typeFilter,
+      statusFilter: this.statusFilter,
+      docIncompleteFilter: this.docIncompleteFilter,
+      unassignedFilter: this.unassignedFilter,
+    };
+    localStorage.setItem(TASKS_FILTERS_KEY, JSON.stringify(value));
+  }
+
+  private restoreFilters(): void {
+    let stored: Partial<Record<keyof StoredTaskFilters, unknown>> | null = null;
+    try {
+      stored = JSON.parse(localStorage.getItem(TASKS_FILTERS_KEY) ?? 'null');
+    } catch {
+      return;
+    }
+    if (!stored || typeof stored !== 'object') return;
+    this.techFilter   = str(stored.techFilter);
+    this.clientFilter = str(stored.clientFilter);
+    const type = str(stored.typeFilter);
+    this.typeFilter   = this.taskTypes.some(t => t.value === type) ? type as TaskType : null;
+    const status = str(stored.statusFilter);
+    this.statusFilter = this.taskStatuses.some(t => t.value === status) ? status as TaskStatus : null;
+    this.docIncompleteFilter = stored.docIncompleteFilter === true;
+    this.unassignedFilter    = stored.unassignedFilter === true;
+    if (this.unassignedFilter) this.techFilter = null;
   }
 
   onTaskDeviationsChanged(deviations: MaintenanceDeviationDto[]): void {
@@ -222,7 +319,8 @@ export class TasksUnifiedComponent implements OnInit {
   }
 
   onStatusFilterChange(status: string | null): void {
-    this.statusFilter = status as TaskStatus | null;
+    this.docIncompleteFilter = status === 'DOC_INCOMPLETE';
+    this.statusFilter = this.docIncompleteFilter ? null : status as TaskStatus | null;
     this.selectedTask = null;
     this.load();
   }
@@ -258,6 +356,7 @@ export class TasksUnifiedComponent implements OnInit {
     this.clientFilter    = null;
     this.typeFilter      = null;
     this.statusFilter    = null;
+    this.docIncompleteFilter = false;
     this.techFilter      = null;
     this.unassignedFilter = false;
     this.selectedTask    = null;
@@ -292,7 +391,7 @@ export class TasksUnifiedComponent implements OnInit {
 
   openCreateDialog(): void {
     const ref = this.dialog.open(TaskCreateDialogComponent, {
-      width: '520px',
+      panelClass: 'dlg-sm', maxWidth: '92vw',
       disableClose: true,
     });
     ref.afterClosed().pipe(
@@ -303,7 +402,7 @@ export class TasksUnifiedComponent implements OnInit {
       }) : EMPTY),
     ).subscribe({
       next: tasks => { this.tasks = tasks; },
-      error: () => this.snackBar.open('No se pudo recargar las tareas', 'Cerrar', { duration: 3000 }),
+      error: () => this.toast.error('No se pudo recargar las tareas'),
     });
   }
 

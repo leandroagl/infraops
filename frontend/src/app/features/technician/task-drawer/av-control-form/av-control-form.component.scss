@@ -4,23 +4,6 @@
   gap: 16px;
 }
 
-.av-section-lbl {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tx-lo);
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border-lo);
-  }
-}
 
 .av-empty {
   font-size: 14px;
@@ -63,45 +46,7 @@
   margin-top: -8px;
 }
 
-.av-lic {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--av);
-  border-radius: var(--radius);
-  overflow: hidden;
-
-  &.is-warn {
-    border-color: var(--warn-bd);
-    border-left-color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 3%, transparent);
-  }
-
-  &.is-crit {
-    border-color: var(--crit-bd);
-    border-left-color: var(--crit);
-    background: color-mix(in srgb, var(--crit) 3%, transparent);
-  }
-}
-
-.av-lic-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-lo);
-  flex-wrap: wrap;
-
-  .badge { font-size: 11px; }
-}
-
-.av-lic-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--tx-hi);
-  flex: 1;
-  min-width: 150px;
-}
-
+// Card: <app-card-shell> (fondo, franja y header con el color de cardState).
 .av-lic-meta {
   display: flex;
   gap: 5px;
@@ -109,7 +54,6 @@
 }
 
 .av-lic-body {
-  padding: 2px 12px 10px;
   display: flex;
   flex-direction: column;
 }
@@ -199,34 +143,34 @@
   width: 64px;
   flex-shrink: 0;
 
-  --mdc-outlined-text-field-outline-color:       var(--border);
-  --mdc-outlined-text-field-hover-outline-color: var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color: var(--accent-bd);
-  --mdc-outlined-text-field-input-text-color:    var(--tx-hi);
+  --mat-form-field-outlined-outline-color:       var(--border);
+  --mat-form-field-outlined-hover-outline-color: var(--border-md);
+  --mat-form-field-outlined-focus-outline-color: var(--accent-bd);
+  --mat-form-field-outlined-input-text-color:    var(--tx-hi);
 
   input { text-align: center; font-family: var(--font-mono); font-size: 14px; }
 
   &.is-ok {
-    --mdc-outlined-text-field-outline-color:    var(--ok-bd);
-    --mdc-outlined-text-field-input-text-color: var(--ok);
+    --mat-form-field-outlined-outline-color:    var(--ok-bd);
+    --mat-form-field-outlined-input-text-color: var(--ok);
   }
   &.is-warn {
-    --mdc-outlined-text-field-outline-color:    var(--warn-bd);
-    --mdc-outlined-text-field-input-text-color: var(--warn);
+    --mat-form-field-outlined-outline-color:    var(--warn-bd);
+    --mat-form-field-outlined-input-text-color: var(--warn);
   }
   &.is-crit {
-    --mdc-outlined-text-field-outline-color:    var(--crit-bd);
-    --mdc-outlined-text-field-input-text-color: var(--crit);
+    --mat-form-field-outlined-outline-color:    var(--crit-bd);
+    --mat-form-field-outlined-input-text-color: var(--crit);
   }
 }
 
 mat-form-field.av-txt-ff {
   width: 100%;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-input-text-color:       var(--tx-hi);
+  --mat-form-field-outlined-container-color:        var(--elevated);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-input-text-color:       var(--tx-hi);
 
   textarea { font-family: var(--font-mono); font-size: 13px; }
 }
@@ -294,11 +238,11 @@ mat-form-field.av-txt-ff {
 // ── Notas ───────────────────────────────────────────────
 mat-form-field.av-notes-ff {
   width: 100%;
-  --mdc-outlined-text-field-container-color:        var(--elevated);
-  --mdc-outlined-text-field-outline-color:          var(--border);
-  --mdc-outlined-text-field-hover-outline-color:    var(--border-md);
-  --mdc-outlined-text-field-focus-outline-color:    var(--accent-bd);
-  --mdc-outlined-text-field-label-text-color:       var(--tx-lo);
-  --mdc-outlined-text-field-hover-label-text-color: var(--tx-md);
-  --mdc-outlined-text-field-focus-label-text-color: var(--accent);
+  --mat-form-field-outlined-container-color:        var(--elevated);
+  --mat-form-field-outlined-outline-color:          var(--border);
+  --mat-form-field-outlined-hover-outline-color:    var(--border-md);
+  --mat-form-field-outlined-focus-outline-color:    var(--accent-bd);
+  --mat-form-field-outlined-label-text-color:       var(--tx-lo);
+  --mat-form-field-outlined-hover-label-text-color: var(--tx-md);
+  --mat-form-field-outlined-focus-label-text-color: var(--accent);
 }

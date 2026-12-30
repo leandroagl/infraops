@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, UseGuards, UseInterceptors } from '@nestjs/common';
+import { AuditConfigChangeInterceptor } from '../audit/audit-config-change.interceptor';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -14,12 +15,18 @@ import { PatchJetbackupIntegrationConfigDto, JetbackupIntegrationConfigResponseD
 import { PatchAcronisIntegrationConfigDto, AcronisIntegrationConfigResponseDto } from './dto/acronis-integration-config.dto';
 import { PatchUnifiIntegrationConfigDto, UnifiIntegrationConfigResponseDto } from './dto/unifi-integration-config.dto';
 import { PatchUnifiLocalIntegrationConfigDto, UnifiLocalIntegrationConfigResponseDto } from './dto/unifi-local-integration-config.dto';
+import { PrtgApiService } from '../integrations/prtg/prtg-api.service';
+import { PatchPrtgIntegrationConfigDto, PrtgIntegrationConfigResponseDto } from './dto/prtg-integration-config.dto';
 
 @Controller('integration-config')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
+@UseInterceptors(AuditConfigChangeInterceptor)
 export class IntegrationConfigController {
-  constructor(private readonly svc: IntegrationConfigService) {}
+  constructor(
+    private readonly svc: IntegrationConfigService,
+    private readonly prtgApi: PrtgApiService,
+  ) {}
 
   @Get('odoo/public')
   @Roles()
@@ -84,6 +91,18 @@ export class IntegrationConfigController {
   @Post('jetbackup/test')
   @HttpCode(200)
   testJetbackup(): Promise<{ ok: boolean; message: string }> { return this.svc.testJetbackup(); }
+
+  @Get('prtg')
+  getPrtg(): Promise<PrtgIntegrationConfigResponseDto> { return this.svc.getPrtg(); }
+
+  @Patch('prtg')
+  patchPrtg(@Body() dto: PatchPrtgIntegrationConfigDto, @CurrentUser() u: JwtPayload): Promise<PrtgIntegrationConfigResponseDto> {
+    return this.svc.patchPrtg(dto, u.email);
+  }
+
+  @Post('prtg/test')
+  @HttpCode(200)
+  testPrtg(): Promise<{ ok: boolean; message: string }> { return this.prtgApi.testConnection(); }
 
   @Get('acronis')
   getAcronis(): Promise<AcronisIntegrationConfigResponseDto> { return this.svc.getAcronis(); }

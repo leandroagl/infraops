@@ -26,18 +26,6 @@ export class UnifiLocalService {
     };
   }
 
-  async getRawPath(url: string, apiKey: string, path: string): Promise<unknown> {
-    try {
-      const res = await firstValueFrom(
-        this.httpService.get(`${url}${path}`, this.baseOptions(apiKey)),
-      );
-      return res.data;
-    } catch (err: unknown) {
-      const e = err as { response?: { status: number; data: unknown } };
-      return { error: true, status: e.response?.status, data: e.response?.data };
-    }
-  }
-
   async getLocalSites(url: string, apiKey: string): Promise<UnifiLocalSite[]> {
     const res = await firstValueFrom(
       this.httpService.get<UnifiLocalSitesResponse>(`${url}${SITES_PATH}`, {

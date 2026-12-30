@@ -1,0 +1,4 @@
+// Header dr-* de Admin; cada tab trae su contenido con el formato de _admin-list.
+@use '../admin-list';
+
+mat-tab-group { margin-top: 4px; }

@@ -1,6 +1,8 @@
-import { Entity, PrimaryColumn, Column, UpdateDateColumn } from 'typeorm';
+import { Check, Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('odoo_config')
+// Una sola fila de configuración (id = 1).
+@Check('CK_odoo_config_single', '"id" = 1')
 export class OdooConfig {
   @PrimaryColumn({ type: 'int', default: 1 })
   id: number = 1;
@@ -23,27 +25,6 @@ export class OdooConfig {
   @Column({ name: 'support_helpdesk_team_id', type: 'int', nullable: true })
   supportHelpdeskTeamId: number | null = null;
 
-  @Column({ name: 'expirations_helpdesk_team_id', type: 'int', nullable: true })
-  expirationsHelpdeskTeamId: number | null = null;
-
-  @Column({ name: 'expirations_ticket_days_ahead', type: 'int', nullable: true, default: 30 })
-  expirationsTicketDaysAhead: number | null = null;
-
-  @Column({ name: 'expirations_tag_ids', type: 'simple-json', nullable: true })
-  expirationsTagIds: number[] | null = null;
-
-  @Column({ name: 'expiration_type_configs', type: 'jsonb', nullable: true })
-  expirationsTypeConfigs: Record<string, {
-    enabled: boolean;
-    helpdeskTeamId: number | null;
-    daysAhead: number;
-    tagIds: number[];
-    taskName?: string | null;
-    defaultTimeMinutes?: number | null;
-    ticketDescription?: string | null;
-    timesheetDescription?: string | null;
-  }> | null = null;
-
   @Column({ name: 'stage_in_progress_name', type: 'varchar', nullable: true })
   stageInProgressName: string | null = null;
 
@@ -58,7 +39,7 @@ export class OdooConfig {
   @Column({ name: 'support_stage_done_name', type: 'varchar', nullable: true })
   supportStageDoneName: string | null = null;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
   @Column({ name: 'updated_by', type: 'varchar', nullable: true })

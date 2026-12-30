@@ -107,6 +107,10 @@ primaria), `asset_uri`, `asset_uri_2`.
 - La lista y `asset_mac` incluyen la **interfaz primaria** aplanada (`interface_ip`, `interface_mac`,
   `interface_network_id`, etc.). **Una fila por asset**, sin duplicados (verificado: 868 filas, 868 IDs).
   Los otros filtros devuelven el asset sin interfaz.
+- **Las interfaces no primarias (ej. la del BMC) no llegan por `assets/read`.** InfraOps las lee con
+  `GET asset_interfaces/read.php?asset_id=X` (26.12): devuelve todas con `interface_primary` ("1"/"0"),
+  `interface_name` e `interface_ip`. Convención ONDRA: la primaria es la de VMware/host (ej. `vmk0`) y la
+  otra es la del BMC (nombre `ILO` / `iDRAC` / `XClarity`). Verificado 2026-12-06.
 - Campos: `asset_id`, `asset_type`, `asset_name`, `asset_description`, `asset_make`, `asset_model`,
   `asset_serial`, `asset_os`, `asset_uri`, `asset_uri_2`, `asset_uri_client`, `asset_status`,
   `asset_purchase_reference`, `asset_purchase_date`, `asset_warranty_expire`, `asset_install_date`,
@@ -146,6 +150,36 @@ instancia. Desde esta actualización los **NAS** también vienen con su propio `
 `infrastructure.service.ts` (`type === 'nas' || make === 'qnap'`), así que la migración no rompe la
 generación de tareas QNAP_MAINTENANCE/VEEAM_BACKUP. Solo **PDU** puede seguir cargándose como Other.
 
+#### Campos que usa la ficha de servidores
+
+- `tags`: array de objetos (`tag_name`, `tag_color`, …). El tag **`Hyper-V`** marca un Windows bare-metal
+  que corre VMs (cargado en 3 servers del cliente 56 al 2026-12-06).
+- Tags **`HA Master`** / **`HA Backup`** (sin distinguir mayúsculas) en routers MikroTik de la misma sede
+  (`asset_location_id`) arman el par HA del mantenimiento de router. Su `asset_uri` es el CNAME (no-ip) de cada router.
+- `asset_specs.vm_host` de las VMs: id **o** nombre del host. Al 2026-12-06 solo 31 de 213 VMs lo tienen.
+- `asset_specs.cpu/ram_gb/storage` de los servers: cargados en 3 de 52 al 2026-12-06.
+- `asset_uri` / `asset_uri_2`: acceso externo NATeado (BMC 69x / VMware 34x).
+- Link a un asset en la UI de ITFlow: `/agent/asset.php?client_id=X&asset_id=Y`.
+
+#### Campos que usa la ficha de NAS
+
+- NAS = `asset_type` NAS **o** `asset_make` QNAP (cargas legadas como Server/Other).
+- `asset_specs.drive_bays`, `raw_tb`, `usable_tb` (TB), `ports`: números (a veces como string, con coma
+  decimal: se aceptan). `raw_tb` (bruto) es solo informativo, no entra en el mínimo documentable.
+- `asset_specs.drives`: texto libre. Se muestra tal cual y la cantidad de discos se interpreta: número solo
+  (`"4"`) o grupos `N x tamaño` unidos con `+`, con o sin espacios (`"2 x 1.8 TB + 2x4TB"` → 4). Si no se
+  interpreta, `drives` cuenta como faltante y el control mensual pide la cantidad a mano. `asset_specs.raid`: texto (ej. "RAID 5").
+- Interfaz primaria: `interface_ip`, `interface_mac`, `interface_network_id` (id de `networks/read`; `0` o vacío = sin red).
+- `asset_uri`: acceso web NATeado del NAS, convención de puertos **808–809** (constante `NAS_PORTS`, va a cambiar).
+
+#### Campos que usa la ficha de UPS
+
+- UPS = `asset_type` UPS. Identificación: `asset_make`, `asset_model`, `asset_serial` + `interface_ip`.
+- Mínimo documentable: `asset_make`, `asset_model`, `asset_serial`, `asset_purchase_date`, `asset_specs.va` (capacidad),
+  `.watts` (output), `.outlets`, `.battery_installed`, `.battery_replace`, `interface_ip`, `interface_mac`.
+- `va`/`watts`/`outlets`: número > 0 (acepta string y coma decimal); `0` o vacío = falta. `runtime_min` no se usa.
+- `battery_replace` (YYYY-MM-DD) ≤ hoy → aviso "reemplazo de batería vencido" (no cuenta como faltante).
+
 #### `asset_rmm` (nuevo en 26.12) — fuera de scope
 
 La lista y el filtro `asset_mac` traen `asset_rmm`: array con el estado del device en cada proveedor
@@ -165,6 +199,17 @@ Create: `client_id`, `network_name` y `network` (por ejemplo `192.168.30.0/24`) 
 Campos de lectura: `network_id`, `network_name`, `network`, `network_vlan`, `network_gateway`,
 `network_primary_dns`, `network_secondary_dns`, `network_dhcp_range`, `network_subnet`, `network_type`,
 `network_location_id`, `network_vendor_id`, `network_client_id`, `tags`, fechas.
+
+#### Campos que usa la ficha de redes (mantenimiento de router)
+
+- `network_type`: cuentan como **red de usuarios** (gateway y DNS obligatorios) `LAN`, `Guest`, `Wireless` y
+  `Voice`, comparación exacta sin mayúsculas. "Default" es un nombre, no un tipo. `LAN_NO_DHCP` solo en `LAN`.
+- `network`: CIDR IPv4 (`192.168.10.0/24`); si no parsea, la red queda como `CIDR_INVALID` y no se cruza.
+- `network_dhcp_range`: solo se valida `a-b` / `a - b` con IPs completas; formatos abreviados (`.100-.200`) se ignoran.
+- `network_type = VPN` queda fuera de `NET_OVERLAP` y `RANGE_REPEATED_OTHER_SITE` (el pool MikroTik vive dentro
+  de la LAN; ej. Covema VPN 192.168.16.0/24 dentro de VLAN STAFF). Los chequeos propios de la red sí aplican.
+- `network_location_id` vacío o `0` = sin sede (al 2026-12-06: 65 de 164 redes).
+- Una red tipo `WAN` **o** un asset tipo `Modem/ONT` documentan la salida a internet del cliente.
 
 ### Licencias (se llaman `software` en la API) `/software/`
 
@@ -213,7 +258,7 @@ Campos: `certificate_id`, `certificate_name`, `certificate_description`, `certif
 `certificate_check_status` (nuevo) tomó estos valores: `ok` 72, `untrusted` 7, `unreachable` 7,
 `mismatch` 1 y null 5.
 
-### Services `/services/` (nuevo, no integrado en InfraOps)
+### Services `/services/` (integrado: tipo `service_review` de Vencimientos)
 
 Solo `GET read.php`. Filtros: `service_id` (incluye archivados), `service_name`, `review_due=1`
 (revisión vence en los próximos 30 días o ya venció, ordenado por fecha), `archived=1` (incluye archivados).
@@ -221,7 +266,9 @@ Campos: `service_id`, `service_name`, `service_description`, `service_category`,
 `service_backup`, `service_notes`, `service_review_due`, `service_reviewed_at`, `service_review_interval`,
 `service_client_id`, `tags`, fechas.
 Verificado: 15 servicios de 10 clientes (importancia High 7, Low 6, Medium 2). Ninguno tiene
-`service_review_due` cargado y `review_due=1` devuelve vacío.
+`service_review_due` cargado y `review_due=1` devuelve vacío. Desde 2026-12-16 InfraOps lee todos
+(`limit: 9999`, sin `client_id`) y arma un vencimiento `service_review` por servicio con `service_review_due`
+(nombre = `service_name`); los que no tienen fecha se saltean.
 
 ### Documents `/documents/`
 
@@ -271,17 +318,24 @@ incluso para leer. No habilitar este permiso en la key de InfraOps.
 contacts (+ `contact_notes`), tickets (create, resolve, close, replies), invoices, invoice_items,
 payments, products, quotes, expenses: ver la doc oficial.
 
-Nuevos en 26.12 (tampoco usados): `racks`/`rack_units`, `network_ips`, `asset_interfaces` (CRUD de
-interfaces), `asset_notes`, `files`/`folders`, `portal_invites`, `software_keys`, `technicians/time.php`.
+Nuevos en 26.12 (tampoco usados salvo `asset_interfaces/read`): `racks`/`rack_units`, `network_ips`,
+`asset_interfaces` (CRUD de interfaces), `asset_notes`, `files`/`folders`, `portal_invites`, `software_keys`, `technicians/time.php`.
 
 ## 6. Qué consume InfraOps
 
 | Dato | Endpoint | Código |
 |---|---|---|
 | Clientes | `clients/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
-| Locations | `locations/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
-| Assets e interfaces | `assets/read.php` | `backend/src/integrations/infradoc/infradoc-assets.service.ts` |
-| Vencimientos (licencias, dominios, certificados, garantías) | `software`, `domains`, `certificates`, `assets` | `NotificationsService.getExpirations` |
+| Locations (sync) | `locations/read.php` | `backend/src/clients/infradoc/infradoc.service.ts` |
+| Assets | `assets/read.php` | `backend/src/integrations/infradoc/infradoc-assets.service.ts` |
+| Interfaces (IP del BMC) | `asset_interfaces/read.php` | `InfradocAssetsService.getInterfaces` |
+| Ficha de servidores (`/infradoc/clients/:id/server-doc`) | `assets/read.php` + `asset_interfaces/read.php` | `ServerDocService` |
+| Prueba de accesos (`/infradoc/assets/:id/probe-access`) | `assets/read.php?asset_id` | `AccessProbeService` |
+| Redes del cliente | `networks/read.php?client_id` | `InfradocAssetsService.getNetworks` |
+| Sedes del cliente | `locations/read.php?client_id` | `InfradocAssetsService.getLocations` |
+| Ficha de routers y redes (`/infradoc/clients/:id/router-doc`) | `assets` + `networks` + `locations` | `RouterDocService` |
+| Probe de CNAME HA (`/infradoc/assets/:id/probe-router-access`) | `assets/read.php?asset_id` | `AccessProbeService.probeRouterAsset` |
+| Vencimientos (licencias, dominios, certificados, garantías, revisiones de servicios) | `software`, `domains`, `certificates`, `assets`, `services` | `NotificationsService.getExpirations` |
 
 **Configuración:** los tres servicios obtienen la URL y la API key de `IntegrationConfigService`
 (`getInfraDocConfigDecrypted()`), es decir, de **Admin → Integraciones → InfraDoc** (key cifrada en DB).

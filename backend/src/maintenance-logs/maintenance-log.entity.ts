@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -22,6 +23,7 @@ export class MaintenanceLog {
   @JoinColumn({ name: 'task_id' })
   task: Task;
 
+  @Index('IDX_maintenance_logs_technician_id')
   @Column({ name: 'technician_id', type: 'uuid' })
   technicianId: string;
 

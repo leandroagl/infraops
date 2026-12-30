@@ -1,22 +1,45 @@
 <form [formGroup]="form" class="qf">
 
-  <div class="qf-section-lbl">Dispositivos NAS</div>
+  <div class="sec-label">Dispositivos NAS</div>
 
   <div class="qnap-devices-stack">
-    <app-qnap-device-card
-      *ngFor="let _ of qnapDeviceControls.controls; let i = index"
-      [device]="infrastructure.nas[i]"
-      [group]="getQnapGroup(i)"
-      [readOnly]="readOnly">
-    </app-qnap-device-card>
+    @for (_ of qnapDeviceControls.controls; track _; let i = $index) {
+      <div class="qnap-device">
+        @if (showDocCard(infrastructure.nas[i].assetId)) {
+          <div class="qf-sub-lbl">Ficha InfraDoc</div>
+          <app-nas-doc-card
+            [doc]="nasDocs.get(infrastructure.nas[i].assetId) ?? null"
+            [saved]="savedDocFor(infrastructure.nas[i].assetId)"
+            [hostName]="infrastructure.nas[i].name"
+            [probe]="probes.get(infrastructure.nas[i].assetId) ?? null"
+            [probing]="probingIds.has(infrastructure.nas[i].assetId)"
+            [loadError]="docLoadError"
+            [readOnly]="readOnly"
+            (probeRequested)="onProbe(infrastructure.nas[i].assetId)">
+          </app-nas-doc-card>
+          <div class="qf-sub-lbl">Control mensual</div>
+        }
+        <app-qnap-device-card
+          [device]="infrastructure.nas[i]"
+          [group]="getQnapGroup(i)"
+          [fixedStorage]="fixedStorageFor(i)"
+          [storageLoading]="docLoading && !readOnly"
+          [readOnly]="readOnly">
+        </app-qnap-device-card>
+      </div>
+    }
   </div>
 
-  <div class="qf-section-lbl">Observaciones</div>
+  @if (submitAttempted && docLoading && !readOnly) {
+    <div class="qf-wait">Esperá a que cargue la ficha de InfraDoc para completar.</div>
+  }
+
+  <div class="sec-label">Observaciones</div>
 
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qnap-notes-ff">
     <mat-label>Notas</mat-label>
     <textarea matInput formControlName="notes" rows="3"
-              placeholder="Observaciones generales..."></textarea>
+    placeholder="Observaciones generales..."></textarea>
   </mat-form-field>
 
 </form>

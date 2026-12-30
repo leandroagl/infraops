@@ -14,7 +14,10 @@ export class JetbackupConfig {
   @Column({ name: 'api_key', type: 'varchar', nullable: true })
   apiKey: string | null = null;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @Column({ name: 'reject_unauthorized', type: 'boolean', default: false })
+  rejectUnauthorized: boolean = false;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
   @Column({ name: 'updated_by', type: 'varchar', nullable: true })

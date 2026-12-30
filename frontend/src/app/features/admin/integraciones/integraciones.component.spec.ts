@@ -1,12 +1,14 @@
+import { CommonModule } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatExpansionPanelHarness } from '@angular/material/expansion/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -15,16 +17,18 @@ import { IntegracionesComponent } from './integraciones.component';
 import { IntegrationPanelComponent } from './integration-panel/integration-panel.component';
 import { IntegrationConfigService } from '../../../core/services/integration-config.service';
 import { SyncService } from '../../../core/services/sync.service';
+import { ToastService } from '../../../shared/components/toast/toast.service';
 
 const MASK = '••••••••';
 
-const odooBase     = { url: 'https://odoo.test', db: 'db', username: 'bot@test.com', apiKey: MASK, helpdeskTeamId: 7, supportHelpdeskTeamId: null, expirationsHelpdeskTeamId: 9, expirationsTicketDaysAhead: 30, expirationsTagIds: [], expirationsTypeConfigs: null, stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho', updatedAt: null, updatedBy: null };
-const infradocBase = { url: 'https://id.test', apiKey: MASK, updatedAt: null, updatedBy: null };
+const odooBase     = { url: 'https://odoo.test', db: 'db', username: 'bot@test.com', apiKey: MASK, helpdeskTeamId: 7, supportHelpdeskTeamId: null, stageInProgressName: 'En curso', stageNotDoneName: 'No realizadas', stageDoneName: 'Hecho', updatedAt: null, updatedBy: null };
+const infradocBase = { url: 'https://id.test', apiKey: MASK, rejectUnauthorized: false, updatedAt: null, updatedBy: null };
 const vmwareBase   = { username: 'ondra-read', password: MASK, updatedAt: null, updatedBy: null };
 const veeamBase    = { username: 'ondra-veeam', password: MASK, updatedAt: null, updatedBy: null };
-const jetbackupBase = { url: 'https://whm.test:2087', username: 'root', apiKey: MASK, updatedAt: null, updatedBy: null };
+const jetbackupBase = { url: 'https://whm.test:2087', username: 'root', apiKey: MASK, rejectUnauthorized: true, updatedAt: null, updatedBy: null };
 const acronisBase = { baseUrl: 'https://eu2-cloud.acronis.com', clientId: MASK, clientSecret: MASK, updatedAt: null, updatedBy: null };
 const unifiBase = { apiKey: MASK, updatedAt: null, updatedBy: null };
+const prtgBase = { url: 'https://prtg.test', apiToken: MASK, rejectUnauthorized: true, updatedAt: null, updatedBy: null };
 const unifiLocalBase = { url: 'https://unifi.test', apiKey: MASK, updatedAt: null, updatedBy: null };
 
 describe('IntegracionesComponent', () => {
@@ -43,6 +47,7 @@ describe('IntegracionesComponent', () => {
       'getAcronis', 'patchAcronis', 'testAcronis',
       'getUnifi', 'patchUnifi', 'testUnifi',
       'getUnifiLocal', 'patchUnifiLocal', 'testUnifiLocal',
+      'getPrtg', 'patchPrtg', 'testPrtg',
     ]);
     mockSvc.getOdoo.and.returnValue(of(odooBase));
     mockSvc.patchOdoo.and.returnValue(of(odooBase));
@@ -69,16 +74,22 @@ describe('IntegracionesComponent', () => {
     mockSvc.patchUnifiLocal.and.returnValue(of(unifiLocalBase));
     mockSvc.testUnifiLocal.and.returnValue(of({ ok: true, message: 'OK' }));
 
+    mockSvc.getPrtg.and.returnValue(of(prtgBase));
+    mockSvc.patchPrtg.and.returnValue(of(prtgBase));
+    mockSvc.testPrtg.and.returnValue(of({ ok: true, message: 'PRTG OK' }));
+
     mockSync = jasmine.createSpyObj('SyncService', ['syncClients', 'syncOdooPartners']);
     mockSync.syncClients.and.returnValue(of({ created: 2, updated: 1, archived: 0, unchanged: 30, syncedAt: '2026-12-02T10:00:00Z' }));
     mockSync.syncOdooPartners.and.returnValue(of({ matched: 32, unmatched: ['X'], total: 33 }));
 
     await TestBed.configureTestingModule({
       declarations: [IntegracionesComponent, IntegrationPanelComponent],
-      imports: [NoopAnimationsModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatExpansionModule],
+      imports: [NoopAnimationsModule, CommonModule, ReactiveFormsModule, MatSnackBarModule, MatProgressSpinnerModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule, MatExpansionModule, MatCheckboxModule],
       providers: [
         { provide: IntegrationConfigService, useValue: mockSvc },
         { provide: SyncService, useValue: mockSync },
+        // Sin render real del toast (ToastComponent no está declarado en este TestBed)
+        { provide: ToastService, useValue: { ok: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(IntegracionesComponent);
@@ -90,8 +101,8 @@ describe('IntegracionesComponent', () => {
   const badgeOf = (i: number): HTMLElement =>
     fixture.nativeElement.querySelectorAll('app-integration-panel')[i].querySelector('.status-badge');
 
-  it('renderiza las 8 integraciones como paneles de acordeón', async () => {
-    expect((await panels()).length).toBe(8);
+  it('renderiza las 9 integraciones como paneles de acordeón', async () => {
+    expect((await panels()).length).toBe(9);
   });
 
   it('todos los paneles arrancan colapsados', async () => {
@@ -131,6 +142,53 @@ describe('IntegracionesComponent', () => {
     expect(badgeOf(0).textContent?.trim()).toBe('Conectado');
   });
 
+  describe('verificación TLS de InfraDoc y JetBackup', () => {
+    it('el check "Aceptar certificado autofirmado" es el inverso de rejectUnauthorized al cargar', () => {
+      expect(comp.infradocForm.get('acceptSelfSigned')?.value).toBe(true);
+      expect(comp.jetbackupForm.get('acceptSelfSigned')?.value).toBe(false);
+    });
+
+    it('guardar envía rejectUnauthorized según el check', () => {
+      comp.infradocForm.patchValue({ acceptSelfSigned: false });
+      comp.jetbackupForm.patchValue({ acceptSelfSigned: true });
+      expect(comp.buildInfraDocPatchDto()).toEqual({ url: 'https://id.test', rejectUnauthorized: true });
+      expect(comp.buildJetbackupPatchDto()).toEqual({ url: 'https://whm.test:2087', username: 'root', rejectUnauthorized: false });
+    });
+
+    it('muestra el check en los paneles de InfraDoc y JetBackup', () => {
+      const checks = fixture.nativeElement.querySelectorAll('mat-checkbox[formcontrolname="acceptSelfSigned"]');
+      expect(checks.length).toBe(3);
+    });
+  });
+
+  describe('PRTG', () => {
+    it('guardar sin tocar el token no lo envía', () => {
+      comp.savePrtg();
+      expect(mockSvc.patchPrtg).toHaveBeenCalledWith({ url: 'https://prtg.test', rejectUnauthorized: true });
+    });
+
+    it('guardar con token nuevo lo envía junto al flag', () => {
+      comp.prtgForm.patchValue({ apiToken: 'nuevo', acceptSelfSigned: true });
+      comp.savePrtg();
+      expect(mockSvc.patchPrtg).toHaveBeenCalledWith({ url: 'https://prtg.test', apiToken: 'nuevo', rejectUnauthorized: false });
+    });
+
+    it('probar conexión ok muestra toast ok', () => {
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'ok');
+      comp.testPrtg();
+      expect(toast.ok).toHaveBeenCalledWith('PRTG OK');
+    });
+
+    it('probar conexión con ok:false muestra toast error', () => {
+      const toast = TestBed.inject(ToastService);
+      spyOn(toast, 'error');
+      mockSvc.testPrtg.and.returnValue(of({ ok: false, message: 'Token inválido' }));
+      comp.testPrtg();
+      expect(toast.error).toHaveBeenCalledWith('Token inválido');
+    });
+  });
+
   describe('sincronizar ahora (InfraDoc → clientes, luego partners Odoo)', () => {
     it('el botón está en la barra de acciones del panel InfraDoc', () => {
       const infradocPanel: HTMLElement = fixture.nativeElement.querySelectorAll('app-integration-panel')[1];
@@ -139,8 +197,8 @@ describe('IntegracionesComponent', () => {
       expect(btn?.textContent).toContain('Sincronizar ahora');
     });
 
-    it('corre clientes y después partners, y resume el resultado en un snackbar', () => {
-      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+    it('corre clientes y después partners, y resume el resultado en un toast ok', () => {
+      const openSpy = spyOn(TestBed.inject(ToastService), 'ok');
 
       comp.syncNow();
 
@@ -149,29 +207,28 @@ describe('IntegracionesComponent', () => {
       expect(comp.syncing).toBe(false);
       expect(openSpy).toHaveBeenCalledWith(
         'Clientes: 2 creados · 1 actualizados · 0 archivados — Odoo: 32/33 emparejados',
-        '', jasmine.any(Object),
       );
     });
 
     it('si falla el sync de clientes no llama a Odoo y muestra el error', () => {
-      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+      const openSpy = spyOn(TestBed.inject(ToastService), 'error');
       mockSync.syncClients.and.returnValue(throwError(() => ({ error: { message: 'Sync ejecutado recientemente.' } })));
 
       comp.syncNow();
 
       expect(mockSync.syncOdooPartners).not.toHaveBeenCalled();
       expect(comp.syncing).toBe(false);
-      expect(openSpy).toHaveBeenCalledWith('Sync ejecutado recientemente.', '', jasmine.any(Object));
+      expect(openSpy).toHaveBeenCalledWith('Sync ejecutado recientemente.');
     });
 
     it('si falla Odoo muestra un mensaje por defecto', () => {
-      const openSpy = spyOn(TestBed.inject(MatSnackBar), 'open');
+      const openSpy = spyOn(TestBed.inject(ToastService), 'error');
       mockSync.syncOdooPartners.and.returnValue(throwError(() => ({})));
 
       comp.syncNow();
 
       expect(comp.syncing).toBe(false);
-      expect(openSpy).toHaveBeenCalledWith('Error al sincronizar partners de Odoo', '', jasmine.any(Object));
+      expect(openSpy).toHaveBeenCalledWith('Error al sincronizar partners de Odoo');
     });
   });
 
@@ -233,14 +290,13 @@ describe('IntegracionesComponent', () => {
   });
 
   it('muestra el mensaje de error del backend al fallar el guardado de Odoo', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    const openSpy = spyOn(snackBar, 'open');
+    const openSpy = spyOn(TestBed.inject(ToastService), 'error');
     mockSvc.patchOdoo.and.returnValue(throwError(() => ({ error: { message: 'INTEGRATIONS_ENCRYPT_KEY no está configurada' } })));
 
     comp.saveOdoo();
 
     expect(comp.odoo.saving).toBe(false);
-    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada', '', jasmine.any(Object));
+    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada');
   });
 
   it('buildVeeamPatchDto omite password cuando es MASK', () => {
@@ -284,14 +340,13 @@ describe('IntegracionesComponent', () => {
   });
 
   it('muestra el mensaje de error del backend al fallar el guardado de JetBackup', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    const openSpy = spyOn(snackBar, 'open');
+    const openSpy = spyOn(TestBed.inject(ToastService), 'error');
     mockSvc.patchJetbackup.and.returnValue(throwError(() => ({ error: { message: 'INTEGRATIONS_ENCRYPT_KEY no está configurada' } })));
 
     comp.saveJetbackup();
 
     expect(comp.jetbackup.saving).toBe(false);
-    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada', '', jasmine.any(Object));
+    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada');
   });
 
   it('popula el form de Acronis con la URL recibida y secretos enmascarados', () => {
@@ -329,13 +384,12 @@ describe('IntegracionesComponent', () => {
   });
 
   it('muestra el mensaje de error del backend al fallar el guardado de Acronis', () => {
-    const snackBar = TestBed.inject(MatSnackBar);
-    const openSpy = spyOn(snackBar, 'open');
+    const openSpy = spyOn(TestBed.inject(ToastService), 'error');
     mockSvc.patchAcronis.and.returnValue(throwError(() => ({ error: { message: 'INTEGRATIONS_ENCRYPT_KEY no está configurada' } })));
 
     comp.saveAcronis();
 
     expect(comp.acronis.saving).toBe(false);
-    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada', '', jasmine.any(Object));
+    expect(openSpy).toHaveBeenCalledWith('INTEGRATIONS_ENCRYPT_KEY no está configurada');
   });
 });

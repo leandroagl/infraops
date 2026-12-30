@@ -1,0 +1,65 @@
+:host { display: block; }
+
+.dr-row {
+  display: grid;
+  grid-template-columns: 48px 1fr auto 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-lo);
+
+  &:hover { background: var(--hover); }
+}
+
+:host(:last-child) .dr-row { border-bottom: none; }
+
+/* Con "Ticket automático" hay una columna más entre la frase y las excepciones. */
+.dr-row--auto { grid-template-columns: 48px 1fr auto auto 40px; }
+
+.dr-row--off .dr-phrase { color: var(--tx-lo); }
+
+.dr-phrase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--tx-hi);
+}
+
+.dr-threshold-field {
+  width: 80px;
+
+  input { font-family: var(--font-mono); text-align: right; }
+}
+
+.dr-unit { color: var(--tx-md); }
+
+.dr-auto { font-size: 12px; color: var(--tx-md); }
+
+.dr-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+}
+
+.dr-badge--custom { background: var(--accent-bg); color: var(--accent); }
+
+.dr-exc-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--tx-lo);
+}
+
+.dr-exc-btn--has { color: var(--warn); }
+
+.dr-overrides {
+  grid-column: 2 / -1;
+  margin: 4px 0 6px;
+}

@@ -3,10 +3,12 @@ import { Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import type { BackupJobStatus } from '../veeam/dto/veeam-api.dto';
+import { BACKUP_STALE_HOURS } from '../../backups/backup-provider';
 import type {
   JetbackupConnection, JetbackupApiResponse, JetbackupJob, JetbackupLog, JetbackupLogItem,
   JetbackupJobSummary, JetbackupJobRef,
 } from './dto/jetbackup-api.dto';
+import { tlsAgent } from '../../common/http/tls-agent';
 
 // En JetBackup el job de "JetBackup Config" (type 3) respalda la configuración del
 // propio JetBackup, no datos de clientes. No es un job de backup monitoreable.
@@ -21,7 +23,6 @@ const ITEM_STATUS_OK = 100;
 
 @Injectable()
 export class JetbackupService {
-  private readonly STALE_HOURS = 30;
 
   constructor(private readonly httpService: HttpService) {}
 
@@ -37,6 +38,7 @@ export class JetbackupService {
     const res = await firstValueFrom(
       this.httpService.post<JetbackupApiResponse<T>>(this.endpoint(conn), body, {
         headers: { Authorization: `whm ${conn.username}:${conn.apiKey}` },
+        httpsAgent: tlsAgent(conn.rejectUnauthorized),
         timeout: 30000,
       }),
     );
@@ -103,7 +105,7 @@ export class JetbackupService {
       lastMessage: await this.logMessage(conn, log._id),
       lastRunAt: refTime,
       hoursAgo: hours !== null ? Math.round(hours * 10) / 10 : null,
-      isStale: hours !== null && !isRunning && hours > this.STALE_HOURS,
+      isStale: hours !== null && !isRunning && hours > BACKUP_STALE_HOURS,
     };
   }
 

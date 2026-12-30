@@ -8,10 +8,6 @@ const baseCfg = () => ({
   url: 'https://test.odoo.com', db: 'test', username: 'bot', apiKey: 'key',
   helpdeskTeamId: 7,
   supportHelpdeskTeamId: null,
-  expirationsHelpdeskTeamId: 9,
-  expirationsTicketDaysAhead: 30,
-  expirationsTagIds: [],
-  expirationsTypeConfigs: null,
   stageInProgressName: 'En curso',
   stageNotDoneName: 'No realizadas',
   stageDoneName: 'Hecho',
@@ -39,7 +35,7 @@ function baseMockDispatch(model: string, method: string, args: unknown[]): unkno
   }
   if (model === 'helpdesk.sla') return BASE_SLA_POLICIES;
   if (model === 'helpdesk.sla.status') return [];
-  if (method === 'read_group') return [];
+  if (method === 'formatted_read_group') return [];
   if (method === 'search_count') return 0;
   if (method === 'search_read') return [];
   return 0;
@@ -339,7 +335,7 @@ describe('OdooDashboardService', () => {
       if (model === 'rating.rating' && method === 'search_read') return [
         { rating: 5 }, { rating: 5 }, { rating: 4 }, { rating: 3 }, { rating: 1 },
       ];
-      if (method === 'read_group') return [];
+      if (method === 'formatted_read_group') return [];
       if (method === 'search_count') return 0;
       if (method === 'search_read') return [];
       return 0;
@@ -515,7 +511,7 @@ describe('OdooDashboardService', () => {
           { id: 200, name: 'Cerrado Plegado', sequence: 99, fold: true },
         ];
       }
-      if (model === 'helpdesk.ticket' && method === 'read_group') {
+      if (model === 'helpdesk.ticket' && method === 'formatted_read_group') {
         return [
           { stage_id: [8, 'Espera de cliente'], __count: 11 },
           { stage_id: [5, 'En curso'], __count: 23 },
@@ -531,11 +527,31 @@ describe('OdooDashboardService', () => {
     expect(result.openByStage.stages[1]).toEqual({ name: 'Espera de cliente', count: 11 });
   });
 
+  it('openByStage agrupa con formatted_read_group (Odoo 20 ya no acepta read_group con lazy)', async () => {
+    cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+    rpc.callKw.mockImplementation(async (model, method, args) => {
+      if (model === 'helpdesk.stage') {
+        return [{ id: 5, name: 'En curso', sequence: 5, fold: false }];
+      }
+      return baseMockDispatch(model, method, args);
+    });
+
+    await svc.getTicketStats();
+
+    const groupCalls = rpc.callKw.mock.calls.filter(([m, method]) => m === 'helpdesk.ticket' && String(method).includes('read_group'));
+    expect(groupCalls).toHaveLength(1);
+    const [, method, args, kwargs] = groupCalls[0];
+    expect(method).toBe('formatted_read_group');
+    expect((args as unknown[])[1]).toEqual(['stage_id']);
+    expect((args as unknown[])[2]).toEqual(['__count']);
+    expect(kwargs ?? {}).not.toHaveProperty('lazy');
+  });
+
   it('openByStage filtra filas con stage_id false', async () => {
     cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
 
     rpc.callKw.mockImplementation(async (model, method, args) => {
-      if (model === 'helpdesk.ticket' && method === 'read_group') {
+      if (model === 'helpdesk.ticket' && method === 'formatted_read_group') {
         return [
           { stage_id: false, __count: 4 },
           { stage_id: [5, 'En curso'], __count: 2 },
@@ -573,5 +589,68 @@ describe('OdooDashboardService', () => {
       expect(domainStr).toContain('"ticket_id.active"');
       expect(domainStr).toContain('true');
     }
+  });
+
+  describe('resolveTicketScope', () => {
+    it('devuelve equipos, etapas excluidas y SLA clasificadas', async () => {
+      cfgSvc.getOdooConfigDecrypted.mockResolvedValue(baseCfg());
+      rpc.callKw.mockImplementation(async (model, method, args) => baseMockDispatch(model, method, args));
+
+      const scope = await svc.resolveTicketScope();
+
+      expect(scope.teamIds).toEqual([7]);
+      expect(scope.doneStageIds).toEqual([100]);
+      expect([...scope.excludedFromOpen].sort((a, b) => a - b)).toEqual([100, 200]);
+      expect(scope.firstResponseSlaIds).toEqual([11]);
+      expect(scope.resolutionSlaIds).toEqual([22]);
+    });
+
+    it('usa el equipo de Soporte y su etapa hecho si está configurado', async () => {
+      cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), supportHelpdeskTeamId: 9 });
+      rpc.callKw.mockImplementation(async (model, method, args) => {
+        if (model === 'helpdesk.stage') {
+          return [
+            { id: 5, name: 'En curso', sequence: 5, fold: false },
+            { id: 101, name: 'Solved', sequence: 20, fold: false },
+          ];
+        }
+        return baseMockDispatch(model, method, args);
+      });
+
+      const scope = await svc.resolveTicketScope();
+
+      expect(scope.teamIds).toEqual([9]);
+      expect(scope.doneStageIds).toEqual([101]);
+    });
+
+    it('lanza ServiceUnavailableException sin equipo configurado', async () => {
+      cfgSvc.getOdooConfigDecrypted.mockResolvedValue({ ...baseCfg(), helpdeskTeamId: 0 });
+      await expect(svc.resolveTicketScope()).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('resolveTicketScopeFor', () => {
+    it('usa los equipos recibidos y excluye las etapas hecho de todos los nombres', async () => {
+      rpc.callKw.mockImplementation(async (model) => {
+        if (model === 'helpdesk.stage') {
+          return [
+            { id: 10, name: 'Solved', sequence: 30, fold: false },
+            { id: 11, name: 'Hecho', sequence: 30, fold: false },
+            { id: 12, name: 'Nuevo', sequence: 1, fold: false },
+          ];
+        }
+        return [];
+      });
+
+      const scope = await svc.resolveTicketScopeFor([1, 2, 3], ['Solved', 'Hecho']);
+
+      const stageCall = rpc.callKw.mock.calls.find(([model]) => model === 'helpdesk.stage');
+      expect(stageCall?.[2]).toEqual([[['team_ids', 'in', [1, 2, 3]]]]);
+      expect(scope.teamIds).toEqual([1, 2, 3]);
+      expect(scope.doneStageIds).toEqual([10, 11]);
+      expect(scope.excludedFromOpen).toEqual(expect.arrayContaining([10, 11]));
+      expect(scope.excludedFromOpen).not.toContain(12);
+      expect(cfgSvc.getOdooConfigDecrypted).not.toHaveBeenCalled();
+    });
   });
 });

@@ -12,6 +12,7 @@ export interface TaskFilters {
   year?: number;
   month?: number;
   unassigned?: boolean;
+  docIncomplete?: boolean;
 }
 
 export interface CreateTaskPayload {
@@ -36,6 +37,7 @@ export class TasksService {
     if (filters.year)         params = params.set('year',         String(filters.year));
     if (filters.month)        params = params.set('month',        String(filters.month));
     if (filters.unassigned)   params = params.set('unassigned',   'true');
+    if (filters.docIncomplete) params = params.set('docIncomplete', 'true');
     return this.http.get<Task[]>(this.base, { params });
   }
 

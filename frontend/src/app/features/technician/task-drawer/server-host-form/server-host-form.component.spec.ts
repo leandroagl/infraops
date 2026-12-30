@@ -3,6 +3,19 @@ import { ServerHostFormComponent } from './server-host-form.component';
 import { ClientInfrastructure, InfraAsset } from '../../../../core/models/infradoc.models';
 import { BmcEntry, ServerHostPayload, VmwareHealthResult } from '../../../../core/models/maintenance-log.models';
 import { Task } from '../../../../core/models/task.models';
+import { ToastService } from '../../../../shared/components/toast/toast.service';
+import { ServerDoc } from '../../../../core/models/server-doc.models';
+
+const makeDoc = (o: Partial<ServerDoc> = {}): ServerDoc => ({
+  assetId: 1, name: 'esxi01', kind: 'esxi',
+  make: 'Dell', model: 'R740', os: 'VMware ESXi 8.0', serial: 'X1',
+  cpu: null, ramGb: '64', storage: 'RAID5',
+  purchaseDate: '2022-01-01', warrantyExpire: '2027-01-01',
+  primaryIp: '10.0.0.1', primaryIfaceName: 'vmk0', bmcIp: '10.0.0.2', bmcType: 'iDRAC',
+  vmwareUrl: { url: 'https://x:344', port: 344 }, bmcUrl: { url: 'https://x:694', port: 694 },
+  linkedVms: ['SQL02'], missing: ['cpu'], warnings: [], infradocUrl: 'https://doc/agent/asset.php',
+  ...o,
+});
 
 const makeTask = (): Task => ({
   id: '1', clientId: '10', technicianId: '2',
@@ -41,14 +54,26 @@ const MOCK_RESULT: VmwareHealthResult = {
 describe('ServerHostFormComponent', () => {
   let component: ServerHostFormComponent;
   let mockVmwareApi: { healthCheck: jasmine.Spy };
+  let toast: jasmine.SpyObj<ToastService>;
+  let mockInfradoc: { getServerDoc: jasmine.Spy; probeAccess: jasmine.Spy };
 
   beforeEach(() => {
     mockVmwareApi = { healthCheck: jasmine.createSpy('healthCheck') };
-    component = new ServerHostFormComponent(mockVmwareApi as any);
+    mockInfradoc = {
+      getServerDoc: jasmine.createSpy('getServerDoc').and.returnValue(of([])),
+      probeAccess: jasmine.createSpy('probeAccess').and.returnValue(of([])),
+    };
+    toast = jasmine.createSpyObj('ToastService', ['warn']);
+    component = new ServerHostFormComponent(mockVmwareApi as any, mockInfradoc as any, toast);
     component.task = makeTask();
     component.infrastructure = makeInfra();
     component.ngOnChanges({ infrastructure: {} as any });
   });
+
+  const setInfra = (...hosts: InfraAsset[]): void => {
+    component.infrastructure = makeInfra(hosts);
+    component.ngOnChanges({ infrastructure: {} as any });
+  };
 
   // ── isWindowsHost ──────────────────────────────────────────────────────────
 
@@ -83,12 +108,12 @@ describe('ServerHostFormComponent', () => {
       expect(component.windowsControls.has(1)).toBe(false);
     });
 
-    it('inicializa updates y restartScript en "ok"', () => {
+    it('inicializa updates y restartScript sin controlar', () => {
       component.infrastructure = makeInfra([makeWinHost()]);
       component.ngOnChanges({ infrastructure: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.value).toBe('ok');
-      expect(ctrl.restartScript.value).toBe('ok');
+      expect(ctrl.get('updates')!.value).toBeNull();
+      expect(ctrl.get('restartScript')!.value).toBeNull();
     });
 
     it('reinicia controles al cambiar infrastructure', () => {
@@ -143,8 +168,8 @@ describe('ServerHostFormComponent', () => {
       expect(payload.bmc![0].hostId).toBe(1);
     });
 
-    it('incluye alertStatus "ok" por defecto en cada bmc entry', () => {
-      expect(component.buildPayload().bmc![0].alertStatus).toBe('ok');
+    it('el bmc sin tocar va sin controlar', () => {
+      expect(component.buildPayload().bmc![0].alertStatus).toBeNull();
     });
 
     it('refleja cambios de BMC en el payload cuando onBmcChange es llamado', () => {
@@ -179,17 +204,19 @@ describe('ServerHostFormComponent', () => {
       expect(win.serverName).toBe('srv-win01');
     });
 
-    it('windowsHost tiene updates "ok" por defecto', () => {
-      expect(component.buildPayload().windowsHosts![0].updates).toBe('ok');
+    it('windowsHost sin tocar va sin controlar', () => {
+      const win = component.buildPayload().windowsHosts![0];
+      expect(win.updates).toBeNull();
+      expect(win.restartScript).toBeNull();
     });
 
     it('windowsHost refleja el valor del control cuando se modifica', () => {
-      component.windowsControls.get(2)!.updates.setValue('failed');
+      component.windowsControls.get(2)!.patchValue({ updates: 'failed' });
       expect(component.buildPayload().windowsHosts![0].updates).toBe('failed');
     });
 
     it('windowsHost refleja restartScript cuando se modifica', () => {
-      component.windowsControls.get(2)!.restartScript.setValue('error');
+      component.windowsControls.get(2)!.patchValue({ restartScript: 'error' });
       expect(component.buildPayload().windowsHosts![0].restartScript).toBe('error');
     });
 
@@ -227,42 +254,47 @@ describe('ServerHostFormComponent', () => {
     });
   });
 
-  // ── windowsRowState ────────────────────────────────────────────────────────
+  // ── windowsCardState ────────────────────────────────────────────────────────
 
-  describe('windowsRowState()', () => {
+  describe('windowsCardState()', () => {
     beforeEach(() => {
       component.infrastructure = makeInfra([makeWinHost()]);
       component.ngOnChanges({ infrastructure: {} as any });
     });
 
+    it('retorna "info" sin controlar', () => {
+      expect(component.windowsCardState(2)).toBe('info');
+    });
+
     it('retorna "ok" cuando ambos controles son ok', () => {
-      expect(component.windowsRowState(2)).toBe('ok');
+      component.windowsControls.get(2)!.patchValue({ updates: 'ok', restartScript: 'ok' });
+      expect(component.windowsCardState(2)).toBe('ok');
     });
 
     it('retorna "warn" cuando updates es "pending"', () => {
-      component.windowsControls.get(2)!.updates.setValue('pending');
-      expect(component.windowsRowState(2)).toBe('warn');
+      component.windowsControls.get(2)!.patchValue({ updates: 'pending', restartScript: 'ok' });
+      expect(component.windowsCardState(2)).toBe('warn');
     });
 
     it('retorna "warn" cuando restartScript es "no_task"', () => {
-      component.windowsControls.get(2)!.restartScript.setValue('no_task');
-      expect(component.windowsRowState(2)).toBe('warn');
+      component.windowsControls.get(2)!.patchValue({ updates: 'ok', restartScript: 'no_task' });
+      expect(component.windowsCardState(2)).toBe('warn');
     });
 
     it('retorna "crit" cuando updates es "failed"', () => {
-      component.windowsControls.get(2)!.updates.setValue('failed');
-      expect(component.windowsRowState(2)).toBe('crit');
+      component.windowsControls.get(2)!.patchValue({ updates: 'failed' });
+      expect(component.windowsCardState(2)).toBe('crit');
     });
 
     it('retorna "crit" cuando restartScript es "error"', () => {
-      component.windowsControls.get(2)!.restartScript.setValue('error');
-      expect(component.windowsRowState(2)).toBe('crit');
+      component.windowsControls.get(2)!.patchValue({ restartScript: 'error' });
+      expect(component.windowsCardState(2)).toBe('crit');
     });
 
     it('crit tiene prioridad sobre warn', () => {
-      component.windowsControls.get(2)!.updates.setValue('failed');
-      component.windowsControls.get(2)!.restartScript.setValue('no_task');
-      expect(component.windowsRowState(2)).toBe('crit');
+      component.windowsControls.get(2)!.patchValue({ updates: 'failed' });
+      component.windowsControls.get(2)!.patchValue({ restartScript: 'no_task' });
+      expect(component.windowsCardState(2)).toBe('crit');
     });
   });
 
@@ -271,13 +303,13 @@ describe('ServerHostFormComponent', () => {
   describe('onRunCheck()', () => {
     it('agrega assetId a loadingHosts mientras espera respuesta', () => {
       mockVmwareApi.healthCheck.and.returnValue(new Subject());
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.loadingHosts.has(1)).toBe(true);
     });
 
     it('almacena resultado en vmwareResults y elimina de loadingHosts al tener éxito', () => {
       mockVmwareApi.healthCheck.and.returnValue(of(MOCK_RESULT));
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.vmwareResults.get(1)).toEqual(MOCK_RESULT);
       expect(component.loadingHosts.has(1)).toBe(false);
     });
@@ -286,15 +318,21 @@ describe('ServerHostFormComponent', () => {
       mockVmwareApi.healthCheck.and.returnValue(
         throwError(() => ({ error: { message: 'Host inaccesible' } })),
       );
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.hostErrors.get(1)).toBe('Host inaccesible');
       expect(component.loadingHosts.has(1)).toBe(false);
+    });
+
+    it('pide el control por assetId (la URL la resuelve el backend desde InfraDoc)', () => {
+      mockVmwareApi.healthCheck.and.returnValue(new Subject());
+      component.onRunCheck(7);
+      expect(mockVmwareApi.healthCheck).toHaveBeenCalledWith(7);
     });
 
     it('limpia error previo al re-ejecutar', () => {
       component.hostErrors.set(1, 'error anterior');
       mockVmwareApi.healthCheck.and.returnValue(new Subject());
-      component.onRunCheck('esxi.cliente.com:344', 1);
+      component.onRunCheck(1);
       expect(component.hostErrors.has(1)).toBe(false);
     });
   });
@@ -358,8 +396,22 @@ describe('ServerHostFormComponent', () => {
       };
       component.ngOnChanges({ savedPayload: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.value).toBe('pending');
-      expect(ctrl.restartScript.value).toBe('no_task');
+      expect(ctrl.get('updates')!.value).toBe('pending');
+      expect(ctrl.get('restartScript')!.value).toBe('no_task');
+    });
+
+    it('restaura "No se pudo controlar" con su motivo', () => {
+      setInfra(makeWinHost());
+      component.savedPayload = {
+        type: 'SERVER_HOST_MAINTENANCE',
+        esxiHosts: [],
+        windowsHosts: [{
+          serverId: 2, serverName: 'srv-win01', updates: null, restartScript: null, notChecked: true, notCheckedReason: 'apagado',
+        }],
+      };
+      component.ngOnChanges({ savedPayload: {} as any });
+      expect(component.buildPayload().windowsHosts![0].notCheckedReason).toBe('apagado');
+      expect(component.windowsCardState(2)).toBe('warn');
     });
 
     it('no falla si el payload no tiene windowsHosts', () => {
@@ -386,8 +438,14 @@ describe('ServerHostFormComponent', () => {
       component.readOnly = true;
       component.ngOnChanges({ readOnly: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.disabled).toBe(true);
-      expect(ctrl.restartScript.disabled).toBe(true);
+      expect(ctrl.get('updates')!.disabled).toBe(true);
+      expect(ctrl.get('restartScript')!.disabled).toBe(true);
+    });
+
+    it('infrastructure posterior a readOnly: controles deshabilitados', () => {
+      component.readOnly = true;
+      setInfra(makeWinHost());
+      expect(component.windowsControls.get(2)!.disabled).toBeTrue();
     });
 
     it('habilita controles Windows cuando readOnly vuelve a false', () => {
@@ -398,14 +456,64 @@ describe('ServerHostFormComponent', () => {
       component.readOnly = false;
       component.ngOnChanges({ readOnly: {} as any });
       const ctrl = component.windowsControls.get(2)!;
-      expect(ctrl.updates.enabled).toBe(true);
+      expect(ctrl.get('updates')!.enabled).toBe(true);
     });
   });
 
   // ── outputs ────────────────────────────────────────────────────────────────
 
+  describe('completar', () => {
+    const okBmc = (hostId: number, hostName: string): BmcEntry => ({ hostId, hostName, alertStatus: 'ok' });
+
+    it('sin controlar avisa y no emite', () => {
+      setInfra(makeWinHost());
+      const spy = spyOn(component.requestComplete, 'emit');
+      component.submit();
+      expect(toast.warn).toHaveBeenCalledWith('Falta controlar: srv-win01, srv-win01 (BMC)');
+      expect(component.submitAttempted).toBeTrue();
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('completa con todo controlado o con motivo; recorta el del BMC', () => {
+      setInfra(makeWinHost());
+      component.windowsControls.get(2)!.patchValue({ updates: 'ok', restartScript: 'ok' });
+      component.onBmcChange({ hostId: 2, hostName: 'srv-win01', alertStatus: null, notChecked: true, notCheckedReason: 'no tiene ' });
+      const spy = spyOn(component.requestComplete, 'emit');
+      component.submit();
+      expect(spy.calls.mostRecent().args[0]!.bmc![0].notCheckedReason).toBe('no tiene');
+    });
+
+    it('motivo solo con espacios no alcanza', () => {
+      setInfra(makeWinHost());
+      component.onBmcChange(okBmc(2, 'srv-win01'));
+      component.windowsControls.get(2)!.patchValue({ notChecked: true, notCheckedReason: '  ' });
+      expect(component.missingNames).toEqual(['srv-win01']);
+    });
+
+    it('ESXi: el control sin ejecutar no bloquea, el BMC sí', () => {
+      expect(component.missingNames).toEqual(['esxi01 (BMC)']);
+      component.onBmcChange(okBmc(1, 'esxi01'));
+      expect(component.missingNames).toEqual([]);
+    });
+
+    it('guardar progreso no se bloquea', () => {
+      const spy = spyOn(component.requestSave, 'emit');
+      component.save();
+      expect(spy).toHaveBeenCalled();
+      expect(toast.warn).not.toHaveBeenCalled();
+    });
+
+    it('cambiar de tarea limpia submitAttempted', () => {
+      component.submit();
+      component.task = { ...makeTask(), id: '9' };
+      component.ngOnChanges({ task: {} as any });
+      expect(component.submitAttempted).toBeFalse();
+    });
+  });
+
   describe('outputs', () => {
     it('submit() emite requestComplete con el payload', () => {
+      component.onBmcChange({ hostId: 1, hostName: 'esxi01', alertStatus: 'ok' });
       let emitted: ServerHostPayload | undefined;
       component.requestComplete.subscribe(p => (emitted = p));
       component.submit();
@@ -424,6 +532,201 @@ describe('ServerHostFormComponent', () => {
       component.requestNotDone.subscribe(() => (emitted = true));
       component.submitNotDone();
       expect(emitted).toBe(true);
+    });
+  });
+
+  // ── Ficha InfraDoc ────────────────────────────────────────────────────────
+
+  describe('ficha InfraDoc', () => {
+    it('carga la ficha del cliente una sola vez al recibir la tarea', () => {
+      component.ngOnChanges({ task: {} as any });
+      component.ngOnChanges({ task: {} as any });
+
+      expect(mockInfradoc.getServerDoc).toHaveBeenCalledOnceWith('10');
+    });
+
+    it('guarda la ficha por assetId', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+
+      expect(component.serverDocs.get(1)?.name).toBe('esxi01');
+    });
+
+    it('si InfraDoc falla marca error y buildPayload omite docCheck', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+
+      expect(component.docLoadError).toBe(true);
+      expect(component.buildPayload().docCheck).toBeUndefined();
+    });
+
+    it('probar accesos llama probeAccess con el assetId y guarda el resultado', () => {
+      const probe$ = new Subject<any[]>();
+      mockInfradoc.probeAccess.and.returnValue(probe$);
+
+      component.onProbe(1);
+      expect(component.probingHosts.has(1)).toBe(true);
+
+      probe$.next([{ kind: 'bmc', port: 694, reachable: true, ms: 80 }]);
+      probe$.complete();
+
+      expect(mockInfradoc.probeAccess).toHaveBeenCalledWith(1);
+      expect(component.probingHosts.has(1)).toBe(false);
+      expect(component.docProbes.get(1)?.length).toBe(1);
+    });
+
+    it('esxiVmNames sale del control VMware del host', () => {
+      expect(component.esxiVmNames(1)).toBeNull();
+      component.vmwareResults.set(1, { ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } });
+      expect(component.esxiVmNames(1)).toEqual(['SQL02', 'NUEVA']);
+    });
+
+    it('buildPayload incluye docCheck con faltantes y VMs sin documentar', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      component.vmwareResults.set(1, { ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } });
+
+      const [entry] = component.buildPayload().docCheck!;
+
+      expect(entry.hostId).toBe(1);
+      expect(entry.hostName).toBe('esxi01');
+      expect(entry.missing).toEqual(['cpu', 'vm:NUEVA']);
+      expect(entry.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    });
+
+    it('en solo lectura no carga InfraDoc y restaura docCheck guardado', () => {
+      component.readOnly = true;
+      component.savedPayload = {
+        type: 'SERVER_HOST_MAINTENANCE', esxiHosts: [],
+        docCheck: [{ hostId: 1, hostName: 'esxi01', missing: ['cpu'], warnings: [], checkedAt: 'x' }],
+      };
+      component.ngOnChanges({ task: {} as any, readOnly: {} as any, savedPayload: {} as any });
+
+      expect(mockInfradoc.getServerDoc).not.toHaveBeenCalled();
+      expect(component.savedDocCheck.get(1)?.missing).toEqual(['cpu']);
+    });
+  });
+
+  describe('showDocCard', () => {
+    it('muestra la card mientras carga la ficha', () => {
+      mockInfradoc.getServerDoc.and.returnValue(new Subject<ServerDoc[]>());
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+
+    it('oculta la card si la ficha cargó y el host no tiene datos (ej. cliente interno)', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([]));
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(false);
+    });
+
+    it('muestra la card con error de carga', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+
+    it('solo lectura: solo si hay docCheck guardado para el host', () => {
+      component.readOnly = true;
+      expect(component.showDocCard(1)).toBe(false);
+      component.savedDocCheck.set(1, { hostId: 1, hostName: 'esxi01', missing: [], warnings: [], checkedAt: 'x' });
+      expect(component.showDocCard(1)).toBe(true);
+    });
+  });
+
+  describe('avisar y releer la ficha', () => {
+    const loaded = (): jasmine.Spy => {
+      const spy = jasmine.createSpy('docLoaded');
+      component.docLoaded.subscribe(spy);
+      return spy;
+    };
+
+    it('avisa una sola vez lo que faltaba al cargar la ficha', () => {
+      const spy = loaded();
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      component.ngOnChanges({ readOnly: {} as any });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual(['cpu']);
+    });
+
+    it('avisa de nuevo cuando el control ESXi detecta VMs sin documentar', () => {
+      const spy = loaded();
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc({ missing: [] })]));
+      component.ngOnChanges({ task: {} as any });
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual([]);
+
+      mockVmwareApi.healthCheck.and.returnValue(of({ ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } }));
+      component.onRunCheck(1);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.calls.mostRecent().args[0][0].missing).toEqual(['vm:NUEVA']);
+    });
+
+    it('el control ESXi no avisa sin ficha ni si ya se cambió de tarea', () => {
+      const spy = loaded();
+      mockVmwareApi.healthCheck.and.returnValue(of(MOCK_RESULT));
+      component.onRunCheck(1);
+      expect(spy).not.toHaveBeenCalled();
+
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      const check = new Subject<VmwareHealthResult>();
+      mockVmwareApi.healthCheck.and.returnValue(check);
+      component.onRunCheck(1);
+      component.task = { ...makeTask(), id: 'otra' };
+      spy.calls.reset();
+      check.next(MOCK_RESULT);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('no avisa en solo lectura, con error ni sin fichas', () => {
+      const spy = loaded();
+      component.ngOnChanges({ task: {} as any });
+      component.task = { ...makeTask(), id: 'otra' };
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      component.task = { ...makeTask(), id: 'tercera' };
+      component.readOnly = true;
+      component.ngOnChanges({ task: {} as any, readOnly: {} as any });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('al releer trae lo nuevo sin tocar lo cargado', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      component.notesControl.setValue('nota');
+      component.onBmcChange({ hostId: 1, hostName: 'esxi01', alertStatus: 'ok' });
+      component.vmwareResults.set(1, { ...MOCK_RESULT, vms: { ...MOCK_RESULT.vms, names: ['SQL02', 'NUEVA'] } });
+
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc({ missing: [], linkedVms: ['SQL02'] })]));
+      let result: any;
+      component.refreshDocCheck().subscribe(r => { result = r; });
+
+      expect(result[0].missing).toEqual(['vm:NUEVA']);
+      expect(component.serverDocs.get(1)?.missing).toEqual([]);
+      expect(component.notesControl.value).toBe('nota');
+      expect(component.bmcData.get(1)?.alertStatus).toBe('ok');
+    });
+
+    it('si no se puede releer devuelve null y conserva la primera lectura', () => {
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      component.ngOnChanges({ task: {} as any });
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      let result: unknown = 'sin emitir';
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      expect(result).toBeNull();
+      expect(component.docLoadError).toBe(false);
+      expect(component.buildPayload().docCheck?.[0].missing).toEqual(['cpu']);
+    });
+
+    it('si la primera lectura falló, la relectura la recupera', () => {
+      mockInfradoc.getServerDoc.and.returnValue(throwError(() => new Error('down')));
+      component.ngOnChanges({ task: {} as any });
+      mockInfradoc.getServerDoc.and.returnValue(of([makeDoc()]));
+      let result: any;
+      component.refreshDocCheck().subscribe(r => { result = r; });
+      expect(result[0].missing).toEqual(['cpu']);
+      expect(component.docLoadError).toBe(false);
     });
   });
 });

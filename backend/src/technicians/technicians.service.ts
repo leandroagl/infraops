@@ -22,7 +22,9 @@ export class TechniciansService {
   async findAll(): Promise<TechnicianUserResponse[]> {
     const users = await this.userRepository.find({
       where: { technicianId: Not(IsNull()) },
-      relations: ['technician'],
+      relations: {
+        technician: true,
+      },
       order: { name: 'ASC' },
     });
     return users.map((u) => this.toResponse(u));

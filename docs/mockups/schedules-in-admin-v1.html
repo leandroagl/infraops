@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>InfraOps — Admin · Mantenimientos → Planificación v1 (absorbe /schedules)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);
+  --neutral:#546e7a;
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --srv:#60a5fa;--srv-bg:rgba(96,165,250,.12);--purple:#a78bfa;--purple-bg:rgba(167,139,250,.12);
+  --font-ui:'DM Sans',sans-serif;--font-mono:'Space Mono',monospace;
+  --radius:8px;--radius-lg:12px;--radius-sm:4px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+  --grpA:var(--srv);--grpA-bg:var(--srv-bg);--grpB:var(--purple);--grpB-bg:var(--purple-bg);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--base);color:var(--tx-hi);font:13px var(--font-ui);display:flex;min-height:100vh}
+svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+.subnav{width:200px;background:var(--surface);border-right:1px solid var(--border-lo);padding:20px 12px;flex-shrink:0;position:sticky;top:0;height:100vh}
+.subnav .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);padding:14px 10px 6px}
+.subnav a{display:block;padding:7px 10px;border-radius:var(--radius-sm);color:var(--tx-md);text-decoration:none}
+.subnav a.on{background:var(--accent-bg);color:var(--accent)}
+
+main{flex:1;min-width:0}
+.screen{padding:24px 28px}
+.screen + .screen{border-top:1px dashed var(--border)}
+.variant{font-family:var(--font-mono);font-size:10px;color:var(--accent);letter-spacing:.8px;text-transform:uppercase;margin:0 0 14px}
+
+/* tabs (mat-tab-group simulado) */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border-lo);margin:0 0 18px}
+.tab{padding:10px 16px;color:var(--tx-md);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--accent);border-color:var(--accent)}
+.tab .new{font-family:var(--font-mono);font-size:9px;background:var(--accent-bg);color:var(--accent);padding:1px 5px;border-radius:3px;margin-left:6px}
+.pg-title{font-size:18px;font-weight:600;margin-bottom:2px}
+.pg-sub{font-size:12px;color:var(--tx-md);margin-bottom:14px}
+
+/* dr-* */
+.dr-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;gap:16px}
+.dr-title{font-size:15px;font-weight:600;margin:0 0 4px}
+.dr-subtitle{font-size:12px;color:var(--tx-md)}
+.hd-right{display:flex;align-items:center;gap:10px}
+.dr-saved{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ok)}
+.dr-route{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;margin-bottom:16px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);color:var(--tx-md);min-height:44px;flex-wrap:wrap}
+.dr-route b{color:var(--tx-hi);font-weight:500;font-family:var(--font-mono)}
+.dr-route .sep{color:var(--tx-lo)}
+.dr-route .warn,.dr-route .warn b{color:var(--warn)}
+.dr-route .push{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+.dr-group{background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);margin-bottom:14px;overflow:hidden}
+.dr-group-hd{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border-lo)}
+.dr-dot{width:8px;height:8px;border-radius:50%;background:var(--type,var(--accent));flex-shrink:0}
+.dr-group-title{font-size:14px;font-weight:600}
+.dr-group-count{font-size:11px;color:var(--tx-lo)}
+.dr-group-hd .note{margin-left:auto;font-size:11px;color:var(--tx-lo);font-family:var(--font-mono)}
+.t-a{--type:var(--grpA)} .t-b{--type:var(--grpB)} .t-none{--type:var(--tx-lo)}
+
+/* Material simulado */
+.btn-primary{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px;border-radius:var(--radius);background:var(--accent);color:#06222a;font-weight:600;white-space:nowrap}
+.btn-primary.dis{background:var(--hover);color:var(--tx-lo)}
+.btn-stroked{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:var(--radius);border:1px solid var(--border-md);color:var(--tx-hi);white-space:nowrap}
+.ff{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--border-md);border-radius:var(--radius-sm);color:var(--tx-lo);font-size:13px;width:220px}
+.ff.sel{justify-content:space-between;color:var(--tx-hi);width:200px}
+.ff.sel.empty{color:var(--warn);border-color:var(--warn-bd);background:var(--warn-bg)}
+.ff.sm{width:140px}
+.seg{display:inline-flex;border:1px solid var(--border-md);border-radius:var(--radius-sm);overflow:hidden;height:28px}
+.seg span{padding:0 10px;display:grid;place-items:center;font-size:12px;color:var(--tx-md);border-right:1px solid var(--border-md)}
+.seg span:last-child{border-right:none}
+.seg .onA{background:var(--grpA-bg);color:var(--grpA);font-weight:600}
+.seg .onB{background:var(--grpB-bg);color:var(--grpB);font-weight:600}
+.seg .on{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.tgl{width:34px;height:14px;border-radius:7px;background:var(--border-md);position:relative;flex-shrink:0}
+.tgl::after{content:'';position:absolute;top:-3px;left:-2px;width:20px;height:20px;border-radius:50%;background:#9aa4b0}
+.tgl.on{background:rgba(77,208,225,.45)}
+.tgl.on::after{left:16px;background:var(--accent)}
+.avatar{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:9px;font-weight:600;background:var(--elevated);color:var(--tx-md);border:1px solid var(--border)}
+
+/* filas */
+.row{display:grid;align-items:center;gap:12px;padding:6px 10px 6px 16px;border-bottom:1px solid var(--border-lo);min-height:46px}
+.row:last-child{border-bottom:none}
+.rows-plan{grid-template-columns:minmax(180px,1.3fr) 190px 1fr 210px}
+.client{font-weight:600}
+.months{font-family:var(--font-mono);font-size:11px;color:var(--tx-md);letter-spacing:.3px}
+.months i{font-style:normal;color:var(--tx-lo)}
+.months b{color:var(--type);font-weight:700}
+
+/* ciclo del mes */
+.cycle{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;padding:14px 16px;background:var(--card);border:1px solid var(--border-lo);border-left:3px solid var(--grpA);border-radius:var(--radius-lg);margin-bottom:14px}
+.cycle-title{font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px}
+.cycle-sub{font-size:12px;color:var(--tx-md);margin-top:4px}
+.badge{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:var(--radius-sm)}
+.badge-a{background:var(--grpA-bg);color:var(--grpA)}
+.badge-b{background:var(--grpB-bg);color:var(--grpB)}
+.badge-ok{background:var(--ok-bg);color:var(--ok)}
+.badge-warn{background:var(--warn-bg);color:var(--warn)}
+.checks{display:flex;gap:14px;margin-top:10px;font-size:12px}
+.checks span{display:flex;align-items:center;gap:6px;color:var(--tx-md)}
+.checks .ok{color:var(--ok)} .checks .warn{color:var(--warn)}
+.checks a{color:var(--accent);text-decoration:none}
+
+/* tira de 12 meses (reemplaza tab Calendario) */
+.strip{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin-bottom:16px}
+.m{background:var(--card);border:1px solid var(--border-lo);border-top:2px solid var(--g);border-radius:var(--radius);padding:7px 8px;min-height:62px}
+.m.a{--g:var(--grpA)} .m.b{--g:var(--grpB)}
+.m .n{font-size:11px;font-weight:600;display:flex;justify-content:space-between}
+.m .n i{font-style:normal;font-family:var(--font-mono);font-size:9px;color:var(--g)}
+.m .s{font-family:var(--font-mono);font-size:10px;color:var(--tx-md);margin-top:6px;line-height:1.5}
+.m .s .bad{color:var(--crit)}
+.m.fut{opacity:.45}
+.m.now{background:var(--elevated);border-color:var(--accent-bd);border-top-color:var(--g);box-shadow:0 0 0 1px var(--accent-bd)}
+.m.now .n::after{content:'hoy';font-family:var(--font-mono);font-size:9px;color:var(--accent)}
+
+.foot-note{font-size:11px;color:var(--tx-lo);margin-top:-4px;margin-bottom:6px}
+.notes{max-width:880px;background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius-lg);padding:16px 20px;line-height:1.6;color:var(--tx-md)}
+.notes h3{color:var(--tx-hi);font-size:13px;margin:10px 0 4px}
+.notes h3:first-child{margin-top:0}
+.notes b{color:var(--tx-hi)}
+.notes code{font-family:var(--font-mono);font-size:11px;background:var(--hover);padding:1px 5px;border-radius:3px}
+
+/* /tasks banner */
+.tasks-hd{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.tasks-hd .t{font-size:18px;font-weight:600}
+.banner{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;border:1px solid var(--accent-bd);background:var(--accent-bg);border-radius:var(--radius);margin-bottom:14px}
+.banner .txt{flex:1}
+.banner .txt b{color:var(--tx-hi)}
+.banner .txt small{display:block;color:var(--tx-md);font-size:11px;margin-top:2px}
+.ghost-table{height:160px;border:1px dashed var(--border);border-radius:var(--radius);display:grid;place-items:center;color:var(--tx-lo);font-size:12px}
+
+/* popup rotación */
+.dlg{width:560px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-card)}
+.dlg-hd{display:flex;gap:12px;align-items:center;padding:14px 18px;background:var(--accent-bg);border-bottom:1px solid var(--border-lo)}
+.dlg-hd .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:rgba(77,208,225,.2);color:var(--accent)}
+.dlg-hd .tt{font-weight:600}
+.dlg-hd .st{font-size:11px;color:var(--tx-md)}
+.dlg-body{padding:16px 18px}
+.dlg-ft{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--border-lo)}
+.sec-label{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);display:flex;align-items:center;gap:8px;margin:14px 0 8px}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+.bar-row{display:grid;grid-template-columns:22px 70px 1fr 70px 70px;gap:10px;align-items:center;font-size:12px;margin-bottom:6px}
+.bar{height:6px;background:var(--hover);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.delta{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo);text-align:right}
+.delta.up{color:var(--warn)}
+</style>
+</head>
+<body>
+
+<nav class="subnav">
+  <div class="lbl">Plataforma</div><a>Integraciones</a>
+  <div class="lbl">Automatización</div><a class="on">Mantenimientos</a><a>Monitoreo</a>
+  <div class="lbl">Por cliente</div><a>Backups</a><a>Sites UniFi</a>
+  <div class="lbl">Acceso</div><a>Usuarios</a>
+</nav>
+
+<main>
+
+<!-- ═════════════ A · Admin → Mantenimientos → Planificación ═════════════ -->
+<section class="screen">
+  <p class="variant">A · Admin → Mantenimientos → tab Planificación (?tab=planificacion) · reemplaza las 3 tabs de /schedules</p>
+
+  <h1 class="pg-title">Mantenimientos</h1>
+  <p class="pg-sub">Planificación bimestral, tipos de tarea y reglas de desvío</p>
+  <div class="tabs">
+    <span class="tab on">Planificación<span class="new">nuevo</span></span>
+    <span class="tab">Tipos de tarea</span>
+    <span class="tab">Reglas de desvío</span>
+  </div>
+
+  <div class="dr-header">
+    <div>
+      <h2 class="dr-title">Planificación de mantenimientos</h2>
+      <p class="dr-subtitle">Cada cliente cae en un grupo bimestral (A = meses pares, B = impares) con un técnico fijo. El ciclo se genera una vez por mes y al generar se cierra el anterior.</p>
+    </div>
+    <div class="hd-right">
+      <span class="dr-saved"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Cambios guardados</span>
+      <span class="btn-stroked"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Rotación · <span style="color:var(--ok)">activa</span></span>
+    </div>
+  </div>
+
+  <!-- tira de 12 meses: reemplaza "Historial / Calendario" -->
+  <div class="strip">
+    <div class="m b"><div class="n">Ene<i>B</i></div><div class="s">18 tareas<br><span class="bad">2 faltaron</span></div></div>
+    <div class="m a"><div class="n">Feb<i>A</i></div><div class="s">17 tareas<br>0 faltaron</div></div>
+    <div class="m b"><div class="n">Mar<i>B</i></div><div class="s">18 tareas<br><span class="bad">1 faltó</span></div></div>
+    <div class="m a"><div class="n">Abr<i>A</i></div><div class="s">17 tareas<br>0 faltaron</div></div>
+    <div class="m b"><div class="n">May<i>B</i></div><div class="s">18 tareas<br><span class="bad">3 faltaron</span></div></div>
+    <div class="m a"><div class="n">Jun<i>A</i></div><div class="s">17 tareas<br>0 faltaron</div></div>
+    <div class="m b"><div class="n">Jul<i>B</i></div><div class="s">18 tareas<br>0 faltaron</div></div>
+    <div class="m a"><div class="n">Ago<i>A</i></div><div class="s">17 tareas<br><span class="bad">1 faltó</span></div></div>
+    <div class="m b"><div class="n">Sep<i>B</i></div><div class="s">18 tareas<br>0 faltaron</div></div>
+    <div class="m a"><div class="n">Oct<i>A</i></div><div class="s">17 tareas<br>0 faltaron</div></div>
+    <div class="m b"><div class="n">Nov<i>B</i></div><div class="s">18 tareas<br><span class="bad">2 faltaron</span></div></div>
+    <div class="m a now"><div class="n">Dic<i>A</i></div><div class="s">sin generar</div></div>
+  </div>
+  <p class="foot-note">Click en un mes = ver ese ciclo en /tasks. Flechas ‹ 2026 › para años anteriores. Futuros atenuados.</p>
+
+  <!-- ciclo del mes: reemplaza "Generación mensual" -->
+  <div class="cycle">
+    <div>
+      <div class="cycle-title">Diciembre 2026 <span class="badge badge-a">Grupo A · Par</span><span class="badge badge-warn">sin generar</span></div>
+      <div class="cycle-sub">17 clientes del grupo A · se crean sus tareas según los tipos de tarea configurados. Noviembre se cierra al generar (pendientes → NOT_DONE).</div>
+      <div class="checks">
+        <span class="ok"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>17/17 con técnico</span>
+        <span class="warn"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>1 tipo sin tag Odoo: QNAP · <a>Tipos de tarea →</a></span>
+      </div>
+    </div>
+    <span class="btn-primary dis">Generar diciembre →</span>
+  </div>
+  <p class="foot-note">Ya generado → badge "generado" + "34 tareas · 12 realizadas · ver en Tareas →", sin botón. Bloqueos (sin técnico / sin tag) en la misma línea de checks, linkeando a donde se resuelven.</p>
+
+  <!-- asignaciones: reemplaza "Configuración" -->
+  <div class="dr-route">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    <span><b>35</b> clientes</span><span class="sep">·</span>
+    <span style="color:var(--grpA)"><b style="color:var(--grpA)">17</b> grupo A</span><span class="sep">·</span>
+    <span style="color:var(--grpB)"><b style="color:var(--grpB)">18</b> grupo B</span><span class="sep">·</span>
+    <span class="warn"><b>2</b> sin grupo</span><span class="sep">·</span>
+    <span class="warn"><b>1</b> sin técnico</span>
+    <span class="push">
+      <span class="ff sel sm"><span>Técnico: Todos</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+      <span class="ff"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Buscar cliente</span>
+    </span>
+  </div>
+
+  <section class="dr-group t-none">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Sin grupo</span><span class="dr-group-count">2 · no generan tareas</span><span class="note">arriba para que no se pierdan</span></div>
+    <div class="row rows-plan"><span class="client">Cliente Nuevo SRL</span>
+      <span class="seg"><span>A · Par</span><span>B · Impar</span><span class="on">—</span></span>
+      <span class="months"><i>sin meses activos</i></span>
+      <span class="ff sel empty"><span>Sin asignar</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+    <div class="row rows-plan"><span class="client">Estudio Pérez</span>
+      <span class="seg"><span>A · Par</span><span>B · Impar</span><span class="on">—</span></span>
+      <span class="months"><i>sin meses activos</i></span>
+      <span class="ff sel"><span><span class="avatar">VA</span> Valen</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+  </section>
+
+  <section class="dr-group t-a">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Grupo A · meses pares</span><span class="dr-group-count">17 clientes</span><span class="note">Feb Abr Jun Ago Oct Dic</span></div>
+    <div class="row rows-plan"><span class="client">47 Street</span>
+      <span class="seg"><span class="onA">A · Par</span><span>B · Impar</span><span>—</span></span>
+      <span class="months">E <b>F</b> M <b>A</b> M <b>J</b> J <b>A</b> S <b>O</b> N <b>D</b></span>
+      <span class="ff sel"><span><span class="avatar">EN</span> Enzo</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+    <div class="row rows-plan"><span class="client">Atalaya</span>
+      <span class="seg"><span class="onA">A · Par</span><span>B · Impar</span><span>—</span></span>
+      <span class="months">E <b>F</b> M <b>A</b> M <b>J</b> J <b>A</b> S <b>O</b> N <b>D</b></span>
+      <span class="ff sel empty"><span>Sin asignar</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+  </section>
+
+  <section class="dr-group t-b">
+    <div class="dr-group-hd"><span class="dr-dot"></span><span class="dr-group-title">Grupo B · meses impares</span><span class="dr-group-count">18 clientes</span><span class="note">Ene Mar May Jul Sep Nov</span></div>
+    <div class="row rows-plan"><span class="client">Sarkany</span>
+      <span class="seg"><span>A · Par</span><span class="onB">B · Impar</span><span>—</span></span>
+      <span class="months"><b>E</b> F <b>M</b> A <b>M</b> J <b>J</b> A <b>S</b> O <b>N</b> D</span>
+      <span class="ff sel"><span><span class="avatar">TO</span> Tow</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+    <div class="row rows-plan"><span class="client">Cliente Norte</span>
+      <span class="seg"><span>A · Par</span><span class="onB">B · Impar</span><span>—</span></span>
+      <span class="months"><b>E</b> F <b>M</b> A <b>M</b> J <b>J</b> A <b>S</b> O <b>N</b> D</span>
+      <span class="ff sel"><span><span class="avatar">SA</span> Santi</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+  </section>
+  <p class="foot-note">Cambiar el grupo mueve la fila de card (guardado optimista + "Cambios guardados"). Sin mat-table, formato dr-* como el resto de Admin.</p>
+</section>
+
+<!-- ═════════════ B · /tasks — generar el ciclo sin entrar a Admin ═════════════ -->
+<section class="screen">
+  <p class="variant">B · /tasks — banner del ciclo para TL (Admin es solo ADMIN; hoy El Pana genera desde /schedules)</p>
+  <div class="tasks-hd"><span class="t">Tareas</span><span class="badge badge-a">Diciembre 2026 · Grupo A</span></div>
+  <div class="banner">
+    <svg viewBox="0 0 24 24" style="color:var(--accent);width:18px;height:18px"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>
+    <div class="txt"><b>Diciembre todavía no se generó</b> · 17 clientes del grupo A, todos con técnico
+      <small>Al generar se cierra noviembre (3 tareas pendientes pasan a NOT_DONE).</small></div>
+    <span class="btn-stroked">Ver planificación</span>
+    <span class="btn-primary">Generar diciembre</span>
+  </div>
+  <div class="ghost-table">tabla de tareas del ciclo (sin cambios)</div>
+  <p class="foot-note" style="margin-top:8px">Solo ADMIN/TL y solo si el mes actual no está generado. "Ver planificación" solo para ADMIN. Si hay bloqueos, el botón se deshabilita y el texto dice cuál.</p>
+</section>
+
+<!-- ═════════════ C · Popup rotación (dialog-shell) ═════════════ -->
+<section class="screen">
+  <p class="variant">C · Popup Rotación · dialog-shell dlg-md (ya migrado, solo se mueve de lugar + delta por técnico)</p>
+  <div class="dlg">
+    <div class="dlg-hd"><span class="ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></span>
+      <div><div class="tt">Rotación automática</div><div class="st">Reparto de clientes entre técnicos al generar el mes</div></div></div>
+    <div class="dlg-body">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><b>Rotación automática</b><div style="font-size:11px;color:var(--tx-md)">Al generar cada mes, rota los técnicos</div></div><span class="tgl on"></span></div>
+      <div class="sec-label">Frecuencia</div>
+      <span class="seg" style="height:32px"><span class="on">Cada generación</span><span>Cada 2 generaciones</span></span>
+      <div class="sec-label">Distribución propuesta · vs hoy</div>
+      <div class="bar-row"><span class="avatar">VA</span><span>Valen</span><span class="bar"><i style="width:70%"></i></span><span class="delta">7 clientes</span><span class="delta">=</span></div>
+      <div class="bar-row"><span class="avatar">EN</span><span>Enzo</span><span class="bar"><i style="width:80%"></i></span><span class="delta">8 clientes</span><span class="delta up">+1</span></div>
+      <div class="bar-row"><span class="avatar">TO</span><span>Tow</span><span class="bar"><i style="width:60%"></i></span><span class="delta">6 clientes</span><span class="delta">−1</span></div>
+      <div class="bar-row"><span class="avatar">SA</span><span>Santi</span><span class="bar"><i style="width:70%"></i></span><span class="delta">7 clientes</span><span class="delta">=</span></div>
+      <div class="bar-row"><span class="avatar">GI</span><span>Gian</span><span class="bar"><i style="width:70%"></i></span><span class="delta">7 clientes</span><span class="delta">=</span></div>
+    </div>
+    <div class="dlg-ft"><span style="color:var(--tx-md);font-size:12px">Desactivar y cerrar</span><span style="display:flex;gap:8px"><span class="btn-stroked">Cancelar</span><span class="btn-primary">Guardar</span></span></div>
+  </div>
+</section>
+
+<!-- ═════════════ Notas ═════════════ -->
+<section class="screen">
+  <div class="notes">
+    <h3>Qué cambia</h3>
+    · <b>Sidenav:</b> sale "Schedules". <code>/schedules</code> redirige a <code>/admin/mantenimientos?tab=planificacion</code>.<br>
+    · <b>Admin → Mantenimientos</b> pasa a 3 tabs; Planificación primero (es lo que se toca cada mes).<br>
+    · Las 3 tabs actuales se aplanan en una pantalla: tira de 12 meses (Calendario) + card del ciclo (Generación) + filas por grupo (Configuración).<br>
+    · Rotación = botón del header que abre el popup actual.<br>
+    · Backend sin cambios (<code>/schedules/*</code> sigue igual, ADMIN+TL). El frontend <code>features/schedules</code> se muda a <code>features/admin/maintenance-planning</code>.
+    <h3>Decisión pendiente: el TL</h3>
+    Hoy El Pana entra a /schedules (guard ADMIN+TL); Admin es solo ADMIN. Opciones:<br>
+    <b>1 (propuesta)</b> — banner de generación en /tasks (pantalla B): el TL genera el ciclo donde ya trabaja; asignaciones quedan para ADMIN.<br>
+    <b>2</b> — abrir Admin → Mantenimientos al TL (guard por ruta hija) mostrando solo esa sección en la sub-nav.<br>
+    <b>3</b> — el TL pierde acceso a planificar/generar (solo si en la práctica lo hace siempre un ADMIN).
+  </div>
+</section>
+
+</main>
+</body>
+</html>

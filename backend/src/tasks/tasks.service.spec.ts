@@ -20,6 +20,10 @@ import { TaskStatus } from './task-status.enum';
 import { TaskType } from './task-type.enum';
 import { Task } from './task.entity';
 import { TasksService } from './tasks.service';
+import { TaskNotApplicableException } from './task-not-applicable.exception';
+import { TaskHistoryService } from './task-history.service';
+import { TicketLogService } from '../ticket-log/ticket-log.service';
+import { VeeamClientConfig } from '../backups/entities/veeam-client-config.entity';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -34,6 +38,10 @@ describe('TasksService', () => {
   let clientRepository: { findOne: jest.Mock };
   let technicianRepository: { findOne: jest.Mock };
   let logRepository: { delete: jest.Mock; findOne: jest.Mock; find: jest.Mock };
+  let veeamConfigRepository: { existsBy: jest.Mock };
+  let ticketLog: { record: jest.Mock };
+  let history: { statusChanged: jest.Mock; technicianChanged: jest.Mock };
+  const actor = { userId: 'user-1', source: 'TASK' as const };
   let odooService: {
     createTicket: jest.Mock;
     closeTicket: jest.Mock;
@@ -52,7 +60,7 @@ describe('TasksService', () => {
 
   const infraWithWindows: ClientInfrastructureDto = {
     ...emptyInfra,
-    windowsVMs: [{ assetId: 1, name: 'WS-01', ip: null, bmcIp: null, bmcType: null, os: 'Windows Server 2019', model: null, uri1: null, uri2: null }],
+    windowsVMs: [{ assetId: 1, name: 'WS-01', ip: null, bmcIp: null, bmcType: null, os: 'Windows Server 2019', make: null, model: null, uri1: null, uri2: null }],
   };
 
   const mockUserWithOdooId = { id: 'user-1' };
@@ -73,6 +81,7 @@ describe('TasksService', () => {
     primaryAddress: null,
     notes: null,
     isActive: true,
+    isInternal: false,
     lastSyncedAt: null,
     odooPartnerId: null,
     odooSyncedAt: null,
@@ -98,6 +107,8 @@ describe('TasksService', () => {
     completedDate: null,
     odooTicketId: null,
     expirationType: null,
+    docGapCount: null,
+    docGapStart: null,
     createdAt: new Date('2026-05-01'),
   };
 
@@ -123,6 +134,9 @@ describe('TasksService', () => {
     };
     infrastructureService = { getClientInfrastructure: jest.fn(), getUpsAssets: jest.fn() };
     infradocSoftwareService = { getSecurityLicenses: jest.fn() };
+    veeamConfigRepository = { existsBy: jest.fn().mockResolvedValue(false) };
+    ticketLog = { record: jest.fn() };
+    history = { statusChanged: jest.fn(), technicianChanged: jest.fn() };
     taskConfigService = {
       findOne: jest.fn().mockResolvedValue({ odooTagIds: [1] }),
     };
@@ -134,10 +148,13 @@ describe('TasksService', () => {
         { provide: getRepositoryToken(Client),         useValue: clientRepository },
         { provide: getRepositoryToken(Technician),     useValue: technicianRepository },
         { provide: getRepositoryToken(MaintenanceLog), useValue: logRepository },
+        { provide: getRepositoryToken(VeeamClientConfig), useValue: veeamConfigRepository },
         { provide: OdooService,                        useValue: odooService },
         { provide: InfrastructureService,              useValue: infrastructureService },
         { provide: InfradocSoftwareService,            useValue: infradocSoftwareService },
         { provide: TaskConfigService,                  useValue: taskConfigService },
+        { provide: TicketLogService,                   useValue: ticketLog },
+        { provide: TaskHistoryService,                 useValue: history },
       ],
     }).compile();
 
@@ -153,7 +170,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: {},
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
       expect(result).toHaveLength(1);
@@ -192,7 +209,7 @@ describe('TasksService', () => {
 
       expect(logRepository.find).toHaveBeenCalledWith({
         where: { taskId: In(['task-1']) },
-        select: ['taskId', 'notes'],
+        select: { taskId: true, notes: true },
       });
       expect((result[0] as any).notes).toBe('Se reinició el servicio.');
     });
@@ -221,7 +238,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { status: TaskStatus.PENDING },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -233,7 +250,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { clientId: 'client-1' },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -245,7 +262,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { technicianId: 'tech-1' },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -259,7 +276,7 @@ describe('TasksService', () => {
 
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { type: TaskType.WINDOWS_DOMAIN_MAINTENANCE },
-        relations: ['client', 'technician', 'technician.user'],
+        relations: { client: true, technician: { user: true } },
         order: { scheduledDate: 'ASC' },
       });
     });
@@ -374,6 +391,33 @@ describe('TasksService', () => {
       const call = taskRepository.find.mock.calls[0][0];
       expect(call.where.technicianId).toMatchObject({ _type: 'isNull' });
     });
+
+    it('docIncomplete=true filtra tareas con docGapCount > 0', async () => {
+      taskRepository.find.mockResolvedValue([]);
+
+      await service.findAll({ docIncomplete: true });
+
+      const call = taskRepository.find.mock.calls[0][0];
+      expect(call.where.docGapCount).toMatchObject({ _type: 'moreThan', _value: 0 });
+    });
+
+    it('docIncomplete=true solo trae tareas cerradas (DONE / ESCALATED)', async () => {
+      taskRepository.find.mockResolvedValue([]);
+
+      await service.findAll({ docIncomplete: true });
+
+      const call = taskRepository.find.mock.calls[0][0];
+      expect(call.where.status).toMatchObject({ _type: 'in', _value: [TaskStatus.DONE, TaskStatus.ESCALATED] });
+    });
+
+    it('sin docIncomplete no filtra por docGapCount', async () => {
+      taskRepository.find.mockResolvedValue([]);
+
+      await service.findAll({});
+
+      const call = taskRepository.find.mock.calls[0][0];
+      expect(call.where.docGapCount).toBeUndefined();
+    });
   });
 
   describe('create', () => {
@@ -393,7 +437,7 @@ describe('TasksService', () => {
       taskRepository.save.mockResolvedValue({ ...mockTask, odooTicketId: 42 });
       taskRepository.findOne.mockResolvedValue({ ...mockTask, odooTicketId: 42 });
 
-      const result = await service.create(createDto);
+      const result = await service.create(createDto, actor);
 
       expect(odooService.createTicket).toHaveBeenCalledWith(
         'client-1',
@@ -419,14 +463,57 @@ describe('TasksService', () => {
         new ServiceUnavailableException('Odoo no disponible'),
       );
 
-      await expect(service.create(createDto)).rejects.toThrow(ServiceUnavailableException);
+      await expect(service.create(createDto, actor)).rejects.toThrow(ServiceUnavailableException);
       expect(taskRepository.save).not.toHaveBeenCalled();
+      expect(ticketLog.record).not.toHaveBeenCalled();
+    });
+
+    describe('registro del ticket', () => {
+      beforeEach(() => {
+        clientRepository.findOne.mockResolvedValue(mockClient);
+        technicianRepository.findOne.mockResolvedValue(mockTechnician);
+        infrastructureService.getClientInfrastructure.mockResolvedValue(infraWithWindows);
+        odooService.createTicket.mockResolvedValue(42);
+        taskRepository.create.mockReturnValue({ ...mockTask, odooTicketId: 42 });
+        taskRepository.save.mockResolvedValue({ ...mockTask, id: 'task-new', odooTicketId: 42 });
+        taskRepository.findOne.mockResolvedValue({ ...mockTask, id: 'task-new', odooTicketId: 42 });
+      });
+
+      it('registra el ticket de una tarea suelta como TASK manual, con el nombre del ticket en Odoo', async () => {
+        await service.create(createDto, actor);
+
+        expect(ticketLog.record).toHaveBeenCalledWith({
+          odooTicketId: 42,
+          source: 'TASK',
+          trigger: 'MANUAL',
+          userId: 'user-1',
+          clientId: 'client-1',
+          title: 'Mantenimiento de servidores y dominio Windows',
+          sourceRef: 'task-new',
+        });
+      });
+
+      it('registra el ticket de la generación del ciclo como CYCLE', async () => {
+        await service.create(createDto, { userId: 'user-2', source: 'CYCLE' });
+
+        expect(ticketLog.record).toHaveBeenCalledWith(
+          expect.objectContaining({ source: 'CYCLE', trigger: 'MANUAL', userId: 'user-2' }),
+        );
+      });
+
+      it('no registra nada si Odoo no devolvió ticket', async () => {
+        odooService.createTicket.mockResolvedValue(null);
+
+        await service.create(createDto, actor);
+
+        expect(ticketLog.record).not.toHaveBeenCalled();
+      });
     });
 
     it('lanza NotFoundException con mensaje si el cliente no existe', async () => {
       clientRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'Cliente no encontrado',
       );
     });
@@ -435,7 +522,7 @@ describe('TasksService', () => {
       clientRepository.findOne.mockResolvedValue(mockClient);
       technicianRepository.findOne.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'Técnico no encontrado',
       );
     });
@@ -445,7 +532,7 @@ describe('TasksService', () => {
       technicianRepository.findOne.mockResolvedValue(mockTechnician);
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'El cliente no tiene VMs Windows ni controladores de dominio en InfraDoc',
       );
       expect(odooService.createTicket).not.toHaveBeenCalled();
@@ -457,7 +544,7 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.SERVER_HOST_MAINTENANCE }),
+        service.create({ ...createDto, type: TaskType.SERVER_HOST_MAINTENANCE }, actor),
       ).rejects.toThrow('El cliente no tiene servidores ESXi/BMC registrados en InfraDoc');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
@@ -468,7 +555,7 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.ROUTER_MAINTENANCE }),
+        service.create({ ...createDto, type: TaskType.ROUTER_MAINTENANCE }, actor),
       ).rejects.toThrow('El cliente no tiene routers/firewalls registrados en InfraDoc');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
@@ -479,20 +566,54 @@ describe('TasksService', () => {
       infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
 
       await expect(
-        service.create({ ...createDto, type: TaskType.QNAP_MAINTENANCE }),
+        service.create({ ...createDto, type: TaskType.QNAP_MAINTENANCE }, actor),
       ).rejects.toThrow('El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc');
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
 
-    it('lanza BadRequestException si cliente sin NAS para VEEAM_BACKUP', async () => {
-      clientRepository.findOne.mockResolvedValue(mockClient);
-      technicianRepository.findOne.mockResolvedValue(mockTechnician);
-      infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
+    describe('VEEAM_BACKUP', () => {
+      const veeamDto = { ...createDto, type: TaskType.VEEAM_BACKUP };
+      const infraWithNas: ClientInfrastructureDto = {
+        ...emptyInfra,
+        nas: [{ assetId: 2, name: 'NAS-01', ip: null, bmcIp: null, bmcType: null, os: null, make: null, model: null, uri1: null, uri2: null }],
+      };
 
-      await expect(
-        service.create({ ...createDto, type: TaskType.VEEAM_BACKUP }),
-      ).rejects.toThrow('El cliente no tiene dispositivos NAS/QNAP registrados en InfraDoc (requerido para Veeam)');
-      expect(odooService.createTicket).not.toHaveBeenCalled();
+      beforeEach(() => {
+        clientRepository.findOne.mockResolvedValue(mockClient);
+        technicianRepository.findOne.mockResolvedValue(mockTechnician);
+      });
+
+      it('crea la tarea si el cliente tiene Veeam cargado en Admin, aunque no tenga NAS', async () => {
+        veeamConfigRepository.existsBy.mockResolvedValue(true);
+        infrastructureService.getClientInfrastructure.mockResolvedValue(emptyInfra);
+        odooService.createTicket.mockResolvedValue(900);
+        taskRepository.create.mockReturnValue(mockTask);
+        taskRepository.save.mockResolvedValue(mockTask);
+        taskRepository.findOne.mockResolvedValue(mockTask);
+
+        await service.create(veeamDto, actor);
+
+        expect(taskRepository.save).toHaveBeenCalledTimes(1);
+        // Sin filtrar isEnabled: un servidor deshabilitado (Veeam viejo sin API) lleva control manual.
+        expect(veeamConfigRepository.existsBy).toHaveBeenCalledWith({ clientId: 'client-1' });
+      });
+
+      it('rechaza sin abrir ticket si el cliente tiene NAS pero no Veeam', async () => {
+        infrastructureService.getClientInfrastructure.mockResolvedValue(infraWithNas);
+
+        await expect(service.create(veeamDto, actor)).rejects.toThrow(
+          'El cliente no tiene servidores Veeam cargados en Admin → Backups',
+        );
+        expect(odooService.createTicket).not.toHaveBeenCalled();
+      });
+
+      // La generación del ciclo separa "no corresponde" de los errores que hay que corregir.
+      it('sin Veeam es "no corresponde"; sin tags configurados, no', async () => {
+        await expect(service.create(veeamDto, actor)).rejects.toBeInstanceOf(TaskNotApplicableException);
+
+        taskConfigService.findOne.mockResolvedValue({ odooTagIds: [] });
+        await expect(service.create(veeamDto, actor)).rejects.not.toBeInstanceOf(TaskNotApplicableException);
+      });
     });
 
     it('no llama a InfrastructureService y crea tarea para SITE_VISIT', async () => {
@@ -503,7 +624,7 @@ describe('TasksService', () => {
       taskRepository.save.mockResolvedValue({ ...mockTask, type: TaskType.SITE_VISIT, odooTicketId: null });
       taskRepository.findOne.mockResolvedValue({ ...mockTask, type: TaskType.SITE_VISIT, odooTicketId: null });
 
-      await service.create({ ...createDto, type: TaskType.SITE_VISIT });
+      await service.create({ ...createDto, type: TaskType.SITE_VISIT }, actor);
 
       expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
       expect(taskRepository.save).toHaveBeenCalled();
@@ -516,7 +637,7 @@ describe('TasksService', () => {
         new ServiceUnavailableException('InfraDoc no disponible'),
       );
 
-      await expect(service.create(createDto)).rejects.toThrow(ServiceUnavailableException);
+      await expect(service.create(createDto, actor)).rejects.toThrow(ServiceUnavailableException);
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
 
@@ -543,7 +664,7 @@ describe('TasksService', () => {
         taskRepository.save.mockResolvedValue(avTask);
         taskRepository.findOne.mockResolvedValue(avTask);
 
-        await service.create({ ...createDto, type: TaskType.AV_CONTROL });
+        await service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor);
 
         expect(infradocSoftwareService.getSecurityLicenses).toHaveBeenCalledWith(10);
         expect(odooService.createTicket).toHaveBeenCalledWith('client-1', 'tech-1', TaskType.AV_CONTROL);
@@ -557,7 +678,7 @@ describe('TasksService', () => {
         taskRepository.save.mockResolvedValue(avTask);
         taskRepository.findOne.mockResolvedValue(avTask);
 
-        await service.create({ ...createDto, type: TaskType.AV_CONTROL });
+        await service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor);
 
         expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
       });
@@ -566,7 +687,7 @@ describe('TasksService', () => {
         infradocSoftwareService.getSecurityLicenses.mockResolvedValue([]);
 
         await expect(
-          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor),
         ).rejects.toThrow(
           new BadRequestException('El cliente no tiene licencias de antivirus (Security Software) en InfraDoc'),
         );
@@ -577,7 +698,7 @@ describe('TasksService', () => {
         clientRepository.findOne.mockResolvedValue({ ...mockClient, infradocId: null });
 
         await expect(
-          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor),
         ).rejects.toThrow(BadRequestException);
         expect(infradocSoftwareService.getSecurityLicenses).not.toHaveBeenCalled();
         expect(odooService.createTicket).not.toHaveBeenCalled();
@@ -589,7 +710,7 @@ describe('TasksService', () => {
         );
 
         await expect(
-          service.create({ ...createDto, type: TaskType.AV_CONTROL }),
+          service.create({ ...createDto, type: TaskType.AV_CONTROL }, actor),
         ).rejects.toThrow(ServiceUnavailableException);
         expect(odooService.createTicket).not.toHaveBeenCalled();
       });
@@ -611,7 +732,7 @@ describe('TasksService', () => {
         taskRepository.save.mockResolvedValue(upsTask);
         taskRepository.findOne.mockResolvedValue(upsTask);
 
-        await service.create({ ...createDto, type: TaskType.UPS_CONTROL });
+        await service.create({ ...createDto, type: TaskType.UPS_CONTROL }, actor);
 
         expect(infrastructureService.getUpsAssets).toHaveBeenCalledWith('client-1');
         expect(odooService.createTicket).toHaveBeenCalledWith('client-1', 'tech-1', TaskType.UPS_CONTROL);
@@ -621,7 +742,7 @@ describe('TasksService', () => {
         infrastructureService.getUpsAssets.mockResolvedValue([]);
 
         await expect(
-          service.create({ ...createDto, type: TaskType.UPS_CONTROL }),
+          service.create({ ...createDto, type: TaskType.UPS_CONTROL }, actor),
         ).rejects.toThrow(
           new BadRequestException('El cliente no tiene equipos UPS registrados en InfraDoc'),
         );
@@ -634,7 +755,7 @@ describe('TasksService', () => {
       technicianRepository.findOne.mockResolvedValue(mockTechnician);
       taskConfigService.findOne.mockResolvedValue({ odooTagIds: [] });
 
-      await expect(service.create(createDto)).rejects.toThrow(
+      await expect(service.create(createDto, actor)).rejects.toThrow(
         'El tipo de tarea WINDOWS_DOMAIN_MAINTENANCE no tiene tags de Odoo configurados',
       );
       expect(infrastructureService.getClientInfrastructure).not.toHaveBeenCalled();
@@ -646,7 +767,7 @@ describe('TasksService', () => {
       technicianRepository.findOne.mockResolvedValue(mockTechnician);
       taskConfigService.findOne.mockResolvedValue(null);
 
-      await expect(service.create(createDto)).rejects.toThrow(BadRequestException);
+      await expect(service.create(createDto, actor)).rejects.toThrow(BadRequestException);
       expect(odooService.createTicket).not.toHaveBeenCalled();
     });
   });
@@ -804,6 +925,92 @@ describe('TasksService', () => {
     });
   });
 
+  describe('reasignar una tarea cerrada', () => {
+    beforeEach(() => technicianRepository.findOne.mockResolvedValue(mockTechnician));
+
+    it.each([TaskStatus.DONE, TaskStatus.ESCALATED, TaskStatus.NOT_DONE])('se rechaza en %s, sin tocar la tarea ni Odoo', async (status) => {
+      taskRepository.findOne.mockResolvedValue({ ...mockTask, status, odooTicketId: 99 });
+      await expect(service.update('task-1', { technicianId: 'tech-2' })).rejects.toThrow(
+        new BadRequestException('No se puede reasignar una tarea cerrada'),
+      );
+      expect(taskRepository.update).not.toHaveBeenCalled();
+      expect(odooService.assignTechnicianToTicket).not.toHaveBeenCalled();
+    });
+
+    it('cambiar solo la fecha de una cerrada sigue permitido', async () => {
+      taskRepository.findOne.mockResolvedValue({ ...mockTask, status: TaskStatus.DONE });
+      await service.update('task-1', { scheduledDate: '2026-07-01' });
+      expect(taskRepository.update).toHaveBeenCalledWith('task-1', { scheduledDate: '2026-07-01' });
+    });
+  });
+
+  describe('motivos del cierre', () => {
+    const close = async (docGapCount: number | null, docGapReason?: string) => {
+      taskRepository.findOne.mockResolvedValue({ ...mockTask, status: TaskStatus.IN_PROGRESS, docGapCount });
+      await service.updateStatus('task-1', TaskStatus.DONE, { docGapReason });
+      return taskRepository.update.mock.calls[0][1] as Partial<Task>;
+    };
+
+    it('DONE con faltantes guarda el motivo sin espacios de más', async () => {
+      expect((await close(3, '  Sin factura ')).docGapReason).toBe('Sin factura');
+    });
+
+    it('un motivo de solo espacios es como no cargarlo', async () => {
+      expect((await close(3, '   ')).docGapReason).toBeNull();
+    });
+
+    it('sin faltantes no guarda motivo', async () => {
+      expect(await close(0, 'Sin factura')).not.toHaveProperty('docGapReason');
+    });
+
+    it('NOT_DONE guarda el motivo, o el del cierre automático', async () => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      await service.updateStatus('task-1', TaskStatus.NOT_DONE, { reason: 'Cliente canceló' });
+      await service.updateStatus('task-1', TaskStatus.NOT_DONE);
+      expect(taskRepository.update.mock.calls.map((c) => (c[1] as Partial<Task>).notDoneReason)).toEqual([
+        'Cliente canceló',
+        'Cierre automático de fin de mes',
+      ]);
+    });
+  });
+
+  describe('historial de la tarea', () => {
+    beforeEach(() => {
+      taskRepository.findOne.mockResolvedValue(mockTask);
+      technicianRepository.findOne.mockResolvedValue(mockTechnician);
+      taskRepository.update.mockResolvedValue({ affected: 1 });
+    });
+
+    it('registra la reasignación: de quién, a quién y quién la hizo', async () => {
+      await service.update('task-1', { technicianId: 'tech-2' }, 'user-9');
+      expect(history.technicianChanged).toHaveBeenCalledWith('task-1', 'tech-1', 'tech-2', 'user-9');
+    });
+
+    it('reasignar al mismo técnico o cambiar solo la fecha no deja registro', async () => {
+      await service.update('task-1', { technicianId: 'tech-1' }, 'user-9');
+      await service.update('task-1', { scheduledDate: '2026-07-01' }, 'user-9');
+      expect(history.technicianChanged).not.toHaveBeenCalled();
+    });
+
+    it('registra el cambio de estado', async () => {
+      await service.updateStatus('task-1', TaskStatus.IN_PROGRESS, { userId: 'user-9' });
+      expect(history.statusChanged).toHaveBeenCalledWith('task-1', TaskStatus.PENDING, TaskStatus.IN_PROGRESS, 'user-9');
+    });
+
+    it('sin usuario (cierre automático de fin de mes) queda como automático', async () => {
+      await service.updateStatus('task-1', TaskStatus.NOT_DONE);
+      expect(history.statusChanged).toHaveBeenCalledWith('task-1', TaskStatus.PENDING, TaskStatus.NOT_DONE, null);
+    });
+
+    it('si el cambio no se guarda, no deja registro', async () => {
+      taskRepository.update.mockRejectedValue(new Error('db caída'));
+      await expect(service.updateStatus('task-1', TaskStatus.IN_PROGRESS)).rejects.toThrow('db caída');
+      await expect(service.update('task-1', { technicianId: 'tech-2' })).rejects.toThrow('db caída');
+      expect(history.statusChanged).not.toHaveBeenCalled();
+      expect(history.technicianChanged).not.toHaveBeenCalled();
+    });
+  });
+
   describe('updateStatus', () => {
     it('lanza BadRequestException al transicionar sin técnico asignado', async () => {
       taskRepository.findOne.mockResolvedValue({
@@ -816,6 +1023,20 @@ describe('TasksService', () => {
         service.updateStatus('task-1', TaskStatus.IN_PROGRESS),
       ).rejects.toThrow('Asigná un técnico antes de continuar');
       expect(taskRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('permite PENDING → NOT_DONE sin técnico (cierre automático de fin de mes)', async () => {
+      const sinTecnico = { ...mockTask, technicianId: null, technician: null };
+      taskRepository.findOne
+        .mockResolvedValueOnce(sinTecnico)
+        .mockResolvedValueOnce({ ...sinTecnico, status: TaskStatus.NOT_DONE });
+      taskRepository.update.mockResolvedValue({ affected: 1 });
+
+      const result = await service.updateStatus('task-1', TaskStatus.NOT_DONE, {
+        reason: 'Cierre automático de fin de mes',
+      });
+
+      expect(result.status).toBe(TaskStatus.NOT_DONE);
     });
 
     it('transiciona PENDING → IN_PROGRESS correctamente', async () => {
@@ -853,6 +1074,7 @@ describe('TasksService', () => {
       expect(taskRepository.update).toHaveBeenCalledWith('task-1', {
         status: TaskStatus.NOT_DONE,
         completedDate: now,
+        notDoneReason: 'Cierre automático de fin de mes',
       });
       expect(result.completedDate).toEqual(now);
 

@@ -1,32 +1,35 @@
-<div class="rdc">
+<app-card-shell [title]="deviceLabel" [state]="cardState" [collapsible]="false" [expanded]="true">
+  <span sub class="mono rdc-device-ip">{{ subtitle }}</span>
 
-  <!-- Header -->
-  <div class="rdc-hdr">
-    <div class="rdc-identity">
-      <span class="rdc-device-name">{{ deviceLabel }}</span>
-      <span class="rdc-device-ip">{{ device.ip ?? '—' }}</span>
-    </div>
+  <div class="ck" [formGroup]="group">
+    @for (item of items; track item) {
+      <div class="ck-item">
+        <span class="ck-q">{{ item.question }}</span>
+        <mat-button-toggle-group class="ck-toggle" [formControlName]="item.control" [attr.aria-label]="item.question">
+          @for (o of item.options; track o) {
+            <mat-button-toggle [value]="o.value" [ngClass]="tone(o.value)">
+              {{ o.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        @if (showHelp(item)) {
+          <span class="ck-help">↳ {{ item.help }}</span>
+        }
+        @if (item.control === 'firmware' && firmwareUpdated) {
+          <mat-form-field
+            appearance="outline" subscriptSizing="dynamic" class="ck-version">
+            <mat-label>Versión instalada</mat-label>
+            <input matInput formControlName="firmwareVersion" placeholder="Ej: 7.16.2" />
+          </mat-form-field>
+        }
+        @if (isNegative(item)) {
+          <span class="ck-ticket">✕ {{ ticketReminder }}</span>
+        }
+      </div>
+    }
+
+    @if (kind === 'unifi') {
+      <div class="ck-help ck-na">↳ {{ unifiNotApplicable }}</div>
+    }
   </div>
-
-  <div [formGroup]="group">
-
-    <div class="rdc-section-lbl">Firmware</div>
-
-    <mat-checkbox formControlName="firmwareUpdated" class="rdc-check">
-      Se actualizó el firmware
-    </mat-checkbox>
-
-    <mat-form-field *ngIf="firmwareUpdated"
-                    appearance="outline" subscriptSizing="dynamic" class="rdc-form-field rdc-version-field">
-      <mat-label>Versión instalada</mat-label>
-      <input matInput formControlName="firmwareVersion" placeholder="Ej: 7.14.2" />
-    </mat-form-field>
-
-    <div class="rdc-section-lbl">Configuración</div>
-
-    <mat-checkbox formControlName="backupDone" class="rdc-check">
-      Backup de configuración realizado
-    </mat-checkbox>
-
-  </div>
-</div>
+</app-card-shell>

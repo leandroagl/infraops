@@ -35,6 +35,16 @@ export class User {
   @Column({ default: true })
   isActive: boolean;
 
+  // Bloqueo progresivo de login (ver AuthService.login)
+  @Column({ name: 'failed_attempts', type: 'int', default: 0 })
+  failedAttempts: number;
+
+  @Column({ name: 'locked_until', type: 'timestamptz', nullable: true, default: null })
+  lockedUntil: Date | null;
+
+  @Column({ name: 'lock_count', type: 'int', default: 0 })
+  lockCount: number;
+
   @Column({
     name: 'technician_id',
     type: 'uuid',

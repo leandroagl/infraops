@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HttpService } from '@nestjs/axios';
+import { tlsAgent } from '../../common/http/tls-agent';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { AxiosHeaders, AxiosResponse } from 'axios';
 import { of } from 'rxjs';
@@ -51,6 +52,16 @@ describe('InfradocService', () => {
     }).compile();
 
     service = module.get<InfradocService>(InfradocService);
+  });
+
+  it('getClients y getLocations usan el agente TLS según la config de InfraDoc', async () => {
+    integrationConfig.getInfraDocConfigDecrypted.mockResolvedValue({ url: 'https://doc', apiKey: 'k', rejectUnauthorized: true });
+    httpService.get.mockReturnValue(of(axiosRes({ success: 'True', count: 0, data: [] })));
+
+    await service.getClients();
+    await service.getLocations();
+
+    expect(httpService.get.mock.calls.map(([, opts]) => opts.httpsAgent)).toEqual([tlsAgent(true), tlsAgent(true)]);
   });
 
   it('getClients usa la URL y la API key de la configuración de integraciones (no del env)', async () => {

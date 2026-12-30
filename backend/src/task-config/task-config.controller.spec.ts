@@ -83,7 +83,7 @@ describe('TaskConfigController', () => {
 
     it('retorna 400 con taskType inválido', async () => {
       await expect(
-        controller.update('INVALID_TYPE' as any, { defaultTimeMinutes: 30 })
+        controller.update('INVALID_TYPE', { defaultTimeMinutes: 30 })
       ).rejects.toThrow(BadRequestException);
     });
 

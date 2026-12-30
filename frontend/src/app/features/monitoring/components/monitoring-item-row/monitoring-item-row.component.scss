@@ -1,0 +1,38 @@
+@use '../../monitoring-badges';
+
+:host { display: block; }
+
+.irow {
+  display: grid;
+  grid-template-columns: 78px 104px 1fr 96px 100px 18px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-lo);
+  cursor: pointer;
+  transition: background var(--transition);
+
+  &--client { grid-template-columns: 78px 104px 160px 1fr 96px 100px 18px; }
+  &:hover { background: var(--hover); }
+  &:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  &.sel { background: var(--accent-bg); box-shadow: inset 2px 0 0 var(--accent); }
+}
+
+
+.irow__main { min-width: 0; }
+.irow__title { font-size: 12px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.irow__title .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.irow__sub {
+  font-size: 10px; color: var(--tx-lo); font-family: var(--font-mono);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.irow__since { font-family: var(--font-mono); font-size: 11px; color: var(--tx-md); }
+.irow__go { color: var(--tx-lo); display: flex; svg { width: 12px; height: 12px; } }
+.l-client { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ticket { font-family: var(--font-mono); font-size: 10px; color: var(--accent); white-space: nowrap; }
+.ticket--none { color: var(--tx-lo); }
+.mult {
+  font-family: var(--font-mono); font-size: 9px; color: var(--tx-md); background: var(--elevated);
+  border: 1px solid var(--border); padding: 1px 6px; border-radius: 100px; white-space: nowrap;
+}

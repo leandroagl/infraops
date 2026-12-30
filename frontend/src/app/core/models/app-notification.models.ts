@@ -4,6 +4,8 @@ export interface AppNotificationPayload {
   itemName?: string;
   daysUntil?: number;
   odooTicketId?: number;
+  /** PRTG_UNREACHABLE: ISO desde cuándo no responde. */
+  since?: string;
 }
 
 export interface AppNotification {

@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoreo · InfraOps</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --base:#0a0d12;--surface:#111418;--card:#181d24;--elevated:#1e242e;--hover:#252c38;
+  --border-lo:rgba(255,255,255,.06);--border:rgba(255,255,255,.10);--border-md:rgba(255,255,255,.18);
+  --tx-hi:#e8eaf0;--tx-md:#8896a4;--tx-lo:#546272;
+  --crit:#f44336;--crit-bg:rgba(244,67,54,.12);--crit-bd:rgba(244,67,54,.25);
+  --warn:#ffb300;--warn-bg:rgba(255,179,0,.12);--warn-bd:rgba(255,179,0,.25);
+  --ok:#43d98a;--ok-bg:rgba(67,217,138,.12);--ok-bd:rgba(67,217,138,.25);
+  --neutral:#546e7a;--neutral-bg:rgba(84,110,122,.12);--neutral-bd:rgba(84,110,122,.25);
+  --accent:#4dd0e1;--accent-bg:rgba(77,208,225,.12);--accent-bd:rgba(77,208,225,.30);
+  --bkp:#a3e635;--bkp-bg:rgba(163,230,53,.12);--bkp-bd:rgba(163,230,53,.25);
+  --net:#f97316;--net-bg:rgba(249,115,22,.12);--net-bd:rgba(249,115,22,.25);
+  --purple:#a78bfa;--purple-bg:rgba(167,139,250,.12);--purple-bd:rgba(167,139,250,.25);
+  --font-ui:'DM Sans',-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+  --radius:8px;--radius-sm:4px;--radius-lg:12px;
+  --shadow-card:0 1px 3px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.3);
+  --transition:200ms cubic-bezier(.4,0,.2,1);
+}
+body{font-family:var(--font-ui);background:var(--base);color:var(--tx-hi);font-size:13px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+svg{stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* Shell */
+.topbar{height:50px;background:var(--surface);border-bottom:1px solid var(--border-lo);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.topbar__logo{font-size:13px;font-weight:700;font-family:var(--font-mono);letter-spacing:-.5px}
+.topbar__sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar__page{font-size:12px;color:var(--tx-lo)}
+.shell{display:flex;flex:1;overflow:hidden;height:calc(100vh - 50px)}
+.sidebar{width:52px;background:var(--surface);border-right:1px solid var(--border-lo);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;flex-shrink:0}
+.nav-item{position:relative;width:34px;height:34px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--tx-lo);border:1px solid transparent}
+.nav-item svg{width:15px;height:15px}
+.nav-item:hover{background:var(--hover);color:var(--tx-md)}
+.nav-item.active{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+.nav-badge{position:absolute;top:-3px;right:-4px;min-width:15px;height:15px;padding:0 4px;border-radius:10px;background:var(--crit);color:#fff;font-size:8px;font-family:var(--font-mono);display:flex;align-items:center;justify-content:center;font-weight:600}
+.nav-badge:empty{display:none}
+
+.page{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:14px;transition:margin-right var(--transition)}
+.page.drawer-open{margin-right:460px}
+
+/* Header */
+.page-hdr{display:flex;align-items:center;justify-content:space-between}
+.page-hdr__left{display:flex;align-items:baseline;gap:10px}
+.page-title{font-size:16px;font-weight:600}
+.page-sub{font-size:11px;color:var(--tx-lo);font-family:var(--font-mono)}
+.page-hdr__right{display:flex;align-items:center;gap:8px}
+.sync-info{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:var(--radius-sm);background:var(--card);border:1px solid var(--border);color:var(--tx-md);font-size:11px;font-family:var(--font-ui);cursor:pointer;white-space:nowrap}
+.btn svg{width:12px;height:12px}
+.btn:hover{background:var(--elevated);color:var(--tx-hi)}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:#06232a;font-weight:600}
+.btn--primary:hover{background:#6fdbe9;color:#06232a}
+
+/* KPI */
+.kpi-strip{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);height:66px;padding:0 6px}
+.kpi-block{display:flex;flex-direction:column;justify-content:center;padding:0 18px;border-right:1px solid var(--border-lo);cursor:pointer;border-bottom:2px solid transparent;transition:background var(--transition)}
+.kpi-block:last-child{border-right:none}
+.kpi-block:hover{background:var(--hover)}
+.kpi-block.on{background:var(--elevated);border-bottom-color:var(--accent)}
+.kpi-block--static{cursor:default}.kpi-block--static:hover{background:none}
+.kpi-block--spacer{flex:1;cursor:default}.kpi-block--spacer:hover{background:none}
+.kpi-label{font-size:9px;color:var(--tx-lo);text-transform:uppercase;letter-spacing:.8px;font-family:var(--font-mono);margin-bottom:3px}
+.kpi-val{font-family:var(--font-mono);font-size:22px;font-weight:500;line-height:1}
+.kpi-sub{font-size:9px;color:var(--tx-lo);margin-top:3px;white-space:nowrap}
+.c-crit{color:var(--crit)}.c-warn{color:var(--warn)}.c-hi{color:var(--tx-hi)}.c-md{color:var(--tx-md)}.c-ok{color:var(--ok)}
+
+/* Toolbar */
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.seg__btn{padding:5px 12px;font-size:11px;color:var(--tx-md);cursor:pointer;background:var(--card);display:flex;align-items:center;gap:5px;border-right:1px solid var(--border);user-select:none}
+.seg__btn:last-child{border-right:none}
+.seg__btn svg{width:12px;height:12px}
+.seg__btn:hover{color:var(--tx-hi)}
+.seg__btn.on{background:var(--accent-bg);color:var(--accent)}
+.seg__btn .n{font-family:var(--font-mono);font-size:10px;opacity:.8}
+.fchip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:100px;font-size:11px;border:1px solid var(--border-lo);color:var(--tx-lo);cursor:pointer;background:transparent;user-select:none;transition:all var(--transition)}
+.fchip .dot{width:7px;height:7px;border-radius:50%;opacity:.4}
+.fchip.on{color:var(--tx-hi);border-color:var(--border-md);background:var(--elevated)}
+.fchip.on .dot{opacity:1}
+.fchip .n{font-family:var(--font-mono);font-size:10px;color:var(--tx-lo)}
+.tb-sep{flex:1}
+.ff{height:32px;display:flex;align-items:center;gap:6px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--tx-lo);font-size:11px;width:220px}
+.ff:focus-within{border-color:var(--accent-bd)}
+.ff svg{width:12px;height:12px;flex-shrink:0}
+.ff input{background:none;border:none;outline:none;color:var(--tx-hi);font-size:11px;font-family:var(--font-ui);width:100%}
+.check{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx-md);cursor:pointer;user-select:none}
+.check__box{width:14px;height:14px;border-radius:3px;border:1px solid var(--border-md);display:flex;align-items:center;justify-content:center}
+.check__box svg{width:10px;height:10px;stroke:#06232a;stroke-width:3;display:none}
+.check.on .check__box{background:var(--accent);border-color:var(--accent)}
+.check.on .check__box svg{display:block}
+.active-filters{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);display:flex;align-items:center;gap:8px;min-height:16px}
+.active-filters a{color:var(--accent);cursor:pointer}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-family:var(--font-mono);border:1px solid;white-space:nowrap}
+.badge--crit{background:var(--crit-bg);color:var(--crit);border-color:var(--crit-bd)}
+.badge--warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+.badge--ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+.badge--info{background:var(--neutral-bg);color:var(--tx-md);border-color:var(--neutral-bd)}
+.src{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:100px;font-size:10px;font-weight:500;border:1px solid;white-space:nowrap}
+.src--bkp{background:var(--bkp-bg);color:var(--bkp);border-color:var(--bkp-bd)}
+.src--net{background:var(--net-bg);color:var(--net);border-color:var(--net-bd)}
+.src--exp{background:var(--purple-bg);color:var(--purple);border-color:var(--purple-bd)}
+.ticket{font-family:var(--font-mono);font-size:10px;color:var(--accent);white-space:nowrap}
+.ticket--none{color:var(--tx-lo)}
+.ticket--new{animation:flash 1.2s ease}
+@keyframes flash{0%{background:var(--accent-bg)}100%{background:transparent}}
+.mult{font-family:var(--font-mono);font-size:9px;color:var(--tx-md);background:var(--elevated);border:1px solid var(--border);padding:1px 6px;border-radius:100px;white-space:nowrap}
+
+/* Por cliente */
+.client-list{display:flex;flex-direction:column;gap:8px}
+.cgroup{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-card)}
+.cgroup.sev-crit{border-left:3px solid var(--crit)}
+.cgroup.sev-warn{border-left:3px solid var(--warn)}
+.cgroup.sev-info{border-left:3px solid var(--neutral)}
+.cgroup.sev-ok{border-left:3px solid var(--ok)}
+.cg-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;user-select:none}
+.cg-hdr:hover{background:var(--hover)}
+.cg-chev{width:12px;height:12px;color:var(--tx-lo);transition:transform var(--transition);flex-shrink:0}
+.cgroup.open .cg-chev{transform:rotate(90deg)}
+.cg-name{font-size:13px;font-weight:600}
+.cg-srcs{display:flex;gap:5px}
+.cg-sep{flex:1}
+.cg-counts{display:flex;gap:6px;align-items:center}
+.cg-meta{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);min-width:110px;text-align:right}
+.cg-body{display:none;border-top:1px solid var(--border-lo)}
+.cgroup.open .cg-body{display:block}
+
+.irow{display:grid;grid-template-columns:78px 104px 1fr 96px 100px 18px;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--border-lo);cursor:pointer;transition:background var(--transition)}
+.irow:last-child{border-bottom:none}
+.irow:hover{background:var(--hover)}
+.irow.sel{background:var(--accent-bg);box-shadow:inset 2px 0 0 var(--accent)}
+.irow__title{font-size:12px;display:flex;align-items:center;gap:6px;min-width:0}
+.irow__title .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow__sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow__since{font-family:var(--font-mono);font-size:11px;color:var(--tx-md)}
+.irow__go{color:var(--tx-lo);display:flex}.irow__go svg{width:12px;height:12px}
+
+/* Lista */
+.ltable{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-card)}
+.ltable .irow,.lhead{grid-template-columns:78px 104px 160px 1fr 96px 100px 18px}
+.lhead{display:grid;gap:6px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border-lo)}
+.lhead div{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono)}
+.l-client{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.empty{padding:40px;text-align:center;color:var(--tx-lo);font-size:12px;border:1px dashed var(--border);border-radius:var(--radius)}
+.empty svg{width:22px;height:22px;color:var(--ok);display:block;margin:0 auto 8px}
+
+.footer-note{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px dashed var(--border);border-radius:var(--radius);color:var(--tx-md);font-size:11px}
+.footer-note svg{width:14px;height:14px;flex-shrink:0}
+.footer-note a{color:var(--accent);cursor:pointer;margin-left:auto;white-space:nowrap}
+.resolved{font-size:11px;color:var(--tx-lo);display:flex;align-items:center;gap:6px}
+.resolved svg{width:12px;height:12px;color:var(--ok)}
+
+/* Drawer */
+.drawer{position:fixed;top:50px;right:0;width:460px;bottom:0;background:var(--surface);border-left:1px solid var(--border-lo);display:flex;flex-direction:column;transform:translateX(100%);transition:transform var(--transition);z-index:100}
+.drawer.open{transform:translateX(0)}
+.d-hdr{padding:14px 16px;border-bottom:1px solid var(--border-lo);display:flex;align-items:center;gap:10px}
+.d-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid}
+.d-ico svg{width:15px;height:15px}
+.d-title{font-size:13px;font-weight:600}
+.d-sub{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.d-close{margin-left:auto;width:26px;height:26px;border-radius:6px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--tx-md);flex-shrink:0}
+.d-close svg{width:11px;height:11px;stroke-width:2}
+.d-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:16px}
+.sec-label{font-size:9px;font-weight:600;color:var(--tx-lo);letter-spacing:.8px;text-transform:uppercase;font-family:var(--font-mono);display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border-lo)}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px}
+.kv dt{color:var(--tx-lo);font-size:11px}
+.kv dd{color:var(--tx-hi);font-family:var(--font-mono);font-size:11px}
+.kv dd.ui{font-family:var(--font-ui);color:var(--tx-md)}
+.jobs{display:flex;flex-direction:column;gap:3px}
+.job{display:grid;grid-template-columns:1fr 80px 56px;align-items:center;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:6px 10px;font-size:11px}
+.job.ok{border-left:3px solid var(--ok)}.job.warn{border-left:3px solid var(--warn)}.job.crit{border-left:3px solid var(--crit)}
+.job .n{font-family:var(--font-mono);font-weight:600}
+.job .k{font-size:9px;color:var(--tx-lo)}
+.job .h{font-family:var(--font-mono);font-size:10px;color:var(--tx-md);text-align:right}
+.job .h.stale{color:var(--warn)}
+.job .msg2{grid-column:1/-1;font-family:var(--font-mono);font-size:10px;color:var(--tx-lo);border-top:1px solid var(--border-lo);margin-top:5px;padding-top:4px}
+.msg{font-family:var(--font-mono);font-size:10px;color:var(--tx-md);background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:8px 10px}
+.ticket-box{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius-sm);padding:10px 12px}
+.ticket-box.none{border-style:dashed}
+.ticket-box__t{font-size:12px}
+.ticket-box__s{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono)}
+.ticket-box .btn{margin-left:auto}
+.also{display:flex;flex-direction:column;gap:2px}
+.also__row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--tx-md);padding:5px 8px;border-radius:var(--radius-sm);cursor:pointer}
+.also__row:hover{background:var(--hover)}
+.also__row .ticket{margin-left:auto}
+.d-footer{padding:10px 16px;border-top:1px solid var(--border-lo);display:flex;gap:8px;align-items:center}
+.d-footer .meta{font-size:10px;color:var(--tx-lo);font-family:var(--font-mono);margin-right:auto}
+
+
+/* Configuración */
+.cfg{display:flex;flex-direction:column;gap:14px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--border-lo)}
+.tab{padding:8px 14px;font-size:12px;color:var(--tx-md);cursor:pointer;border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px}
+.tab .dot{width:7px;height:7px;border-radius:50%}
+.tab:hover{color:var(--tx-hi)}
+.tab.on{color:var(--tx-hi);border-bottom-color:var(--accent)}
+.tab--link{margin-left:auto;color:var(--tx-lo);font-size:11px}
+.cfg-card{background:var(--surface);border:1px solid var(--border-lo);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:hidden}
+.cfg-card__hdr{padding:10px 14px;border-bottom:1px solid var(--border-lo);display:flex;align-items:center;gap:10px}
+.cfg-card__t{font-size:12px;font-weight:600}
+.cfg-card__s{font-size:10px;color:var(--tx-lo)}
+.cfg-card__hdr .btn{margin-left:auto}
+.ctable{width:100%;border-collapse:collapse}
+.ctable th{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono);text-align:left;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border-lo)}
+.ctable td{padding:7px 14px;border-bottom:1px solid var(--border-lo);font-size:12px;vertical-align:middle}
+.ctable tr:last-child td{border-bottom:none}
+.ctable td.mono{font-family:var(--font-mono);font-size:11px;color:var(--tx-md)}
+.sw{width:30px;height:16px;border-radius:10px;background:var(--elevated);border:1px solid var(--border-md);position:relative;cursor:pointer;display:inline-block;transition:background var(--transition)}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--tx-lo);transition:all var(--transition)}
+.sw.on{background:var(--accent-bg);border-color:var(--accent-bd)}
+.sw.on::after{left:16px;background:var(--accent)}
+.num{width:64px;height:28px;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--tx-hi);font-family:var(--font-mono);font-size:11px;padding:0 8px;outline:none}
+.num:focus{border-color:var(--accent-bd)}
+.sel-f{height:28px;display:inline-flex;align-items:center;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--card);font-size:11px;color:var(--tx-hi);min-width:120px;justify-content:space-between;gap:8px}
+.sel-f::after{content:'▾';color:var(--tx-lo);font-size:10px}
+.tag{display:inline-block;font-size:10px;font-family:var(--font-mono);padding:1px 7px;border-radius:100px;background:var(--elevated);border:1px solid var(--border);color:var(--tx-md);margin-right:4px}
+.cfg-hint{font-size:11px;color:var(--tx-lo);display:flex;gap:6px;align-items:center}
+.cfg-hint svg{width:12px;height:12px;flex-shrink:0}
+.cfg-impact{font-size:10px;font-family:var(--font-mono);color:var(--accent)}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cfg-inline{padding:12px 14px;display:flex;align-items:center;gap:10px;font-size:12px;border-bottom:1px solid var(--border-lo)}
+.cfg-inline:last-child{border-bottom:none}
+.cfg-inline .lbl{flex:1;color:var(--tx-md)}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--tx-md);margin-right:10px}
+.chk i{width:13px;height:13px;border-radius:3px;border:1px solid var(--border-md);display:inline-block}
+.chk.on i{background:var(--accent);border-color:var(--accent)}
+.btn.on{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent)}
+
+.route{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border-lo);border-radius:var(--radius);padding:10px 14px;color:var(--tx-md);font-size:12px;flex-wrap:wrap}
+.route svg{width:14px;height:14px}
+.route b{color:var(--tx-hi);font-weight:500}
+.sig{display:grid;grid-template-columns:1fr 180px 80px 100px 190px 32px;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--border-lo);font-size:12px}
+.sig:last-child{border-bottom:none}
+.sig:hover{background:var(--hover)}
+.sig--hd{background:var(--card)}.sig--hd:hover{background:var(--card)}
+.sig--hd div{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono)}
+.sig.off .sig__phrase{color:var(--tx-lo)}
+.sig__phrase{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sig__phrase .num,.sig__persist .num{width:56px}
+.sig__persist{font-size:11px;color:var(--tx-md);display:flex;align-items:center;gap:5px}
+.sig__meta{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.sevseg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.sevseg span{padding:3px 9px;font-size:10px;color:var(--tx-lo);cursor:pointer;border-right:1px solid var(--border);font-family:var(--font-mono)}
+.sevseg span:last-child{border-right:none}
+.sevseg span:hover{color:var(--tx-hi)}
+.sevseg span.on.crit{background:var(--crit-bg);color:var(--crit)}
+.sevseg span.on.warn{background:var(--warn-bg);color:var(--warn)}
+.sevseg span.on.ignore{background:var(--neutral-bg);color:var(--tx-md)}
+.mbadge{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:var(--radius-sm);white-space:nowrap}
+.b-custom{background:var(--accent-bg);color:var(--accent)}
+.b-exc{background:var(--warn-bg);color:var(--warn);cursor:pointer}
+.b-exc.empty{background:transparent;color:var(--tx-lo)}
+.b-exc.empty:hover{color:var(--accent)}
+.ib{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--tx-md);cursor:pointer}
+.ib:hover{background:var(--elevated);color:var(--tx-hi)}
+.ib svg{width:13px;height:13px}
+.exc{grid-column:1/-1;background:var(--base);border:1px solid var(--border-lo);border-radius:var(--radius);padding:8px 12px;margin:2px 0 4px}
+.exc-row{display:grid;grid-template-columns:200px 1fr 32px;gap:10px;align-items:center;padding:3px 0;font-size:12px}
+.c-lo{color:var(--tx-lo)}.mono{font-family:var(--font-mono)}
+.lnk{color:var(--accent);cursor:pointer;margin-left:6px;font-size:11px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:200}
+.scrim.open{display:flex}
+.dlg{background:var(--elevated);border-radius:var(--radius-lg);box-shadow:0 8px 40px rgba(0,0,0,.7);width:600px;padding:22px 24px}
+.dlg h2{font-size:15px;font-weight:600}
+.dlg .s{color:var(--tx-md);font-size:12px;margin:2px 0 16px}
+.fld{border:1px solid var(--border-md);border-radius:6px;padding:8px 10px;margin-bottom:4px;position:relative;font-size:12px;color:var(--tx-lo);white-space:pre-wrap}
+.fld .fl{position:absolute;top:-8px;left:8px;background:var(--elevated);padding:0 4px;font-size:11px;color:var(--tx-md)}
+.fld.tall{min-height:96px}
+.hint{font-size:11px;color:var(--tx-lo);margin:0 0 14px 2px}
+.hint code{font-family:var(--font-mono);color:var(--accent)}
+.dlg-ft{display:flex;justify-content:flex-end;gap:8px}
+
+.scope-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--border-lo)}
+
+/* Notas */
+.notes{margin:24px;padding:18px 20px;border:1px dashed var(--accent-bd);border-radius:var(--radius-lg);background:rgba(77,208,225,.03);font-size:12px;color:var(--tx-md);display:flex;flex-direction:column;gap:14px}
+.notes h2{font-size:13px;color:var(--accent);font-weight:600}
+.notes h3{font-size:11px;color:var(--tx-hi);font-weight:600;margin-bottom:4px}
+.notes table{border-collapse:collapse;width:100%;font-size:11px}
+.notes th,.notes td{border-bottom:1px solid var(--border-lo);padding:5px 8px;text-align:left;vertical-align:top}
+.notes th{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--tx-lo);font-family:var(--font-mono)}
+.notes code{font-family:var(--font-mono);font-size:10px;color:var(--tx-hi);background:var(--card);padding:1px 5px;border-radius:3px}
+.notes ul{padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.notes .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.notes-toggle{margin:0 24px 24px;font-size:11px;color:var(--accent);cursor:pointer}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar__logo">InfraOps</span>
+  <div class="topbar__sep"></div>
+  <span class="topbar__page">Monitoreo</span>
+</div>
+
+<div class="shell">
+  <nav class="sidebar">
+    <div class="nav-item" title="Tareas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+    <!-- Reemplaza Vencimientos + Backups + Alertas -->
+    <div class="nav-item active" title="Monitoreo">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span class="nav-badge" id="navBadge"></span>
+    </div>
+    <div class="nav-item" title="Clientes"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div>
+    <div class="nav-item" title="Admin"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></div>
+  </nav>
+
+  <main class="page" id="page">
+    <div class="page-hdr">
+      <div class="page-hdr__left">
+        <span class="page-title">Monitoreo</span>
+        <span class="page-sub" id="pageSub"></span>
+      </div>
+      <div class="page-hdr__right">
+        <span class="sync-info">Backups 07:02 · Red 09:41 · InfraDoc en vivo</span>
+        <button class="btn" id="btnRefresh"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Actualizar</button>
+        <button class="btn" id="btnCfg" onclick="toggleCfg()" title="Solo ADMIN"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82 1.18V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.82-1.18l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.18 15H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.82 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.82 9H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Configuración</button>
+      </div>
+    </div>
+
+    <div id="cfgView" class="cfg" style="display:none"></div>
+    <div id="mainView" style="display:contents">
+
+    <div class="kpi-strip" id="kpis"></div>
+
+    <div class="toolbar">
+      <div class="seg" id="modeSeg"></div>
+      <div class="seg" id="viewSeg">
+        <div class="seg__btn on" data-v="client"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Por cliente</div>
+        <div class="seg__btn" data-v="list"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>Lista</div>
+      </div>
+      <span id="srcChips" style="display:flex;gap:6px"></span>
+      <div class="tb-sep"></div>
+      <label class="check" id="chkNoTicket"><span class="check__box"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>Solo sin ticket</label>
+      <div class="ff"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="search" placeholder="Buscar cliente, equipo, job…"></div>
+    </div>
+    <div class="active-filters" id="activeFilters"></div>
+
+    <div id="content"></div>
+
+    <div class="footer-note" id="horizonNote"></div>
+    <div class="resolved" id="resolvedNote">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      3 ítems se resolvieron solos en las últimas 24 h (Pampamed backup, Cryobank AP-Recepción, Vision Médica WAN failover).
+    </div>
+    </div><!-- /mainView -->
+  </main>
+
+  <aside class="drawer" id="drawer"></aside>
+</div>
+
+<div class="scrim" id="scrim" onclick="if(event.target===this)closeTexts()">
+  <div class="dlg">
+    <h2 id="dlgT"></h2><div class="s" id="dlgS"></div>
+    <div class="fld"><span class="fl">Título del ticket</span><span id="dlgTitle"></span></div>
+    <p class="hint">Vacío = predeterminado. Variables: <code>{cliente}</code> <code>{señal}</code> <code>{valor}</code> <code>{umbral}</code> <code>{detalle}</code></p>
+    <div class="fld tall"><span class="fl">Descripción del ticket</span>Monitoreo de InfraOps detectó: {señal}
+Cliente: {cliente}
+Valor: {valor} (umbral {umbral})
+{detalle}</div>
+    <p class="hint">Vacío = predeterminada. {detalle} = jobs / equipos / ítems agrupados.</p>
+    <div class="fld"><span class="fl">Descripción del timesheet</span>Detección automática desde Monitoreo</div>
+    <p class="hint">Vacío = predeterminada.</p>
+    <div class="dlg-ft"><span class="btn" onclick="closeTexts()">Restaurar predeterminados</span><span class="btn" onclick="closeTexts()">Cancelar</span><span class="btn btn--primary" onclick="closeTexts()">Guardar</span></div>
+  </div>
+</div>
+
+<div class="notes-toggle" onclick="document.getElementById('notes').toggleAttribute('hidden')">▸ Mostrar / ocultar notas de diseño</div>
+<section class="notes" id="notes">
+  <h2>Notas de diseño · Monitoreo v2 (no va en la app)</h2>
+
+  <div>
+    <h3>Una sola vista reemplaza a tres</h3>
+    <table>
+      <tr><th>Hoy</th><th>Qué aporta</th><th>Dónde queda en Monitoreo</th></tr>
+      <tr><td><code>/backups</code></td><td>Grilla de todos los clientes con semáforo + tabla de jobs</td><td>Modo <b>Todo</b> (incluye clientes OK) + drawer con la tabla de jobs completa</td></tr>
+      <tr><td><code>/alertas</code></td><td>Equipos/WAN offline por site + ticket</td><td>Modo <b>Activos</b>, fuente Red; drawer con el detalle del equipo y el ticket</td></tr>
+      <tr><td><code>/notifications</code></td><td>Lista de 90 días de vencimientos + ticket auto</td><td>Dentro del umbral → <b>Activos</b>; fuera del umbral → <b>Próximos</b></td></tr>
+      <tr><td>Admin → Vencimientos</td><td>Ticket auto por tipo: habilitado/equipo/días/tags</td><td><b>Configuración → Vencimientos</b>. El "días" pasa a ser también el umbral Activo/Próximo</td></tr>
+      <tr><td>Admin → Backups</td><td>Veeam host+puerto, jobs JetBackup, planes Acronis</td><td><b>Configuración → Backups</b> + reglas (horas sin correr, ticket auto)</td></tr>
+      <tr><td>Admin → Alertas / Sites UniFi</td><td>Mapeo site→cliente, tickets automáticos</td><td><b>Configuración → Red</b></td></tr>
+      <tr><td>Admin → Integraciones</td><td>Credenciales globales cifradas</td><td><b>No se mueve.</b> Es plataforma, no operación</td></tr>
+    </table>
+    <p style="margin-top:6px">Configuración: botón en el header, solo ADMIN (los demás roles no lo ven). Cambiar un umbral reclasifica los ítems en vivo y muestra el impacto (N activos · N próximos) antes de salir.
+      ⚠ Contradice la convención actual de CLAUDE.md ("mapeos por cliente se centralizan en Admin"): habría que actualizarla.</p>
+    <p style="margin-top:6px">Rutas viejas → redirect a <code>/monitoreo?source=…</code> (como <code>/network → /alertas</code>). El dashboard de la tele no cambia.</p>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h3>Decisiones tomadas (07/12)</h3>
+      <ul>
+        <li>Umbral de vencimientos: el configurado <b>por tipo</b> (el mismo "días" del cron de tickets).</li>
+        <li>La configuración de las 3 fuentes vive dentro del módulo, no en Admin.</li>
+        <li>Nombre: <b>Monitoreo</b>.</li>
+        <li>Ticket automático configurable para las 3 fuentes con señales tipo Reglas de desvío.</li>
+        <li>"Abrir ticket" disponible para <b>todas</b> las fuentes, backups incluidos.</li>
+        <li>No es la home.</li>
+        <li>Señales de desvío y doc incompleta: no por ahora.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Reglas</h3>
+      <ul>
+        <li><b>Auto-resolución:</b> si la fuente deja de reportarlo, sale solo. Sin "cerrar" manual.</li>
+        <li><b>Agrupación:</b> cliente + fuente + condición = 1 ítem con <code>×N</code>. Peor severidad manda.</li>
+        <li><b>Abrir ticket</b> actualiza el ítem en el array local, sin recargar (regla de reactividad).</li>
+        <li>Badge del sidebar = críticos sin ticket.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    <h3>Disparadores de ticket = catálogo de señales (patrón Reglas de desvío)</h3>
+    <ul>
+      <li>Hoy el ticket automático está disperso: Admin → Alertas (UniFi, por severidad), Admin → Vencimientos (por tipo) y backups no tiene. Se unifica en <b>un registry de señales por fuente</b>.</li>
+      <li>Cada señal: <b>condición + umbral</b> · <b>severidad</b> (Crítico / Adv. / Ignorar → qué y cómo aparece en Monitoreo) · <b>ticket auto</b> · <b>si persiste N min</b> (evita tickets por cortes cortos, como el "reset when not true for X" de NinjaOne) · <b>excepciones por cliente</b> (umbral distinto / sin ticket auto / no aplicar) · <b>textos del ticket</b> (✎).</li>
+      <li>Por fuente: equipo Odoo + tags. Una señal nueva en código aparece en "Ignorar" (igual que desvíos: aparece apagada).</li>
+      <li>Dedup de tickets: un ticket por (señal, cliente, entidad) mientras siga activo, como <code>expiration_tickets</code> / tickets UniFi hoy.</li>
+      <li>Backend: reutilizar la forma de <code>deviation-rules</code> (rule + client-override + type-settings). Diferencia: desvío <i>sugiere</i> ticket en el drawer de una tarea; monitoreo lo <i>abre solo</i>. A futuro podrían compartir motor.</li>
+    </ul>
+  </div>
+
+  <div>
+    <h3>Severidad normalizada (valores por defecto del catálogo)</h3>
+    <table>
+      <tr><th>Fuente</th><th>Crítico</th><th>Advertencia</th><th>Próximos</th><th>OK (solo en "Todo")</th></tr>
+      <tr><td>Backups</td><td>job Failed</td><td>warning, &gt; 30h sin correr, sin datos</td><td>—</td><td>todos los jobs OK</td></tr>
+      <tr><td>Red UniFi</td><td>WAN caída, controller offline</td><td>AP/switch offline, WAN en failover</td><td>—</td><td>site sin alertas</td></tr>
+      <tr><td>Vencimientos</td><td>vencido</td><td>≤ umbral del tipo</td><td>umbral &lt; d ≤ 90</td><td>—</td></tr>
+    </table>
+  </div>
+</section>
+
+<script>
+/* ═══ Datos simulados ═══
+   sev: crit | warn | info (próximo) | ok
+*/
+/* ═══ Catálogo de señales (registry) ═══
+   Cada señal define severidad en Monitoreo + ticket automático. Mismo patrón que Reglas de desvío. */
+const RULES = {
+  bkp:{team:'Soporte', tags:['Backup'], signals:[
+    {id:'bkp.failed',      text:'Algún job termina en Failed', sev:'crit', auto:false, persist:null, exc:[]},
+    {id:'bkp.consecutive', text:'El mismo job falla {n} ejecuciones seguidas', n:2, unit:'', sev:'crit', auto:true, persist:null, custom:true, exc:[]},
+    {id:'bkp.warning',     text:'Algún job termina en Warning', sev:'warn', auto:false, persist:null, exc:[]},
+    {id:'bkp.stale',       text:'Un job no corre hace más de {n} h', n:30, sev:'warn', auto:false, persist:null, exc:[{client:'Beta Logística', kind:'umbral', n:48}]},
+    {id:'bkp.nodata',      text:'Sin lectura del servidor hace más de {n} h', n:24, sev:'warn', auto:true, persist:null, exc:[{client:'SD Distribuciones', kind:'noticket'}]},
+  ]},
+  net:{team:'Soporte', tags:['Red','UniFi'], signals:[
+    {id:'net.wan_down', text:'WAN caída', sev:'crit', auto:true, persist:10, custom:true, exc:[]},
+    {id:'net.console',  text:'Controller / gateway offline', sev:'crit', auto:true, persist:10, exc:[]},
+    {id:'net.failover', text:'WAN en failover', sev:'warn', auto:false, persist:60, exc:[]},
+    {id:'net.device',   text:'Equipo (AP / switch) offline', sev:'warn', auto:true, persist:30, exc:[{client:'Hotel Algodón', kind:'noticket'}]},
+  ]},
+  exp:{team:'Administración', tags:['Vencimiento'], signals:[
+    {id:'exp.expired',     text:'Cualquier ítem vencido', sev:'crit', auto:true, persist:null, exc:[]},
+    {id:'exp.Dominio',     text:'Dominio vence en {n} días o menos', n:15, sev:'warn', auto:false, persist:null, exc:[]},
+    {id:'exp.Certificado', text:'Certificado vence en {n} días o menos', n:15, sev:'warn', auto:true, persist:null, exc:[]},
+    {id:'exp.Licencia',    text:'Licencia vence en {n} días o menos', n:15, sev:'warn', auto:true, persist:null, custom:true, exc:[]},
+    {id:'exp.Garantía',    text:'Garantía vence en {n} días o menos', n:30, sev:'warn', auto:true, persist:null, exc:[{client:'Gamma Construcciones', kind:'umbral', n:60}]},
+  ]},
+};
+let nextTicket = 18401;
+
+const items = [
+  // ── Mecanotécnica
+  {id:'b1', rule:'bkp.failed', client:'Mecanotécnica', src:'bkp', prov:'Veeam', sev:'crit', title:'Backup fallido', sub:'FS · SQL01 — Failed', count:2, since:'hace 15h', age:900, ticket:null,
+   jobs:[['DC','Backup','ok','Success','15.2h'],['FS','Backup','crit','Failed','15.0h','Failed to connect to backup repository "REPO-NAS01". The network path was not found.'],['SQL01','Backup','crit','Failed','15.0h','Failed to connect to backup repository "REPO-NAS01".'],['ERP','Backup','ok','Success','14.8h']], ver:'Veeam B&R 12.1'},
+  {id:'n1', rule:'net.wan_down', client:'Mecanotécnica', src:'net', prov:'UniFi', sev:'crit', title:'WAN caída', sub:'Site Planta · UDM Pro', since:'hace 2h', age:120, ticket:{n:18342,auto:true},
+   kv:[['Site','Planta'],['Equipo','UDM Pro'],['Tipo','wan_down'],['Última señal','hoy 07:38']], msg:'Se detectó una caída de la conexión WAN'},
+  {id:'n2', rule:'net.device', client:'Mecanotécnica', src:'net', prov:'UniFi', sev:'warn', title:'Dispositivo offline', sub:'AP-Depósito · U6 Lite', since:'hace 2h', age:118, ticket:{n:18342,auto:true},
+   kv:[['Site','Planta'],['Equipo','AP-Depósito'],['Modelo','U6 Lite'],['Tipo','device_offline']], msg:'El dispositivo "AP-Depósito" está offline'},
+  // ── Beta Logística
+  {id:'e1', days:-4, client:'Beta Logística', src:'exp', prov:'Certificado', sev:'crit', title:'SSL vencido', sub:'*.betalogistica.com · Wildcard', since:'hace 4d', age:5760, ticket:{n:18120,auto:true},
+   kv:[['Ítem','*.betalogistica.com'],['Venció','03/12/2026'],['Origen','InfraDoc · certificado #212']]},
+  {id:'e2', days:5, client:'Beta Logística', src:'exp', prov:'Dominio', sev:'warn', title:'Vence en 5 días', sub:'betalogistica.com.ar', since:'vence 12/12', age:0, ticket:null,
+   kv:[['Ítem','betalogistica.com.ar'],['Vence','12/12/2026'],['Origen','InfraDoc · dominio #88']], note:''},
+  {id:'b2', rule:'bkp.stale', value:52, client:'Beta Logística', src:'bkp', prov:'JetBackup', sev:'warn', title:'Job sin ejecutar > 30h', sub:'Diario-cuentas · último 05/12 03:00', since:'hace 2d', age:2880, ticket:null,
+   jobs:[['Diario-cuentas','Cuentas cPanel','warn','Sin ejecutar','52h'],['Semanal-full','Full','ok','Success','4d']], ver:'JetBackup 5 · WHM ONDRA'},
+  // ── Gamma
+  {id:'e3', days:-1, client:'Gamma Construcciones', src:'exp', prov:'Garantía', sev:'crit', title:'Garantía vencida', sub:'HP DL380 G10 · Dell R540', count:2, since:'hace 1d', age:1440, ticket:{n:18288,auto:true},
+   kv:[['Ítems','HP DL380 G10, Dell R540'],['Venció','06/12/2026'],['Origen','InfraDoc · activos #41, #57']]},
+  {id:'b3', client:'Gamma Construcciones', src:'bkp', prov:'Veeam', sev:'ok', title:'Backups OK', sub:'5 jobs · última lectura 07:02', since:'—', age:0, ticket:null,
+   jobs:[['DC','Backup','ok','Success','15.9h'],['FS','Backup','ok','Success','15.7h'],['ERP','Backup','ok','Success','15.6h'],['VM-APP','Backup','ok','Success','15.5h'],['Copy-NAS','Backup copy','ok','Success','14.0h']], ver:'Veeam B&R 12.1'},
+  // ── Atalaya
+  {id:'b4', rule:'bkp.warning', client:'Atalaya', src:'bkp', prov:'Veeam', sev:'warn', title:'Backup con warning', sub:'TS2 · VM002', count:2, since:'hace 16h', age:960, ticket:null,
+   jobs:[['DC','Backup','ok','Success','16.1h'],['DC2','Backup','ok','Success','15.7h'],['FS','Backup','ok','Success','16.1h'],['TS2','Backup','warn','Warning','15.7h','Guest processing skipped (check VMware Tools status)'],['VM002','Backup','warn','Warning','15.8h','Unable to truncate Microsoft SQL Server transaction logs.'],['VM001_COPY','Backup','ok','Success','120h']], ver:'Veeam B&R 12.1'},
+  {id:'n3', client:'Atalaya', src:'net', prov:'UniFi', sev:'ok', title:'Red sin alertas', sub:'2 sites · 14 equipos online', since:'—', age:0, ticket:null, kv:[['Sites','Central, Depósito'],['Equipos','14 online']]},
+  // ── Hotel Algodón
+  {id:'n4', rule:'net.device', client:'Hotel Algodón', src:'net', prov:'UniFi', sev:'warn', title:'Dispositivo offline', sub:'AP-Lobby · U6 Pro', since:'hace 5h', age:300, ticket:null,
+   kv:[['Site','Hotel'],['Equipo','AP-Lobby'],['Modelo','U6 Pro'],['Tipo','device_offline']], msg:'El dispositivo "AP-Lobby" está offline'},
+  {id:'b5', rule:'bkp.warning', client:'Hotel Algodón', src:'bkp', prov:'Veeam', sev:'warn', title:'Backup con warning', sub:'NAS-Copy', since:'hace 15h', age:900, ticket:{n:18377,auto:false},
+   jobs:[['DC','Backup','ok','Success','15.0h'],['PMS','Backup','ok','Success','15.1h'],['NAS-Copy','Backup copy','warn','Warning','15.0h','Retention policy: 2 restore points exceed quota']], ver:'Veeam B&R 12.1'},
+  // ── Omega Salud
+  {id:'e4', days:9, client:'Omega Salud', src:'exp', prov:'Licencia', sev:'warn', title:'Vence en 9 días', sub:'Microsoft 365 Business · 5 lic', since:'vence 16/12', age:0, ticket:{n:18390,auto:true},
+   kv:[['Ítem','Microsoft 365 Business · 5 lic'],['Vence','16/12/2026'],['Origen','InfraDoc · software #19']]},
+  // ── SD Distribuciones
+  {id:'b6', rule:'bkp.nodata', value:720, client:'SD Distribuciones', src:'bkp', prov:'Veeam', sev:'warn', title:'Sin lectura de Veeam', sub:'v9 — sin API REST', since:'hace 30d', age:43200, ticket:null, jobs:[], ver:'Veeam B&R 9.5', msg:'El servidor no expone la API REST (v9). Pendiente migración.'},
+  // ── Delta Alimentos
+  {id:'n5', rule:'net.failover', client:'Delta Alimentos', src:'net', prov:'UniFi', sev:'warn', title:'WAN en failover', sub:'Site Central · USG', since:'hace 40m', age:40, ticket:null,
+   kv:[['Site','Central'],['Equipo','USG'],['Tipo','wan_failover']], msg:'Failover activo: el site está operando por el enlace WAN secundario'},
+  {id:'e5', days:55, client:'Delta Alimentos', src:'exp', prov:'Garantía', sev:'info', title:'Vence en 55 días', sub:'Dell PowerEdge R540', since:'vence 31/01', age:0, ticket:null, kv:[['Ítem','Dell PowerEdge R540'],['Vence','31/01/2027']]},
+  // ── Próximos (fuera de umbral)
+  {id:'e6', days:16, client:'Acuaverde SA', src:'exp', prov:'Certificado', sev:'info', title:'Vence en 16 días', sub:'mail.acuaverde.com.ar · SSL', since:'vence 23/12', age:0, ticket:null, kv:[['Ítem','mail.acuaverde.com.ar'],['Vence','23/12/2026']]},
+  {id:'e7', days:18, client:'Nexo Ingeniería', src:'exp', prov:'Licencia', sev:'info', title:'Vence en 18 días', sub:'ESET Endpoint Security · 20 lic', since:'vence 25/12', age:0, ticket:null, kv:[['Ítem','ESET Endpoint Security · 20 lic'],['Vence','25/12/2026']]},
+  {id:'e8', days:24, client:'Omega Salud', src:'exp', prov:'Dominio', sev:'info', title:'Vence en 24 días', sub:'omegasalud.com.ar', since:'vence 31/12', age:0, ticket:null, kv:[['Ítem','omegasalud.com.ar'],['Vence','31/12/2026']]},
+  {id:'e9', days:32, client:'Gamma Construcciones', src:'exp', prov:'Licencia', sev:'info', title:'Vence en 32 días', sub:'Veeam B&R · 2 lic', since:'vence 08/01', age:0, ticket:null, kv:[['Ítem','Veeam B&R · 2 lic'],['Vence','08/01/2027']]},
+  {id:'e10', days:70, client:'Nexo Ingeniería', src:'exp', prov:'Certificado', sev:'info', title:'Vence en 70 días', sub:'app.nexo.com · SSL', since:'vence 15/02', age:0, ticket:null, kv:[['Ítem','app.nexo.com'],['Vence','15/02/2027']]},
+  // ── OK (solo modo Todo)
+  ...[['PSQ DC',6],['Electromedik',8],['Pampamed',5],['Vision Médica',3],['Cryobank',3],['Jose Morda Asoc.',4]].map(([c,n],i)=>(
+    {id:'ok'+i, client:c, src:'bkp', prov:'Veeam', sev:'ok', title:'Backups OK', sub:`${n} jobs · última lectura 07:02`, since:'—', age:0, ticket:null,
+     jobs:Array.from({length:n},(_,k)=>[['DC','FS','SQL','ERP','TS','APP','MAIL','WEB'][k],'Backup','ok','Success',(14+k*.3).toFixed(1)+'h']), ver:'Veeam B&R 12.1'})),
+  {id:'okn1', client:'PSQ DC', src:'net', prov:'UniFi', sev:'ok', title:'Red sin alertas', sub:'1 site · 9 equipos online', since:'—', age:0, ticket:null, kv:[['Sites','DC'],['Equipos','9 online']]},
+  {id:'okn2', client:'Cryobank', src:'net', prov:'UniFi', sev:'ok', title:'Red sin alertas', sub:'1 site · 6 equipos online', since:'—', age:0, ticket:null, kv:[['Sites','Lab'],['Equipos','6 online']]},
+];
+
+/* ═══ Motor: aplica el catálogo a los ítems ═══ */
+const ALL_SIGNALS = () => Object.values(RULES).flatMap(g=>g.signals);
+const sig = id => ALL_SIGNALS().find(x=>x.id===id);
+const excFor = (r,c) => r.exc.find(e=>e.client===c);
+const thr = (r,c) => { const e=excFor(r,c); return e && e.kind==='umbral' ? e.n : r.n; };
+const sigText = (r,c) => r.text.replace('{n}', `<b>${c?thr(r,c):r.n}</b>`);
+function applyRules(){
+  items.forEach(i=>{
+    if(i.src==='exp' && i.days!==undefined){
+      const typeRule = sig('exp.'+i.prov);
+      if(i.days<0){ i.rule='exp.expired'; const r=sig(i.rule); i.sev = r.sev==='ignore' ? 'hidden' : r.sev; }
+      else { i.rule=typeRule.id; i.sev = i.days<=thr(typeRule,i.client) && typeRule.sev!=='ignore' ? typeRule.sev : 'info'; }
+      if(i.days>=0) i.title = `Vence en ${i.days} días`;
+      i.age = i.days<0 ? -i.days*1440 : 0;
+      return;
+    }
+    if(!i.rule) return;
+    const r = sig(i.rule), e = excFor(r,i.client);
+    if(r.sev==='ignore' || (e && e.kind==='skip') || (r.n!=null && i.value!=null && i.value<=thr(r,i.client))){ i.sev='hidden'; return; }
+    i.sev = r.sev;
+  });
+}
+function autoInfo(i){
+  const r = sig(i.rule); if(!r) return 'sin regla asociada';
+  const e = excFor(r,i.client), g = RULES[i.src];
+  if(!r.auto) return 'ticket automático apagado para esta señal';
+  if(e && e.kind==='noticket') return `excepción: ${i.client} sin ticket automático`;
+  return `se abre solo${r.persist?` si persiste ${r.persist} min`:' en el próximo ciclo'} · equipo ${g.team}`;
+}
+applyRules();
+
+/* ═══ Estado UI ═══ */
+const state = { bkpType:'all', bkpQ:'', excOpen:new Set(), cfg:false, cfgTab:'exp', mode:'active', view:'client', srcs:new Set(['bkp','net','exp']), noTicket:false, sev:null, q:'', sel:null, open:new Set(), touched:new Set(), newTicket:null };
+const SRC = {bkp:{l:'Backups',c:'var(--bkp)'}, net:{l:'Red',c:'var(--net)'}, exp:{l:'Vencimientos',c:'var(--purple)'}};
+const RANK = {crit:0, warn:1, info:2, ok:3};
+const ICON = {
+  bkp:'<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  net:'<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+  exp:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
+};
+const chev = '<svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>';
+
+const isActive = i => i.sev==='crit' || i.sev==='warn';
+const inMode = i => i.sev!=='hidden' && (state.mode==='active' ? isActive(i) : state.mode==='upcoming' ? i.sev==='info' : true);
+const matchQ = i => !state.q || [i.client,i.title,i.sub,i.prov].join(' ').toLowerCase().includes(state.q);
+function visible(){
+  return items.filter(i => inMode(i) && state.srcs.has(i.src) && matchQ(i)
+    && (!state.noTicket || (!i.ticket && isActive(i)))
+    && (!state.sev || i.sev===state.sev));
+}
+const sortItems = (a,b) => RANK[a.sev]-RANK[b.sev] || b.age-a.age;
+
+/* ═══ Render ═══ */
+function sevBadge(i){
+  if(i.sev==='crit') return '<span class="badge badge--crit">Crítico</span>';
+  if(i.sev==='warn') return '<span class="badge badge--warn">Adv.</span>';
+  if(i.sev==='ok')   return '<span class="badge badge--ok">OK</span>';
+  return '<span class="badge badge--info">Próximo</span>';
+}
+const srcChip = i => `<span class="src src--${i.src}">${i.prov}</span>`;
+function ticketCell(i){
+  if(i.ticket) return `<span class="ticket ${state.newTicket===i.id?'ticket--new':''}">#${i.ticket.n}${i.ticket.auto?' · auto':''}</span>`;
+  return isActive(i) ? '<span class="ticket ticket--none">sin ticket</span>' : '<span class="ticket ticket--none">—</span>';
+}
+function row(i, withClient){
+  return `<div class="irow ${state.sel===i.id?'sel':''}" onclick="openItem('${i.id}')">
+    ${sevBadge(i)}<span>${srcChip(i)}</span>
+    ${withClient?`<span class="l-client">${i.client}</span>`:''}
+    <div><div class="irow__title"><span class="t">${i.title}</span>${i.count>1?`<span class="mult">×${i.count}</span>`:''}</div><div class="irow__sub">${i.sub}</div></div>
+    <span class="irow__since">${i.since}</span>${ticketCell(i)}<span class="irow__go">${chev}</span></div>`;
+}
+
+function renderKpis(){
+  const base = items.filter(i => isActive(i) && state.srcs.has(i.src) && matchQ(i));
+  const crit = base.filter(i=>i.sev==='crit'), warn = base.filter(i=>i.sev==='warn');
+  const noT = base.filter(i=>!i.ticket);
+  const oldest = base.slice().sort((a,b)=>b.age-a.age)[0];
+  const cl = arr => new Set(arr.map(i=>i.client)).size;
+  const upcoming = items.filter(i=>i.sev==='info' && state.srcs.has(i.src)).length;
+  const okClients = new Set(items.filter(i=>i.sev==='ok').map(i=>i.client));
+  items.filter(isActive).forEach(i=>okClients.delete(i.client));
+  const on = (k) => (k==='crit'||k==='warn') ? state.sev===k && state.mode==='active' : k==='noT' ? state.noTicket : state.mode===k;
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi-block ${on('crit')?'on':''}" onclick="kpi('crit')"><div class="kpi-label">Críticos</div><div class="kpi-val c-crit">${crit.length}</div><div class="kpi-sub">${cl(crit)} clientes</div></div>
+    <div class="kpi-block ${on('warn')?'on':''}" onclick="kpi('warn')"><div class="kpi-label">Advertencias</div><div class="kpi-val c-warn">${warn.length}</div><div class="kpi-sub">${cl(warn)} clientes</div></div>
+    <div class="kpi-block ${on('noT')?'on':''}" onclick="kpi('noT')"><div class="kpi-label">Sin ticket</div><div class="kpi-val c-hi">${noT.length}</div><div class="kpi-sub">nadie lo tomó</div></div>
+    <div class="kpi-block kpi-block--static"><div class="kpi-label">Más antiguo</div><div class="kpi-val c-hi">${oldest?fmtAge(oldest.age):'—'}</div><div class="kpi-sub">${oldest?oldest.client:''}</div></div>
+    <div class="kpi-block kpi-block--spacer"></div>
+    <div class="kpi-block ${on('upcoming')?'on':''}" onclick="setMode('upcoming')"><div class="kpi-label">Próximos</div><div class="kpi-val c-md">${upcoming}</div><div class="kpi-sub">fuera de umbral · ≤ 90d</div></div>
+    <div class="kpi-block ${on('all')?'on':''}" onclick="setMode('all')"><div class="kpi-label">Clientes OK</div><div class="kpi-val c-ok">${okClients.size}</div><div class="kpi-sub">sin nada activo</div></div>`;
+  const critNoT = items.filter(i=>i.sev==='crit' && !i.ticket).length;
+  document.getElementById('navBadge').textContent = critNoT || '';
+}
+function fmtAge(m){ return m>=1440 ? Math.round(m/1440)+'d' : m>=60 ? Math.round(m/60)+'h' : m+'m'; }
+
+function renderToolbar(){
+  const cnt = m => items.filter(i => (m==='active'?isActive(i):m==='upcoming'?i.sev==='info':true) && state.srcs.has(i.src)).length;
+  document.getElementById('modeSeg').innerHTML = [['active','Activos'],['upcoming','Próximos'],['all','Todo']]
+    .map(([k,l])=>`<div class="seg__btn ${state.mode===k?'on':''}" onclick="setMode('${k}')">${l} <span class="n">${cnt(k)}</span></div>`).join('');
+  document.querySelectorAll('#viewSeg .seg__btn').forEach(b=>b.classList.toggle('on', b.dataset.v===state.view));
+  const modeItems = items.filter(i=>inMode(i) && matchQ(i));
+  document.getElementById('srcChips').innerHTML = Object.entries(SRC).map(([k,s])=>
+    `<span class="fchip ${state.srcs.has(k)?'on':''}" onclick="toggleSrc('${k}')"><span class="dot" style="background:${s.c}"></span>${s.l} <span class="n">${modeItems.filter(i=>i.src===k).length}</span></span>`).join('');
+  document.getElementById('chkNoTicket').classList.toggle('on', state.noTicket);
+  const f = [];
+  if(state.sev) f.push(state.sev==='crit'?'solo críticos':'solo advertencias');
+  if(state.noTicket) f.push('sin ticket');
+  if(state.srcs.size<3) f.push('fuentes: '+[...state.srcs].map(s=>SRC[s].l).join(', '));
+  if(state.q) f.push(`"${state.q}"`);
+  document.getElementById('activeFilters').innerHTML = f.length ? `Filtros: ${f.join(' · ')} <a onclick="resetFilters()">limpiar</a>` : '';
+}
+
+function renderContent(){
+  const vis = visible().sort(sortItems);
+  const el = document.getElementById('content');
+  document.getElementById('pageSub').textContent = `${vis.length} ítems · ${new Set(vis.map(i=>i.client)).size} clientes`;
+  if(!vis.length){
+    el.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>${state.mode==='active'?'Nada pendiente con estos filtros.':'Sin resultados con estos filtros.'}</div>`;
+    return;
+  }
+  if(state.view==='list'){
+    el.innerHTML = `<div class="ltable"><div class="lhead"><div>Estado</div><div>Fuente</div><div>Cliente</div><div>Detalle</div><div>Desde</div><div>Ticket</div><div></div></div>${vis.map(i=>row(i,true)).join('')}</div>`;
+    return;
+  }
+  const groups = {};
+  vis.forEach(i => (groups[i.client] ??= []).push(i));
+  const list = Object.entries(groups).map(([c,arr])=>({c, arr, worst:Math.min(...arr.map(i=>RANK[i.sev])), age:Math.max(...arr.map(i=>i.age))}))
+    .sort((a,b)=>a.worst-b.worst || b.arr.length-a.arr.length || b.age-a.age);
+  const sevName = ['crit','warn','info','ok'];
+  el.innerHTML = `<div class="client-list">${list.map(g=>{
+    const worst = sevName[g.worst];
+    const isOpen = state.touched.has(g.c) ? state.open.has(g.c) : (worst==='crit' || list.length<=4);
+    const n = s => g.arr.filter(i=>i.sev===s).length;
+    const counts = [['crit','crít'],['warn','adv'],['info','próx'],['ok','ok']].filter(([s])=>n(s)).map(([s,l])=>`<span class="badge badge--${s}">${n(s)} ${l}</span>`).join('');
+    const srcs = [...new Set(g.arr.map(i=>i.src))].map(s=>`<span class="src src--${s}">${SRC[s].l}</span>`).join('');
+    const noT = g.arr.filter(i=>isActive(i) && !i.ticket).length;
+    const meta = g.arr.some(isActive) ? (noT ? `${noT} sin ticket` : 'todos con ticket') : '';
+    return `<div class="cgroup sev-${worst} ${isOpen?'open':''}">
+      <div class="cg-hdr" onclick="toggleGroup('${g.c}', this)"><svg class="cg-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        <span class="cg-name">${g.c}</span><span class="cg-srcs">${srcs}</span><span class="cg-sep"></span>
+        <span class="cg-counts">${counts}</span><span class="cg-meta">${meta}</span></div>
+      <div class="cg-body">${g.arr.map(i=>row(i,false)).join('')}</div></div>`;
+  }).join('')}</div>`;
+}
+
+function renderNotes(){
+  const up = items.filter(i=>i.sev==='info').length;
+  const n = document.getElementById('horizonNote');
+  if(state.mode==='active' && state.srcs.has('exp')){
+    n.style.display='flex';
+    n.innerHTML = `<svg viewBox="0 0 24 24" style="color:var(--purple)"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span><b style="color:var(--tx-hi)">${up} vencimientos</b> todavía fuera del umbral configurado por tipo (${RULES.exp.signals.filter(r=>r.n).map(r=>r.id.slice(4)+' '+r.n+' d').join(' · ')}).</span>
+      <a onclick="setMode('upcoming')">Ver próximos →</a>`;
+  } else n.style.display='none';
+  document.getElementById('resolvedNote').style.display = state.mode==='active' ? 'flex' : 'none';
+}
+
+function renderDrawer(){
+  const d = document.getElementById('drawer'), page = document.getElementById('page');
+  const i = items.find(x=>x.id===state.sel);
+  d.classList.toggle('open', !!i); page.classList.toggle('drawer-open', !!i);
+  if(!i) return;
+  const col = {bkp:'bkp', net:'net', exp:'purple'}[i.src];
+  let detail = '';
+  if(i.src==='bkp'){
+    detail = i.jobs.length ? `<div><div class="sec-label">Jobs · ${i.jobs.length}</div><div class="jobs">${i.jobs.map(([n,k,s,r,h,m])=>
+      `<div class="job ${s}"><div><div class="n">${n}</div><div class="k">${k}</div></div><span class="badge badge--${s}">${r}</span><span class="h ${parseFloat(h)>30?'stale':''}">${h}</span>${m?`<div class="msg2">${m}</div>`:''}</div>`).join('')}</div></div>`
+      : `<div><div class="sec-label">Mensaje</div><div class="msg">${i.msg}</div></div>`;
+  } else {
+    detail = `<div><div class="sec-label">Detalle</div><dl class="kv">${i.kv.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+</dl></div>
+      ${i.msg?`<div><div class="sec-label">Mensaje de la fuente</div><div class="msg">${i.msg}</div></div>`:''}
+      ${i.note?`<div class="msg" style="font-family:var(--font-ui)">${i.note}</div>`:''}`;
+  }
+  const resolves = {bkp:'solo, cuando la próxima ejecución termine OK', net:'solo, cuando el equipo vuelva a estar online', exp:'solo, cuando InfraDoc registre la renovación'}[i.src];
+  let tbox = '';
+  if(isActive(i)){
+    tbox = i.ticket
+      ? `<div><div class="sec-label">Ticket Odoo</div><div class="ticket-box"><div><div class="ticket-box__t ticket">#${i.ticket.n}</div><div class="ticket-box__s">${i.ticket.auto?'creado automáticamente por cron':'abierto desde InfraOps'}</div></div><button class="btn">Ver en Odoo ↗</button></div></div>`
+      : `<div><div class="sec-label">Ticket Odoo</div><div class="ticket-box none"><div><div class="ticket-box__t">Sin ticket</div><div class="ticket-box__s">${autoInfo(i)}</div></div><button class="btn btn--primary" onclick="openTicket('${i.id}')">Abrir ticket</button></div></div>`;
+  }
+  const others = items.filter(x=>x.client===i.client && x.id!==i.id).sort(sortItems);
+  d.innerHTML = `
+    <div class="d-hdr">
+      <div class="d-ico" style="background:var(--${col}-bg);border-color:var(--${col}-bd);color:var(--${col})"><svg viewBox="0 0 24 24">${ICON[i.src]}</svg></div>
+      <div><div class="d-title">${i.title} · ${i.client}</div><div class="d-sub">${i.ver || i.prov}${i.count>1?` · ${i.count} agrupados`:''}</div></div>
+      <div class="d-close" onclick="closeDrawer()"><svg viewBox="0 0 14 14"><path d="M1 1l12 12M13 1L1 13"/></svg></div>
+    </div>
+    <div class="d-body">
+      <div><div class="sec-label">Estado</div><dl class="kv">
+        <dt>Estado</dt><dd>${sevBadge(i)}</dd>
+        <dt>Desde</dt><dd>${i.since}</dd>
+        ${isActive(i)?`<dt>Se resuelve</dt><dd class="ui">${resolves}</dd>`:''}
+        ${i.rule?`<dt>Señal</dt><dd class="ui">${sigText(sig(i.rule),i.client)} <a class="lnk" onclick="toggleCfg('${i.src}')">editar</a></dd>`:''}
+      </dl></div>
+      ${tbox}
+      ${detail}
+      ${others.length?`<div><div class="sec-label">Más de ${i.client}</div><div class="also">${others.map(o=>
+        `<div class="also__row" onclick="openItem('${o.id}')">${sevBadge(o)}${srcChip(o)}<span>${o.title}</span>${ticketCell(o)}</div>`).join('')}</div></div>`:''}
+    </div>
+    <div class="d-footer"><span class="meta">id: ${i.src}:${i.client.toLowerCase().replace(/\W+/g,'-')}:${i.id}</span>
+      <button class="btn" onclick="toggleCfg(\'${i.src}\')">Configurar ${SRC[i.src].l} →</button></div>`;
+}
+
+/* ═══ Configuración (antes en Admin → Automatización / Por cliente) ═══ */
+const BKP_CFG = [
+  {client:'Mecanotécnica', type:'Veeam', target:'10.20.1.15:9419', on:true},
+  {client:'Atalaya', type:'Veeam', target:'192.168.10.5:9419', on:true},
+  {client:'Hotel Algodón', type:'Veeam', target:'10.1.0.20:9419', on:true},
+  {client:'Gamma Construcciones', type:'Veeam', target:'172.16.0.9:9419', on:true},
+  {client:'SD Distribuciones', type:'Veeam', target:'10.0.0.4:9398', on:false},
+  {client:'Beta Logística', type:'JetBackup', target:'Diario-cuentas, Semanal-full', on:true},
+  {client:'PSQ DC', type:'Acronis', target:'Plan "Servidores DC"', on:true},
+  {client:'Electromedik', type:'Veeam', target:'10.40.0.10:9419', on:true},
+  {client:'Pampamed', type:'Veeam', target:'192.168.1.30:9419', on:true},
+  {client:'Vision Médica', type:'Acronis', target:'Plan "Estaciones"', on:true},
+  {client:'Cryobank', type:'Veeam', target:'10.8.0.5:9419', on:true},
+  {client:'Jose Morda Asoc.', type:'Veeam', target:'192.168.0.12:9419', on:true},
+  {client:'Acuaverde SA', type:'JetBackup', target:'Diario-acuaverde', on:true},
+  {client:'Nexo Ingeniería', type:'JetBackup', target:'Diario-nexo, Mensual-nexo', on:true},
+  {client:'Omega Salud', type:'Acronis', target:'Plan "Servidores"', on:false},
+  {client:'Delta Alimentos', type:'Veeam', target:'10.60.1.2:9419', on:true},
+];
+const BKP_TYPES = ['Veeam','JetBackup','Acronis'];
+function bkpRowsHtml(){
+  const q = state.bkpQ.toLowerCase();
+  const rows = BKP_CFG.map((r,ix)=>({r,ix})).filter(({r})=>(state.bkpType==='all'||r.type===state.bkpType) && (!q || (r.client+' '+r.target).toLowerCase().includes(q)));
+  if(!rows.length) return '<tr><td colspan="4" class="c-lo" style="text-align:center;padding:16px">Sin clientes con estos filtros</td></tr>';
+  return rows.map(({r,ix})=>`<tr><td>${r.client}</td><td><span class="src src--bkp">${r.type}</span></td><td class="mono">${r.target}</td><td><span class="sw ${r.on?'on':''}" onclick="BKP_CFG[${ix}].on=!BKP_CFG[${ix}].on;render()"></span></td></tr>`).join('');
+}
+function bkpSearch(v){ state.bkpQ=v; document.getElementById('bkpRows').innerHTML = bkpRowsHtml(); }
+const NET_SITES = [['Planta','Mecanotécnica',true],['Hotel','Hotel Algodón',true],['Central','Delta Alimentos',true],['Central','Atalaya',true],['Depósito','Atalaya',true],['DC','PSQ DC',true],['Lab','Cryobank',false]];
+const SEVS = [['crit','Crítico'],['warn','Adv.'],['ignore','Ignorar']];
+const EXC_TXT = {umbral:e=>`umbral <b>${e.n}</b>`, noticket:()=>'sin ticket automático', skip:()=>'no aplicar'};
+
+function sigRow(src, r){
+  const parts = r.text.split('{n}');
+  const phrase = r.n!=null ? `${parts[0]}<input class="num" type="number" value="${r.n}" onchange="setSig('${r.id}','n',+this.value)">${parts[1]}` : r.text;
+  const act = items.filter(i=>i.rule===r.id && isActive(i)).length;
+  const exOpen = state.excOpen.has(r.id);
+  return `<div class="sig ${r.sev==='ignore'?'off':''}">
+    <div class="sig__phrase">${phrase}</div>
+    <div class="sevseg">${SEVS.map(([k,l])=>`<span class="${r.sev===k?'on '+k:''}" onclick="setSig('${r.id}','sev','${k}')">${l}</span>`).join('')}</div>
+    <div class="sig__auto"><span class="sw ${r.auto&&r.sev!=='ignore'?'on':''}" onclick="setSig('${r.id}','auto',${!r.auto})"></span></div>
+    <div class="sig__persist">${r.persist!=null?`<input class="num" type="number" value="${r.persist}" onchange="setSig('${r.id}','persist',+this.value)"> min`:'<span class="c-lo">—</span>'}</div>
+    <div class="sig__meta">
+      <span class="cfg-impact">${act?act+' activos':''}</span>
+      ${r.custom?'<span class="mbadge b-custom">texto propio</span>':''}
+      <span class="mbadge b-exc ${r.exc.length?'':'empty'}" onclick="toggleExc('${r.id}')">${r.exc.length?r.exc.length+(r.exc.length>1?' excepciones':' excepción'):'+ excepción'}</span>
+    </div>
+    <span class="ib" onclick="openTexts('${r.id}')" title="Textos del ticket"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>
+    ${exOpen?`<div class="exc">${r.exc.map((e,ix)=>`<div class="exc-row"><span>${e.client}</span><span class="c-md">${EXC_TXT[e.kind](e)}</span><span class="ib" onclick="RULES['${src}'].signals.find(x=>x.id==='${r.id}').exc.splice(${ix},1);applyRules();render()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></span></div>`).join('')}
+      <div class="exc-row"><span class="sel-f" style="color:var(--tx-lo)">Cliente</span><span class="sel-f">umbral distinto / sin ticket auto / no aplicar</span><span></span></div></div>`:''}
+  </div>`;
+}
+
+function renderCfg(){
+  const el = document.getElementById('cfgView');
+  const src = state.cfgTab, g = RULES[src];
+  const tabs = `<div class="tabs">${Object.entries(SRC).map(([k,s])=>{
+      const n = RULES[k].signals.filter(r=>r.auto && r.sev!=='ignore').length;
+      return `<div class="tab ${src===k?'on':''}" onclick="state.cfgTab='${k}';render()"><span class="dot" style="background:${s.c}"></span>${s.l} <span class="c-lo mono" style="font-size:10px">${n}/${RULES[k].signals.length} auto</span></div>`;}).join('')}
+    <div class="tab tab--link" title="Credenciales globales cifradas: no se mueven">Credenciales → Admin › Integraciones ↗</div></div>`;
+  const route = `<div class="route"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+      Los tickets automáticos de <b>${SRC[src].l}</b> se abren en el equipo <span class="sel-f">${g.team}</span>
+      <span class="c-lo" style="margin-left:14px">Tags</span> ${g.tags.map(t=>`<span class="tag">${t}</span>`).join('')}<span class="sel-f" style="min-width:0">+</span></div>`;
+  const signals = `<div class="cfg-card"><div class="cfg-card__hdr"><div><div class="cfg-card__t">Señales</div>
+      <div class="cfg-card__s">Cada señal define con qué severidad aparece en Monitoreo y si abre ticket sola. Una señal nueva en código aparece en Ignorar.</div></div></div>
+      <div class="sig sig--hd"><div>Condición</div><div>Severidad</div><div>Ticket auto</div><div>Si persiste</div><div></div><div></div></div>
+      ${g.signals.map(r=>sigRow(src,r)).join('')}</div>`;
+  let scope = '';
+  if(src==='bkp') scope = `<div class="cfg-card"><div class="cfg-card__hdr"><div><div class="cfg-card__t">Alcance · clientes monitoreados</div><div class="cfg-card__s">Veeam: host + puerto · JetBackup: jobs del WHM · Acronis: plan</div></div><button class="btn">+ Agregar cliente</button></div>
+      <div class="scope-bar">
+        ${[['all','Todos',BKP_CFG.length],...BKP_TYPES.map(t=>[t,t,BKP_CFG.filter(r=>r.type===t).length])].map(([k,l,n])=>
+          `<span class="fchip ${state.bkpType===k?'on':''}" onclick="state.bkpType='${k}';render()">${l} <span class="n">${n}</span></span>`).join('')}
+        <div class="tb-sep"></div>
+        <div class="ff"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar cliente, host o job…" value="${state.bkpQ}" oninput="bkpSearch(this.value)"></div>
+      </div>
+      <table class="ctable"><thead><tr><th>Cliente</th><th>Tipo</th><th>Destino</th><th>Habilitado</th></tr></thead><tbody id="bkpRows">${bkpRowsHtml()}</tbody></table></div>`;
+  if(src==='net') scope = `<div class="cfg-card"><div class="cfg-card__hdr"><div><div class="cfg-card__t">Alcance · sites UniFi</div><div class="cfg-card__s">Mapeo site → cliente</div></div><button class="btn">+ Vincular site</button></div>
+      <table class="ctable"><tr><th>Site</th><th>Cliente</th><th>Monitorear</th></tr>
+      ${NET_SITES.map((r,ix)=>`<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td><span class="sw ${r[2]?'on':''}" onclick="NET_SITES[${ix}][2]=!NET_SITES[${ix}][2];render()"></span></td></tr>`).join('')}</table></div>`;
+  if(src==='exp') scope = `<div class="cfg-hint"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      Alcance: todos los clientes, en vivo desde InfraDoc. Al activar el ticket automático de un tipo por primera vez no se generan tickets para el backlog existente (regla 6).</div>`;
+  el.innerHTML = tabs + route + signals + scope;
+}
+function setSig(id, field, val){ const r=sig(id); r[field]=val; if(field==='auto' && val && r.sev==='ignore') r.sev='warn'; applyRules(); render(); }
+function toggleExc(id){ state.excOpen.has(id) ? state.excOpen.delete(id) : state.excOpen.add(id); render(); }
+function openTexts(id){
+  const r=sig(id), src=id.split('.')[0];
+  document.getElementById('dlgT').innerHTML = r.text.replace('{n}', r.n);
+  document.getElementById('dlgS').textContent = SRC[src].l+' · textos del ticket en Odoo';
+  document.getElementById('dlgTitle').textContent = `[${SRC[src].l}] {cliente}: {señal}`;
+  document.getElementById('scrim').classList.add('open');
+}
+function closeTexts(){ document.getElementById('scrim').classList.remove('open'); }
+
+function render(){
+  const cfg = state.cfg;
+  document.getElementById('cfgView').style.display = cfg ? 'flex' : 'none';
+  document.getElementById('mainView').style.display = cfg ? 'none' : 'contents';
+  document.getElementById('btnCfg').classList.toggle('on', cfg);
+  document.querySelector('.topbar__page').textContent = cfg ? 'Monitoreo › Configuración' : 'Monitoreo';
+  if(cfg){ state.sel=null; renderCfg(); renderKpis(); renderDrawer(); return; }
+  renderKpis(); renderToolbar(); renderContent(); renderNotes(); renderDrawer();
+}
+function toggleCfg(tab){ state.cfg = tab ? true : !state.cfg; if(tab) state.cfgTab = tab; render(); }
+
+
+/* ═══ Acciones ═══ */
+function setMode(m){ state.mode=m; if(m!=='active') state.sev=null; if(m!=='active') state.noTicket=false; render(); }
+function setView(v){ state.view=v; render(); }
+function toggleSrc(s){ state.srcs.has(s) ? (state.srcs.size>1 && state.srcs.delete(s)) : state.srcs.add(s); render(); }
+function kpi(k){
+  state.mode='active';
+  if(k==='noT') state.noTicket=!state.noTicket;
+  else state.sev = state.sev===k ? null : k;
+  render();
+}
+function resetFilters(){ state.srcs=new Set(['bkp','net','exp']); state.noTicket=false; state.sev=null; state.q=''; document.getElementById('search').value=''; render(); }
+function toggleGroup(c, el){
+  state.touched.add(c);
+  const open = !el.parentElement.classList.contains('open');
+  open ? state.open.add(c) : state.open.delete(c);
+  el.parentElement.classList.toggle('open', open);
+}
+function openItem(id){ state.sel=id; state.newTicket=null; render(); }
+function closeDrawer(){ state.sel=null; render(); }
+function openTicket(id){
+  // simula POST a Odoo y actualiza el array local (regla de reactividad: sin recargar)
+  const idx = items.findIndex(x=>x.id===id);
+  items[idx] = {...items[idx], ticket:{n:nextTicket++, auto:false}};
+  state.newTicket = id;
+  render();
+}
+
+document.querySelectorAll('#viewSeg .seg__btn').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+document.getElementById('chkNoTicket').onclick = e => { e.preventDefault(); state.noTicket=!state.noTicket; if(state.noTicket) state.mode='active'; render(); };
+document.getElementById('search').oninput = e => { state.q=e.target.value.trim().toLowerCase(); render(); };
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ closeTexts(); closeDrawer(); } });
+
+state.sel = 'b1';
+render();
+</script>
+</body>
+</html>

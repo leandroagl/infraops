@@ -10,8 +10,9 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { DialogShellComponent } from '../../../../shared/components/dialog-shell/dialog-shell.component';
 import { BackupsConfigDialogComponent } from './backups-config-dialog.component';
-import { BackupsService } from '../../../../features/backups/services/backups.service';
+import { BackupsService } from '../../../../core/services/backups.service';
 import { ClientsService } from '../../../../core/services/clients.service';
 import { InfradocService } from '../../../../core/services/infradoc.service';
 
@@ -42,21 +43,22 @@ describe('BackupsConfigDialogComponent', () => {
   let mockInfradocSvc: jasmine.SpyObj<InfradocService>;
   let mockDialogRef: jasmine.SpyObj<MatDialogRef<BackupsConfigDialogComponent>>;
 
-  async function setup(data: any = null) {
+  async function setup(data: any = null, clients = mockClients, configs: any[] = []) {
     mockSvc        = jasmine.createSpyObj('BackupsService',  [
       'createConfig', 'updateConfig', 'listJetbackupJobs', 'createJetbackupConfigs', 'updateJetbackupConfig',
-      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig',
+      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig', 'listConfigs',
     ]);
+    mockSvc.listConfigs.and.returnValue(of(configs));
     mockSvc.listAcronisPlans.and.returnValue(of({ plans: mockPlans, partial: false }));
     mockSvc.listJetbackupJobs.and.returnValue(of(mockJobs));
     mockClientsSvc = jasmine.createSpyObj('ClientsService',  ['getAll']);
     mockInfradocSvc = jasmine.createSpyObj('InfradocService', ['getClientInfrastructure']);
     mockDialogRef  = jasmine.createSpyObj('MatDialogRef',    ['close']);
 
-    mockClientsSvc.getAll.and.returnValue(of(mockClients));
+    mockClientsSvc.getAll.and.returnValue(of(clients));
 
     await TestBed.configureTestingModule({
-      declarations: [BackupsConfigDialogComponent],
+      declarations: [BackupsConfigDialogComponent, DialogShellComponent],
       imports: [
         NoopAnimationsModule,
         ReactiveFormsModule,
@@ -82,6 +84,83 @@ describe('BackupsConfigDialogComponent', () => {
     fixture.detectChanges();
     return { fixture, comp: fixture.componentInstance };
   }
+
+  it('usa dialog-shell con intención bkp; Veeam con host c9 y puerto c3', async () => {
+    const { fixture } = await setup(null);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-dialog-shell')!.classList.contains('dlg-intent--bkp')).toBe(true);
+    expect(el.querySelector('.dlg-grid > .c9 input[formControlName="host"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c3 input[formControlName="port"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-primary')).not.toBeNull();
+  });
+
+  describe('Veeam ya configurado', () => {
+    const veeam = (id: string, clientId: string, host: string, port = 9419) => ({
+      provider: 'VEEAM' as const, id, clientId, clientName: clientId, host, port, isEnabled: true, lastConnectedAt: null,
+    });
+    const existing = [
+      veeam('v1', 'c1', 'acme.ondravirtual.com.ar'),
+      { provider: 'JETBACKUP' as const, id: 'j1', clientId: 'c2', clientName: 'Otra', jobId: 'x', jobName: 'X', isEnabled: true },
+    ];
+
+    it('marca en el select a los clientes con Veeam (host:puerto), sin deshabilitarlos', async () => {
+      const { comp } = await setup(null, mockClients, existing);
+      expect(comp.veeamServersOf('c1')).toBe('acme.ondravirtual.com.ar:9419');
+      expect(comp.veeamServersOf('c2')).toBe('');
+    });
+
+    it('la nota se muestra en la opción del cliente con Veeam', async () => {
+      const { fixture } = await setup(null, mockClients, existing);
+      const trigger = fixture.nativeElement.querySelector('mat-select[formControlName="clientId"] .mat-mdc-select-trigger') as HTMLElement;
+      trigger.click();
+      fixture.detectChanges();
+      const options = Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+      const acme = options.find((o) => o.textContent!.includes('ACME'))!;
+      const otra = options.find((o) => o.textContent!.includes('Otra Empresa'))!;
+      expect(acme.textContent).toContain('ya tiene Veeam (acme.ondravirtual.com.ar:9419)');
+      expect(acme.getAttribute('aria-disabled')).not.toBe('true');
+      expect(otra.textContent).not.toContain('ya tiene Veeam');
+    });
+
+    it('cliente elegido con Veeam → aviso warn', async () => {
+      const { fixture, comp } = await setup(null, mockClients, existing);
+      comp.form.controls.clientId.setValue('c1');
+      fixture.detectChanges();
+      const warn = fixture.nativeElement.querySelector('.dlg-callout--warn') as HTMLElement;
+      expect(warn.textContent).toContain('ya tiene Veeam: acme.ondravirtual.com.ar:9419');
+    });
+
+    it('con JetBackup no marca ni avisa', async () => {
+      const { fixture, comp } = await setup(null, mockClients, existing);
+      comp.onProviderChange('JETBACKUP');
+      comp.form.controls.clientId.setValue('c1');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.dlg-callout--warn')).toBeNull();
+    });
+
+    it('host:puerto ya configurado (cualquier cliente) → aviso crit y no deja guardar', async () => {
+      const { fixture, comp } = await setup(null, mockClients, existing);
+      comp.form.patchValue({ clientId: 'c2', host: 'ACME.ondravirtual.com.ar ', port: 9419 });
+      fixture.detectChanges();
+      expect(comp.duplicateServer).toBe('acme.ondravirtual.com.ar:9419');
+      expect(comp.isValid).toBeFalse();
+      const crit = fixture.nativeElement.querySelector('.dlg-callout--crit') as HTMLElement;
+      expect(crit.textContent).toContain('ya está configurado');
+    });
+
+    it('mismo host con otro puerto no es duplicado', async () => {
+      const { comp } = await setup(null, mockClients, existing);
+      comp.form.patchValue({ clientId: 'c1', host: 'acme.ondravirtual.com.ar', port: 9420 });
+      expect(comp.duplicateServer).toBe('');
+      expect(comp.isValid).toBeTrue();
+    });
+
+    it('al editar, la propia config no cuenta como duplicada', async () => {
+      const { comp } = await setup(existing[0], mockClients, existing);
+      expect(comp.duplicateServer).toBe('');
+      expect(comp.isValid).toBeTrue();
+    });
+  });
 
   it('auto-popula el host con el hostname de uri1 (sin puerto) al seleccionar cliente', async () => {
     const { comp } = await setup(null);
@@ -157,11 +236,10 @@ describe('BackupsConfigDialogComponent', () => {
   });
 
   it('carga solo clientes activos en el selector', async () => {
-    mockClientsSvc.getAll.and.returnValue(of([
+    const { comp } = await setup(null, [
       ...mockClients,
       { id: 'c3', name: 'Inactivo', isActive: false, primaryAddress: null, createdAt: '2024-01-01' },
-    ]));
-    const { comp } = await setup(null);
+    ]);
     expect(comp.clients.length).toBe(2);
     expect(comp.clients.every(c => c.isActive)).toBe(true);
   });
@@ -264,14 +342,15 @@ describe('BackupsConfigDialogComponent · tipo Acronis', () => {
   async function setup(data: any = null) {
     mockSvc = jasmine.createSpyObj('BackupsService', [
       'createConfig', 'updateConfig', 'listJetbackupJobs', 'createJetbackupConfigs', 'updateJetbackupConfig',
-      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig',
+      'listAcronisPlans', 'createAcronisConfigs', 'updateAcronisConfig', 'listConfigs',
     ]);
+    mockSvc.listConfigs.and.returnValue(of([]));
     mockSvc.listAcronisPlans.and.returnValue(of({ plans: mockPlans, partial: false }));
     const clientsSvc = jasmine.createSpyObj('ClientsService', ['getAll']);
     clientsSvc.getAll.and.returnValue(of(mockClients));
     mockDialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     await TestBed.configureTestingModule({
-      declarations: [BackupsConfigDialogComponent],
+      declarations: [BackupsConfigDialogComponent, DialogShellComponent],
       imports: [NoopAnimationsModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule,
         MatSelectModule, MatCheckboxModule, MatButtonModule, MatTooltipModule, MatProgressSpinnerModule],
       providers: [

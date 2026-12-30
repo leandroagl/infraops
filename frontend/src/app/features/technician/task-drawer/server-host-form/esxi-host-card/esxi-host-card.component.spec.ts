@@ -67,12 +67,12 @@ describe('EsxiHostCardComponent', () => {
   });
 
   describe('onRunClick', () => {
-    it('emite la URI VMware via runCheck', () => {
+    it('emite runCheck cuando hay URI VMware (el padre manda el assetId, no la URL)', () => {
       component.host = makeHost('esxi.cliente.com:344', null);
-      let emitted: string | undefined;
-      component.runCheck.subscribe((v: string) => (emitted = v));
+      let emitted = false;
+      component.runCheck.subscribe(() => (emitted = true));
       component.onRunClick();
-      expect(emitted).toBe('esxi.cliente.com:344');
+      expect(emitted).toBe(true);
     });
 
     it('no emite cuando no hay URI VMware', () => {
@@ -80,6 +80,52 @@ describe('EsxiHostCardComponent', () => {
       component.runCheck.subscribe(() => (emitted = true));
       component.onRunClick();
       expect(emitted).toBe(false);
+    });
+  });
+
+  describe('cardState', () => {
+    const withResult = (patch: (r: VmwareHealthResult) => void): VmwareHealthResult => {
+      const r: VmwareHealthResult = JSON.parse(JSON.stringify(MOCK_RESULT));
+      patch(r);
+      return r;
+    };
+
+    it('info sin control ejecutado', () => {
+      expect(component.cardState).toBe('info');
+    });
+
+    it('err cuando el control falló', () => {
+      component.error = 'timeout';
+      expect(component.cardState).toBe('err');
+    });
+
+    it('ok con todo en parámetros', () => {
+      component.result = MOCK_RESULT;
+      expect(component.cardState).toBe('ok');
+    });
+
+    it('crit con HW red, alertas, datastore crítico/inaccesible o errores de vSwitch', () => {
+      component.result = withResult(r => r.host.overallStatus = 'red');
+      expect(component.cardState).toBe('crit');
+      component.result = withResult(r => r.host.hardwareAlerts = ['PSU']);
+      expect(component.cardState).toBe('crit');
+      component.result = withResult(r => r.datastores[0].usedPct = 90);
+      expect(component.cardState).toBe('crit');
+      component.result = withResult(r => r.datastores[0].accessible = false);
+      expect(component.cardState).toBe('crit');
+      component.result = withResult(r => r.network.vswitchErrors = ['vSwitch0']);
+      expect(component.cardState).toBe('crit');
+    });
+
+    it('warn con HW yellow, datastore > 70, NIC sin link o snapshots viejos', () => {
+      component.result = withResult(r => r.host.overallStatus = 'yellow');
+      expect(component.cardState).toBe('warn');
+      component.result = withResult(r => r.datastores[0].usedPct = 75);
+      expect(component.cardState).toBe('warn');
+      component.result = withResult(r => r.network.nicsFailed = ['vmnic1']);
+      expect(component.cardState).toBe('warn');
+      component.result = withResult(r => r.vms.snapshots = [{ vmName: 'vm1', count: 1, oldestDays: 40 }]);
+      expect(component.cardState).toBe('warn');
     });
   });
 

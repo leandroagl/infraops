@@ -7,8 +7,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { of } from 'rxjs';
 import { throwError } from 'rxjs';
 import { TaskCreateDialogComponent } from './task-create-dialog.component';
@@ -88,8 +86,6 @@ describe('TaskCreateDialogComponent', () => {
         MatSelectModule,
         MatButtonModule,
         MatProgressSpinnerModule,
-        MatDatepickerModule,
-        MatNativeDateModule,
         SharedModule,
       ],
       providers: [
@@ -111,6 +107,39 @@ describe('TaskCreateDialogComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   beforeEach(async () => setup());
+
+  it('usa app-dialog-shell "Nueva tarea" con intención accent y botón primario', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const shell = el.querySelector('app-dialog-shell');
+    expect(shell).not.toBeNull();
+    expect(shell!.classList.contains('dlg-intent--accent')).toBe(true);
+    expect(el.querySelector('.dlg-title')?.textContent?.trim()).toBe('Nueva tarea');
+    expect(el.querySelector('.dlg-primary')?.textContent).toContain('Crear tarea');
+  });
+
+  it('campos en grilla a ancho completo, sin fecha programada', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.dlg-grid > .c12 mat-select[formControlName="clientId"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c12 mat-select[formControlName="type"]')).not.toBeNull();
+    expect(el.querySelector('.dlg-grid > .c12 mat-select[formControlName="technicianId"]')).not.toBeNull();
+    expect(el.querySelector('[formControlName="scheduledDate"]')).toBeNull();
+    expect(component.form.get('scheduledDate')).toBeNull();
+  });
+
+  it('crea la tarea con la fecha de hoy (local) como fecha programada', () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 11, 13, 23, 30));
+    tasksServiceSpy.create.and.returnValue(of({ id: 't1' } as any));
+    component.form.patchValue({ clientId: 'c1', technicianId: 'tech1', type: 'UPS_CONTROL' });
+
+    component.confirm();
+
+    expect(tasksServiceSpy.create).toHaveBeenCalledWith({
+      clientId: 'c1', technicianId: 'tech1', type: 'UPS_CONTROL', scheduledDate: '2026-12-13',
+    });
+    expect(dialogRefSpy.close).toHaveBeenCalledWith({ id: 't1' } as any);
+    jasmine.clock().uninstall();
+  });
 
   it('crea el componente correctamente', () => {
     expect(component).toBeTruthy();
@@ -153,12 +182,13 @@ describe('TaskCreateDialogComponent', () => {
       expect(available).not.toContain('SERVER_HOST_MAINTENANCE');
       expect(available).not.toContain('WINDOWS_DOMAIN_MAINTENANCE');
       expect(available).not.toContain('QNAP_MAINTENANCE');
-      expect(available).not.toContain('VEEAM_BACKUP');
+      // Veeam no depende de InfraDoc: el backend valida que esté cargado en Admin → Backups.
+      expect(available).toContain('VEEAM_BACKUP');
       expect(available).toContain('SITE_VISIT');
       expect(available).toContain('TERMINAL_MAINTENANCE');
     });
 
-    it('incluye QNAP_MAINTENANCE y VEEAM_BACKUP cuando el cliente tiene NAS', async () => {
+    it('incluye QNAP_MAINTENANCE cuando el cliente tiene NAS', async () => {
       infradocServiceSpy.getClientInfrastructure.and.returnValue(of(infraNasOnly));
 
       component.form.get('clientId')!.setValue('c1');
@@ -166,7 +196,6 @@ describe('TaskCreateDialogComponent', () => {
 
       const available = component.availableTaskTypes.map(t => t.value);
       expect(available).toContain('QNAP_MAINTENANCE');
-      expect(available).toContain('VEEAM_BACKUP');
     });
 
     it('resetea el campo type si el tipo actual no está disponible para el cliente', async () => {
@@ -189,7 +218,7 @@ describe('TaskCreateDialogComponent', () => {
       fixture.detectChanges();
 
       expect(component.infraError).toBeTruthy();
-      const button = fixture.nativeElement.querySelector('button[color="primary"]');
+      const button = fixture.nativeElement.querySelector('button.dlg-primary');
       expect(button.disabled).toBeTrue();
     });
 

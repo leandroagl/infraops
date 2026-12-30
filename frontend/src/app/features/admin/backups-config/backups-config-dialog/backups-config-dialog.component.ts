@@ -1,21 +1,26 @@
-import { Component, Inject, OnInit } from '@angular/core';
+import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { BackupsService } from '../../../../features/backups/services/backups.service';
+import { BackupsService } from '../../../../core/services/backups.service';
 import { ClientsService } from '../../../../core/services/clients.service';
 import { InfradocService } from '../../../../core/services/infradoc.service';
 import { Client } from '../../../../core/models/client.models';
 import type {
   AvailableAcronisPlan, AvailableJetbackupJob, BackupConfig, BackupProvider, CreateAcronisConfigsRequest,
-  CreateJetbackupConfigsRequest, CreateVeeamConfigRequest, UpdateVeeamConfigRequest,
-} from '../../../../features/backups/models/backup.models';
+  CreateJetbackupConfigsRequest, CreateVeeamConfigRequest, UpdateVeeamConfigRequest, VeeamClientConfig,
+} from '../../../../core/models/backup.models';
+
+const serverKey = (host: string | null | undefined, port: number | null | undefined): string =>
+  `${(host ?? '').trim().toLowerCase()}:${port ?? ''}`;
 
 type ApiError = { error?: { message?: string } };
 
 @Component({
-  selector: 'app-backups-config-dialog',
-  templateUrl: './backups-config-dialog.component.html',
-  styleUrl: './backups-config-dialog.component.scss',
+    selector: 'app-backups-config-dialog',
+    templateUrl: './backups-config-dialog.component.html',
+    styleUrl: './backups-config-dialog.component.scss',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class BackupsConfigDialogComponent implements OnInit {
   saving      = false;
@@ -28,6 +33,9 @@ export class BackupsConfigDialogComponent implements OnInit {
   jobsError   = '';
   errorMessage = '';
   private jobsLoaded = false;
+
+  /** Servidores Veeam ya configurados (todos los clientes): marca clientes y evita duplicar host:puerto. */
+  private veeamConfigs: VeeamClientConfig[] = [];
 
   plans: AvailableAcronisPlan[] = [];
   loadingPlans = false;
@@ -56,6 +64,12 @@ export class BackupsConfigDialogComponent implements OnInit {
   ngOnInit(): void {
     this.clientsSvc.getAll().subscribe(all => {
       this.clients = all.filter(c => c.isActive);
+    });
+    this.svc.listConfigs().subscribe({
+      next: configs => {
+        this.veeamConfigs = configs.filter((c): c is VeeamClientConfig => c.provider === 'VEEAM');
+      },
+      error: () => { this.veeamConfigs = []; },
     });
 
     if (this.data) {
@@ -170,8 +184,34 @@ export class BackupsConfigDialogComponent implements OnInit {
     });
   }
 
+  /** "host:puerto" de los servidores Veeam que ya tiene el cliente (sin contar el que se edita). */
+  veeamServersOf(clientId: string | null | undefined): string {
+    return this.veeamConfigs
+      .filter(c => c.clientId === clientId && c.id !== this.data?.id)
+      .map(c => `${c.host}:${c.port}`)
+      .join(' · ');
+  }
+
+  /** host:puerto cargado que ya existe en otra config Veeam (de cualquier cliente); '' si no. */
+  get duplicateServer(): string {
+    const dup = this.duplicateConfig;
+    return dup ? serverKey(dup.host, dup.port) : '';
+  }
+
+  get duplicateServerClient(): string {
+    return this.duplicateConfig?.clientName ?? '';
+  }
+
+  private get duplicateConfig(): VeeamClientConfig | undefined {
+    if (this.provider !== 'VEEAM') return undefined;
+    const { host, port } = this.form.controls;
+    if (!host.value?.trim()) return undefined;
+    const key = serverKey(host.value, port.value);
+    return this.veeamConfigs.find(c => c.id !== this.data?.id && serverKey(c.host, c.port) === key);
+  }
+
   get isValid(): boolean {
-    return this.form.valid;
+    return this.form.valid && !this.duplicateServer;
   }
 
   save(): void {
