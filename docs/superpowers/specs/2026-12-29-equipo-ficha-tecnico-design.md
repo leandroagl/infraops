@@ -92,7 +92,8 @@ Aplica a los cinco tipos con ficha: servidores, routers, NAS, UPS y Veeam.
 - `GET /team/technicians?year=&month=` → id, nombre y avatar de quienes tienen tareas en ese mes.
 - `GET /team/technicians/:id/sheet?year=&month=` → resumen, listas y contexto.
 
-Las tareas del mes son las mismas que muestra `/tasks` para ese técnico y mes, con la misma consulta.
+Las tareas del mes son las mismas que muestra `/tasks` para ese técnico y mes, salvo los vencimientos
+abiertos de otros meses, que esa vista suma al mes en curso y la ficha no cuenta.
 
 **Reglas**
 
@@ -130,7 +131,7 @@ cuente tiene que reasignarse la tarea antes de cerrarla. Lo que complete en Infr
 ## Salida a producción
 
 El plazo es la **generación de enero**, no el deploy: hasta entonces no hay tareas del mes que abrir ni cerrar. La etapa 1
-sale completa en un deploy propio, después del de fin de mes y antes de generar enero. Así enero tiene todos los datos
+sale en el deploy de fin de mes (probada el 2026-12-29 en el server de develop), antes de generar enero. Así enero tiene todos los datos
 desde la primera tarea.
 
 ## Pruebas

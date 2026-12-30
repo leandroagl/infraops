@@ -17,7 +17,7 @@ describe('TeamService', () => {
   const tech = (id: string, name: string, avatarPath: string | null = null) => ({ id, user: { id: `u-${id}`, name, avatarPath } });
   const taskOf = (id: string, technician: unknown) =>
     ({ id, technicianId: (technician as { id: string } | null)?.id ?? null, technician, client: { name: 'ACME' }, clientId: 'c1',
-      type: TaskType.UPS_CONTROL, status: TaskStatus.DONE, docGapCount: 2, docGapStart: 3, expirationType: null });
+      type: TaskType.UPS_CONTROL, status: TaskStatus.DONE, docGapCount: 2, docGapStart: 3, expirationType: null, scheduledDate: '2027-01-01' });
 
   let service: TeamService;
   const tasksService = { findAll: jest.fn() };
@@ -71,6 +71,21 @@ describe('TeamService', () => {
     expect(deviationRepo.count).toHaveBeenCalledWith({
       where: { taskId: In(['a']), status: MaintenanceDeviationStatus.CONFIRMED, odooTicketId: Not(IsNull()) },
     });
+  });
+
+  it('no cuenta los vencimientos abiertos de otros meses, que /tasks suma en el mes en curso', async () => {
+    const zoe = tech('1', 'Zoe');
+    const old = (technician: unknown) => ({
+      ...taskOf('viejo', technician), type: TaskType.EXPIRATION_CONTROL, status: TaskStatus.PENDING, scheduledDate: '2026-12-15',
+    });
+    tasksService.findAll.mockResolvedValue([taskOf('a', zoe), old(zoe), old(tech('2', 'Ana'))]);
+    technicianRepo.findOne.mockResolvedValue(zoe);
+    taskRepo.find.mockResolvedValue([]);
+    logRepo.find.mockResolvedValue([]);
+    deviationRepo.count.mockResolvedValue(0);
+
+    expect((await service.technicians(month)).map((t) => t.name)).toEqual(['Zoe']);
+    expect((await service.sheet('1', month)).summary).toMatchObject({ total: 1, open: 0 });
   });
 
   it('sin tareas en el mes devuelve la ficha en cero, sin más consultas', async () => {
