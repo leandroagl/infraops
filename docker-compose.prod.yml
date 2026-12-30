@@ -15,6 +15,7 @@ services:
 
   certbot:
     image: certbot/certbot
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     volumes:
