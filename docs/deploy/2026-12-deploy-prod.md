@@ -1,6 +1,6 @@
 # Deploy a producción — diciembre 2026
 
-Pasa `develop` completo a `main` (23 migraciones nuevas, NestJS 12, Angular 22, sesiones con cookie, rol de DB sin superusuario).
+Pasa `develop` completo a `main` (24 migraciones nuevas, NestJS 12, Angular 22, sesiones con cookie, rol de DB sin superusuario).
 Se hace **con Odoo 19**; Odoo 20 va después (sección 8).
 
 **Reglas**
@@ -165,6 +165,7 @@ ls -lh backups/db                       # primer dump automático
 - [ ] `/tasks`: están las tareas de diciembre; abrir una y ver la ficha de InfraDoc.
 - [ ] Admin → Integraciones: probar conexión de Odoo e InfraDoc (confirma que las credenciales se descifran).
 - [ ] `/monitoreo` carga.
+- [ ] `/equipo` abre en enero 2027 (sin tareas hasta generar el ciclo) y un técnico no lo ve.
 - [ ] Cerrar una tarea real que ya esté hecha: ticket cerrado y horas **una sola vez** en Odoo.
 - [ ] Subir un avatar.
 
@@ -183,9 +184,6 @@ ls -lh backups/db                       # primer dump automático
 - [ ] Probar **escrituras** contra el Odoo 20 de prueba: abrir, reasignar y cerrar ticket, cargar horas, chat del Resumen SLA.
 - [ ] Migrar Odoo a 20 solo con este deploy ya en prod (la versión anterior usa `read_group` y rompe el dashboard).
 - [ ] Repetir en prod: probar conexión, dashboard, abrir y cerrar un ticket.
-- [ ] Deploy de **Equipo** (`feature/team-monthly-sheet` → `develop` → `main`), **antes** de generar enero para que la ficha tenga el mes
-  completo: dump de la base (paso 3), `docker compose up -d --build`, 1 migración nueva (`TaskDocReview`, tres columnas nullable en `tasks`).
-  Verificar: `/equipo` abre en enero 2027 para ADMIN/TL/Coordinación y un técnico no lo ve. Si no llega, generar enero igual.
 - [ ] Generar enero **al final**: también cierra lo que quedó abierto de diciembre como "No realizada" en Odoo.
   Antes, completar lo que falte de diciembre.
 

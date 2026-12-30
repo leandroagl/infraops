@@ -23,7 +23,7 @@ export class TeamService {
 
   /** Quienes tienen tareas en el mes, sin mirar el rol: un ADMIN que hace controles también figura. */
   async technicians({ year, month }: TeamMonthDto): Promise<TeamTechnician[]> {
-    const tasks = await this.tasksService.findAll({ year, month });
+    const tasks = await this.monthTasks({ year, month });
     const found = new Map<string, TeamTechnician>();
     for (const { technician } of tasks) {
       if (technician?.user) found.set(technician.id, this.toTeamTechnician(technician));
@@ -35,10 +35,15 @@ export class TeamService {
     const technician = await this.technicianRepo.findOne({ where: { id: technicianId }, relations: { user: true } });
     if (!technician?.user) throw new NotFoundException('Técnico no encontrado');
 
-    // Misma consulta que /tasks: la ficha y la lista muestran las mismas tareas.
-    const tasks = await this.tasksService.findAll({ technicianId, year, month });
+    const tasks = await this.monthTasks({ technicianId, year, month });
     const body = buildTeamSheet({ tasks, ...(await this.loadDetails(tasks.map((t) => t.id))) });
     return { technician: this.toTeamTechnician(technician), year, month, ...body };
+  }
+
+  // Misma consulta que /tasks, sin los vencimientos abiertos de otros meses que esa vista suma al mes en curso.
+  private async monthTasks(filters: TeamMonthDto & { technicianId?: string }): Promise<Task[]> {
+    const prefix = `${filters.year}-${String(filters.month).padStart(2, '0')}-`;
+    return (await this.tasksService.findAll(filters)).filter((t) => t.scheduledDate.startsWith(prefix));
   }
 
   private async loadDetails(ids: string[]): Promise<Omit<TeamSheetInput, 'tasks'>> {

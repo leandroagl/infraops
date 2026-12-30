@@ -12,7 +12,7 @@ No hay nota ni porcentajes: cada pregunta se responde con su dato y abajo está 
 |---|---|
 | **¿Había para documentar?** | Datos que faltaban en InfraDoc al abrir la tarea, o que aparecieron durante el control |
 | **¿Se documentó?** | "Sí" en una tarea = no quedó ningún dato pendiente al cerrarla |
-| **¿Cerró sus tareas?** | Tareas cerradas sobre el total del mes. Las no realizadas y las abiertas se aclaran al lado |
+| **¿Cerró sus tareas?** | Tareas cerradas sobre el total del mes. Las no realizadas y las abiertas se aclaran al lado. Los vencimientos abiertos de meses anteriores no cuentan |
 | **¿Quedó algo sin controlar?** | Servidores, DC y BMC marcados como "No se pudo controlar" |
 
 La documentación se mide en los tipos de tarea con ficha de InfraDoc: servidores, routers y redes, NAS, UPS y Veeam.
